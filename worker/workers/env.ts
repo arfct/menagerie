@@ -17,4 +17,6 @@ export interface Env {
   RESEND_API_KEY?: string;
   SEND_FROM_EMAIL?: string;
   GOOGLE_PLACES_API_KEY?: string;
+  /** "1" enables POST /api/auth/dev on a localhost origin. */
+  DEV_LOGIN?: string;
 }

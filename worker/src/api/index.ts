@@ -3,6 +3,7 @@ import type { Env } from "../../workers/env";
 import { authRoutes } from "../auth/routes";
 import { authenticate } from "../auth/viewer";
 import { me } from "../me/routes";
+import { people } from "../people/routes";
 import { collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
 import { sharing } from "../sharing/routes";
@@ -29,6 +30,7 @@ api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);
 api.route("/entities", entities);
+api.route("/people", people);
 api.route("/collections", sharing);
 api.route("/collections", collections);
 
