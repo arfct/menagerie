@@ -1,0 +1,258 @@
+import type { Env } from "../../workers/env";
+import { chunked, isUniqueViolation, placeholders } from "../db/d1";
+import { nowIso, sha256Hex, ulid } from "../db/ids";
+import { isJsonMediaType, typeFor, type EntityType } from "./types";
+
+// The entity store (plans/02, Storage). PUT is idempotent on
+// (media_type, content_hash, scope): identical bytes are one row. Bodies
+// under the threshold sit in the row; larger bytes go to R2 under
+// bytes/{id}. Nothing in R2 is authoritative.
+
+export interface EntityRow {
+  id: string;
+  media_type: string;
+  subtype: string | null;
+  content_hash: string;
+  scope: string;
+  body: string | null;
+  r2_key: string | null;
+  size: number;
+  title: string | null;
+  preview_key: string | null;
+  owner_id: string;
+  shard: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface PutInput {
+  mediaType: string;
+  subtype?: string | null;
+  bytes: Uint8Array;
+  title?: string | null;
+  aliases?: string[];
+  ownerId: string;
+}
+
+export interface PutResult {
+  entity: EntityRow;
+  created: boolean;
+  /** Aliases that already named a different entity and were left alone. */
+  aliasConflicts: string[];
+}
+
+export class EntityTooLarge extends Error {
+  constructor(public size: number, public limit: number) {
+    super(`Entity is ${size} bytes; the limit is ${limit}`);
+  }
+}
+
+/** D1's row limit is 2,000,000 bytes; R2 objects may be far larger, but v1 caps uploads here. */
+export const MAX_ENTITY_BYTES = 25 * 1024 * 1024;
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** Stable key order so semantically identical JSON hashes identically. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value as Record<string, unknown>).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** The bytes as stored: canonical JSON for JSON types, untouched otherwise. */
+export function normalizeBytes(mediaType: string, bytes: Uint8Array): Uint8Array {
+  if (!isJsonMediaType(mediaType)) return bytes;
+  const parsed = JSON.parse(decoder.decode(bytes));
+  return encoder.encode(canonicalJson(parsed));
+}
+
+export function scopeFor(type: EntityType, ownerId: string, id: string): string {
+  switch (type.mode) {
+    case "global":
+    case "global_override":
+      return "";
+    case "personal":
+      return ownerId;
+    case "unique":
+      return id;
+  }
+}
+
+export function bodyThreshold(env: Env): number {
+  const n = Number(env.BODY_THRESHOLD_BYTES);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 1_000_000) : 65536;
+}
+
+export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
+  if (input.bytes.byteLength > MAX_ENTITY_BYTES) throw new EntityTooLarge(input.bytes.byteLength, MAX_ENTITY_BYTES);
+  const type = typeFor(input.mediaType, input.subtype);
+  const bytes = normalizeBytes(type.mediaType, input.bytes);
+  const hash = await sha256Hex(bytes);
+  const id = ulid();
+  const scope = scopeFor(type, input.ownerId, id);
+
+  const existing = await env.DB.prepare(
+    "SELECT * FROM entity WHERE media_type = ? AND content_hash = ? AND scope = ? AND deleted_at IS NULL",
+  )
+    .bind(type.mediaType, hash, scope)
+    .first<EntityRow>();
+  if (existing) {
+    const aliasConflicts = await addAliases(env, existing.id, scope, input.aliases ?? []);
+    return { entity: existing, created: false, aliasConflicts };
+  }
+
+  const inline = bytes.byteLength <= bodyThreshold(env);
+  const r2Key = inline ? null : `bytes/${id}`;
+  if (r2Key) await env.BYTES.put(r2Key, bytes as BufferSource, { httpMetadata: { contentType: type.mediaType } });
+  const now = nowIso();
+  const row: EntityRow = {
+    id,
+    media_type: type.mediaType,
+    subtype: input.subtype ?? type.subtype ?? null,
+    content_hash: hash,
+    scope,
+    body: inline ? decoder.decode(bytes) : null,
+    r2_key: r2Key,
+    size: bytes.byteLength,
+    title: input.title ?? null,
+    preview_key: null,
+    owner_id: input.ownerId,
+    shard: "main",
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  };
+  try {
+    await env.DB.prepare(
+      `INSERT INTO entity (id, media_type, subtype, content_hash, scope, body, r2_key, size, title, preview_key, owner_id, shard, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(row.id, row.media_type, row.subtype, row.content_hash, row.scope, row.body, row.r2_key, row.size, row.title, row.preview_key, row.owner_id, row.shard, row.created_at, row.updated_at)
+      .run();
+  } catch (err) {
+    // Two writers stored the same bytes at once; the first one wins.
+    if (!isUniqueViolation(err)) throw err;
+    if (r2Key) await env.BYTES.delete(r2Key);
+    const winner = await env.DB.prepare("SELECT * FROM entity WHERE media_type = ? AND content_hash = ? AND scope = ?")
+      .bind(type.mediaType, hash, scope)
+      .first<EntityRow>();
+    if (!winner) throw err;
+    const aliasConflicts = await addAliases(env, winner.id, scope, input.aliases ?? []);
+    return { entity: winner, created: false, aliasConflicts };
+  }
+  const aliasConflicts = await addAliases(env, id, scope, input.aliases ?? []);
+  return { entity: row, created: true, aliasConflicts };
+}
+
+/** Adds aliases; an alias already naming another entity in the same scope is reported, not moved. */
+export async function addAliases(env: Env, entityId: string, scope: string, aliases: string[]): Promise<string[]> {
+  const uris = [...new Set(aliases.map(normalizeAlias).filter(Boolean))] as string[];
+  if (uris.length === 0) return [];
+  const now = nowIso();
+  for (const batch of chunked(uris, 4)) {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO entity_alias (entity_id, uri, scope, created_at) VALUES ${placeholders(batch.length, 4)}`,
+    )
+      .bind(...batch.flatMap((u) => [entityId, u, scope, now]))
+      .run();
+  }
+  const rows = await env.DB.prepare(
+    `SELECT uri, entity_id FROM entity_alias WHERE scope = ? AND uri IN (${uris.map(() => "?").join(", ")})`,
+  )
+    .bind(scope, ...uris)
+    .all<{ uri: string; entity_id: string }>();
+  return rows.results.filter((r) => r.entity_id !== entityId).map((r) => r.uri);
+}
+
+/** Lowercases the scheme, strips URL tracking parameters and fragments. */
+export function normalizeAlias(uri: string): string | null {
+  const s = uri.trim();
+  if (!s) return null;
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      u.hash = "";
+      u.hostname = u.hostname.toLowerCase();
+      for (const k of [...u.searchParams.keys()]) {
+        if (/^(utm_|fbclid|gclid|mc_|ref$|ref_|igshid)/i.test(k)) u.searchParams.delete(k);
+      }
+      u.searchParams.sort();
+      let out = u.toString();
+      if (u.pathname !== "/" && out.endsWith("/") && !u.search) out = out.slice(0, -1);
+      return out;
+    } catch {
+      return null;
+    }
+  }
+  const m = /^([a-z][a-z0-9+.-]*):(.+)$/i.exec(s);
+  if (!m) return null;
+  return `${m[1]!.toLowerCase()}:${m[2]!.trim()}`;
+}
+
+export async function getEntity(env: Env, id: string): Promise<EntityRow | null> {
+  return env.DB.prepare("SELECT * FROM entity WHERE id = ? AND deleted_at IS NULL").bind(id).first<EntityRow>();
+}
+
+export async function getAliases(env: Env, entityId: string): Promise<string[]> {
+  const rows = await env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(entityId).all<{ uri: string }>();
+  return rows.results.map((r) => r.uri);
+}
+
+export async function readBytes(env: Env, row: EntityRow): Promise<Uint8Array | null> {
+  if (row.body !== null) return encoder.encode(row.body);
+  if (!row.r2_key) return null;
+  const obj = await env.BYTES.get(row.r2_key);
+  if (!obj) return null;
+  return new Uint8Array(await obj.arrayBuffer());
+}
+
+export async function findByAlias(env: Env, uri: string, scopes: string[]): Promise<EntityRow[]> {
+  const norm = normalizeAlias(uri);
+  if (!norm) return [];
+  const rows = await env.DB.prepare(
+    `SELECT e.* FROM entity_alias a JOIN entity e ON e.id = a.entity_id
+     WHERE a.uri = ? AND a.scope IN (${scopes.map(() => "?").join(", ")}) AND e.deleted_at IS NULL`,
+  )
+    .bind(norm, ...scopes)
+    .all<EntityRow>();
+  return rows.results;
+}
+
+export async function findByHash(env: Env, mediaType: string, bytes: Uint8Array, scopes: string[]): Promise<EntityRow | null> {
+  const type = typeFor(mediaType);
+  const hash = await sha256Hex(normalizeBytes(type.mediaType, bytes));
+  return env.DB.prepare(
+    `SELECT * FROM entity WHERE media_type = ? AND content_hash = ? AND scope IN (${scopes.map(() => "?").join(", ")}) AND deleted_at IS NULL LIMIT 1`,
+  )
+    .bind(type.mediaType, hash, ...scopes)
+    .first<EntityRow>();
+}
+
+/** Prefix match on title plus exact match on alias, within what the viewer may see (plans/02, No upkeep). */
+export async function searchEntities(
+  env: Env,
+  q: string,
+  opts: { mediaType?: string; visible: { sql: string; binds: unknown[] }; aliasScopes: string[]; limit: number; after?: string },
+): Promise<EntityRow[]> {
+  const byAlias = await findByAlias(env, q, opts.aliasScopes);
+  const like = `${q.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`;
+  const conds = [`title LIKE ? ESCAPE '\\' COLLATE NOCASE`, opts.visible.sql, "deleted_at IS NULL"];
+  const binds: unknown[] = [like, ...opts.visible.binds];
+  if (opts.mediaType) {
+    conds.push("media_type = ?");
+    binds.push(opts.mediaType);
+  }
+  if (opts.after) {
+    conds.push("id > ?");
+    binds.push(opts.after);
+  }
+  binds.push(opts.limit);
+  const rows = await env.DB.prepare(`SELECT * FROM entity WHERE ${conds.join(" AND ")} ORDER BY id LIMIT ?`).bind(...binds).all<EntityRow>();
+  const seen = new Set(byAlias.map((r) => r.id));
+  return [...byAlias, ...rows.results.filter((r) => !seen.has(r.id))];
+}

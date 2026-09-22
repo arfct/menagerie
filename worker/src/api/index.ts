@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
+import { authenticate } from "../auth/viewer";
+import { entities } from "../entities/routes";
 import { validated } from "./spec";
 
 // The API. Every route is one operation in spec/openapi.yaml and, where the
@@ -10,12 +12,16 @@ export type ApiEnv = { Bindings: Env };
 
 export const api = new Hono<ApiEnv>().basePath("/api");
 
+api.use("*", authenticate);
+
 api.get("/health", validated("health"), async (c) => {
   const row = await c.env.DB.prepare(
     "SELECT count(*) AS tables FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'd1_%'",
   ).first<{ tables: number }>();
   return c.json({ ok: true, tables: row?.tables ?? 0 });
 });
+
+api.route("/entities", entities);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
 api.onError((err, c) => {
