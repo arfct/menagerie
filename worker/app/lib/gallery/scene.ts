@@ -9,8 +9,9 @@ import { GALLERY_TYPES } from "./types";
 // requests — every shape is built from primitive geometry in icons.ts.
 
 const COLUMNS = 5;
-const SPACING = 1.55;
+const SPACING = 1.7;
 const BG = 0xeceee4;
+const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 
 export interface LabelPlacement {
   key: string;
@@ -50,12 +51,15 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const rows = Math.ceil(GALLERY_TYPES.length / COLUMNS);
   const gridWidth = (COLUMNS - 1) * SPACING;
   const gridDepth = (rows - 1) * SPACING;
-  const viewSize = Math.max(gridWidth, gridDepth) * 0.95 + 2.4;
 
   let aspect = container.clientWidth / Math.max(1, container.clientHeight);
-  const camera = new THREE.OrthographicCamera(-viewSize * aspect, viewSize * aspect, viewSize, -viewSize, 0.1, 100);
-  const isoDir = new THREE.Vector3(1, 1, 1).normalize();
-  camera.position.copy(isoDir.clone().multiplyScalar(14));
+  // Frustum size is derived from the actual built scene below (see
+  // fitFrustum), not guessed up front: isometric foreshortening makes a
+  // grid's on-screen footprint depend on both its width and depth, not a
+  // simple max() of the two.
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  camera.position.copy(ISO_DIR.clone().multiplyScalar(14));
+  camera.up.set(0, 1, 0);
   camera.lookAt(0, 0.3, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -72,7 +76,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   key.position.set(6, 10, 4);
   key.castShadow = true;
   key.shadow.mapSize.set(1536, 1536);
-  const shadowSpan = viewSize * 1.1;
+  const shadowSpan = Math.max(gridWidth, gridDepth) * 0.75 + 2;
   Object.assign(key.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 30 });
   key.shadow.bias = -0.0015;
   key.shadow.radius = 3;
@@ -114,6 +118,31 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     labelAnchors.push({ key: t.key, label: t.label, supported: t.supported, anchor: new THREE.Vector3(icon.position.x, box.max.y + 0.16, icon.position.z) });
   });
 
+  // Fit the orthographic frustum to the built rig: project every corner of
+  // its bounding box (padded upward for floating labels) into camera space
+  // and size the frustum to the resulting extent, so the grid fills the
+  // view at any aspect ratio instead of floating in an oversized floor.
+  let frustumHalfW = 4;
+  let frustumHalfH = 3;
+  {
+    camera.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig);
+    box.max.y += 0.7;
+    const pad = 1.1;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+      corner.applyMatrix4(camera.matrixWorldInverse);
+      minX = Math.min(minX, corner.x);
+      maxX = Math.max(maxX, corner.x);
+      minY = Math.min(minY, corner.y);
+      maxY = Math.max(maxY, corner.y);
+    }
+    frustumHalfW = ((maxX - minX) / 2) * pad;
+    frustumHalfH = ((maxY - minY) / 2) * pad;
+  }
+
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.25, 0);
   controls.enableDamping = true;
@@ -131,10 +160,13 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     const w = container.clientWidth;
     const h = Math.max(1, container.clientHeight);
     aspect = w / h;
-    camera.left = -viewSize * aspect;
-    camera.right = viewSize * aspect;
-    camera.top = viewSize;
-    camera.bottom = -viewSize;
+    // "Contain" fit: whichever dimension is the binding constraint at this
+    // aspect ratio sets the frustum size, so the whole rig always fits.
+    const size = Math.max(frustumHalfH, frustumHalfW / aspect);
+    camera.left = -size * aspect;
+    camera.right = size * aspect;
+    camera.top = size;
+    camera.bottom = -size;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
   }
