@@ -4,7 +4,7 @@ _Plan 05 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-t
 
 ## Summary
 
-The product is called Collections and lives at `collections.fyi`, unregistered on 2026-09-20 at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact Creative Foundation: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
+The product is called Collections and lives at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact Creative Foundation: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 
@@ -12,7 +12,7 @@ For a foundation project, name, domain, and positioning are one decision about p
 
 ## Name
 
-Collections in prose; the domain said in full only where someone types it. A common noun reads generically, which is accurate here. The folder stays `brooklyn` and the URI scheme stays a placeholder until a domain is bought. No UI copy spells out "for your information"; the TLD carries that meaning or it does not.
+Collections in prose; the domain said in full only where someone types it. A common noun reads generically, which is accurate here. The folder stays `brooklyn`; the URI scheme follows `collections.fyi`. No UI copy spells out "for your information"; the TLD carries that meaning or it does not.
 
 itty-bitty, an earlier tool from the same org, contributes two things: a class of renderers keyed by media type, shared through one registry, and the ephemeral link format. The nod is one attribution line beside the Foundation's. Not a rename, not co-branding.
 
@@ -56,10 +56,10 @@ A wedge-shaped name (`shortlist.place`, $18.02 flat) is understood faster. It as
 
 ## Calibration
 
-Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whether places and setups export to an ephemeral link without loss (recipes and colors have renderers today). Certain: `collections.fyi` was unregistered on 2026-09-20, a snapshot.
+Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whether places and setups export to an ephemeral link without loss (recipes and colors have renderers today). Certain: `collections.fyi` is registered as of 2026-09-22, per the .fyi registry's RDAP record, registrar Porkbun.
 
 ## Reopens when
 
 Any naming.md condition fires. The Foundation's stance changes. Public discovery enters scope. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
 
-Register `collections.fyi`, name the render origin, add the two attribution lines, mark up collection pages, hold copy to the three rules.
+Name the render origin, add the two attribution lines, mark up collection pages, hold copy to the three rules.
