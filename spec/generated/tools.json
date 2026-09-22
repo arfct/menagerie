@@ -1,0 +1,2127 @@
+[
+  {
+    "name": "get_me",
+    "operationId": "getMe",
+    "description": "The signed-in person",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "update_profile",
+    "operationId": "updateProfile",
+    "description": "Change handle, display name, avatar, or bio",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "avatar": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "maxLength": 2048
+        },
+        "bio": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_saved",
+    "operationId": "getSaved",
+    "description": "The implicit Saved collection with statuses",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Media type filter."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "been",
+            "want",
+            "recommend",
+            "own"
+          ]
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "feed",
+    "operationId": "feed",
+    "description": "Activity from people you follow or are friends with, newest first",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "notifications",
+    "operationId": "notifications",
+    "description": "Notifications, unread first",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "unread": {
+          "type": "boolean"
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "mark_notifications_read",
+    "operationId": "markNotificationsRead",
+    "description": "Mark notifications read",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "description": "Omit to mark all read."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "list_friends",
+    "operationId": "listFriends",
+    "description": "Friends, and pending requests in both directions",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "resolve_entity",
+    "operationId": "resolveEntity",
+    "description": "Turn messy input into candidate entities with confidence\n\nAccepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        },
+        "hint": {
+          "type": "object",
+          "description": "At least one of the fields.",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "A name or free text."
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "uri": {
+              "type": "string",
+              "description": "An alias URI such as google-place:ChIJ... or isbn:978..."
+            },
+            "body": {
+              "type": "string",
+              "description": "The bytes as text",
+              "for hash-identified types.": null
+            },
+            "near": {
+              "type": "object",
+              "required": [
+                "lat",
+                "lng"
+              ],
+              "properties": {
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "type",
+        "hint"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "create_entity",
+    "operationId": "createEntity",
+    "description": "Store typed bytes, idempotent on (media type, content hash)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "media_type": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        },
+        "subtype": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "schema.org @type for JSON-LD."
+        },
+        "body": {
+          "type": "string",
+          "description": "The bytes as text. Exactly one of body or bytes_base64."
+        },
+        "bytes_base64": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "aliases": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+            "maxLength": 2048
+          }
+        }
+      },
+      "required": [
+        "media_type"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "search_entities",
+    "operationId": "searchEntities",
+    "description": "Prefix match on title plus exact match on alias",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_entity",
+    "operationId": "getEntity",
+    "description": "An entity's record without its bytes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "place_page",
+    "operationId": "entityPage",
+    "description": "Everything the viewer may see about one entity\n\nWhich friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "export_entity",
+    "operationId": "exportEntity",
+    "description": "The entity in a portable format, including the ephemeral link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "link",
+            "json",
+            "native"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "set_status",
+    "operationId": "setStatus",
+    "description": "Set or clear the viewer's status on an entity\n\nAdds the entity to Saved when a status is set.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "status": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "been",
+                "want",
+                "recommend",
+                "own"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "annotate",
+    "operationId": "annotate",
+    "description": "Set or clear the viewer's private note on an entity",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_collections",
+    "operationId": "listCollections",
+    "description": "Collections the viewer may see, mine by default",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$",
+          "description": "Another person's handle."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "list",
+            "ranked",
+            "saved",
+            "setup"
+          ]
+        },
+        "followed": {
+          "type": "boolean",
+          "description": "Collections the viewer follows."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "create_collection",
+    "operationId": "createCollection",
+    "description": "Create a collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "list",
+            "ranked",
+            "saved",
+            "setup"
+          ],
+          "default": "list"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "cover_entity_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "item_type": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "Required for ranked collections."
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Ranking category",
+          "such as coffee.": null
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "private",
+            "link",
+            "friends",
+            "public"
+          ],
+          "default": "private",
+          "description": "Preset written as grants."
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_collection",
+    "operationId": "getCollection",
+    "description": "A collection with its items",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        },
+        "token": {
+          "type": "string",
+          "description": "Link token"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "update_collection",
+    "operationId": "updateCollection",
+    "description": "Change title, description, cover, region, or ordering",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "cover_entity_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "description": "ULID."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "region": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "delete_collection",
+    "operationId": "deleteCollection",
+    "description": "Delete a collection and its items",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": true,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "add_items",
+    "operationId": "addItems",
+    "description": "Add one or many entities, resolving hints inline\n\nThe bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "description": "Exactly one of entity_id, resolve, or entity.",
+            "properties": {
+              "entity_id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              "resolve": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "hint"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                  },
+                  "hint": {
+                    "type": "object"
+                  }
+                }
+              },
+              "entity": {
+                "type": "object",
+                "required": [
+                  "media_type"
+                ],
+                "properties": {
+                  "media_type": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                  },
+                  "subtype": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "schema.org @type for JSON-LD."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "The bytes as text. Exactly one of body or bytes_base64."
+                  },
+                  "bytes_base64": {
+                    "type": "string",
+                    "contentEncoding": "base64"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "aliases": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                      "maxLength": 2048
+                    }
+                  }
+                }
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "been",
+                  "want",
+                  "recommend",
+                  "own"
+                ]
+              }
+            }
+          }
+        },
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Item id to insert after; omit to append."
+        }
+      },
+      "required": [
+        "id",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "update_item",
+    "operationId": "updateItem",
+    "description": "Change an item's note",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "id",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "remove_item",
+    "operationId": "removeItem",
+    "description": "Remove an item\n\nConfirmation is required when the collection has grants beyond the owner (plans/06, Share).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": "shared",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "reorder",
+    "operationId": "reorder",
+    "description": "Move one item\n\nWrites one row, the moved item's fractional position (plans/02).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "after": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "description": "ULID."
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Item to place it after; null for first."
+        }
+      },
+      "required": [
+        "id",
+        "item_id",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "duplicate_collection",
+    "operationId": "duplicateCollection",
+    "description": "Copy a collection you can view into one you own\n\nProvenance is kept as a `derived_from` relation, so a page can show \"via person\".",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "follow_collection",
+    "operationId": "followCollection",
+    "description": "Keep a collection in your library, live",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "unfollow_collection",
+    "operationId": "unfollowCollection",
+    "description": "Stop following",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "export_collection",
+    "operationId": "exportCollection",
+    "description": "The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "geojson",
+            "kml",
+            "csv",
+            "link"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "format"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "collection_activity",
+    "operationId": "collectionActivity",
+    "description": "Who changed what, newest first",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "next_comparison",
+    "operationId": "nextComparison",
+    "description": "The next pair to compare while slotting an entity",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "entity_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "compare",
+    "operationId": "compare",
+    "description": "Record that one entity beats another\n\nThe raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "winner": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "loser": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "winner",
+        "loser"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "comment",
+    "operationId": "comment",
+    "description": "Comment on a collection, an item, or an entity\n\nRequires the `comment` role on the collection. Threaded one level. Entity-level comments are visible to friends.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target_kind": {
+          "type": "string",
+          "enum": [
+            "collection",
+            "item",
+            "entity"
+          ]
+        },
+        "target_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "parent_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "target_kind",
+        "target_id",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "delete_comment",
+    "operationId": "deleteComment",
+    "description": "Delete your comment, or any comment on a collection you admin",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "react",
+    "operationId": "react",
+    "description": "Set or clear your reaction on an item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "emoji": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16
+        }
+      },
+      "required": [
+        "item_id",
+        "emoji"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_acl",
+    "operationId": "getAcl",
+    "description": "The grant list, for admins",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "grant",
+    "operationId": "grant",
+    "description": "Add or change a grant\n\nConfirmation is required when the principal is `public` (plans/06, Share).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "principal_kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "group",
+            "friends",
+            "link",
+            "public"
+          ]
+        },
+        "principal_id": {
+          "type": "string",
+          "description": "Person id or handle",
+          "or group id.": null
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "view",
+            "comment",
+            "edit",
+            "admin"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "principal_kind",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": "public",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "revoke",
+    "operationId": "revoke",
+    "description": "Remove one grant, or all of them\n\nConfirmation is required when `all` is set.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "body": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "principal_kind"
+              ],
+              "properties": {
+                "principal_kind": {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "group",
+                    "friends",
+                    "link",
+                    "public"
+                  ]
+                },
+                "principal_id": {
+                  "type": "string",
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                  "description": "ULID."
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "all"
+              ],
+              "properties": {
+                "all": {
+                  "type": "boolean",
+                  "const": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": "all",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "create_link",
+    "operationId": "createLink",
+    "description": "Create or regenerate the link token and its view grant",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "regenerate": {
+          "type": "boolean",
+          "default": false
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "view",
+            "comment",
+            "edit",
+            "admin"
+          ],
+          "default": "view"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "revoke_link",
+    "operationId": "revokeLink",
+    "description": "Remove the link grant and its token",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "invite",
+    "operationId": "invite",
+    "description": "Grant to an email address; attaches when they sign up",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "view",
+            "comment",
+            "edit",
+            "admin"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "request_access",
+    "operationId": "requestAccess",
+    "description": "Ask for a role, or for a named grant when you hold a link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "view",
+            "comment",
+            "edit",
+            "admin"
+          ]
+        },
+        "token": {
+          "type": "string",
+          "description": "The link token",
+          "when asking to be named.": null
+        }
+      },
+      "required": [
+        "id",
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "resolve_access_request",
+    "operationId": "resolveAccessRequest",
+    "description": "Grant or deny a request",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "granted",
+            "denied"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "request_id",
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "search_people",
+    "operationId": "searchPeople",
+    "description": "Find people by handle or name",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_person",
+    "operationId": "getPerson",
+    "description": "A person's public profile and your relationship to them",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "follow",
+    "operationId": "follow",
+    "description": "Follow, one-way, no approval",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "unfollow",
+    "operationId": "unfollow",
+    "description": "Unfollow",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "friend_request",
+    "operationId": "friendRequest",
+    "description": "Send a friend request, or accept one they sent\n\nIf they already requested you, this accepts and both `friend` rows are written.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "unfriend",
+    "operationId": "unfriend",
+    "description": "Withdraw a request, decline one, or end a friendship",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "block",
+    "operationId": "block",
+    "description": "Block, hiding each of you from the other everywhere\n\nDeletes every other edge between the two (plans/03, Graph).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "unblock",
+    "operationId": "unblock",
+    "description": "Unblock",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "overlap",
+    "operationId": "overlap",
+    "description": "Entities you both saved, by status pair",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        }
+      },
+      "required": [
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "list_groups",
+    "operationId": "listGroups",
+    "description": "Groups you own or belong to",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "create_group",
+    "operationId": "createGroup",
+    "description": "Create a group",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "members_can_add": {
+          "type": "boolean",
+          "default": false
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "get_group",
+    "operationId": "getGroup",
+    "description": "A group and its members",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "delete_group",
+    "operationId": "deleteGroup",
+    "description": "Delete a group you own; its grants go with it",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "add_to_group",
+    "operationId": "addToGroup",
+    "description": "Add members",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "members"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "remove_from_group",
+    "operationId": "removeFromGroup",
+    "description": "Remove a member, or leave",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      "required": [
+        "id",
+        "handle"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "friends_map",
+    "operationId": "friendsMap",
+    "description": "Every place any friend saved, in a bounding box or near a point",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "bbox": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$",
+          "description": "west,south,east,north"
+        },
+        "near": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$",
+          "description": "lat,lng"
+        },
+        "radius_m": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 50000,
+          "default": 2000
+        },
+        "friend": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "been",
+            "want",
+            "recommend",
+            "own"
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "include_me": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "report",
+    "operationId": "report",
+    "description": "Report a person or a collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target_kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "collection"
+          ]
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "target_kind",
+        "target_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  }
+]
