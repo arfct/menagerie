@@ -1,18 +1,50 @@
 openapi: 3.1.0
 info:
   title: Collections API
-  version: 0.0.1
+  version: 0.1.0
   summary: Keep things, make lists, share them.
-  description: >
-    Every action a person can take in the UI is one operation here and, where
-    x-mcp-tool names it, one MCP tool. Step 2 of plans/07 fills this document.
+  description: |
+    Every action a person can take in the UI is one operation here. Operations
+    carrying `x-mcp-tool` are also MCP tools of that name; `x-scope` is the
+    OAuth scope a token needs; `x-confirm` marks tools that return
+    `input_required` and complete on retry with `requestState` (plans/06).
+    Access is decided by `roleFor(viewer, resource)` for every read, including
+    bytes; an agent's token sees exactly what its person sees (plans/03).
+
+    The web UI, the MCP server, and any other client are generated or thin
+    clients over this document (plans/02).
+  license:
+    name: MIT
+    identifier: MIT
 servers:
   - url: https://collections.fyi/api
+    description: Production. Local development is http://localhost:5173/api.
+tags:
+  - name: me
+  - name: auth
+  - name: entities
+  - name: collections
+  - name: items
+  - name: ranking
+  - name: annotations
+  - name: sharing
+  - name: people
+  - name: groups
+  - name: aggregates
+  - name: webhooks
+  - name: oauth
+    description: The OAuth 2.1 authorization server MCP hosts use. Served at the origin root, not under /api.
+security:
+  - session: []
+  - bearer: []
+
 paths:
   /health:
     get:
       operationId: health
+      tags: [me]
       summary: Liveness and schema check
+      security: []
       responses:
         "200":
           description: The Worker is up and the schema is applied.
@@ -24,3 +56,1737 @@ paths:
                 properties:
                   ok: { type: boolean }
                   tables: { type: integer }
+
+  # ---------------------------------------------------------------- me
+  /me:
+    get:
+      operationId: getMe
+      x-mcp-tool: get_me
+      x-scope: read
+      tags: [me]
+      summary: The signed-in person
+      responses:
+        "200": { $ref: "#/components/responses/Person" }
+        "401": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateProfile
+      x-mcp-tool: update_profile
+      x-scope: write:social
+      tags: [me]
+      summary: Change handle, display name, avatar, or bio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                handle: { $ref: "#/components/schemas/Handle" }
+                display_name: { type: string, minLength: 1, maxLength: 80 }
+                avatar: { type: [string, "null"], format: uri, maxLength: 2048 }
+                bio: { type: [string, "null"], maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/Person" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteAccount
+      tags: [me]
+      summary: Delete the account
+      description: Hard-deletes owned collections and annotations, tombstones comments on others' lists, deletes every row naming the person, releases the handle (plans/03, Safety).
+      responses:
+        "204": { description: Deleted. }
+  /me/saved:
+    get:
+      operationId: getSaved
+      x-mcp-tool: get_saved
+      x-scope: read
+      tags: [me]
+      summary: The implicit Saved collection with statuses
+      parameters:
+        - { name: type, in: query, schema: { type: string }, description: Media type filter. }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200": { $ref: "#/components/responses/Collection" }
+  /me/feed:
+    get:
+      operationId: feed
+      x-mcp-tool: feed
+      x-scope: read
+      tags: [me, aggregates]
+      summary: Activity from people you follow or are friends with, newest first
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200": { $ref: "#/components/responses/ActivityPage" }
+  /me/notifications:
+    get:
+      operationId: notifications
+      x-mcp-tool: notifications
+      x-scope: read
+      tags: [me]
+      summary: Notifications, unread first
+      parameters:
+        - { name: unread, in: query, schema: { type: boolean } }
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: A page of notifications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Notification" } }
+                  next: { type: [string, "null"] }
+    post:
+      operationId: markNotificationsRead
+      x-mcp-tool: mark_notifications_read
+      x-scope: write:social
+      tags: [me]
+      summary: Mark notifications read
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Omit to mark all read. }
+      responses:
+        "204": { description: Marked. }
+  /me/friends:
+    get:
+      operationId: listFriends
+      x-mcp-tool: list_friends
+      x-scope: read
+      tags: [me, people]
+      summary: Friends, and pending requests in both directions
+      responses:
+        "200":
+          description: Friends and requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [friends, incoming, outgoing]
+                properties:
+                  friends: { type: array, items: { $ref: "#/components/schemas/Person" } }
+                  incoming: { type: array, items: { $ref: "#/components/schemas/Person" } }
+                  outgoing: { type: array, items: { $ref: "#/components/schemas/Person" } }
+  /me/tokens:
+    get:
+      operationId: listTokens
+      tags: [me]
+      summary: Personal access tokens and connected clients
+      responses:
+        "200":
+          description: Tokens, never the secret.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Token" } }
+    post:
+      operationId: createToken
+      tags: [me]
+      summary: Create a personal access token
+      description: The secret is returned once. Used by MCP hosts before OAuth exists and by scripts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                scopes: { $ref: "#/components/schemas/Scopes" }
+      responses:
+        "201":
+          description: The token, with its secret.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Token"
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret: { type: string }
+  /me/tokens/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      operationId: revokeToken
+      tags: [me]
+      summary: Revoke a token or every token of a connected client
+      responses:
+        "204": { description: Revoked. }
+
+  # ---------------------------------------------------------------- auth
+  /auth/{provider}:
+    get:
+      operationId: authStart
+      tags: [auth]
+      summary: Start sign-in with google or apple
+      security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, apple] } }
+        - { name: next, in: query, schema: { type: string }, description: Path to return to after sign-in. }
+      responses:
+        "302": { description: Redirect to the provider. }
+  /auth/{provider}/callback:
+    get:
+      operationId: authCallback
+      tags: [auth]
+      summary: Provider redirect target
+      security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [google, apple] } }
+      responses:
+        "302": { description: Session cookie set; redirect to next. }
+    post:
+      operationId: authCallbackPost
+      tags: [auth]
+      summary: Apple posts the callback with form_post
+      security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [apple] } }
+      responses:
+        "302": { description: Session cookie set; redirect to next. }
+  /auth/email:
+    post:
+      operationId: authEmailStart
+      tags: [auth]
+      summary: Send a magic link
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                next: { type: string }
+      responses:
+        "202": { description: Sent if the address is deliverable. Same response whether or not an account exists. }
+        "429": { $ref: "#/components/responses/Error" }
+  /auth/email/verify:
+    get:
+      operationId: authEmailVerify
+      tags: [auth]
+      summary: Magic link target
+      security: []
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        "302": { description: Session cookie set; redirect to next. }
+        "400": { $ref: "#/components/responses/Error" }
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: End the session
+      responses:
+        "204": { description: Cookie cleared. }
+
+  # ---------------------------------------------------------------- entities
+  /entities/resolve:
+    post:
+      operationId: resolveEntity
+      x-mcp-tool: resolve_entity
+      x-scope: read
+      tags: [entities]
+      summary: Turn messy input into candidate entities with confidence
+      description: |
+        Accepts a name, a URL, pasted bytes, or an alias URI, and returns
+        candidates. Does not write. An importer calls this per row, then
+        `add_items` with the chosen ids (plans/02, Resolvers).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, hint]
+              properties:
+                type: { $ref: "#/components/schemas/MediaType" }
+                hint:
+                  type: object
+                  description: At least one of the fields.
+                  properties:
+                    text: { type: string, maxLength: 2000, description: A name or free text. }
+                    url: { type: string, format: uri }
+                    uri: { type: string, description: "An alias URI such as google-place:ChIJ... or isbn:978..." }
+                    body: { type: string, description: The bytes as text, for hash-identified types. }
+                    near:
+                      type: object
+                      required: [lat, lng]
+                      properties:
+                        lat: { type: number }
+                        lng: { type: number }
+      responses:
+        "200":
+          description: Candidates, best first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidates]
+                properties:
+                  candidates:
+                    type: array
+                    items: { $ref: "#/components/schemas/Candidate" }
+        "400": { $ref: "#/components/responses/Error" }
+  /entities:
+    post:
+      operationId: createEntity
+      x-mcp-tool: create_entity
+      x-scope: write:collections
+      tags: [entities]
+      summary: Store typed bytes, idempotent on (media type, content hash)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntityInput" }
+      responses:
+        "200": { $ref: "#/components/responses/Entity" }
+        "201": { $ref: "#/components/responses/Entity" }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+  /entities/search:
+    get:
+      operationId: searchEntities
+      x-mcp-tool: search_entities
+      x-scope: read
+      tags: [entities]
+      summary: Prefix match on title plus exact match on alias
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200": { $ref: "#/components/responses/EntityPage" }
+  /entities/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getEntity
+      x-mcp-tool: get_entity
+      x-scope: read
+      tags: [entities]
+      summary: An entity's record without its bytes
+      responses:
+        "200": { $ref: "#/components/responses/Entity" }
+        "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/bytes:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getEntityBytes
+      tags: [entities]
+      summary: The bytes, as an attachment with nosniff
+      description: "Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route."
+      responses:
+        "200":
+          description: The bytes under their media type.
+          content:
+            "*/*": { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/page:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: entityPage
+      x-mcp-tool: place_page
+      x-scope: read
+      tags: [entities, aggregates]
+      summary: Everything the viewer may see about one entity
+      description: Which friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).
+      responses:
+        "200":
+          description: The page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntityPage" }
+        "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/export:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: exportEntity
+      x-mcp-tool: export_entity
+      x-scope: read
+      tags: [entities]
+      summary: The entity in a portable format, including the ephemeral link
+      parameters:
+        - { name: format, in: query, required: true, schema: { type: string, enum: [link, json, native] } }
+      responses:
+        "200":
+          description: For `link`, a JSON body with the URL; otherwise the bytes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+            "*/*": { schema: { type: string, format: binary } }
+  /entities/{id}/status:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      operationId: setStatus
+      x-mcp-tool: set_status
+      x-scope: write:collections
+      tags: [annotations]
+      summary: Set or clear the viewer's status on an entity
+      description: Adds the entity to Saved when a status is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
+      responses:
+        "200":
+          description: The saved item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+  /entities/{id}/note:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      operationId: annotate
+      x-mcp-tool: annotate
+      x-scope: write:collections
+      tags: [annotations]
+      summary: Set or clear the viewer's private note on an entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: [string, "null"], maxLength: 5000 }
+      responses:
+        "204": { description: Saved. }
+
+  # ---------------------------------------------------------------- collections
+  /collections:
+    get:
+      operationId: listCollections
+      x-mcp-tool: list_collections
+      x-scope: read
+      tags: [collections]
+      summary: Collections the viewer may see, mine by default
+      parameters:
+        - { name: owner, in: query, schema: { $ref: "#/components/schemas/Handle" }, description: Another person's handle. }
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/CollectionKind" } }
+        - { name: followed, in: query, schema: { type: boolean }, description: Collections the viewer follows. }
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200": { $ref: "#/components/responses/CollectionPage" }
+    post:
+      operationId: createCollection
+      x-mcp-tool: create_collection
+      x-scope: write:collections
+      tags: [collections]
+      summary: Create a collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionInput" }
+      responses:
+        "201": { $ref: "#/components/responses/Collection" }
+        "400": { $ref: "#/components/responses/Error" }
+  /collections/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getCollection
+      x-mcp-tool: get_collection
+      x-scope: read
+      tags: [collections]
+      summary: A collection with its items
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
+      responses:
+        "200": { $ref: "#/components/responses/Collection" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateCollection
+      x-mcp-tool: update_collection
+      x-scope: write:collections
+      tags: [collections]
+      summary: Change title, description, cover, region, or ordering
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionPatch" }
+      responses:
+        "200": { $ref: "#/components/responses/Collection" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteCollection
+      x-mcp-tool: delete_collection
+      x-scope: write:collections
+      x-confirm: true
+      tags: [collections]
+      summary: Delete a collection and its items
+      responses:
+        "204": { description: Deleted. }
+        "403": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: addItems
+      x-mcp-tool: add_items
+      x-scope: write:collections
+      tags: [items]
+      summary: Add one or many entities, resolving hints inline
+      description: The bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: { $ref: "#/components/schemas/ItemInput" }
+                after: { type: [string, "null"], description: Item id to insert after; omit to append. }
+      responses:
+        "200":
+          description: What was added and what was skipped.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, skipped, unresolved]
+                properties:
+                  added: { type: array, items: { $ref: "#/components/schemas/Item" } }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Entity ids already in the collection. }
+                  unresolved:
+                    type: array
+                    items:
+                      type: object
+                      required: [index, candidates]
+                      properties:
+                        index: { type: integer }
+                        candidates: { type: array, items: { $ref: "#/components/schemas/Candidate" } }
+        "403": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/{item_id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - { name: item_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    patch:
+      operationId: updateItem
+      x-mcp-tool: update_item
+      x-scope: write:collections
+      tags: [items]
+      summary: Change an item's note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: [string, "null"], maxLength: 5000 }
+      responses:
+        "200":
+          description: The item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+    delete:
+      operationId: removeItem
+      x-mcp-tool: remove_item
+      x-scope: write:collections
+      x-confirm: shared
+      tags: [items]
+      summary: Remove an item
+      description: Confirmation is required when the collection has grants beyond the owner (plans/06, Share).
+      responses:
+        "204": { description: Removed. }
+  /collections/{id}/reorder:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: reorder
+      x-mcp-tool: reorder
+      x-scope: write:collections
+      tags: [items]
+      summary: Move one item
+      description: "Writes one row, the moved item's fractional position (plans/02)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, after]
+              properties:
+                item_id: { $ref: "#/components/schemas/Id" }
+                after: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: Item to place it after; null for first. }
+      responses:
+        "200":
+          description: The item with its new position.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+  /collections/{id}/duplicate:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: duplicateCollection
+      x-mcp-tool: duplicate_collection
+      x-scope: write:collections
+      tags: [collections]
+      summary: Copy a collection you can view into one you own
+      description: Provenance is kept as a `derived_from` relation, so a page can show "via person".
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 200 }
+      responses:
+        "201": { $ref: "#/components/responses/Collection" }
+  /collections/{id}/follow:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      operationId: followCollection
+      x-mcp-tool: follow_collection
+      x-scope: write:collections
+      tags: [collections]
+      summary: Keep a collection in your library, live
+      responses:
+        "204": { description: Following. }
+    delete:
+      operationId: unfollowCollection
+      x-mcp-tool: unfollow_collection
+      x-scope: write:collections
+      tags: [collections]
+      summary: Stop following
+      responses:
+        "204": { description: Not following. }
+  /collections/{id}/export:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: exportCollection
+      x-mcp-tool: export_collection
+      x-scope: read
+      tags: [collections]
+      summary: The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link
+      parameters:
+        - { name: format, in: query, required: true, schema: { type: string, enum: [json, geojson, kml, csv, link] } }
+      responses:
+        "200":
+          description: The export. Cached in R2 under the collection's activity sequence.
+          content:
+            application/json: { schema: {} }
+            application/geo+json: { schema: {} }
+            application/vnd.google-earth.kml+xml: { schema: { type: string } }
+            text/csv: { schema: { type: string } }
+  /collections/{id}/activity:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: collectionActivity
+      x-mcp-tool: collection_activity
+      x-scope: read
+      tags: [collections]
+      summary: Who changed what, newest first
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200": { $ref: "#/components/responses/ActivityPage" }
+
+  # ---------------------------------------------------------------- ranking
+  /collections/{id}/ranking/next:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: nextComparison
+      x-mcp-tool: next_comparison
+      x-scope: read
+      tags: [ranking]
+      summary: The next pair to compare while slotting an entity
+      parameters:
+        - { name: entity_id, in: query, required: true, schema: { $ref: "#/components/schemas/Id" } }
+      responses:
+        "200":
+          description: A pair, or done with the final position.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [done]
+                properties:
+                  done: { type: boolean }
+                  against: { $ref: "#/components/schemas/Entity" }
+                  remaining: { type: integer, description: Upper bound on comparisons left. }
+                  position: { type: integer, description: Final zero-based position when done. }
+  /collections/{id}/ranking/compare:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: compare
+      x-mcp-tool: compare
+      x-scope: write:collections
+      tags: [ranking]
+      summary: Record that one entity beats another
+      description: The raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [winner, loser]
+              properties:
+                winner: { $ref: "#/components/schemas/Id" }
+                loser: { $ref: "#/components/schemas/Id" }
+      responses:
+        "200":
+          description: The next pair, as nextComparison returns it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [done]
+                properties:
+                  done: { type: boolean }
+                  against: { $ref: "#/components/schemas/Entity" }
+                  remaining: { type: integer }
+                  position: { type: integer }
+
+  # ---------------------------------------------------------------- annotations
+  /comments:
+    post:
+      operationId: comment
+      x-mcp-tool: comment
+      x-scope: write:social
+      tags: [annotations]
+      summary: Comment on a collection, an item, or an entity
+      description: Requires the `comment` role on the collection. Threaded one level. Entity-level comments are visible to friends.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_kind, target_id, body]
+              properties:
+                target_kind: { type: string, enum: [collection, item, entity] }
+                target_id: { $ref: "#/components/schemas/Id" }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                parent_id: { $ref: "#/components/schemas/Id" }
+      responses:
+        "201":
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "403": { $ref: "#/components/responses/Error" }
+  /comments/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      operationId: deleteComment
+      x-mcp-tool: delete_comment
+      x-scope: write:social
+      tags: [annotations]
+      summary: Delete your comment, or any comment on a collection you admin
+      responses:
+        "204": { description: Deleted. }
+  /reactions:
+    put:
+      operationId: react
+      x-mcp-tool: react
+      x-scope: write:social
+      tags: [annotations]
+      summary: Set or clear your reaction on an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_id, emoji]
+              properties:
+                item_id: { $ref: "#/components/schemas/Id" }
+                emoji: { type: [string, "null"], maxLength: 16 }
+      responses:
+        "204": { description: Saved. }
+
+  # ---------------------------------------------------------------- sharing
+  /collections/{id}/acl:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getAcl
+      x-mcp-tool: get_acl
+      x-scope: read
+      tags: [sharing]
+      summary: The grant list, for admins
+      responses:
+        "200":
+          description: Grants and whether a link exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [grants, link]
+                properties:
+                  grants: { type: array, items: { $ref: "#/components/schemas/Grant" } }
+                  link: { type: [string, "null"], format: uri, description: The link URL when a link grant exists. }
+                  pending: { type: array, items: { $ref: "#/components/schemas/PendingGrant" } }
+        "403": { $ref: "#/components/responses/Error" }
+  /collections/{id}/grants:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: grant
+      x-mcp-tool: grant
+      x-scope: share
+      x-confirm: public
+      tags: [sharing]
+      summary: Add or change a grant
+      description: Confirmation is required when the principal is `public` (plans/06, Share).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GrantInput" }
+      responses:
+        "200":
+          description: The grant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grant" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: revoke
+      x-mcp-tool: revoke
+      x-scope: share
+      x-confirm: all
+      tags: [sharing]
+      summary: Remove one grant, or all of them
+      description: Confirmation is required when `all` is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [principal_kind]
+                  properties:
+                    principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
+                    principal_id: { $ref: "#/components/schemas/Id" }
+                - type: object
+                  required: [all]
+                  properties:
+                    all: { type: boolean, const: true }
+      responses:
+        "204": { description: Revoked. }
+  /collections/{id}/link:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: createLink
+      x-mcp-tool: create_link
+      x-scope: share
+      tags: [sharing]
+      summary: Create or regenerate the link token and its view grant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                regenerate: { type: boolean, default: false }
+                role: { $ref: "#/components/schemas/Role", default: view }
+      responses:
+        "200":
+          description: The link URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
+    delete:
+      operationId: revokeLink
+      x-mcp-tool: revoke_link
+      x-scope: share
+      tags: [sharing]
+      summary: Remove the link grant and its token
+      responses:
+        "204": { description: Revoked. }
+  /collections/{id}/invites:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: invite
+      x-mcp-tool: invite
+      x-scope: share
+      tags: [sharing]
+      summary: Grant to an email address; attaches when they sign up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email: { type: string, format: email }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "201":
+          description: The pending grant, or the grant if the address already belongs to a person.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/PendingGrant"
+                  - $ref: "#/components/schemas/Grant"
+        "429": { $ref: "#/components/responses/Error" }
+  /collections/{id}/requests:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: listAccessRequests
+      tags: [sharing]
+      summary: Open access requests, for admins
+      responses:
+        "200":
+          description: Requests.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AccessRequest" } }
+    post:
+      operationId: requestAccess
+      x-mcp-tool: request_access
+      x-scope: write:social
+      tags: [sharing]
+      summary: Ask for a role, or for a named grant when you hold a link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: "#/components/schemas/Role" }
+                token: { type: string, description: The link token, when asking to be named. }
+      responses:
+        "201":
+          description: The request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+  /collections/{id}/requests/{request_id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - { name: request_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    post:
+      operationId: resolveAccessRequest
+      x-mcp-tool: resolve_access_request
+      x-scope: share
+      tags: [sharing]
+      summary: Grant or deny a request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [granted, denied] }
+      responses:
+        "200":
+          description: The resolved request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessRequest" }
+
+  # ---------------------------------------------------------------- people
+  /people:
+    get:
+      operationId: searchPeople
+      x-mcp-tool: search_people
+      x-scope: read
+      tags: [people]
+      summary: Find people by handle or name
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        "200":
+          description: Matches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Person" } }
+  /people/{handle}:
+    parameters: [{ $ref: "#/components/parameters/handle" }]
+    get:
+      operationId: getPerson
+      x-mcp-tool: get_person
+      x-scope: read
+      tags: [people]
+      summary: A person's public profile and your relationship to them
+      responses:
+        "200":
+          description: The person.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonWithRelationship" }
+        "404": { $ref: "#/components/responses/Error" }
+  /people/{handle}/follow:
+    parameters: [{ $ref: "#/components/parameters/handle" }]
+    put:
+      operationId: follow
+      x-mcp-tool: follow
+      x-scope: write:social
+      tags: [people]
+      summary: Follow, one-way, no approval
+      responses:
+        "204": { description: Following. }
+    delete:
+      operationId: unfollow
+      x-mcp-tool: unfollow
+      x-scope: write:social
+      tags: [people]
+      summary: Unfollow
+      responses:
+        "204": { description: Not following. }
+  /people/{handle}/friend:
+    parameters: [{ $ref: "#/components/parameters/handle" }]
+    post:
+      operationId: friendRequest
+      x-mcp-tool: friend_request
+      x-scope: write:social
+      tags: [people]
+      summary: Send a friend request, or accept one they sent
+      description: If they already requested you, this accepts and both `friend` rows are written.
+      responses:
+        "200":
+          description: The relationship after the call.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Relationship" }
+    delete:
+      operationId: unfriend
+      x-mcp-tool: unfriend
+      x-scope: write:social
+      tags: [people]
+      summary: Withdraw a request, decline one, or end a friendship
+      responses:
+        "204": { description: Done. }
+  /people/{handle}/block:
+    parameters: [{ $ref: "#/components/parameters/handle" }]
+    put:
+      operationId: block
+      x-mcp-tool: block
+      x-scope: write:social
+      tags: [people]
+      summary: Block, hiding each of you from the other everywhere
+      description: Deletes every other edge between the two (plans/03, Graph).
+      responses:
+        "204": { description: Blocked. }
+    delete:
+      operationId: unblock
+      x-mcp-tool: unblock
+      x-scope: write:social
+      tags: [people]
+      summary: Unblock
+      responses:
+        "204": { description: Unblocked. }
+  /people/{handle}/overlap:
+    parameters: [{ $ref: "#/components/parameters/handle" }]
+    get:
+      operationId: overlap
+      x-mcp-tool: overlap
+      x-scope: read
+      tags: [aggregates]
+      summary: Entities you both saved, by status pair
+      parameters:
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
+      responses:
+        "200":
+          description: The overlap.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity, mine, theirs]
+                      properties:
+                        entity: { $ref: "#/components/schemas/Entity" }
+                        mine: { $ref: "#/components/schemas/Status" }
+                        theirs: { $ref: "#/components/schemas/Status" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  # ---------------------------------------------------------------- groups
+  /groups:
+    get:
+      operationId: listGroups
+      x-mcp-tool: list_groups
+      x-scope: read
+      tags: [groups]
+      summary: Groups you own or belong to
+      responses:
+        "200":
+          description: Groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Group" } }
+    post:
+      operationId: createGroup
+      x-mcp-tool: create_group
+      x-scope: write:social
+      tags: [groups]
+      summary: Create a group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                members_can_add: { type: boolean, default: false }
+                members: { type: array, items: { $ref: "#/components/schemas/Handle" } }
+      responses:
+        "201":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+  /groups/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getGroup
+      x-mcp-tool: get_group
+      x-scope: read
+      tags: [groups]
+      summary: A group and its members
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+    delete:
+      operationId: deleteGroup
+      x-mcp-tool: delete_group
+      x-scope: write:social
+      tags: [groups]
+      summary: Delete a group you own; its grants go with it
+      responses:
+        "204": { description: Deleted. }
+  /groups/{id}/members:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: addToGroup
+      x-mcp-tool: add_to_group
+      x-scope: write:social
+      tags: [groups]
+      summary: Add members
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [members]
+              properties:
+                members: { type: array, minItems: 1, items: { $ref: "#/components/schemas/Handle" } }
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+  /groups/{id}/members/{handle}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - $ref: "#/components/parameters/handle"
+    delete:
+      operationId: removeFromGroup
+      x-mcp-tool: remove_from_group
+      x-scope: write:social
+      tags: [groups]
+      summary: Remove a member, or leave
+      responses:
+        "204": { description: Removed. }
+
+  # ---------------------------------------------------------------- aggregates
+  /friends/map:
+    get:
+      operationId: friendsMap
+      x-mcp-tool: friends_map
+      x-scope: read
+      tags: [aggregates]
+      summary: Every place any friend saved, in a bounding box or near a point
+      parameters:
+        - { name: bbox, in: query, schema: { type: string, pattern: "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$" }, description: "west,south,east,north" }
+        - { name: near, in: query, schema: { type: string, pattern: "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$" }, description: "lat,lng" }
+        - { name: radius_m, in: query, schema: { type: integer, minimum: 50, maximum: 50000, default: 2000 } }
+        - { name: friend, in: query, schema: { $ref: "#/components/schemas/Handle" } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: include_me, in: query, schema: { type: boolean, default: true } }
+      responses:
+        "200":
+          description: Places with the friends who saved them.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity, savers]
+                      properties:
+                        entity: { $ref: "#/components/schemas/Entity" }
+                        savers:
+                          type: array
+                          items:
+                            type: object
+                            required: [person, status]
+                            properties:
+                              person: { $ref: "#/components/schemas/Person" }
+                              status: { $ref: "#/components/schemas/Status" }
+                              note: { type: string }
+  /reports:
+    post:
+      operationId: report
+      x-mcp-tool: report
+      x-scope: write:social
+      tags: [people]
+      summary: Report a person or a collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_kind, target_id, reason]
+              properties:
+                target_kind: { type: string, enum: [person, collection] }
+                target_id: { type: string }
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "202": { description: Recorded. }
+
+  # ---------------------------------------------------------------- webhooks
+  /webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [webhooks]
+      summary: Your webhooks
+      responses:
+        "200":
+          description: Webhooks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Webhook" } }
+    post:
+      operationId: createWebhook
+      tags: [webhooks]
+      summary: Receive signed activity deliveries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, format: uri }
+                collection_id: { $ref: "#/components/schemas/Id" }
+      responses:
+        "201":
+          description: The webhook with its signing secret, returned once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Webhook"
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret: { type: string }
+  /webhooks/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      operationId: deleteWebhook
+      tags: [webhooks]
+      summary: Delete a webhook
+      responses:
+        "204": { description: Deleted. }
+
+  # ---------------------------------------------------------------- oauth (origin root)
+  /.well-known/oauth-authorization-server:
+    servers: [{ url: https://collections.fyi }]
+    get:
+      operationId: oauthAuthorizationServerMetadata
+      tags: [oauth]
+      summary: RFC 8414 metadata
+      security: []
+      responses:
+        "200": { description: Metadata JSON. }
+  /.well-known/oauth-protected-resource:
+    servers: [{ url: https://collections.fyi }]
+    get:
+      operationId: oauthProtectedResourceMetadata
+      tags: [oauth]
+      summary: RFC 9728 metadata
+      security: []
+      responses:
+        "200": { description: Metadata JSON. }
+  /oauth/authorize:
+    servers: [{ url: https://collections.fyi }]
+    get:
+      operationId: oauthAuthorize
+      tags: [oauth]
+      summary: Consent screen; PKCE S256 and a resource indicator are required
+      security: []
+      responses:
+        "200": { description: The consent page. }
+        "302": { description: Redirect back with a code. }
+  /oauth/token:
+    servers: [{ url: https://collections.fyi }]
+    post:
+      operationId: oauthToken
+      tags: [oauth]
+      summary: Exchange a code or refresh token
+      security: []
+      responses:
+        "200": { description: Token response. }
+  /oauth/register:
+    servers: [{ url: https://collections.fyi }]
+    post:
+      operationId: oauthRegister
+      tags: [oauth]
+      summary: RFC 7591 dynamic registration, for hosts without a Client ID Metadata Document
+      security: []
+      responses:
+        "201": { description: Client registered. }
+  /oauth/revoke:
+    servers: [{ url: https://collections.fyi }]
+    post:
+      operationId: oauthRevoke
+      tags: [oauth]
+      summary: RFC 7009 revocation
+      security: []
+      responses:
+        "200": { description: Revoked. }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+    bearer:
+      type: http
+      scheme: bearer
+      description: A personal access token or an OAuth access token. Scopes are read, write:collections, write:social, share.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+    handle:
+      name: handle
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/Handle" }
+    cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+      description: Opaque page cursor from a previous response's `next`.
+  responses:
+    Error:
+      description: An error.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Person:
+      description: A person.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Person" }
+    Entity:
+      description: An entity.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Entity" }
+    EntityPage:
+      description: A page of entities.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items: { type: array, items: { $ref: "#/components/schemas/Entity" } }
+              next: { type: [string, "null"] }
+    Collection:
+      description: A collection with a page of its items.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Collection" }
+    CollectionPage:
+      description: A page of collections without items.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items: { type: array, items: { $ref: "#/components/schemas/CollectionSummary" } }
+              next: { type: [string, "null"] }
+    ActivityPage:
+      description: A page of activity.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+              next: { type: [string, "null"] }
+  schemas:
+    Id:
+      type: string
+      pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
+      description: ULID.
+    Handle:
+      type: string
+      pattern: "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+    Timestamp:
+      type: string
+      format: date-time
+    MediaType:
+      type: string
+      pattern: "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$"
+      description: A media type such as application/ld+json. Collections are application/vnd.collections+json.
+    Role:
+      type: string
+      enum: [view, comment, edit, admin]
+    PrincipalKind:
+      type: string
+      enum: [person, group, friends, link, public]
+    Status:
+      type: string
+      enum: [been, want, recommend, own]
+    CollectionKind:
+      type: string
+      enum: [list, ranked, saved, setup]
+    Scopes:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { type: string, enum: [read, "write:collections", "write:social", share] }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: A stable code such as not_found, forbidden, invalid, rate_limited. }
+        message: { type: string }
+        details: {}
+    Person:
+      type: object
+      required: [id, handle, display_name]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        handle: { $ref: "#/components/schemas/Handle" }
+        display_name: { type: string }
+        avatar: { type: [string, "null"] }
+        bio: { type: [string, "null"] }
+    Relationship:
+      type: object
+      required: [following, followed_by, friend, friend_requested, friend_request_received, blocked]
+      properties:
+        following: { type: boolean }
+        followed_by: { type: boolean }
+        friend: { type: boolean }
+        friend_requested: { type: boolean }
+        friend_request_received: { type: boolean }
+        blocked: { type: boolean }
+    PersonWithRelationship:
+      allOf:
+        - $ref: "#/components/schemas/Person"
+        - type: object
+          required: [relationship]
+          properties:
+            relationship: { $ref: "#/components/schemas/Relationship" }
+    Token:
+      type: object
+      required: [id, client_id, client_name, scopes, created_at]
+      properties:
+        id: { type: string }
+        client_id: { type: string }
+        client_name: { type: string }
+        name: { type: [string, "null"] }
+        scopes: { $ref: "#/components/schemas/Scopes" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        last_used_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
+        expires_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
+    Alias:
+      type: string
+      description: "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL."
+      maxLength: 2048
+    EntityInput:
+      type: object
+      required: [media_type]
+      properties:
+        media_type: { $ref: "#/components/schemas/MediaType" }
+        subtype: { type: string, maxLength: 100, description: schema.org @type for JSON-LD. }
+        body: { type: string, description: The bytes as text. Exactly one of body or bytes_base64. }
+        bytes_base64: { type: string, contentEncoding: base64 }
+        title: { type: string, maxLength: 200 }
+        aliases: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Alias" } }
+    Entity:
+      type: object
+      required: [id, media_type, content_hash, size, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        media_type: { $ref: "#/components/schemas/MediaType" }
+        subtype: { type: [string, "null"] }
+        content_hash: { type: string }
+        size: { type: integer }
+        title: { type: [string, "null"] }
+        preview_url: { type: [string, "null"], format: uri }
+        aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
+        body: { type: [string, "null"], description: Present when the bytes are small JSON; otherwise fetch /bytes. }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    Candidate:
+      type: object
+      required: [confidence, media_type]
+      properties:
+        entity_id: { $ref: "#/components/schemas/Id" }
+        media_type: { $ref: "#/components/schemas/MediaType" }
+        title: { type: string }
+        subtitle: { type: string, description: Address, author, or other disambiguator. }
+        aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        entity_input: { $ref: "#/components/schemas/EntityInput", description: What createEntity would store, when no entity exists yet. }
+    EntityPage:
+      type: object
+      required: [entity, savers, collections]
+      properties:
+        entity: { $ref: "#/components/schemas/Entity" }
+        mine:
+          type: object
+          properties:
+            status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
+            note: { type: [string, "null"] }
+            rank: { type: [number, "null"] }
+        savers:
+          type: array
+          items:
+            type: object
+            required: [person, status]
+            properties:
+              person: { $ref: "#/components/schemas/Person" }
+              status: { $ref: "#/components/schemas/Status" }
+              note: { type: string }
+              score: { type: [number, "null"] }
+        collections: { type: array, items: { $ref: "#/components/schemas/CollectionSummary" } }
+        friend_score: { type: [number, "null"], description: Mean of visible per-person scores. }
+        comments: { type: array, items: { $ref: "#/components/schemas/Comment" } }
+    CollectionInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: "#/components/schemas/CollectionKind", default: list }
+        description: { type: string, maxLength: 5000 }
+        cover_entity_id: { $ref: "#/components/schemas/Id" }
+        region: { type: string, maxLength: 200 }
+        item_type: { $ref: "#/components/schemas/MediaType", description: Required for ranked collections. }
+        category: { type: string, maxLength: 100, description: Ranking category, such as coffee. }
+        visibility: { type: string, enum: [private, link, friends, public], default: private, description: Preset written as grants. }
+    CollectionPatch:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, "null"], maxLength: 5000 }
+        cover_entity_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        region: { type: [string, "null"], maxLength: 200 }
+        category: { type: [string, "null"], maxLength: 100 }
+    CollectionSummary:
+      type: object
+      required: [id, owner, kind, title, item_count, created_at, updated_at, role]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        owner: { $ref: "#/components/schemas/Person" }
+        kind: { $ref: "#/components/schemas/CollectionKind" }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        cover_url: { type: [string, "null"] }
+        region: { type: [string, "null"] }
+        item_type: { type: [string, "null"] }
+        category: { type: [string, "null"] }
+        item_count: { type: integer }
+        role: { $ref: "#/components/schemas/Role", description: The viewer's role. }
+        visibility: { type: string, enum: [private, link, friends, public, custom] }
+        derived_from: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
+    Collection:
+      allOf:
+        - $ref: "#/components/schemas/CollectionSummary"
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Item" } }
+            next: { type: [string, "null"] }
+    ItemInput:
+      type: object
+      description: Exactly one of entity_id, resolve, or entity.
+      properties:
+        entity_id: { $ref: "#/components/schemas/Id" }
+        resolve:
+          type: object
+          required: [type, hint]
+          properties:
+            type: { $ref: "#/components/schemas/MediaType" }
+            hint: { type: object }
+        entity: { $ref: "#/components/schemas/EntityInput" }
+        note: { type: string, maxLength: 5000 }
+        status: { $ref: "#/components/schemas/Status" }
+    Item:
+      type: object
+      required: [id, entity, position, added_by, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        entity: { $ref: "#/components/schemas/Entity" }
+        position: { type: number }
+        note: { type: [string, "null"] }
+        status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
+        score: { type: [number, "null"], description: 0 to 10, one decimal, derived from rank. }
+        added_by: { $ref: "#/components/schemas/Person" }
+        via: { type: [string, "null"], description: Client name when added by an agent. }
+        reactions: { type: object, additionalProperties: { type: integer } }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    Comment:
+      type: object
+      required: [id, author, body, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        author: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }], description: Null when tombstoned. }
+        body: { type: string }
+        parent_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    GrantInput:
+      type: object
+      required: [principal_kind, role]
+      properties:
+        principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
+        principal_id: { type: string, description: Person id or handle, or group id. }
+        role: { $ref: "#/components/schemas/Role" }
+    Grant:
+      type: object
+      required: [principal_kind, role, created_at]
+      properties:
+        principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
+        principal: { oneOf: [{ $ref: "#/components/schemas/Person" }, { $ref: "#/components/schemas/Group" }, { type: "null" }] }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    PendingGrant:
+      type: object
+      required: [id, email, role, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    AccessRequest:
+      type: object
+      required: [id, requester, role, status, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        requester: { $ref: "#/components/schemas/Person" }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { type: string, enum: [open, granted, denied] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    Group:
+      type: object
+      required: [id, owner, name, members_can_add, members]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        owner: { $ref: "#/components/schemas/Person" }
+        name: { type: string }
+        members_can_add: { type: boolean }
+        members: { type: array, items: { $ref: "#/components/schemas/Person" } }
+    Activity:
+      type: object
+      required: [seq, actor, verb, at]
+      properties:
+        seq: { type: integer }
+        collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
+        actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
+        via: { type: [string, "null"], description: Client name when the write came through an agent. }
+        verb: { type: string, description: added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. }
+        target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
+        attrs: { type: object }
+        at: { $ref: "#/components/schemas/Timestamp" }
+    Notification:
+      type: object
+      required: [id, activity, read, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        activity: { $ref: "#/components/schemas/Activity" }
+        read: { type: boolean }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+    Webhook:
+      type: object
+      required: [id, url, created_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        url: { type: string, format: uri }
+        collection_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        disabled_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
