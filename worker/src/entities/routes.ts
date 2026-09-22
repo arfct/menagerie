@@ -5,6 +5,10 @@ import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, findByAlias, findByHash, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { isJsonMediaType, typeFor } from "./types";
+import { record } from "../activity/log";
+import { savedFor, setPrivateNote, setStatus, visibleThroughCollection, type Status } from "../collections/store";
+
+const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
 // /entities: store, read, search, resolve, bytes. Collections, pages, exports,
 // statuses, and notes mount in later steps.
@@ -103,7 +107,7 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
   const candidates: unknown[] = [];
   const seen = new Set<string>();
   const push = async (row: EntityRow, confidence: number) => {
-    if (seen.has(row.id) || !(await canSeeEntity(viewer, row))) return;
+    if (seen.has(row.id) || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return;
     seen.add(row.id);
     candidates.push({
       entity_id: row.id,
@@ -131,13 +135,13 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
 
 entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   return c.json(await serializeEntity(c.env, row));
 });
 
 entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   const type = typeFor(row.media_type, row.subtype);
@@ -151,4 +155,28 @@ entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
       ETag: `"${row.content_hash}"`,
     },
   });
+});
+
+entities.put("/:id/status", validated("setStatus"), requireScope("write:collections"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const { status } = c.var.validated.body as { status: Status | null };
+  await setStatus(c.env, viewer, row.id, status);
+  const saved = await savedFor(c.env, viewer);
+  await record(c.env, { resourceKind: "entity", resourceId: saved.id, viewer, verb: "status", targetKind: "entity", targetId: row.id, attrs: { status } });
+  const { memberOf } = await import("../collections/store");
+  const { serializeItems } = await import("../collections/serialize");
+  const member = await memberOf(c.env, saved.id, row.id);
+  if (!member) return c.json({ id: null, entity: await serializeEntity(c.env, row), position: 0, status: null, added_by: null, created_at: null });
+  return c.json((await serializeItems(c.env, viewer, [member]))[0]);
+});
+
+entities.put("/:id/note", validated("annotate"), requireScope("write:collections"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const { body } = c.var.validated.body as { body: string | null };
+  await setPrivateNote(c.env, viewer, row.id, body);
+  return c.body(null, 204);
 });

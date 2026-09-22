@@ -148,7 +148,7 @@ describe("/api/entities", () => {
   });
 
   it("stores a stray entity read as 404, not 403, for an unknown id", async () => {
-    expect((await call("GET", "/entities/01J8Z3A9K7QWERTYASDFGH123456")).status).toBe(404);
+    expect((await call("GET", "/entities/01J8Z3A9K7QWERTYASDFGH1234")).status).toBe(404);
     expect((await getEntity(env, "nope"))).toBeNull();
   });
 });

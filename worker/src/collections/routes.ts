@@ -1,0 +1,323 @@
+import { Hono, type Context } from "hono";
+import type { ApiEnv } from "../api";
+import { validated } from "../api/spec";
+import { roleAtLeast, type Role } from "../access/roleFor";
+import { activityFor, record } from "../activity/log";
+import { getPerson, getPersonByHandle, serializePerson } from "../auth/people";
+import { requireScope, type Viewer } from "../auth/viewer";
+import { nowIso, ulid } from "../db/ids";
+import { aliasScopes, canSeeEntity, visibleWhere } from "../entities/access";
+import { bytesFromInput } from "../entities/routes";
+import { findByAlias, findByHash, getEntity, putEntity, searchEntities, type EntityRow } from "../entities/store";
+import { LIST_MEDIA_TYPE } from "../entities/types";
+import { clientName, serializeItems, serializeSummary } from "./serialize";
+import {
+  addMembers, applyPreset, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
+  memberById, members, moveMember, parseBody, removeMember, savedFor, setFollow, setNote, updateCollectionBody,
+  visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
+} from "./store";
+
+// /api/collections and the collection parts of /api/me. Every write records
+// activity; every read passes collectionRole (roleFor).
+
+export const collections = new Hono<ApiEnv>();
+
+const PAGE = 100;
+
+type Ctx = Context<ApiEnv>;
+
+async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: Role } | Response> {
+  const row = await getCollection(c.env, c.var.validated.params.id!);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  const token = (c.var.validated.query as { token?: string }).token ?? c.req.query("token") ?? null;
+  const role = await collectionRole(c.env, c.var.viewer, row, token);
+  if (!role) return c.json({ error: "not_found" }, 404);
+  if (!roleAtLeast(role, needed)) return c.json({ error: "forbidden", message: `Needs ${needed}` }, 403);
+  return { row, role };
+}
+
+async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: number) {
+  const rows = await members(c.env, row.id, { after, limit: PAGE });
+  const items = await serializeItems(c.env, c.var.viewer, rows);
+  const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
+  return { ...(await serializeSummary(c.env, row, role)), items, next };
+}
+
+function parseCursor(cursor: string | undefined): number | undefined {
+  if (cursor === undefined) return undefined;
+  const n = Number(cursor);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+collections.get("/", validated("listCollections"), async (c) => {
+  const { owner, kind, followed, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; cursor?: string };
+  const viewer = c.var.viewer;
+  let rows: CollectionRow[] = [];
+  if (followed) {
+    if (!viewer) return c.json({ error: "unauthenticated" }, 401);
+    const ids = await followedCollections(c.env, viewer);
+    for (const id of ids) {
+      const row = await getCollection(c.env, id);
+      if (row) rows.push(row);
+    }
+  } else {
+    let ownerId: string;
+    if (owner) {
+      const p = await getPersonByHandle(c.env, owner);
+      if (!p) return c.json({ error: "not_found" }, 404);
+      ownerId = p.id;
+    } else {
+      if (!viewer) return c.json({ error: "unauthenticated" }, 401);
+      ownerId = viewer.personId;
+    }
+    const conds = ["media_type = ?", "owner_id = ?", "deleted_at IS NULL", "subtype <> 'saved'"];
+    const binds: unknown[] = [LIST_MEDIA_TYPE, ownerId];
+    if (kind) {
+      conds.push("subtype = ?");
+      binds.push(kind);
+    }
+    if (cursor) {
+      conds.push("id < ?");
+      binds.push(cursor);
+    }
+    const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE ${conds.join(" AND ")} ORDER BY id DESC LIMIT ?`).bind(...binds, PAGE + 1).all<CollectionRow>();
+    rows = res.results;
+  }
+  const items = [];
+  for (const row of rows.slice(0, PAGE)) {
+    const role = await collectionRole(c.env, viewer, row);
+    if (role) items.push(await serializeSummary(c.env, row, role));
+  }
+  return c.json({ items, next: rows.length > PAGE ? rows[PAGE - 1]!.id : null });
+});
+
+interface CreateInput extends CollectionBody {
+  kind?: CollectionKind;
+  visibility?: "private" | "link" | "friends" | "public";
+}
+
+collections.post("/", validated("createCollection"), requireScope("write:collections"), async (c) => {
+  const input = c.var.validated.body as CreateInput;
+  const viewer = c.var.viewer!;
+  const kind = input.kind ?? "list";
+  if (kind === "saved") return c.json({ error: "invalid", message: "Saved is implicit; use /me/saved" }, 400);
+  if (kind === "ranked" && !input.item_type) return c.json({ error: "invalid", message: "A ranked collection needs item_type" }, 400);
+  const { kind: _k, visibility, ...body } = input;
+  const row = await createCollection(c.env, viewer, kind, body);
+  if (visibility && visibility !== "private") {
+    await applyPreset(c.env, viewer, row.id, visibility);
+    if (visibility === "public") await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "granted", attrs: { principal_kind: "public", role: "view" } });
+  }
+  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "created", attrs: { title: body.title, kind } });
+  return c.json(await fullCollection(c, row, "admin"), 201);
+});
+
+collections.get("/:id", validated("getCollection"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  return c.json(await fullCollection(c, r.row, r.role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
+});
+
+collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "admin");
+  if (r instanceof Response) return r;
+  const patch = c.var.validated.body as Partial<CollectionBody>;
+  const before = parseBody(r.row);
+  const row = await updateCollectionBody(c.env, r.row, patch);
+  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
+  return c.json(await fullCollection(c, row, r.role));
+});
+
+collections.delete("/:id", validated("deleteCollection"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "admin");
+  if (r instanceof Response) return r;
+  if (r.row.subtype === "saved") return c.json({ error: "invalid", message: "Saved cannot be deleted" }, 400);
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "deleted", attrs: { title: parseBody(r.row).title } });
+  await deleteCollection(c.env, r.row.id);
+  return c.body(null, 204);
+});
+
+interface ItemInput {
+  entity_id?: string;
+  resolve?: { type: string; hint: { text?: string; url?: string; uri?: string; body?: string } };
+  entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[] };
+  note?: string;
+  status?: "been" | "want" | "recommend" | "own";
+}
+
+/** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
+export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput): Promise<{ entityId: string } | { candidates: unknown[] }> {
+  const present = [input.entity_id, input.resolve, input.entity].filter((x) => x !== undefined).length;
+  if (present !== 1) return { candidates: [] };
+  if (input.entity_id) {
+    const row = await getEntity(env, input.entity_id);
+    if (!row || !(await canSeeEntity(viewer, row, (v, id) => visibleThroughCollection(env, v, id)))) return { candidates: [] };
+    return { entityId: row.id };
+  }
+  if (input.entity) {
+    const bytes = bytesFromInput(input.entity);
+    if (!bytes) return { candidates: [] };
+    const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
+    return { entityId: result.entity.id };
+  }
+  const { type, hint } = input.resolve!;
+  const scopes = aliasScopes(viewer);
+  const found: EntityRow[] = [];
+  for (const uri of [hint.uri, hint.url]) if (uri) found.push(...(await findByAlias(env, uri, scopes)));
+  if (hint.body) {
+    const byHash = await findByHash(env, type, new TextEncoder().encode(hint.body), scopes);
+    if (byHash) found.push(byHash);
+  }
+  if (found.length === 1) return { entityId: found[0]!.id };
+  if (found.length > 1) return { candidates: found.map((f) => ({ entity_id: f.id, media_type: f.media_type, title: f.title ?? undefined, confidence: 0.5 })) };
+  if (hint.text) {
+    const rows = await searchEntities(env, hint.text, { mediaType: type, visible: visibleWhere(viewer), aliasScopes: scopes, limit: 5 });
+    const exact = rows.filter((r) => r.title?.toLowerCase() === hint.text!.toLowerCase());
+    if (exact.length === 1) return { entityId: exact[0]!.id };
+    return { candidates: rows.map((r) => ({ entity_id: r.id, media_type: r.media_type, title: r.title ?? undefined, confidence: exact.includes(r) ? 0.9 : 0.5 })) };
+  }
+  return { candidates: [] };
+}
+
+collections.post("/:id/items", validated("addItems"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const { items, after } = c.var.validated.body as { items: ItemInput[]; after?: string | null };
+  const viewer = c.var.viewer!;
+  const settled: { entityId: string; note?: string | null; status?: ItemInput["status"] }[] = [];
+  const unresolved: { index: number; candidates: unknown[] }[] = [];
+  for (const [index, item] of items.entries()) {
+    const s = await settleItem(c.env, viewer, item);
+    if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, status: item.status });
+    else unresolved.push({ index, candidates: s.candidates });
+  }
+  if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
+  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after);
+  if (r.row.subtype === "saved") {
+    const { setStatus } = await import("./store");
+    for (const s of settled) if (s.status) await setStatus(c.env, viewer, s.entityId, s.status);
+  }
+  if (added.length) {
+    await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id) } });
+  }
+  return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved });
+});
+
+collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
+  if (!item) return c.json({ error: "not_found" }, 404);
+  const { note } = c.var.validated.body as { note?: string | null };
+  const updated = await setNote(c.env, item, note ?? null);
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "noted", targetKind: "entity", targetId: item.to_id! });
+  return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
+});
+
+collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
+  if (!item) return c.json({ error: "not_found" }, 404);
+  await removeMember(c.env, item);
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", targetKind: "entity", targetId: item.to_id! });
+  return c.body(null, 204);
+});
+
+collections.post("/:id/reorder", validated("reorder"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  if (r.row.subtype === "ranked") return c.json({ error: "invalid", message: "Ranked collections order by comparison" }, 400);
+  const { item_id, after } = c.var.validated.body as { item_id: string; after: string | null };
+  try {
+    const moved = await moveMember(c.env, r.row.id, item_id, after);
+    await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "reordered", targetKind: "entity", targetId: moved.to_id! });
+    return c.json((await serializeItems(c.env, c.var.viewer, [moved]))[0]);
+  } catch (err) {
+    if ((err as Error).message === "item_not_found" || (err as Error).message === "anchor_not_found") return c.json({ error: "not_found" }, 404);
+    throw err;
+  }
+});
+
+collections.post("/:id/duplicate", validated("duplicateCollection"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  const viewer = c.var.viewer!;
+  const { title } = (c.var.validated.body ?? {}) as { title?: string };
+  const body = parseBody(r.row);
+  const copy = await createCollection(c.env, viewer, r.row.subtype === "saved" ? "list" : r.row.subtype, { ...body, title: title ?? body.title });
+  const source = await members(c.env, r.row.id, { limit: 10_000 });
+  await addMembers(c.env, viewer, copy.id, source.map((m) => ({ entityId: m.to_id!, note: (JSON.parse(m.attrs ?? "{}") as { note?: string }).note ?? null })));
+  const now = nowIso();
+  await c.env.DB.prepare(
+    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, visibility, created_at, updated_at) VALUES (?, 'derived_from', ?, ?, 'entity', ?, 'inherit', ?, ?)",
+  )
+    .bind(ulid(), copy.id, r.row.id, viewer.personId, now, now)
+    .run();
+  await record(c.env, { resourceKind: "entity", resourceId: copy.id, viewer, verb: "duplicated", targetKind: "entity", targetId: r.row.id });
+  return c.json(await fullCollection(c, copy, "admin"), 201);
+});
+
+collections.put("/:id/follow", validated("followCollection"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  if (r.row.owner_id === c.var.viewer!.personId) return c.json({ error: "invalid", message: "You own this collection" }, 400);
+  if (await setFollow(c.env, c.var.viewer!, r.row.id, true)) {
+    await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "followed" });
+  }
+  return c.body(null, 204);
+});
+
+collections.delete("/:id/follow", validated("unfollowCollection"), requireScope("write:collections"), async (c) => {
+  const row = await getCollection(c.env, c.var.validated.params.id!);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  await setFollow(c.env, c.var.viewer!, row.id, false);
+  return c.body(null, 204);
+});
+
+collections.get("/:id/activity", validated("collectionActivity"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  const { cursor } = c.var.validated.query as { cursor?: string };
+  const rows = await activityFor(c.env, r.row.id, { before: cursor ? Number(cursor) : undefined, limit: 50 });
+  const summary = await serializeSummary(c.env, r.row, r.role);
+  const items = [];
+  for (const a of rows) {
+    const actor = await getPerson(c.env, a.actor_id);
+    const target = a.target_kind === "entity" && a.target_id ? await getEntity(c.env, a.target_id) : null;
+    items.push({
+      seq: a.seq,
+      collection: summary,
+      actor: actor ? serializePerson(actor) : null,
+      via: await clientName(c.env, a.via_client_id),
+      verb: a.verb,
+      target: target ? { id: target.id, media_type: target.media_type, subtype: target.subtype, content_hash: target.content_hash, size: target.size, title: target.title, created_at: target.created_at } : null,
+      attrs: a.attrs ? JSON.parse(a.attrs) : {},
+      at: a.at,
+    });
+  }
+  return c.json({ items, next: rows.length === 50 ? String(rows[rows.length - 1]!.seq) : null });
+});
+
+// ---------------------------------------------------------------- /me/saved
+
+export const saved = new Hono<ApiEnv>();
+
+saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
+  const viewer = c.var.viewer!;
+  const row = await savedFor(c.env, viewer);
+  const { type, status, cursor } = c.var.validated.query as { type?: string; status?: string; cursor?: string };
+  let rows = await members(c.env, row.id, { after: parseCursor(cursor), limit: PAGE });
+  if (type) {
+    const keep = new Set<string>();
+    for (const m of rows) {
+      const e = await getEntity(c.env, m.to_id!);
+      if (e && e.media_type === type) keep.add(m.id);
+    }
+    rows = rows.filter((m) => keep.has(m.id));
+  }
+  let items = await serializeItems(c.env, viewer, rows);
+  if (status) items = items.filter((i) => i.status === status);
+  const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
+  return c.json({ ...(await serializeSummary(c.env, row, "admin")), items, next });
+});
