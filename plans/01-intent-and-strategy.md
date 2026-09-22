@@ -1,6 +1,6 @@
 # Intent and strategy: typed things, collected and shared
 
-_Plan 01 of 06. 2026-09-21. Siblings: [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Hosting, positioning, social scope, v1 types, and the entity model are the owner's decisions. The success definition is a proposal._
+_Plan 01 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Siblings: [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Hosting, positioning, social scope, v1 types, and the entity model are the owner's decisions. The success definition is a proposal._
 
 ## Summary
 
@@ -11,11 +11,11 @@ A store of typed things that people collect into ordered lists, annotate, rank, 
 The obvious product is a shared-maps app. The [distillation](../distillation.md) describes it fully and names it the leading wedge. The thesis: **the product is the four-primitive model, and maps is the first type run through it.** A palette, a recipe, a place, and a desk setup are one storage shape with different types, and the code knows that from the first commit.
 
 - Entity: bytes with a media type (schema.org `@type` as sub-type for JSON-LD), a content hash, and external identifiers where the bytes refer to something outside themselves. Rendered by the registry entry for its type.
-- Collection: an ordered list of entities with per-item notes. Kinds: hand-ordered, ranked by pairwise comparison, the implicit Saved list, and setup.
-- Annotation: a person's layer on an entity or item: note, status, or one pairwise answer. Visibility never exceeds the collection's ACL.
+- Collection: an ordered list of entities with per-item notes. Kinds: hand-ordered, ranked by pairwise comparison, the implicit Saved list, and setup. Stored as an entity of the project's list media type; membership is a `member` relation carrying position and note.
+- Annotation: a person's layer on an entity or item: note, status, or one pairwise answer. Stored as a relation row (`status`, `beats`, `comment`, `reaction`) authored by one person. Visibility never exceeds the collection's ACL.
 - Person: owner of everything above; the graph hangs off it.
 
-Nothing in the distillation needs a fifth primitive. If one appears, that is a finding to record.
+Nothing in the distillation needs a fifth primitive. If one appears, that is a finding to record. Four primitives in the model, two tables in storage: `entity` and `relation`, plus `person` and the social tables ([02](02-technical.md)).
 
 ## Two problems hold the difficulty
 
