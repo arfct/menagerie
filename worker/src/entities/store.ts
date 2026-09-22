@@ -1,7 +1,8 @@
 import type { Env } from "../../workers/env";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, sha256Hex, ulid } from "../db/ids";
-import { isJsonMediaType, typeFor, type EntityType } from "./types";
+import { COLORS_MEDIA_TYPE, isJsonMediaType, typeFor, type EntityType } from "./types";
+import { normalizePalette } from "../resolvers/colors";
 
 // The entity store (plans/02, Storage). PUT is idempotent on
 // (media_type, content_hash, scope): identical bytes are one row. Bodies
@@ -64,8 +65,9 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The bytes as stored: canonical JSON for JSON types, untouched otherwise. */
+/** The bytes as stored: canonical JSON for JSON types, a normalized list for palettes, untouched otherwise. */
 export function normalizeBytes(mediaType: string, bytes: Uint8Array): Uint8Array {
+  if (mediaType === COLORS_MEDIA_TYPE) return encoder.encode(normalizePalette(decoder.decode(bytes)));
   if (!isJsonMediaType(mediaType)) return bytes;
   const parsed = JSON.parse(decoder.decode(bytes));
   return encoder.encode(canonicalJson(parsed));

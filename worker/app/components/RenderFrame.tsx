@@ -7,7 +7,7 @@ import type { Entity } from "../lib/types";
 // the API (where roleFor runs). User bytes never appear inline in this
 // document (plans/02, Renderers).
 
-export function RenderFrame({ entity, height = 360, className = "" }: { entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">; height?: number; className?: string }) {
+export function RenderFrame({ entity, body, height = 360, className = "" }: { entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">; body?: string; height?: number; className?: string }) {
   const root = useRoot();
   const ref = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -24,11 +24,15 @@ export function RenderFrame({ entity, height = 360, className = "" }: { entity: 
     };
     const send = async () => {
       try {
-        const res = await fetch(`/api/entities/${entity.id}/bytes`, { credentials: "same-origin" });
-        if (!res.ok) throw new Error(String(res.status));
-        const body = await res.text();
+        let text = body;
+        if (text === undefined) {
+          // Bytes come through the API, where roleFor runs; a caller-supplied body skips the fetch.
+          const res = await fetch(`/api/entities/${entity.id}/bytes`, { credentials: "same-origin" });
+          if (!res.ok) throw new Error(String(res.status));
+          text = await res.text();
+        }
         if (cancelled) return;
-        frame.contentWindow?.postMessage({ body, media_type: entity.media_type, subtype: entity.subtype, title: entity.title }, renderOrigin);
+        frame.contentWindow?.postMessage({ body: text, media_type: entity.media_type, subtype: entity.subtype, title: entity.title }, renderOrigin);
       } catch {
         if (!cancelled) setState("error");
       }
@@ -38,7 +42,7 @@ export function RenderFrame({ entity, height = 360, className = "" }: { entity: 
       cancelled = true;
       window.removeEventListener("message", onMessage);
     };
-  }, [entity.id, entity.media_type, entity.subtype, entity.title, renderOrigin]);
+  }, [entity.id, entity.media_type, entity.subtype, entity.title, renderOrigin, body]);
 
   return (
     <div className={`relative ${className}`}>

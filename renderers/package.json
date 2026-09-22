@@ -13,5 +13,9 @@
       "types": "./scripts/link.d.ts",
       "default": "./scripts/link.js"
     }
+  },
+  "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
+    "maplibre-gl": "^6.10.0"
   }
 }

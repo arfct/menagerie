@@ -2,8 +2,11 @@
 // page, render.js and link.js, the registry, project renderers under /r/,
 // and the vendored itty-bitty renderers under /r/ as well.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, "../render/public");
@@ -15,6 +18,25 @@ cpSync(path.join(here, "vendor/itty-bitty"), path.join(out, "r"), { recursive: t
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
 cpSync(path.join(here, "scripts/render.js"), path.join(out, "render.js"));
 writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
+
+// MapLibre GL (ESM, with its worker) and the Protomaps basemap style, served
+// from the render origin so the frame's CSP stays first-party.
+const maplibreDist = path.dirname(require.resolve("maplibre-gl/package.json")) + "/dist";
+mkdirSync(path.join(out, "vendor"), { recursive: true });
+for (const f of ["maplibre-gl.mjs", "maplibre-gl-shared.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css"]) {
+  cpSync(path.join(maplibreDist, f), path.join(out, "vendor", f));
+}
+const basemaps = require("@protomaps/basemaps");
+for (const [name, flavor] of [["light", "light"], ["dark", "dark"]]) {
+  const style = {
+    version: 8,
+    glyphs: "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
+    sprite: `https://protomaps.github.io/basemaps-assets/sprites/v4/${flavor}`,
+    sources: { protomaps: { type: "vector", tiles: ["/tiles/{z}/{x}/{y}.mvt"], maxzoom: 15, attribution: '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>' } },
+    layers: basemaps.layers("protomaps", basemaps.namedFlavor(flavor), { lang: "en" }),
+  };
+  writeFileSync(path.join(out, "vendor", `basemap-${name}.json`), JSON.stringify(style));
+}
 writeFileSync(
   path.join(out, "index.html"),
   `<!doctype html>
