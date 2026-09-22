@@ -34,7 +34,7 @@ The render origin is a separate registrable domain, not a subdomain. A subdomain
 
 ## Ephemeral link
 
-`export_entity(format=link)` reads bytes, compresses, base64-encodes, and returns a fragment URL that the render origin can decode and render with no API call. Import reverses it in the client, so the fragment never reaches a server. This is the itty-bitty format; existing links import through it. `CompressionStream` on Workers is unverified; the client path is the reference.
+`export_entity(format=link)` reads bytes, compresses, base64-encodes, and returns a fragment URL that the render origin can decode and render with no API call. Import reverses it in the client, so the fragment never reaches a server. This is the itty-bitty format; existing links import through it. `CompressionStream` on Workers was verified in step 7; the client path remains the reference for import.
 
 ## ACL
 
@@ -82,7 +82,7 @@ No monthly bill is estimated; every usage input would be invented.
 - Durable Object limits: 10 GB/object, 30 s CPU/request, 15 min alarm wall time. <https://developers.cloudflare.com/durable-objects/platform/limits/>
 - Since 2026-09-01, D1 on Workers Free fails queries past the daily row limit until 00:00 UTC. <https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/> Free is for development; launch is on Paid.
 
-Not verified: D1 FTS5; `CompressionStream` on Workers; the body/R2 threshold.
+Not verified: D1 FTS5; the body/R2 threshold. `CompressionStream` on Workers was verified 2026-09-22 (step 7).
 
 ## Steelman: Durable Objects as the database
 
