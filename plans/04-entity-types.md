@@ -1,6 +1,6 @@
 # Entity types and collection types: inventory and build order
 
-_Plan 04 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 04 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -40,13 +40,13 @@ Registry mode by identity: global for public identifiers and exact hashes (place
 
 ## Setups are a collection kind
 
-Working assumption for the owner to confirm. The owner's description, "how I set up my home / network / life, with hardware, software choices and the detail," maps onto the primitives without a new one: the ordered list with notes is Collection, Item, Annotation; hardware is `product`; software is `app`; the detail is config files. Stored as one entity, a setup hashes the whole arrangement and two people with the same monitor share nothing. As a collection, the monitor is one `product` row both reference, which is what dedup is for. The kind adds mixed-type items rendered by their own type, Saved statuses `own` and `want` on products, and hand order only. It breaks if a setup needs nesting an item list cannot hold.
+Working assumption for the owner to confirm. The owner's description, "how I set up my home / network / life, with hardware, software choices and the detail," maps onto the primitives without a new one: the ordered list with notes is a collection entity with `member` relations carrying notes; hardware is `product`; software is `app`; the detail is config files. Stored as one entity, a setup hashes the whole arrangement and two people with the same monitor share nothing. As a collection, the monitor is one `product` row both reference, which is what dedup is for. The kind adds mixed-type items rendered by their own type, Saved statuses `own` and `want` on products, and hand order only. It breaks if a setup needs nesting an item list cannot hold.
 
 `product` replaces gear: canonical URL after redirects and parameter stripping, OpenGraph title, image, and price, GTIN or ASIN when the page yields one. Retailer pages split by variant, so Identity scores 1.
 
 ## Collection kinds
 
-Hand-ordered list (the unit of sharing). Saved: one implicit list per person with a per-type status. Ranked: order derived from stored pairwise answers within one type and category. Setup: a hand-ordered list of mixed-type items. Collaborative and followed lists are a grant and an edge, not kinds. Build order: list and Saved first; setup is a flag and ships with `product`; ranked ships with the first wedge.
+Hand-ordered list (the unit of sharing). Saved: one implicit list per person with a per-type status. Ranked: order derived from stored pairwise answers within one type and category. Setup: a hand-ordered list of mixed-type items. Each is an entity of the list media type with the kind in `subtype`; a second-wave type (film, music, book) needs an alias scheme and a renderer, not a table. Collaborative and followed lists are a grant and an edge, not kinds. Build order: list and Saved first; setup is a flag and ships with `product`; ranked ships with the first wedge.
 
 ## Rubric
 

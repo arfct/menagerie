@@ -1,6 +1,6 @@
 # Social fabric: people, edges, grants, agents
 
-_Plan 03 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Source: distillation, "Social infrastructure" and "Auth and ACL for agents"._
+_Plan 03 of 06. 2026-09-21, amended 2026-09-22: notifications are written in the request, not by a Person Durable Object ([07](07-implementation.md), decision 7). Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Source: distillation, "Social infrastructure" and "Auth and ACL for agents"._
 
 ## Summary
 
@@ -26,7 +26,7 @@ The distillation rejects both a hosted identity platform and link-only sharing, 
 
 ## Sharing, activity, notifications
 
-The share sheet writes grants. Invite by email writes `PendingGrant`, converted on sign-up. `AccessRequest` lets a viewer ask for `edit` or a link holder ask for a named grant. `Activity(resource, actor, via_client_id, verb, target, at)` takes one row per change; the feed is a reverse-chronological read of it filtered by `roleFor`; `Notification(person_id, activity_id, read_at)` is written by the Person Durable Object and delivered in-app, with email or push as a digest.
+The share sheet writes grants. Invite by email writes `PendingGrant`, converted on sign-up. `AccessRequest` lets a viewer ask for `edit` or a link holder ask for a named grant. `Activity(resource, actor, via_client_id, verb, target, at)` takes one row per change; the feed is a reverse-chronological read of it filtered by `roleFor`; `Notification(person_id, activity_seq, read_at)` is written by the same request that writes the Activity row and delivered in-app, with email or push as a digest. There is no Person Durable Object; plan 02's three objects are the full list.
 
 ## Safety
 
@@ -54,7 +54,7 @@ A US signup with one SMS costs $0.01 on raw SMS and $0.0618 to $0.0633 on Twilio
 
 ## The extraction seam
 
-Moving: Person, HandleRedirect, AuthIdentity, PasskeyCredential, Edge, Group, GroupMember, Grant, PendingGrant, AccessRequest, Activity, Notification, Report, OAuthClient, OAuthToken, and the `/auth`, `/oauth`, `/me`, `/people`, `/edges`, `/groups`, `/grants`, `/invites`, `/requests`, `/feed`, `/notifications`, `/reports` routes. Staying: Collection, Item, Annotation, Entity. Rules in force now: grants address resources by `(kind, id)`, not a foreign key; no query joins a moving table to a staying one; the product calls `roleFor` and `record` through one module, which becomes a service binding; the moving side renders a resource through a `describe(kind, id)` callback.
+Moving: Person, HandleRedirect, AuthIdentity, PasskeyCredential, Edge, Group, GroupMember, Grant, PendingGrant, AccessRequest, Activity, Notification, Report, OAuthClient, OAuthToken, and the `/auth`, `/oauth`, `/me`, `/people`, `/edges`, `/groups`, `/grants`, `/invites`, `/requests`, `/feed`, `/notifications`, `/reports` routes. Staying: Entity, Relation, and the entity tables. Rules in force now: grants address resources by `(kind, id)`, not a foreign key; no query joins a moving table to a staying one; the product calls `roleFor` and `record` through one module, which becomes a service binding; the moving side renders a resource through a `describe(kind, id)` callback.
 
 ## Steelman: a hosted identity platform
 

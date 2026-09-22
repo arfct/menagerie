@@ -1,10 +1,10 @@
 # Technical decisions: one schema, three stores, renderers by type
 
-_Plan 02 of 06. 2026-09-21. Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
-Every primitive is a D1 row. Entity bytes live in R2, except small JSON bodies, which sit in a column. A data URL is derived on demand for export and ephemeral sharing, never stored. Rendering is client-side: a registry keyed by media type loads a renderer script into a sandboxed iframe on a separate origin. Durable Objects hold a single writer in three places and no data of record. The API is one OpenAPI document; the UI and MCP server are generated clients in one Worker. Every price below is cited as read on 2026-09-21.
+Every primitive is a D1 row: a collection is an entity, and membership, notes, statuses, comparisons, comments, and reactions are relation rows. Entity bytes live in R2, except small JSON bodies, which sit in a column. A data URL is derived on demand for export and ephemeral sharing, never stored. Rendering is client-side: a registry keyed by media type loads a renderer script into a sandboxed iframe on a separate origin. Durable Objects hold a single writer in three places and no data of record. The API is one OpenAPI document; the UI and MCP server are generated clients in one Worker. Every price below is cited as read on 2026-09-21.
 
 ## The received design is a server that renders; the thesis is a spec, three stores, and a client that renders
 
@@ -15,13 +15,14 @@ A relational database, a queue, a search index, and a template per type is reaso
 | Table                         | Key columns                                                                                                      | Notes                                                                                                      |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | social tables                 | as [03](03-social-fabric.md) states them                                                                         | person, auth, edges, groups, grants, oauth, activity                                                       |
-| `entity`                      | `id`, `media_type`, `subtype`, `content_hash`, `body`, `r2_key`, `title`, `preview_key`, `renderer`, `person_id` | `body` for small JSON, `r2_key` otherwise. Unique on `(media_type, content_hash)` except in personal mode. |
-| `entity_alias`                | `entity_id`, `scheme`, `value`                                                                                   | `google_place`, `osm`, `url`, `gtin`, `asin`. Unique together.                                             |
+| `entity`                      | `id`, `media_type`, `subtype`, `content_hash`, `scope`, `body`, `r2_key`, `title`, `preview_key`, `owner_id`, `shard` | `body` under the threshold, `r2_key` otherwise. Unique on `(media_type, content_hash, scope)`; `scope` is empty in global modes and the owner id in personal mode. A collection is a row here with the list media type and `subtype` of `list`, `ranked`, `saved`, or `setup`. |
+| `entity_alias`                | `entity_id`, `uri`, `scope`                                                                                      | URIs: `google-place:`, `osm:`, `gtin:`, `asin:`, `isbn:`, `olwork:`, `imdb:`, `upc:`, `isrc:`, `https://`. Unique on `(uri, scope)`. |
 | `entity_override`             | `person_id`, `entity_id`, `split_to`                                                                             | One person's split of a merge.                                                                             |
-| `collection`                  | `id`, `owner`, `kind`, `title`, `link_token`, `shard`                                                            | `kind` is `list`, `ranked`, `saved`, `setup`.                                                              |
-| `item`                        | `collection_id`, `entity_id`, `position`, `note`, `added_by`                                                     | Fractional position; a reorder writes one row.                                                             |
-| `annotation`                  | `id`, `author`, `target_kind`, `target_id`, `kind`, `body`, `visibility`                                         | Comparisons: `{winner, loser, at}`.                                                                        |
+| `relation`                    | `id`, `kind`, `from_id`, `to_id`, `to_kind`, `author_id`, `via_client_id`, `position`, `attrs`, `visibility`     | `member` (collection to entity, fractional position, note in attrs; a reorder writes one row), `beats` (`{collection_id, category, at}`), `status`, `comment`, `reaction`, `follows`, `derived_from`. Unique on `(from_id, to_id)` for `member`. |
+| `link_token`                  | `resource_kind`, `resource_id`, `token`                                                                          | The regenerable secret behind a `(link, role)` grant.                                                     |
 | `webhook`, `webhook_delivery` | `person_id`, `url`, `secret`; `activity_seq`, `status`                                                           |                                                                                                            |
+
+The schema is `worker/migrations/0001_init.sql`.
 
 R2 prefixes: `bytes/{entity_id}`, `preview/{entity_id}/{variant}`, `export/{collection_id}/{format}/{activity_seq}`, `cache/og/{sha256(url)}`. Nothing in R2 is authoritative. The body-versus-R2 threshold is a config value, bounded above by D1's 2,000,000-byte row limit. A statement takes at most 100 bound parameters, so `add_items` batches.
 
@@ -59,11 +60,11 @@ One OpenAPI 3.1 document generates routes, validation, the UI client, and the MC
 
 ## Unfurls
 
-The canonical URL carries `og:title`, `og:description`, `og:image` for every user agent; link-grant URLs add `noindex`. OG images are rasterized by Browser Rendering opening the render page and screenshotting, written to `preview/`, regenerated when `content_hash` changes.
+The canonical URL carries `og:title`, `og:description`, `og:image` for every user agent; link-grant URLs add `noindex`. The OG image is the stored image `preview_key` names when the entity or collection has one; otherwise a card composed in SVG and rasterized by [og-svg](https://github.com/arfct/og-svg), written to `preview/`, regenerated when `content_hash` changes. Browser Rendering is not used.
 
 ## No upkeep
 
-Excluded: a self-hosted search index (search is prefix match on `title` plus exact match on aliases), any queue worker with a process to monitor. Forced: 10 GB per D1 database, so growing tables carry `owner` as leading key and `collection.shard` names the database, one at launch; R2 bills operations not egress, so previews serve from R2 directly.
+Excluded: a self-hosted search index (search is prefix match on `title` plus exact match on aliases), any queue worker with a process to monitor. Forced: 10 GB per D1 database, so growing tables carry `owner_id` as leading key and `entity.shard` names the database, one at launch; R2 bills operations not egress, so previews serve from R2 directly.
 
 ## Logging, proposed
 
@@ -79,10 +80,9 @@ No monthly bill is estimated; every usage input would be invented.
 - R2: $0.015/GB-month, Class A $4.50/M, Class B $0.36/M, egress free. Free: 10 GB-month, 1M Class A, 10M Class B. <https://developers.cloudflare.com/r2/pricing/>
 - Durable Objects Paid: 1M requests then $0.15/M; 400,000 GB-s then $12.50/M GB-s; storage 5 GB-month then $0.20/GB-month. Free: 100,000 requests and 13,000 GB-s per day. <https://developers.cloudflare.com/durable-objects/platform/pricing/>
 - Durable Object limits: 10 GB/object, 30 s CPU/request, 15 min alarm wall time. <https://developers.cloudflare.com/durable-objects/platform/limits/>
-- Browser Rendering: Paid includes 10 browser-hours/month and 10 concurrent, then $0.09/hour and $2.00 per extra concurrent browser. Free: 10 min/day, 3 concurrent. <https://developers.cloudflare.com/changelog/post/2025-07-28-br-pricing/>
 - Since 2026-09-01, D1 on Workers Free fails queries past the daily row limit until 00:00 UTC. <https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/> Free is for development; launch is on Paid.
 
-Not verified: D1 FTS5; `CompressionStream` on Workers; browser seconds per OG screenshot; the body/R2 threshold.
+Not verified: D1 FTS5; `CompressionStream` on Workers; the body/R2 threshold.
 
 ## Steelman: Durable Objects as the database
 
@@ -90,10 +90,10 @@ One object per collection, 10 GB each, no shard key. It assumes queries stay ins
 
 ## Calibration
 
-Gray: the shard-split trigger; the body/R2 threshold; how many product sites refuse Worker fetches; Browser Rendering as rasterizer, chosen because its price is published. Certain: agents and humans reach an access decision through the same function.
+Gray: the shard-split trigger; the body/R2 threshold; how many product sites refuse Worker fetches; whether og-svg's font and layout support covers every card. Certain: agents and humans reach an access decision through the same function.
 
 ## Reopens when
 
-D1 raises the per-database limit or adds cross-database joins. Durable Object or Browser Rendering pricing changes materially. The MCP spec changes registration or subscriptions again. The social layer is extracted. A renderer needs `allow-same-origin`.
+D1 raises the per-database limit or adds cross-database joins. Durable Object pricing changes materially. The MCP spec changes registration or subscriptions again. The social layer is extracted. A renderer needs `allow-same-origin`.
 
 A decision here does not change unless one of these inputs has.
