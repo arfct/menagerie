@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { authenticate, type Viewer } from "../auth/viewer";
+import { hit, LIMITS } from "../auth/ratelimit";
 import { listenStream, resolveSubscriptions, type ListenOptions } from "./listen";
 import { promptMessages, prompts } from "./prompts";
 import { ERR, fail, isRequest, negotiate, ok, PROTOCOL_LATEST, type JsonRpcRequest, type JsonRpcResponse } from "./protocol";
@@ -38,6 +39,11 @@ export function mcpApp(opts: McpOptions = {}) {
     }
     const authorization = c.req.header("authorization") ?? "";
     const messages = Array.isArray(payload) ? payload : [payload];
+    const rate = await hit(c.env, `mcp:${viewer.tokenId ?? viewer.personId}`, LIMITS.mcpCalls);
+    if (!rate.allowed) {
+      c.header("Retry-After", String(Math.ceil((rate.retryAfterMs ?? 60_000) / 1000)));
+      return c.json(fail(null, -32000, "Rate limited; wait a minute. Bulk tools take many items per call."), 429);
+    }
     if (messages.length === 1 && isRequest(messages[0]) && messages[0].method === "subscriptions/listen") {
       const req = messages[0];
       const uris = Array.isArray(req.params?.uris) ? (req.params!.uris as string[]) : [];

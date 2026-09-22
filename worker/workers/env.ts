@@ -5,6 +5,7 @@ export interface Env {
   DB: D1Database;
   BYTES: R2Bucket;
   COORDINATOR?: DurableObjectNamespace<import("../src/collections/coordinator").CollectionCoordinator>;
+  RATE_LIMITER?: DurableObjectNamespace<import("../src/auth/ratelimit").TokenRateLimiter>;
   PUBLIC_ORIGIN: string;
   RENDER_ORIGIN: string;
   BODY_THRESHOLD_BYTES: string;
@@ -18,6 +19,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   SEND_FROM_EMAIL?: string;
   GOOGLE_PLACES_API_KEY?: string;
+  /** Multiplies every rate limit; tests set it high. */
+  RATE_LIMIT_SCALE?: string;
   /** "1" enables POST /api/auth/dev on a localhost origin. */
   DEV_LOGIN?: string;
 }
