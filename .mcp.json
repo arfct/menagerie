@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "collections": {
+      "type": "http",
+      "url": "http://localhost:5173/mcp",
+      "headers": { "Authorization": "Bearer ${COLLECTIONS_TOKEN}" }
+    }
+  }
+}
