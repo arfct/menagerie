@@ -14,6 +14,11 @@ function mesh(geometry: THREE.BufferGeometry, color: number, opts: { rough?: num
     metalness: opts.metal ?? 0.05,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
+    // The reflection layer reuses these materials on a negative-scaled
+    // (flipped) clone of each icon; a negative scale inverts triangle
+    // winding, so single-sided culling would hide the wrong faces there.
+    // Double-siding costs nothing at this scene's polycount.
+    side: THREE.DoubleSide,
   });
   const m = new THREE.Mesh(geometry, material);
   m.castShadow = true;
