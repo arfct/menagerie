@@ -23,3 +23,8 @@ Production copies go in with `wrangler secret put NAME` from `worker/`.
 - [ ] Google: create the OAuth client in Google Cloud Console with redirect URIs `https://collections.fyi/api/auth/google/callback` and `http://localhost:5173/api/auth/google/callback`. Put id and secret in `.dev.vars`.
 - [ ] Apple: create a Services ID with Sign in with Apple enabled, return URL `https://collections.fyi/api/auth/apple/callback`, and a key; put Services ID, Team ID, Key ID, and the `.p8` contents (with `\n` for newlines) in `.dev.vars`. Apple does not accept localhost return URLs; test Apple against a deployed preview.
 - [ ] Resend: verify the sending domain (DNS records go in the Cloudflare zone), then put `RESEND_API_KEY` and `SEND_FROM_EMAIL` in `.dev.vars`.
+
+## MCP (step 6)
+
+- [ ] Connect Claude Code to the local server: run `npm run dev`, sign in at http://localhost:5173 once sign-in exists (step 8), create a personal access token in settings, then `export COLLECTIONS_TOKEN=cfyi_...` and start Claude Code in this repo; `.mcp.json` points at http://localhost:5173/mcp. Until the UI exists, a token can be minted in a test or by inserting into `oauth_token` directly (see `worker/tests/helpers.ts`).
+- [ ] Report which protocol version Claude Code negotiates and whether it renders the `input_required` confirmation; the shape is unverified against a real host.

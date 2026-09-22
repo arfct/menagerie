@@ -1,0 +1,121 @@
+import toolsJson from "@collections/spec/tools.json";
+import type { Env } from "../../workers/env";
+import { api } from "../api";
+import { honoPath, operationById } from "../api/spec";
+import { sign, verify } from "../auth/crypto";
+import type { Scope, Viewer } from "../auth/viewer";
+import { grantsFor } from "../collections/store";
+
+// MCP tools are the operations tagged x-mcp-tool, dispatched to the API in
+// process with the caller's bearer token. No tool has a path the API does
+// not have (plans/01: every UI action is one API call and one MCP tool).
+
+export interface Tool {
+  name: string;
+  operationId: string;
+  description: string;
+  inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: boolean };
+  scope: Scope;
+  confirm: string | boolean | null;
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean };
+}
+
+export const tools = toolsJson as unknown as Tool[];
+export const toolByName = new Map(tools.map((t) => [t.name, t]));
+
+/** The tools/list entry: what MCP hosts see. */
+export function describeTool(t: Tool) {
+  return {
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: { ...t.annotations, title: t.name.replace(/_/g, " ") },
+  };
+}
+
+export interface CallResult {
+  content: { type: "text"; text: string }[];
+  structuredContent?: unknown;
+  isError?: boolean;
+  [k: string]: unknown;
+}
+
+/** Does this call need the host to confirm first? */
+export async function needsConfirmation(env: Env, t: Tool, args: Record<string, unknown>): Promise<string | null> {
+  switch (t.confirm) {
+    case true:
+      return `${t.name} cannot be undone.`;
+    case "public":
+      return args.principal_kind === "public" ? "This makes the collection visible to anyone, including search engines." : null;
+    case "all":
+      return args.all === true ? "This removes every grant and the link; only you will be able to see the collection." : null;
+    case "shared": {
+      const id = typeof args.id === "string" ? args.id : null;
+      if (!id) return null;
+      const grants = await grantsFor(env, id);
+      return grants.length > 0 ? "This collection is shared; removing an item affects everyone who can see it." : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** An opaque, signed token binding the confirmation to this tool, these arguments, and this person. */
+export async function requestStateFor(env: Env, viewer: Viewer, t: Tool, args: Record<string, unknown>): Promise<string> {
+  const payload = JSON.stringify({ t: t.name, a: args, p: viewer.personId, exp: Date.now() + 10 * 60_000 });
+  return sign(env.SESSION_SECRET ?? "unset", payload);
+}
+
+export async function requestStateValid(env: Env, viewer: Viewer, t: Tool, args: Record<string, unknown>, state: unknown): Promise<boolean> {
+  if (typeof state !== "string") return false;
+  const payload = await verify(env.SESSION_SECRET ?? "unset", state);
+  if (!payload) return false;
+  try {
+    const p = JSON.parse(payload) as { t: string; a: unknown; p: string; exp: number };
+    return p.t === t.name && p.p === viewer.personId && p.exp > Date.now() && JSON.stringify(p.a) === JSON.stringify(args);
+  } catch {
+    return false;
+  }
+}
+
+/** Builds the API request for a tool call and runs it in process. */
+export async function dispatch(env: Env, ctx: ExecutionContext, authorization: string, t: Tool, args: Record<string, unknown>): Promise<CallResult> {
+  const op = operationById.get(t.operationId);
+  if (!op) return { content: [{ type: "text", text: `No operation for ${t.name}` }], isError: true };
+  let path = honoPath(op.path);
+  const query = new URLSearchParams();
+  const body: Record<string, unknown> = {};
+  const used = new Set<string>();
+  for (const p of op.params) {
+    const v = args[p.name];
+    if (v === undefined) continue;
+    used.add(p.name);
+    if (p.in === "path") path = path.replace(`:${p.name}`, encodeURIComponent(String(v)));
+    else if (p.in === "query") query.set(p.name, String(v));
+  }
+  for (const [k, v] of Object.entries(args)) if (!used.has(k) && k !== "requestState") body[k] = v;
+  const url = `http://mcp.internal/api${path}${query.size ? `?${query}` : ""}`;
+  const init: RequestInit = { method: op.method, headers: { authorization, accept: "application/json" } };
+  if (op.body && Object.keys(body).length) {
+    (init.headers as Record<string, string>)["content-type"] = "application/json";
+    init.body = JSON.stringify(body);
+  } else if (op.body?.required) {
+    (init.headers as Record<string, string>)["content-type"] = "application/json";
+    init.body = "{}";
+  }
+  const res = await api.request(url, init, env, ctx);
+  const text = await res.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  if (!res.ok) {
+    const msg = parsed && typeof parsed === "object" ? `${(parsed as { error?: string }).error ?? res.status}: ${(parsed as { message?: string }).message ?? op.summary}` : `${res.status} ${text.slice(0, 200)}`;
+    return { content: [{ type: "text", text: msg }], isError: true, structuredContent: parsed ?? undefined };
+  }
+  if (res.status === 204 || text === "") return { content: [{ type: "text", text: `${t.name}: done` }] };
+  if (parsed === null) return { content: [{ type: "text", text }] };
+  return { content: [{ type: "text", text: JSON.stringify(parsed, null, 2) }], structuredContent: parsed };
+}
