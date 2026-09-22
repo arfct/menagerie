@@ -11,4 +11,5 @@ export default [
   route("c/:id", "routes/collection.tsx"),
   route("e/:id", "routes/entity.tsx"),
   route("p/:handle", "routes/person.tsx"),
+  route("lab/gallery", "routes/lab.gallery.tsx"),
 ] satisfies RouteConfig;

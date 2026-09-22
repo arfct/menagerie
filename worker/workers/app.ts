@@ -26,7 +26,7 @@ export default {
       return oauth.fetch(request, env, ctx);
     }
     if (pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /import\n", { headers: { "content-type": "text/plain" } });
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
     }
     if (pathname === "/mcp" || pathname === "/mcp/") {
       return mcp.fetch(new Request(new URL("/", request.url), request), env, ctx);
