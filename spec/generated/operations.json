@@ -1,0 +1,3405 @@
+[
+  {
+    "operationId": "health",
+    "method": "GET",
+    "path": "/health",
+    "mount": "api",
+    "summary": "Liveness and schema check",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "getMe",
+    "method": "GET",
+    "path": "/me",
+    "mount": "api",
+    "summary": "The signed-in person",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": "get_me",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200",
+      "401"
+    ]
+  },
+  {
+    "operationId": "updateProfile",
+    "method": "PATCH",
+    "path": "/me",
+    "mount": "api",
+    "summary": "Change handle, display name, avatar, or bio",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": "update_profile",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "maxLength": 2048
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "409"
+    ]
+  },
+  {
+    "operationId": "deleteAccount",
+    "method": "DELETE",
+    "path": "/me",
+    "mount": "api",
+    "summary": "Delete the account",
+    "description": "Hard-deletes owned collections and annotations, tombstones comments on others' lists, deletes every row naming the person, releases the handle (plans/03, Safety).",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "getSaved",
+    "method": "GET",
+    "path": "/me/saved",
+    "mount": "api",
+    "summary": "The implicit Saved collection with statuses",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": "get_saved",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "description": "Media type filter.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "been",
+            "want",
+            "recommend",
+            "own"
+          ]
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "feed",
+    "method": "GET",
+    "path": "/me/feed",
+    "mount": "api",
+    "summary": "Activity from people you follow or are friends with, newest first",
+    "description": "",
+    "tags": [
+      "me",
+      "aggregates"
+    ],
+    "tool": "feed",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "notifications",
+    "method": "GET",
+    "path": "/me/notifications",
+    "mount": "api",
+    "summary": "Notifications, unread first",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": "notifications",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "unread",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "markNotificationsRead",
+    "method": "POST",
+    "path": "/me/notifications",
+    "mount": "api",
+    "summary": "Mark notifications read",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": "mark_notifications_read",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": false,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "description": "ULID."
+            },
+            "description": "Omit to mark all read."
+          }
+        }
+      }
+    },
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "listFriends",
+    "method": "GET",
+    "path": "/me/friends",
+    "mount": "api",
+    "summary": "Friends, and pending requests in both directions",
+    "description": "",
+    "tags": [
+      "me",
+      "people"
+    ],
+    "tool": "list_friends",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "listTokens",
+    "method": "GET",
+    "path": "/me/tokens",
+    "mount": "api",
+    "summary": "Personal access tokens and connected clients",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "createToken",
+    "method": "POST",
+    "path": "/me/tokens",
+    "mount": "api",
+    "summary": "Create a personal access token",
+    "description": "The secret is returned once. Used by MCP hosts before OAuth exists and by scripts.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "scopes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "write:collections",
+                "write:social",
+                "share"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "revokeToken",
+    "method": "DELETE",
+    "path": "/me/tokens/{id}",
+    "mount": "api",
+    "summary": "Revoke a token or every token of a connected client",
+    "description": "",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "authStart",
+    "method": "GET",
+    "path": "/auth/{provider}",
+    "mount": "api",
+    "summary": "Start sign-in with google or apple",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [
+      {
+        "name": "provider",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "google",
+            "apple"
+          ]
+        }
+      },
+      {
+        "name": "next",
+        "in": "query",
+        "required": false,
+        "description": "Path to return to after sign-in.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "302"
+    ]
+  },
+  {
+    "operationId": "authCallback",
+    "method": "GET",
+    "path": "/auth/{provider}/callback",
+    "mount": "api",
+    "summary": "Provider redirect target",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [
+      {
+        "name": "provider",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "google",
+            "apple"
+          ]
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "302"
+    ]
+  },
+  {
+    "operationId": "authCallbackPost",
+    "method": "POST",
+    "path": "/auth/{provider}/callback",
+    "mount": "api",
+    "summary": "Apple posts the callback with form_post",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [
+      {
+        "name": "provider",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "apple"
+          ]
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "302"
+    ]
+  },
+  {
+    "operationId": "authEmailStart",
+    "method": "POST",
+    "path": "/auth/email",
+    "mount": "api",
+    "summary": "Send a magic link",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": [
+      "202",
+      "429"
+    ]
+  },
+  {
+    "operationId": "authEmailVerify",
+    "method": "GET",
+    "path": "/auth/email/verify",
+    "mount": "api",
+    "summary": "Magic link target",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [
+      {
+        "name": "token",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "302",
+      "400"
+    ]
+  },
+  {
+    "operationId": "logout",
+    "method": "POST",
+    "path": "/auth/logout",
+    "mount": "api",
+    "summary": "End the session",
+    "description": "",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "resolveEntity",
+    "method": "POST",
+    "path": "/entities/resolve",
+    "mount": "api",
+    "summary": "Turn messy input into candidate entities with confidence",
+    "description": "Accepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).\n",
+    "tags": [
+      "entities"
+    ],
+    "tool": "resolve_entity",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "type",
+          "hint"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+            "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          },
+          "hint": {
+            "type": "object",
+            "description": "At least one of the fields.",
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "A name or free text."
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "uri": {
+                "type": "string",
+                "description": "An alias URI such as google-place:ChIJ... or isbn:978..."
+              },
+              "body": {
+                "type": "string",
+                "description": "The bytes as text",
+                "for hash-identified types.": null
+              },
+              "near": {
+                "type": "object",
+                "required": [
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400"
+    ]
+  },
+  {
+    "operationId": "createEntity",
+    "method": "POST",
+    "path": "/entities",
+    "mount": "api",
+    "summary": "Store typed bytes, idempotent on (media type, content hash)",
+    "description": "",
+    "tags": [
+      "entities"
+    ],
+    "tool": "create_entity",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "media_type"
+        ],
+        "properties": {
+          "media_type": {
+            "type": "string",
+            "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+            "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          },
+          "subtype": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "schema.org @type for JSON-LD."
+          },
+          "body": {
+            "type": "string",
+            "description": "The bytes as text. Exactly one of body or bytes_base64."
+          },
+          "bytes_base64": {
+            "type": "string",
+            "contentEncoding": "base64"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+              "maxLength": 2048
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "413"
+    ]
+  },
+  {
+    "operationId": "searchEntities",
+    "method": "GET",
+    "path": "/entities/search",
+    "mount": "api",
+    "summary": "Prefix match on title plus exact match on alias",
+    "description": "",
+    "tags": [
+      "entities"
+    ],
+    "tool": "search_entities",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "q",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "getEntity",
+    "method": "GET",
+    "path": "/entities/{id}",
+    "mount": "api",
+    "summary": "An entity's record without its bytes",
+    "description": "",
+    "tags": [
+      "entities"
+    ],
+    "tool": "get_entity",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "getEntityBytes",
+    "method": "GET",
+    "path": "/entities/{id}/bytes",
+    "mount": "api",
+    "summary": "The bytes, as an attachment with nosniff",
+    "description": "Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "entityPage",
+    "method": "GET",
+    "path": "/entities/{id}/page",
+    "mount": "api",
+    "summary": "Everything the viewer may see about one entity",
+    "description": "Which friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).",
+    "tags": [
+      "entities",
+      "aggregates"
+    ],
+    "tool": "place_page",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "exportEntity",
+    "method": "GET",
+    "path": "/entities/{id}/export",
+    "mount": "api",
+    "summary": "The entity in a portable format, including the ephemeral link",
+    "description": "",
+    "tags": [
+      "entities"
+    ],
+    "tool": "export_entity",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "link",
+            "json",
+            "native"
+          ]
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "setStatus",
+    "method": "PUT",
+    "path": "/entities/{id}/status",
+    "mount": "api",
+    "summary": "Set or clear the viewer's status on an entity",
+    "description": "Adds the entity to Saved when a status is set.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "set_status",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "been",
+                  "want",
+                  "recommend",
+                  "own"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "annotate",
+    "method": "PUT",
+    "path": "/entities/{id}/note",
+    "mount": "api",
+    "summary": "Set or clear the viewer's private note on an entity",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "annotate",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          }
+        }
+      }
+    },
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "listCollections",
+    "method": "GET",
+    "path": "/collections",
+    "mount": "api",
+    "summary": "Collections the viewer may see, mine by default",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "list_collections",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "owner",
+        "in": "query",
+        "required": false,
+        "description": "Another person's handle.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      {
+        "name": "kind",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "list",
+            "ranked",
+            "saved",
+            "setup"
+          ]
+        }
+      },
+      {
+        "name": "followed",
+        "in": "query",
+        "required": false,
+        "description": "Collections the viewer follows.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "createCollection",
+    "method": "POST",
+    "path": "/collections",
+    "mount": "api",
+    "summary": "Create a collection",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "create_collection",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "list",
+              "ranked",
+              "saved",
+              "setup"
+            ],
+            "default": "list"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "cover_entity_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "item_type": {
+            "type": "string",
+            "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+            "description": "Required for ranked collections."
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Ranking category",
+            "such as coffee.": null
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "link",
+              "friends",
+              "public"
+            ],
+            "default": "private",
+            "description": "Preset written as grants."
+          }
+        }
+      }
+    },
+    "responses": [
+      "201",
+      "400"
+    ]
+  },
+  {
+    "operationId": "getCollection",
+    "method": "GET",
+    "path": "/collections/{id}",
+    "mount": "api",
+    "summary": "A collection with its items",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "get_collection",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "token",
+        "in": "query",
+        "required": false,
+        "description": "Link token",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "updateCollection",
+    "method": "PATCH",
+    "path": "/collections/{id}",
+    "mount": "api",
+    "summary": "Change title, description, cover, region, or ordering",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "update_collection",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "cover_entity_id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "deleteCollection",
+    "method": "DELETE",
+    "path": "/collections/{id}",
+    "mount": "api",
+    "summary": "Delete a collection and its items",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "delete_collection",
+    "scope": "write:collections",
+    "confirm": true,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "403"
+    ]
+  },
+  {
+    "operationId": "addItems",
+    "method": "POST",
+    "path": "/collections/{id}/items",
+    "mount": "api",
+    "summary": "Add one or many entities, resolving hints inline",
+    "description": "The bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.",
+    "tags": [
+      "items"
+    ],
+    "tool": "add_items",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "description": "Exactly one of entity_id, resolve, or entity.",
+              "properties": {
+                "entity_id": {
+                  "type": "string",
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                  "description": "ULID."
+                },
+                "resolve": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "hint"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                      "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                    },
+                    "hint": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "entity": {
+                  "type": "object",
+                  "required": [
+                    "media_type"
+                  ],
+                  "properties": {
+                    "media_type": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                      "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                    },
+                    "subtype": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "description": "schema.org @type for JSON-LD."
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The bytes as text. Exactly one of body or bytes_base64."
+                    },
+                    "bytes_base64": {
+                      "type": "string",
+                      "contentEncoding": "base64"
+                    },
+                    "title": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "aliases": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                        "maxLength": 2048
+                      }
+                    }
+                  }
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 5000
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "been",
+                    "want",
+                    "recommend",
+                    "own"
+                  ]
+                }
+              }
+            }
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Item id to insert after; omit to append."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "updateItem",
+    "method": "PATCH",
+    "path": "/collections/{id}/items/{item_id}",
+    "mount": "api",
+    "summary": "Change an item's note",
+    "description": "",
+    "tags": [
+      "items"
+    ],
+    "tool": "update_item",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "removeItem",
+    "method": "DELETE",
+    "path": "/collections/{id}/items/{item_id}",
+    "mount": "api",
+    "summary": "Remove an item",
+    "description": "Confirmation is required when the collection has grants beyond the owner (plans/06, Share).",
+    "tags": [
+      "items"
+    ],
+    "tool": "remove_item",
+    "scope": "write:collections",
+    "confirm": "shared",
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "reorder",
+    "method": "POST",
+    "path": "/collections/{id}/reorder",
+    "mount": "api",
+    "summary": "Move one item",
+    "description": "Writes one row, the moved item's fractional position (plans/02).",
+    "tags": [
+      "items"
+    ],
+    "tool": "reorder",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "after"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Item to place it after; null for first."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "duplicateCollection",
+    "method": "POST",
+    "path": "/collections/{id}/duplicate",
+    "mount": "api",
+    "summary": "Copy a collection you can view into one you own",
+    "description": "Provenance is kept as a `derived_from` relation, so a page can show \"via person\".",
+    "tags": [
+      "collections"
+    ],
+    "tool": "duplicate_collection",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": false,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "followCollection",
+    "method": "PUT",
+    "path": "/collections/{id}/follow",
+    "mount": "api",
+    "summary": "Keep a collection in your library, live",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "follow_collection",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "unfollowCollection",
+    "method": "DELETE",
+    "path": "/collections/{id}/follow",
+    "mount": "api",
+    "summary": "Stop following",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "unfollow_collection",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "exportCollection",
+    "method": "GET",
+    "path": "/collections/{id}/export",
+    "mount": "api",
+    "summary": "The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "export_collection",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "format",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "json",
+            "geojson",
+            "kml",
+            "csv",
+            "link"
+          ]
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "collectionActivity",
+    "method": "GET",
+    "path": "/collections/{id}/activity",
+    "mount": "api",
+    "summary": "Who changed what, newest first",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": "collection_activity",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "nextComparison",
+    "method": "GET",
+    "path": "/collections/{id}/ranking/next",
+    "mount": "api",
+    "summary": "The next pair to compare while slotting an entity",
+    "description": "",
+    "tags": [
+      "ranking"
+    ],
+    "tool": "next_comparison",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "entity_id",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "compare",
+    "method": "POST",
+    "path": "/collections/{id}/ranking/compare",
+    "mount": "api",
+    "summary": "Record that one entity beats another",
+    "description": "The raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).",
+    "tags": [
+      "ranking"
+    ],
+    "tool": "compare",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "winner",
+          "loser"
+        ],
+        "properties": {
+          "winner": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "loser": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "comment",
+    "method": "POST",
+    "path": "/comments",
+    "mount": "api",
+    "summary": "Comment on a collection, an item, or an entity",
+    "description": "Requires the `comment` role on the collection. Threaded one level. Entity-level comments are visible to friends.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "comment",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "target_kind",
+          "target_id",
+          "body"
+        ],
+        "properties": {
+          "target_kind": {
+            "type": "string",
+            "enum": [
+              "collection",
+              "item",
+              "entity"
+            ]
+          },
+          "target_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "parent_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        }
+      }
+    },
+    "responses": [
+      "201",
+      "403"
+    ]
+  },
+  {
+    "operationId": "deleteComment",
+    "method": "DELETE",
+    "path": "/comments/{id}",
+    "mount": "api",
+    "summary": "Delete your comment, or any comment on a collection you admin",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "delete_comment",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "react",
+    "method": "PUT",
+    "path": "/reactions",
+    "mount": "api",
+    "summary": "Set or clear your reaction on an item",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "react",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "emoji"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "emoji": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 16
+          }
+        }
+      }
+    },
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "getAcl",
+    "method": "GET",
+    "path": "/collections/{id}/acl",
+    "mount": "api",
+    "summary": "The grant list, for admins",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "get_acl",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "grant",
+    "method": "POST",
+    "path": "/collections/{id}/grants",
+    "mount": "api",
+    "summary": "Add or change a grant",
+    "description": "Confirmation is required when the principal is `public` (plans/06, Share).",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "grant",
+    "scope": "share",
+    "confirm": "public",
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "principal_kind",
+          "role"
+        ],
+        "properties": {
+          "principal_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "group",
+              "friends",
+              "link",
+              "public"
+            ]
+          },
+          "principal_id": {
+            "type": "string",
+            "description": "Person id or handle",
+            "or group id.": null
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "view",
+              "comment",
+              "edit",
+              "admin"
+            ]
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "revoke",
+    "method": "DELETE",
+    "path": "/collections/{id}/grants",
+    "mount": "api",
+    "summary": "Remove one grant, or all of them",
+    "description": "Confirmation is required when `all` is set.",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "revoke",
+    "scope": "share",
+    "confirm": "all",
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "principal_kind"
+            ],
+            "properties": {
+              "principal_kind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "group",
+                  "friends",
+                  "link",
+                  "public"
+                ]
+              },
+              "principal_id": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "all"
+            ],
+            "properties": {
+              "all": {
+                "type": "boolean",
+                "const": true
+              }
+            }
+          }
+        ]
+      }
+    },
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "createLink",
+    "method": "POST",
+    "path": "/collections/{id}/link",
+    "mount": "api",
+    "summary": "Create or regenerate the link token and its view grant",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "create_link",
+    "scope": "share",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": false,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "regenerate": {
+            "type": "boolean",
+            "default": false
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "view",
+              "comment",
+              "edit",
+              "admin"
+            ],
+            "default": "view"
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "revokeLink",
+    "method": "DELETE",
+    "path": "/collections/{id}/link",
+    "mount": "api",
+    "summary": "Remove the link grant and its token",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "revoke_link",
+    "scope": "share",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "invite",
+    "method": "POST",
+    "path": "/collections/{id}/invites",
+    "mount": "api",
+    "summary": "Grant to an email address; attaches when they sign up",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "invite",
+    "scope": "share",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "email",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "view",
+              "comment",
+              "edit",
+              "admin"
+            ]
+          }
+        }
+      }
+    },
+    "responses": [
+      "201",
+      "429"
+    ]
+  },
+  {
+    "operationId": "listAccessRequests",
+    "method": "GET",
+    "path": "/collections/{id}/requests",
+    "mount": "api",
+    "summary": "Open access requests, for admins",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "requestAccess",
+    "method": "POST",
+    "path": "/collections/{id}/requests",
+    "mount": "api",
+    "summary": "Ask for a role, or for a named grant when you hold a link",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "request_access",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "view",
+              "comment",
+              "edit",
+              "admin"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "description": "The link token",
+            "when asking to be named.": null
+          }
+        }
+      }
+    },
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "resolveAccessRequest",
+    "method": "POST",
+    "path": "/collections/{id}/requests/{request_id}",
+    "mount": "api",
+    "summary": "Grant or deny a request",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": "resolve_access_request",
+    "scope": "share",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "request_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied"
+            ]
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "searchPeople",
+    "method": "GET",
+    "path": "/people",
+    "mount": "api",
+    "summary": "Find people by handle or name",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "search_people",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "q",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "getPerson",
+    "method": "GET",
+    "path": "/people/{handle}",
+    "mount": "api",
+    "summary": "A person's public profile and your relationship to them",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "get_person",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "follow",
+    "method": "PUT",
+    "path": "/people/{handle}/follow",
+    "mount": "api",
+    "summary": "Follow, one-way, no approval",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "follow",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "unfollow",
+    "method": "DELETE",
+    "path": "/people/{handle}/follow",
+    "mount": "api",
+    "summary": "Unfollow",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "unfollow",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "friendRequest",
+    "method": "POST",
+    "path": "/people/{handle}/friend",
+    "mount": "api",
+    "summary": "Send a friend request, or accept one they sent",
+    "description": "If they already requested you, this accepts and both `friend` rows are written.",
+    "tags": [
+      "people"
+    ],
+    "tool": "friend_request",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "unfriend",
+    "method": "DELETE",
+    "path": "/people/{handle}/friend",
+    "mount": "api",
+    "summary": "Withdraw a request, decline one, or end a friendship",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "unfriend",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "block",
+    "method": "PUT",
+    "path": "/people/{handle}/block",
+    "mount": "api",
+    "summary": "Block, hiding each of you from the other everywhere",
+    "description": "Deletes every other edge between the two (plans/03, Graph).",
+    "tags": [
+      "people"
+    ],
+    "tool": "block",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "unblock",
+    "method": "DELETE",
+    "path": "/people/{handle}/block",
+    "mount": "api",
+    "summary": "Unblock",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "unblock",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "overlap",
+    "method": "GET",
+    "path": "/people/{handle}/overlap",
+    "mount": "api",
+    "summary": "Entities you both saved, by status pair",
+    "description": "",
+    "tags": [
+      "aggregates"
+    ],
+    "tool": "overlap",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "listGroups",
+    "method": "GET",
+    "path": "/groups",
+    "mount": "api",
+    "summary": "Groups you own or belong to",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "list_groups",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "createGroup",
+    "method": "POST",
+    "path": "/groups",
+    "mount": "api",
+    "summary": "Create a group",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "create_group",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "members_can_add": {
+            "type": "boolean",
+            "default": false
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "getGroup",
+    "method": "GET",
+    "path": "/groups/{id}",
+    "mount": "api",
+    "summary": "A group and its members",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "get_group",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "deleteGroup",
+    "method": "DELETE",
+    "path": "/groups/{id}",
+    "mount": "api",
+    "summary": "Delete a group you own; its grants go with it",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "delete_group",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "addToGroup",
+    "method": "POST",
+    "path": "/groups/{id}/members",
+    "mount": "api",
+    "summary": "Add members",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "add_to_group",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "members"
+        ],
+        "properties": {
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "removeFromGroup",
+    "method": "DELETE",
+    "path": "/groups/{id}/members/{handle}",
+    "mount": "api",
+    "summary": "Remove a member, or leave",
+    "description": "",
+    "tags": [
+      "groups"
+    ],
+    "tool": "remove_from_group",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "handle",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "friendsMap",
+    "method": "GET",
+    "path": "/friends/map",
+    "mount": "api",
+    "summary": "Every place any friend saved, in a bounding box or near a point",
+    "description": "",
+    "tags": [
+      "aggregates"
+    ],
+    "tool": "friends_map",
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "bbox",
+        "in": "query",
+        "required": false,
+        "description": "west,south,east,north",
+        "schema": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
+        }
+      },
+      {
+        "name": "near",
+        "in": "query",
+        "required": false,
+        "description": "lat,lng",
+        "schema": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
+        }
+      },
+      {
+        "name": "radius_m",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 50000,
+          "default": 2000
+        }
+      },
+      {
+        "name": "friend",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "been",
+            "want",
+            "recommend",
+            "own"
+          ]
+        }
+      },
+      {
+        "name": "category",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "include_me",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "report",
+    "method": "POST",
+    "path": "/reports",
+    "mount": "api",
+    "summary": "Report a person or a collection",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": "report",
+    "scope": "write:social",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "target_kind",
+          "target_id",
+          "reason"
+        ],
+        "properties": {
+          "target_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "collection"
+            ]
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      }
+    },
+    "responses": [
+      "202"
+    ]
+  },
+  {
+    "operationId": "listWebhooks",
+    "method": "GET",
+    "path": "/webhooks",
+    "mount": "api",
+    "summary": "Your webhooks",
+    "description": "",
+    "tags": [
+      "webhooks"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "createWebhook",
+    "method": "POST",
+    "path": "/webhooks",
+    "mount": "api",
+    "summary": "Receive signed activity deliveries",
+    "description": "",
+    "tags": [
+      "webhooks"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "collection_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        }
+      }
+    },
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "deleteWebhook",
+    "method": "DELETE",
+    "path": "/webhooks/{id}",
+    "mount": "api",
+    "summary": "Delete a webhook",
+    "description": "",
+    "tags": [
+      "webhooks"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "oauthAuthorizationServerMetadata",
+    "method": "GET",
+    "path": "/.well-known/oauth-authorization-server",
+    "mount": "root",
+    "summary": "RFC 8414 metadata",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "oauthProtectedResourceMetadata",
+    "method": "GET",
+    "path": "/.well-known/oauth-protected-resource",
+    "mount": "root",
+    "summary": "RFC 9728 metadata",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "oauthAuthorize",
+    "method": "GET",
+    "path": "/oauth/authorize",
+    "mount": "root",
+    "summary": "Consent screen; PKCE S256 and a resource indicator are required",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200",
+      "302"
+    ]
+  },
+  {
+    "operationId": "oauthToken",
+    "method": "POST",
+    "path": "/oauth/token",
+    "mount": "root",
+    "summary": "Exchange a code or refresh token",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "oauthRegister",
+    "method": "POST",
+    "path": "/oauth/register",
+    "mount": "root",
+    "summary": "RFC 7591 dynamic registration, for hosts without a Client ID Metadata Document",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "201"
+    ]
+  },
+  {
+    "operationId": "oauthRevoke",
+    "method": "POST",
+    "path": "/oauth/revoke",
+    "mount": "root",
+    "summary": "RFC 7009 revocation",
+    "description": "",
+    "tags": [
+      "oauth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  }
+]

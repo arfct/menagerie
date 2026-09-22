@@ -1,0 +1,33 @@
+// Generates spec/generated/{operations.json,tools.json,types.ts} from
+// openapi.yaml. Run `npm run build -w spec`; CI runs `npm run check -w spec`.
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import path from "node:path";
+import openapiTS, { astToString } from "openapi-typescript";
+import { generatedDir, loadSpec, operations, specPath, toolFor } from "./lib.mjs";
+
+const doc = loadSpec();
+const ops = operations(doc);
+
+const ids = new Set();
+for (const op of ops) {
+  if (!op.operationId) throw new Error(`${op.method} ${op.path} has no operationId`);
+  if (ids.has(op.operationId)) throw new Error(`Duplicate operationId ${op.operationId}`);
+  ids.add(op.operationId);
+  if (op.tool && !op.scope) throw new Error(`${op.operationId} is a tool without x-scope`);
+}
+const toolNames = new Set();
+const tools = ops.filter((o) => o.tool).map((o) => {
+  if (toolNames.has(o.tool)) throw new Error(`Duplicate tool ${o.tool}`);
+  toolNames.add(o.tool);
+  return toolFor(o);
+});
+
+mkdirSync(generatedDir, { recursive: true });
+const banner = "// Generated from spec/openapi.yaml by spec/scripts/build.mjs. Do not edit.\n";
+writeFileSync(path.join(generatedDir, "operations.json"), JSON.stringify(ops, null, 2) + "\n");
+writeFileSync(path.join(generatedDir, "tools.json"), JSON.stringify(tools, null, 2) + "\n");
+const ast = await openapiTS(new URL(`file://${specPath}`), { exportType: true });
+writeFileSync(path.join(generatedDir, "types.ts"), banner + astToString(ast));
+
+const yamlLines = readFileSync(specPath, "utf8").split("\n").length;
+console.log(`${ops.length} operations, ${tools.length} tools, ${yamlLines} lines of spec`);
