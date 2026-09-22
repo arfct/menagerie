@@ -1,4 +1,5 @@
-import type { AppLoadContext, EntryContext } from "react-router";
+import type { EntryContext, RouterContextProvider } from "react-router";
+import { cloudflareContext } from "./lib/cloudflare.server";
 import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
@@ -8,7 +9,7 @@ export default async function handleRequest(
   responseStatusCode: number,
   responseHeaders: Headers,
   routerContext: EntryContext,
-  _loadContext: AppLoadContext,
+  _loadContext: Pick<RouterContextProvider, "get">,
 ) {
   let shellRendered = false;
   const userAgent = request.headers.get("user-agent");
@@ -27,5 +28,23 @@ export default async function handleRequest(
   }
 
   responseHeaders.set("Content-Type", "text/html");
+  const env = _loadContext.get(cloudflareContext).env;
+  responseHeaders.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' https: data:",
+      "connect-src 'self'",
+      `frame-src ${env.RENDER_ORIGIN}`,
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://accounts.google.com https://appleid.apple.com",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  );
+  responseHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  responseHeaders.set("X-Content-Type-Options", "nosniff");
   return new Response(body, { headers: responseHeaders, status: responseStatusCode });
 }
