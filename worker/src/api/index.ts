@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
+import { authRoutes } from "../auth/routes";
 import { authenticate } from "../auth/viewer";
+import { me } from "../me/routes";
 import { entities } from "../entities/routes";
 import { validated } from "./spec";
 
@@ -21,6 +23,8 @@ api.get("/health", validated("health"), async (c) => {
   return c.json({ ok: true, tables: row?.tables ?? 0 });
 });
 
+api.route("/auth", authRoutes());
+api.route("/me", me);
 api.route("/entities", entities);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
