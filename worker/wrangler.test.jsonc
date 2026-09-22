@@ -10,6 +10,8 @@
     { "binding": "DB", "database_name": "collections", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "BYTES", "bucket_name": "collections-bytes" }],
+  "durable_objects": { "bindings": [{ "name": "COORDINATOR", "class_name": "CollectionCoordinator" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CollectionCoordinator"] }],
   "vars": {
     "PUBLIC_ORIGIN": "http://localhost:5173",
     "RENDER_ORIGIN": "http://localhost:8788",
