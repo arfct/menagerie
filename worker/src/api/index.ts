@@ -3,7 +3,9 @@ import type { Env } from "../../workers/env";
 import { authRoutes } from "../auth/routes";
 import { authenticate } from "../auth/viewer";
 import { me } from "../me/routes";
+import { collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
+import { sharing } from "../sharing/routes";
 import { validated } from "./spec";
 
 // The API. Every route is one operation in spec/openapi.yaml and, where the
@@ -25,7 +27,10 @@ api.get("/health", validated("health"), async (c) => {
 
 api.route("/auth", authRoutes());
 api.route("/me", me);
+api.route("/me/saved", saved);
 api.route("/entities", entities);
+api.route("/collections", sharing);
+api.route("/collections", collections);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
 api.onError((err, c) => {

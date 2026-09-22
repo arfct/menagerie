@@ -1,0 +1,443 @@
+import type { Env } from "../../workers/env";
+import { roleFor, type Role } from "../access/roleFor";
+import type { Viewer } from "../auth/viewer";
+import { chunked, placeholders } from "../db/d1";
+import { nowIso, secret, ulid } from "../db/ids";
+import { getEntity, type EntityRow } from "../entities/store";
+import { LIST_MEDIA_TYPE } from "../entities/types";
+
+// Collections are entities of the list media type with the kind in subtype
+// and {title, description, ...} in the body. Membership, statuses, notes,
+// follows, and provenance are relation rows (plans/02, amended step 0).
+
+export type CollectionKind = "list" | "ranked" | "saved" | "setup";
+export type Status = "been" | "want" | "recommend" | "own";
+
+export interface CollectionBody {
+  title: string;
+  description?: string | null;
+  cover_entity_id?: string | null;
+  region?: string | null;
+  item_type?: string | null;
+  category?: string | null;
+}
+
+export interface CollectionRow extends EntityRow {
+  subtype: CollectionKind;
+}
+
+export function parseBody(row: EntityRow): CollectionBody {
+  try {
+    return JSON.parse(row.body ?? "{}") as CollectionBody;
+  } catch {
+    return { title: row.title ?? "" };
+  }
+}
+
+export interface RelationRow {
+  id: string;
+  kind: string;
+  from_id: string;
+  to_id: string | null;
+  to_kind: "entity" | "relation";
+  author_id: string;
+  via_client_id: string | null;
+  position: number | null;
+  attrs: string | null;
+  visibility: "inherit" | "me";
+  created_at: string;
+  updated_at: string;
+}
+
+export function attrsOf<T = Record<string, unknown>>(r: RelationRow): T {
+  try {
+    return JSON.parse(r.attrs ?? "{}") as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+function viaOf(viewer: Viewer): string | null {
+  return viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId;
+}
+
+export async function createCollection(env: Env, viewer: Viewer, kind: CollectionKind, body: CollectionBody): Promise<CollectionRow> {
+  const id = ulid();
+  const now = nowIso();
+  const text = JSON.stringify(body);
+  await env.DB.prepare(
+    `INSERT INTO entity (id, media_type, subtype, content_hash, scope, body, size, title, owner_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, LIST_MEDIA_TYPE, kind, id, id, text, text.length, body.title, viewer.personId, now, now)
+    .run();
+  return (await getCollection(env, id))!;
+}
+
+export async function getCollection(env: Env, id: string): Promise<CollectionRow | null> {
+  const row = await getEntity(env, id);
+  return row && row.media_type === LIST_MEDIA_TYPE ? (row as CollectionRow) : null;
+}
+
+export async function updateCollectionBody(env: Env, row: CollectionRow, patch: Partial<CollectionBody>): Promise<CollectionRow> {
+  const body = { ...parseBody(row), ...patch };
+  const text = JSON.stringify(body);
+  await env.DB.prepare("UPDATE entity SET body = ?, size = ?, title = ?, updated_at = ? WHERE id = ?").bind(text, text.length, body.title, nowIso(), row.id).run();
+  return (await getCollection(env, row.id))!;
+}
+
+export async function touch(env: Env, collectionId: string): Promise<void> {
+  await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind(nowIso(), collectionId).run();
+}
+
+/** The person's implicit Saved collection, created on first use (plans/04). */
+export async function savedFor(env: Env, viewer: Viewer): Promise<CollectionRow> {
+  const existing = await env.DB.prepare("SELECT * FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ? AND deleted_at IS NULL")
+    .bind(LIST_MEDIA_TYPE, viewer.personId)
+    .first<CollectionRow>();
+  if (existing) return existing;
+  return createCollection(env, viewer, "saved", { title: "Saved" });
+}
+
+export async function deleteCollection(env: Env, id: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM relation WHERE from_id = ? OR (to_id = ? AND to_kind = 'entity')").bind(id, id),
+    env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM access_request WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM entity WHERE id = ?").bind(id),
+  ]);
+}
+
+// ---------------------------------------------------------------- members
+
+export async function memberOf(env: Env, collectionId: string, entityId: string): Promise<RelationRow | null> {
+  return env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND to_id = ?").bind(collectionId, entityId).first<RelationRow>();
+}
+
+export async function memberById(env: Env, collectionId: string, itemId: string): Promise<RelationRow | null> {
+  return env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND id = ?").bind(collectionId, itemId).first<RelationRow>();
+}
+
+export async function memberCount(env: Env, collectionId: string): Promise<number> {
+  const r = await env.DB.prepare("SELECT count(*) AS n FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+export async function members(env: Env, collectionId: string, opts: { after?: number; limit: number }): Promise<RelationRow[]> {
+  const rows =
+    opts.after === undefined
+      ? await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY position, id LIMIT ?").bind(collectionId, opts.limit).all<RelationRow>()
+      : await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? ORDER BY position, id LIMIT ?").bind(collectionId, opts.after, opts.limit).all<RelationRow>();
+  return rows.results;
+}
+
+async function lastPosition(env: Env, collectionId: string): Promise<number> {
+  const r = await env.DB.prepare("SELECT max(position) AS p FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ p: number | null }>();
+  return r?.p ?? 0;
+}
+
+/** Positions for `count` new items placed after `afterItemId` (null: at the end). */
+export async function positionsAfter(env: Env, collectionId: string, afterItemId: string | null | undefined, count: number): Promise<number[]> {
+  if (afterItemId === undefined) {
+    const last = await lastPosition(env, collectionId);
+    return Array.from({ length: count }, (_, i) => last + i + 1);
+  }
+  let lo: number;
+  if (afterItemId === null) {
+    const first = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ p: number | null }>();
+    lo = (first?.p ?? 1) - count - 1;
+    return Array.from({ length: count }, (_, i) => lo + i + 1);
+  }
+  const anchor = await memberById(env, collectionId, afterItemId);
+  if (!anchor) throw new Error("anchor_not_found");
+  lo = anchor.position ?? 0;
+  const next = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND position > ?").bind(collectionId, lo).first<{ p: number | null }>();
+  const hi = next?.p ?? lo + count + 1;
+  const step = (hi - lo) / (count + 1);
+  return Array.from({ length: count }, (_, i) => lo + step * (i + 1));
+}
+
+export interface NewMember {
+  entityId: string;
+  note?: string | null;
+}
+
+/** Inserts members that are not already present; returns the new rows in order. */
+export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null): Promise<{ added: RelationRow[]; skipped: string[] }> {
+  const wanted = [...new Map(items.map((i) => [i.entityId, i])).values()];
+  const existing = new Set<string>();
+  for (const batch of chunked(wanted, 1)) {
+    const rows = await env.DB.prepare(`SELECT to_id FROM relation WHERE kind = 'member' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
+      .bind(collectionId, ...batch.map((b) => b.entityId))
+      .all<{ to_id: string }>();
+    for (const r of rows.results) existing.add(r.to_id);
+  }
+  const fresh = wanted.filter((w) => !existing.has(w.entityId));
+  if (fresh.length === 0) return { added: [], skipped: [...existing] };
+  const positions = await positionsAfter(env, collectionId, after, fresh.length);
+  const now = nowIso();
+  const rows: RelationRow[] = fresh.map((w, i) => ({
+    id: ulid(),
+    kind: "member",
+    from_id: collectionId,
+    to_id: w.entityId,
+    to_kind: "entity",
+    author_id: viewer.personId,
+    via_client_id: viaOf(viewer),
+    position: positions[i]!,
+    attrs: w.note ? JSON.stringify({ note: w.note }) : null,
+    visibility: "inherit",
+    created_at: now,
+    updated_at: now,
+  }));
+  const COLS = 12;
+  for (const batch of chunked(rows, COLS)) {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, position, attrs, visibility, created_at, updated_at) VALUES ${placeholders(batch.length, COLS)}`,
+    )
+      .bind(...batch.flatMap((r) => [r.id, r.kind, r.from_id, r.to_id, r.to_kind, r.author_id, r.via_client_id, r.position, r.attrs, r.visibility, r.created_at, r.updated_at]))
+      .run();
+  }
+  await touch(env, collectionId);
+  return { added: rows, skipped: [...existing] };
+}
+
+export async function setNote(env: Env, item: RelationRow, note: string | null): Promise<RelationRow> {
+  const attrs = { ...attrsOf(item) };
+  if (note) attrs.note = note;
+  else delete attrs.note;
+  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(Object.keys(attrs).length ? JSON.stringify(attrs) : null, nowIso(), item.id).run();
+  return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
+}
+
+/** One row: the moved item's new fractional position (plans/02). */
+export async function moveMember(env: Env, collectionId: string, itemId: string, afterItemId: string | null): Promise<RelationRow> {
+  const item = await memberById(env, collectionId, itemId);
+  if (!item) throw new Error("item_not_found");
+  if (afterItemId === itemId) return item;
+  let lo: number;
+  let hi: number;
+  if (afterItemId === null) {
+    const first = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND id <> ?").bind(collectionId, itemId).first<{ p: number | null }>();
+    hi = first?.p ?? 1;
+    lo = hi - 2;
+  } else {
+    const anchor = await memberById(env, collectionId, afterItemId);
+    if (!anchor) throw new Error("anchor_not_found");
+    lo = anchor.position ?? 0;
+    const next = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? AND id <> ?").bind(collectionId, lo, itemId).first<{ p: number | null }>();
+    hi = next?.p ?? lo + 2;
+  }
+  const position = (lo + hi) / 2;
+  await env.DB.prepare("UPDATE relation SET position = ?, updated_at = ? WHERE id = ?").bind(position, nowIso(), itemId).run();
+  await touch(env, collectionId);
+  return { ...item, position };
+}
+
+export async function removeMember(env: Env, item: RelationRow): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM relation WHERE to_kind = 'relation' AND to_id = ?").bind(item.id),
+    env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(item.id),
+  ]);
+  await touch(env, item.from_id);
+}
+
+// ---------------------------------------------------------------- statuses, notes, follows
+
+/** The viewer's status on an entity lives on their Saved collection. */
+export async function setStatus(env: Env, viewer: Viewer, entityId: string, status: Status | null): Promise<RelationRow | null> {
+  const saved = await savedFor(env, viewer);
+  const existing = await env.DB.prepare("SELECT * FROM relation WHERE kind = 'status' AND from_id = ? AND to_id = ?").bind(saved.id, entityId).first<RelationRow>();
+  if (status === null) {
+    if (existing) await env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(existing.id).run();
+    return null;
+  }
+  const now = nowIso();
+  if (existing) {
+    await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ?, via_client_id = ? WHERE id = ?").bind(JSON.stringify({ status }), now, viaOf(viewer), existing.id).run();
+    return { ...existing, attrs: JSON.stringify({ status }), updated_at: now };
+  }
+  await addMembers(env, viewer, saved.id, [{ entityId }]);
+  const id = ulid();
+  await env.DB.prepare(
+    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'status', ?, ?, 'entity', ?, ?, ?, 'me', ?, ?)",
+  )
+    .bind(id, saved.id, entityId, viewer.personId, viaOf(viewer), JSON.stringify({ status }), now, now)
+    .run();
+  return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(id).first<RelationRow>())!;
+}
+
+export async function statusesFor(env: Env, viewer: Viewer | null, entityIds: string[]): Promise<Map<string, Status>> {
+  const out = new Map<string, Status>();
+  if (!viewer || entityIds.length === 0) return out;
+  const saved = await env.DB.prepare("SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?").bind(LIST_MEDIA_TYPE, viewer.personId).first<{ id: string }>();
+  if (!saved) return out;
+  for (const batch of chunked(entityIds, 1)) {
+    const rows = await env.DB.prepare(`SELECT to_id, attrs FROM relation WHERE kind = 'status' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
+      .bind(saved.id, ...batch)
+      .all<{ to_id: string; attrs: string }>();
+    for (const r of rows.results) out.set(r.to_id, (JSON.parse(r.attrs) as { status: Status }).status);
+  }
+  return out;
+}
+
+/** The viewer's private note on an entity, visibility me. */
+export async function setPrivateNote(env: Env, viewer: Viewer, entityId: string, body: string | null): Promise<void> {
+  const saved = await savedFor(env, viewer);
+  const existing = await env.DB.prepare("SELECT id FROM relation WHERE kind = 'note' AND from_id = ? AND to_id = ?").bind(saved.id, entityId).first<{ id: string }>();
+  const now = nowIso();
+  if (!body) {
+    if (existing) await env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(existing.id).run();
+    return;
+  }
+  if (existing) {
+    await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(JSON.stringify({ body }), now, existing.id).run();
+    return;
+  }
+  await env.DB.prepare(
+    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'note', ?, ?, 'entity', ?, ?, ?, 'me', ?, ?)",
+  )
+    .bind(ulid(), saved.id, entityId, viewer.personId, viaOf(viewer), JSON.stringify({ body }), now, now)
+    .run();
+}
+
+export async function privateNote(env: Env, viewer: Viewer, entityId: string): Promise<string | null> {
+  const saved = await env.DB.prepare("SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?").bind(LIST_MEDIA_TYPE, viewer.personId).first<{ id: string }>();
+  if (!saved) return null;
+  const r = await env.DB.prepare("SELECT attrs FROM relation WHERE kind = 'note' AND from_id = ? AND to_id = ?").bind(saved.id, entityId).first<{ attrs: string }>();
+  return r ? (JSON.parse(r.attrs) as { body: string }).body : null;
+}
+
+/** Following a collection is a `follows` relation from the follower's Saved to it. */
+export async function setFollow(env: Env, viewer: Viewer, collectionId: string, follow: boolean): Promise<boolean> {
+  const saved = await savedFor(env, viewer);
+  const existing = await env.DB.prepare("SELECT id FROM relation WHERE kind = 'follows' AND from_id = ? AND to_id = ?").bind(saved.id, collectionId).first<{ id: string }>();
+  if (!follow) {
+    if (existing) await env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(existing.id).run();
+    return existing !== null;
+  }
+  if (existing) return false;
+  const now = nowIso();
+  await env.DB.prepare(
+    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, visibility, created_at, updated_at) VALUES (?, 'follows', ?, ?, 'entity', ?, ?, 'me', ?, ?)",
+  )
+    .bind(ulid(), saved.id, collectionId, viewer.personId, viaOf(viewer), now, now)
+    .run();
+  return true;
+}
+
+export async function followedCollections(env: Env, viewer: Viewer): Promise<string[]> {
+  const saved = await env.DB.prepare("SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?").bind(LIST_MEDIA_TYPE, viewer.personId).first<{ id: string }>();
+  if (!saved) return [];
+  const rows = await env.DB.prepare("SELECT to_id FROM relation WHERE kind = 'follows' AND from_id = ? ORDER BY created_at DESC").bind(saved.id).all<{ to_id: string }>();
+  return rows.results.map((r) => r.to_id!);
+}
+
+export async function derivedFrom(env: Env, collectionId: string): Promise<string | null> {
+  const r = await env.DB.prepare("SELECT to_id FROM relation WHERE kind = 'derived_from' AND from_id = ?").bind(collectionId).first<{ to_id: string }>();
+  return r?.to_id ?? null;
+}
+
+// ---------------------------------------------------------------- grants and links
+
+export interface GrantRow {
+  principal_kind: "person" | "group" | "friends" | "link" | "public";
+  principal_id: string;
+  role: Role;
+  granted_by: string;
+  created_at: string;
+}
+
+export async function grantsFor(env: Env, collectionId: string): Promise<GrantRow[]> {
+  const rows = await env.DB.prepare("SELECT principal_kind, principal_id, role, granted_by, created_at FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ? ORDER BY created_at")
+    .bind(collectionId)
+    .all<GrantRow>();
+  return rows.results;
+}
+
+export async function putGrant(env: Env, viewer: Viewer, collectionId: string, kind: GrantRow["principal_kind"], principalId: string, role: Role): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO access_grant (resource_kind, resource_id, principal_kind, principal_id, role, granted_by, created_at) VALUES ('entity', ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (resource_kind, resource_id, principal_kind, principal_id) DO UPDATE SET role = excluded.role, granted_by = excluded.granted_by`,
+  )
+    .bind(collectionId, kind, principalId, role, viewer.personId, nowIso())
+    .run();
+}
+
+export async function dropGrant(env: Env, collectionId: string, kind: string, principalId: string): Promise<number> {
+  const r = await env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ? AND principal_kind = ? AND principal_id = ?").bind(collectionId, kind, principalId).run();
+  return r.meta.changes;
+}
+
+export async function dropAllGrants(env: Env, collectionId: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId),
+    env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId),
+  ]);
+}
+
+export async function linkTokenFor(env: Env, collectionId: string): Promise<string | null> {
+  const r = await env.DB.prepare("SELECT token FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId).first<{ token: string }>();
+  return r?.token ?? null;
+}
+
+/** Creates or regenerates the link token and writes the (link, role) grant. */
+export async function ensureLink(env: Env, viewer: Viewer, collectionId: string, role: Role, regenerate: boolean): Promise<string> {
+  const existing = await linkTokenFor(env, collectionId);
+  let token = existing;
+  if (!token || regenerate) {
+    token = secret(18);
+    await env.DB.prepare(
+      "INSERT INTO link_token (resource_kind, resource_id, token, created_at) VALUES ('entity', ?, ?, ?) ON CONFLICT (resource_kind, resource_id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at",
+    )
+      .bind(collectionId, token, nowIso())
+      .run();
+  }
+  await putGrant(env, viewer, collectionId, "link", "", role);
+  return token;
+}
+
+export function linkUrl(env: Env, collectionId: string, token: string): string {
+  return `${env.PUBLIC_ORIGIN}/c/${collectionId}?token=${token}`;
+}
+
+/** Writes the grants a visibility preset means (plans/03, Access). */
+export async function applyPreset(env: Env, viewer: Viewer, collectionId: string, preset: "private" | "link" | "friends" | "public"): Promise<void> {
+  switch (preset) {
+    case "private":
+      return;
+    case "link":
+      await ensureLink(env, viewer, collectionId, "view", false);
+      return;
+    case "friends":
+      await putGrant(env, viewer, collectionId, "friends", "", "view");
+      return;
+    case "public":
+      await putGrant(env, viewer, collectionId, "public", "", "view");
+      return;
+  }
+}
+
+// ---------------------------------------------------------------- access
+
+export async function collectionRole(env: Env, viewer: Viewer | null, row: CollectionRow, linkToken?: string | null): Promise<Role | null> {
+  return roleFor(env, viewer, { kind: "entity", id: row.id, ownerId: row.owner_id }, { linkToken });
+}
+
+/** True when the viewer can view any collection that contains the entity. Caps the scan at 25 collections. */
+export async function visibleThroughCollection(env: Env, viewer: Viewer | null, entityId: string): Promise<boolean> {
+  const rows = await env.DB.prepare(
+    `SELECT e.* FROM relation r JOIN entity e ON e.id = r.from_id
+     WHERE r.kind = 'member' AND r.to_id = ? AND e.media_type = ? AND e.deleted_at IS NULL LIMIT 25`,
+  )
+    .bind(entityId, LIST_MEDIA_TYPE)
+    .all<CollectionRow>();
+  for (const c of rows.results) {
+    if (viewer && c.owner_id === viewer.personId) return true;
+    if (c.subtype === "saved") continue;
+    if (await collectionRole(env, viewer, c)) return true;
+  }
+  return false;
+}

@@ -1,0 +1,66 @@
+import type { Env } from "../../workers/env";
+import type { Viewer } from "../auth/viewer";
+import { nowIso } from "../db/ids";
+
+// One row per change (plans/03, Sharing, activity, notifications). seq is
+// the cursor for feeds, webhooks, and MCP subscriptions/listen. Every write
+// through the API calls record(); the viewer's client becomes "via".
+
+export type Verb =
+  | "created" | "renamed" | "deleted" | "duplicated"
+  | "added" | "removed" | "reordered" | "noted"
+  | "status" | "compared" | "commented" | "reacted"
+  | "granted" | "revoked" | "linked" | "unlinked" | "invited"
+  | "followed" | "unfollowed";
+
+export interface RecordInput {
+  resourceKind: "entity";
+  resourceId: string;
+  viewer: Viewer;
+  verb: Verb;
+  targetKind?: "entity" | "relation" | "person" | "group";
+  targetId?: string;
+  attrs?: Record<string, unknown>;
+}
+
+export async function record(env: Env, input: RecordInput): Promise<number> {
+  const r = await env.DB.prepare(
+    `INSERT INTO activity (resource_kind, resource_id, actor_id, via_client_id, verb, target_kind, target_id, attrs, at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`,
+  )
+    .bind(
+      input.resourceKind,
+      input.resourceId,
+      input.viewer.personId,
+      input.viewer.clientId === "session" || input.viewer.clientId === "personal" ? null : input.viewer.clientId,
+      input.verb,
+      input.targetKind ?? null,
+      input.targetId ?? null,
+      input.attrs ? JSON.stringify(input.attrs) : null,
+      nowIso(),
+    )
+    .first<{ seq: number }>();
+  return r?.seq ?? 0;
+}
+
+export interface ActivityRow {
+  seq: number;
+  resource_kind: string;
+  resource_id: string;
+  actor_id: string;
+  via_client_id: string | null;
+  verb: string;
+  target_kind: string | null;
+  target_id: string | null;
+  attrs: string | null;
+  at: string;
+}
+
+export async function activityFor(env: Env, resourceId: string, opts: { before?: number; limit: number }): Promise<ActivityRow[]> {
+  const rows = await env.DB.prepare(
+    `SELECT * FROM activity WHERE resource_kind = 'entity' AND resource_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?`,
+  )
+    .bind(resourceId, opts.before ?? Number.MAX_SAFE_INTEGER, opts.limit)
+    .all<ActivityRow>();
+  return rows.results;
+}
