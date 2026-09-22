@@ -196,6 +196,14 @@
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
           "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
         },
+        "subtype": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "schema.org type for JSON-LD",
+          "such as Place": null,
+          "Recipe": null,
+          "Product. Sniffed from the hint when omitted.": null
+        },
         "hint": {
           "type": "object",
           "description": "At least one of the fields.",
@@ -772,6 +780,10 @@
                     "type": "string",
                     "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
                     "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                  },
+                  "subtype": {
+                    "type": "string",
+                    "maxLength": 100
                   },
                   "hint": {
                     "type": "object"

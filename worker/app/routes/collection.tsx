@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Form, Link, useFetcher } from "react-router";
 import type { Route } from "./+types/collection";
 import { ItemRow } from "../components/ItemRow";
+import { RenderFrame } from "../components/RenderFrame";
+import { featureCollection, placeFeatures } from "../lib/geo";
 import { ShareSheet } from "../components/ShareSheet";
 import { apiCall, envOf } from "../lib/api.server";
 import { timeAgo } from "../lib/format";
@@ -118,6 +120,7 @@ export default function CollectionPage({ loaderData, actionData }: Route.Compone
   const admin = c.role === "admin";
   const signedIn = Boolean(root?.me);
   const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
+  const features = placeFeatures(c.items);
   if (actionData && "redirect" in actionData && actionData.redirect && typeof window !== "undefined") window.location.assign(actionData.redirect);
 
   return (
@@ -160,6 +163,10 @@ export default function CollectionPage({ loaderData, actionData }: Route.Compone
           <input className="input" name="hint" placeholder="Add: a name, a URL, or pasted JSON-LD" aria-label="Add an item" />
           <button className="btn" type="submit">Add</button>
         </Form>
+      )}
+
+      {features.length > 0 && root?.renderOrigin && (
+        <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height={360} />
       )}
 
       {c.items.length === 0 ? (

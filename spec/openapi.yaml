@@ -338,6 +338,7 @@ paths:
               required: [type, hint]
               properties:
                 type: { $ref: "#/components/schemas/MediaType" }
+                subtype: { type: string, maxLength: 100, description: schema.org type for JSON-LD, such as Place, Recipe, Product. Sniffed from the hint when omitted. }
                 hint:
                   type: object
                   description: At least one of the fields.
@@ -1714,6 +1715,7 @@ components:
           required: [type, hint]
           properties:
             type: { $ref: "#/components/schemas/MediaType" }
+            subtype: { type: string, maxLength: 100 }
             hint: { type: object }
         entity: { $ref: "#/components/schemas/EntityInput" }
         note: { type: string, maxLength: 5000 }

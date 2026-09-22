@@ -1,15 +1,52 @@
 {
   "$comment": "media type, or media type;schema.org sub-type, to a renderer script and optional stylesheet, served from the render origin. Lookup: exact type;subtype, then type, then application/json for +json types, then text/plain for text/*, then */*. Contract: renderers/scripts/render.js.",
   "renderers": {
-    "application/ld+json;Recipe": { "script": "/r/recipe.js", "style": "/r/recipe.css", "source": "itty-bitty" },
-    "application/ld+json;Product": { "script": "/r/card.js", "style": "/r/generic.css" },
-    "application/ld+json;SoftwareApplication": { "script": "/r/card.js", "style": "/r/generic.css" },
-    "text/uri-list": { "script": "/r/card.js", "style": "/r/generic.css" },
-    "text/vnd.collections.colors": { "script": "/r/colors.js", "style": "/r/colors.css" },
-    "text/html": { "script": "/r/html.js", "style": "/r/generic.css" },
-    "text/plain": { "script": "/r/text.js", "style": "/r/generic.css" },
-    "text/markdown": { "script": "/r/text.js", "style": "/r/generic.css" },
-    "application/json": { "script": "/r/json.js", "style": "/r/generic.css" },
-    "*/*": { "script": "/r/text.js", "style": "/r/generic.css" }
+    "application/ld+json;Recipe": {
+      "script": "/r/recipe.js",
+      "style": "/r/recipe.css",
+      "source": "itty-bitty"
+    },
+    "application/ld+json;Product": {
+      "script": "/r/card.js",
+      "style": "/r/generic.css"
+    },
+    "application/ld+json;SoftwareApplication": {
+      "script": "/r/card.js",
+      "style": "/r/generic.css"
+    },
+    "text/uri-list": {
+      "script": "/r/card.js",
+      "style": "/r/generic.css"
+    },
+    "text/vnd.collections.colors": {
+      "script": "/r/colors.js",
+      "style": "/r/colors.css"
+    },
+    "text/html": {
+      "script": "/r/html.js",
+      "style": "/r/generic.css"
+    },
+    "text/plain": {
+      "script": "/r/text.js",
+      "style": "/r/generic.css"
+    },
+    "text/markdown": {
+      "script": "/r/text.js",
+      "style": "/r/generic.css"
+    },
+    "application/json": {
+      "script": "/r/json.js",
+      "style": "/r/generic.css"
+    },
+    "*/*": {
+      "script": "/r/text.js",
+      "style": "/r/generic.css"
+    },
+    "application/ld+json;Place": {
+      "script": "/r/map.js"
+    },
+    "application/geo+json": {
+      "script": "/r/map.js"
+    }
   }
 }
