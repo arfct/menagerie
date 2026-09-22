@@ -1,0 +1,68 @@
+# Agents and MCP: what a person authorizes and what an agent can do
+
+_Plan 06 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md). OAuth tables, scopes, `roleFor`, and attribution are [02](02-technical.md)'s and [03](03-social-fabric.md)'s; linked, not re-argued._
+
+## Summary
+
+An agent is the person who connected it, holding a token with scopes chosen on one consent screen. Every tool is an API call a person could make in the UI, grouped here by the ask: add, import, curate, rank, share, ask. The person stays in control through `roleFor`, confirmation on wide-audience tools, per-token rate limits, and per-client revocation. Verified against the MCP specification dated 2026-07-28.
+
+## The agent surface is a consent screen and a tool list
+
+The received view is an integration: a chat box, or a server-side importer. The distillation makes an agent a third client of the same API and says the project writes the resolver, not the scraper. The thesis: **everything behind the consent screen and the tool list is the API every client uses**, so those two are the whole design.
+
+## Connecting
+
+1. The host presents a client id, primarily a Client ID Metadata Document at an HTTPS URL; `/oauth/register` remains for older hosts.
+2. The person signs in and sees the client name, its origin, and four scopes with one plain line each:
+   - `read`: see what you can see.
+   - `write:collections`: create and change your lists, notes, statuses, rankings.
+   - `write:social`: follow, friend, group, comment, react.
+   - `share`: change who can see a list. Each such call asks again before it runs.
+3. The token is bound to that person and client. Settings shows one row per client with Revoke. Past writes stay in the log as "person (via client)".
+
+## Tools by the ask
+
+- Add. "Save that ramen spot to my Tokyo list": `resolve_entity(type, hint)` returns candidates with confidence; the agent asks when confidence is low, then `add_item`, `set_status`, `annotate`.
+- Import. `import_from(source)` is a prompt. The agent reads Takeout, an ephemeral link, a recipe page, a palette file, a product URL, calls `resolve_entity` per row and `add_items` in batches. Dedup is the registry's.
+- Curate. "Merge these two lists and dedupe": two `get_collection` reads, a union by entity id, `add_items`, then a confirmation-gated `delete_collection`. "Coffee places I ranked above 8": read the ranked collection, filter, `create_collection`, `add_items`. There is no `merge` or `filter` tool; the agent does that work and the server only writes.
+- Rank. `next_comparison(collection)` and `compare(a, b, winner)` drive insertion in three to six questions. `rank_my(category)` starts it.
+- Share. `grant`, `revoke`, `create_link`, `invite`, `get_acl`, behind `share`. Grant to public, revoke all, `delete_collection`, and `remove_item` on a shared list return `input_required` and complete on retry with `requestState`.
+- Ask. `friends_map`, `overlap`, `place_page`, `feed`, `notifications`; `plan_trip(city, friends)` composes them. All `read`.
+
+Nothing here is outside the distillation's list.
+
+## Resources and subscriptions
+
+Person, collection, entity, Saved, and feed are `GET` routes exposed as resources under the URI scheme that follows the domain. A `subscriptions/listen` request naming a collection delivers `notifications/resources/updated` when its activity table gains a row: follow-list for machines.
+
+## Embedded UI
+
+MCP Apps (`io.modelcontextprotocol/ui`, stable 2026-01-26) lets a tool point at a `ui://` resource rendered in the host's sandboxed iframe. The collection view is one such resource wrapping the renderer registry. No host was tested; whether the renderers run under the Apps sandbox, map tiles in particular, is unverified.
+
+## Control
+
+`roleFor` sees only the person, so an agent sees exactly what the person sees. Wide-audience and destructive tools require confirmation. `TokenRateLimiter` is stricter than the UI; bulk tools are the path past it. Revocation is per client.
+
+Entity bytes may contain text addressed to an agent. The server cannot control the agent's model. It returns content as typed data with a media type, keeps every write behind a scoped tool, confirms wide-audience writes, and logs `via_client_id` so a bad run is readable and revocable. Hypothetical: a page tells an agent to share every list publicly; without `share` the call fails on scope; with it, the host shows the confirmation, and if the host does not, the log names the client.
+
+## Specification, read 2026-09-21
+
+Current version 2026-07-28. Streamable HTTP is the transport; HTTP+SSE is deprecated. OAuth 2.1 is required. RFC 7591 dynamic registration is deprecated in favor of Client ID Metadata Documents. RFC 9728 and RFC 8707 are MUST. PKCE S256 is MUST. Protocol sessions and `Mcp-Session-Id` are removed. `resources/subscribe` is replaced by `subscriptions/listen`. Servers MUST rate limit and sanitize outputs; clients SHOULD confirm sensitive operations. Sources: <https://modelcontextprotocol.io/specification/2026-07-28/changelog>, <https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization>, <https://modelcontextprotocol.io/extensions/apps/overview>. Not confirmed: `ToolAnnotations` fields; any host's Apps support beyond the published matrix; whether Cloudflare's MCP libraries implement 2026-07-28.
+
+## Not in v1
+
+Agent-owned identities, agent-to-agent sharing, third-party plugins running server-side.
+
+## Steelman for agent identities
+
+Attribution would be exact and a person could follow an assistant's picks. It assumes an audience for what an agent says on its own behalf; friends-first has none in v1.
+
+## Calibration
+
+Gray: scope wording and scope-to-tool mapping are proposals; whether `remove_item` on a shared list needs `share` or `edit` plus confirmation; renderers under the Apps sandbox. Certain: an agent can see and do only what its person can, because the only path to an access decision is `roleFor` and it never reads the client.
+
+## Reopens when
+
+Agents need their own identity. The RFC 7591 deprecation window closes. An observed injection reaches a write the mechanisms did not stop. MCP Apps changes status or a tested host fails to render. A UI action cannot be one tool call.
+
+An agent is the person who connected it, and every control here is one the person already has.
