@@ -1,0 +1,154 @@
+import { Hono } from "hono";
+import type { ApiEnv } from "../api";
+import { validated } from "../api/spec";
+import { requireScope } from "../auth/viewer";
+import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
+import { EntityTooLarge, findByAlias, findByHash, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { isJsonMediaType, typeFor } from "./types";
+
+// /entities: store, read, search, resolve, bytes. Collections, pages, exports,
+// statuses, and notes mount in later steps.
+
+export const entities = new Hono<ApiEnv>();
+
+export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
+  return {
+    id: row.id,
+    media_type: row.media_type,
+    subtype: row.subtype,
+    content_hash: row.content_hash,
+    size: row.size,
+    title: row.title,
+    preview_url: row.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
+    aliases: await getAliases(env, row.id),
+    body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
+    created_at: row.created_at,
+  };
+}
+
+function decodeBase64(s: string): Uint8Array {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+interface EntityInput {
+  media_type: string;
+  subtype?: string;
+  body?: string;
+  bytes_base64?: string;
+  title?: string;
+  aliases?: string[];
+}
+
+export function bytesFromInput(input: EntityInput): Uint8Array | null {
+  if ((input.body === undefined) === (input.bytes_base64 === undefined)) return null;
+  return input.body !== undefined ? new TextEncoder().encode(input.body) : decodeBase64(input.bytes_base64!);
+}
+
+entities.post("/", validated("createEntity"), requireScope("write:collections"), async (c) => {
+  const input = c.var.validated.body as EntityInput;
+  const bytes = bytesFromInput(input);
+  if (!bytes) return c.json({ error: "invalid", message: "Exactly one of body or bytes_base64" }, 400);
+  if (isJsonMediaType(input.media_type)) {
+    try {
+      JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      return c.json({ error: "invalid", message: "Body is not JSON" }, 400);
+    }
+  }
+  try {
+    const result = await putEntity(c.env, {
+      mediaType: input.media_type,
+      subtype: input.subtype ?? null,
+      bytes,
+      title: input.title ?? null,
+      aliases: input.aliases ?? [],
+      ownerId: c.var.viewer!.personId,
+    });
+    const body = await serializeEntity(c.env, result.entity);
+    c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
+    return c.json(body, result.created ? 201 : 200);
+  } catch (err) {
+    if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
+    throw err;
+  }
+});
+
+entities.get("/search", validated("searchEntities"), async (c) => {
+  const { q, type, cursor } = c.var.validated.query as { q: string; type?: string; cursor?: string };
+  const limit = 50;
+  const rows = await searchEntities(c.env, q, {
+    mediaType: type,
+    visible: visibleWhere(c.var.viewer),
+    aliasScopes: aliasScopes(c.var.viewer),
+    limit,
+    after: cursor,
+  });
+  const items = await Promise.all(rows.map((r) => serializeEntity(c.env, r)));
+  const next = rows.length === limit ? rows[rows.length - 1]!.id : null;
+  return c.json({ items, next });
+});
+
+interface ResolveInput {
+  type: string;
+  hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } };
+}
+
+entities.post("/resolve", validated("resolveEntity"), async (c) => {
+  const { type, hint } = c.var.validated.body as ResolveInput;
+  const viewer = c.var.viewer;
+  const scopes = aliasScopes(viewer);
+  const candidates: unknown[] = [];
+  const seen = new Set<string>();
+  const push = async (row: EntityRow, confidence: number) => {
+    if (seen.has(row.id) || !(await canSeeEntity(viewer, row))) return;
+    seen.add(row.id);
+    candidates.push({
+      entity_id: row.id,
+      media_type: row.media_type,
+      title: row.title ?? undefined,
+      aliases: await getAliases(c.env, row.id),
+      confidence,
+    });
+  };
+  // Step 3 resolves by exact identity only: an alias URI, a URL, or the bytes.
+  // Per-type resolvers (Places, OpenGraph, JSON-LD) arrive in step 9.
+  for (const uri of [hint.uri, hint.url]) {
+    if (uri) for (const row of await findByAlias(c.env, uri, scopes)) await push(row, 1);
+  }
+  if (hint.body) {
+    const found = await findByHash(c.env, type, new TextEncoder().encode(hint.body), scopes);
+    if (found) await push(found, 1);
+  }
+  if (hint.text && candidates.length === 0) {
+    const rows = await searchEntities(c.env, hint.text, { mediaType: type, visible: visibleWhere(viewer), aliasScopes: scopes, limit: 10 });
+    for (const row of rows) await push(row, row.title?.toLowerCase() === hint.text.toLowerCase() ? 0.9 : 0.5);
+  }
+  return c.json({ candidates });
+});
+
+entities.get("/:id", validated("getEntity"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row))) return c.json({ error: "not_found" }, 404);
+  return c.json(await serializeEntity(c.env, row));
+});
+
+entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row))) return c.json({ error: "not_found" }, 404);
+  const bytes = await readBytes(c.env, row);
+  if (!bytes) return c.json({ error: "not_found" }, 404);
+  const type = typeFor(row.media_type, row.subtype);
+  return new Response(bytes as BodyInit, {
+    headers: {
+      "Content-Type": type.mediaType.startsWith("text/") ? `${type.mediaType}; charset=utf-8` : type.mediaType,
+      "Content-Length": String(bytes.byteLength),
+      "Content-Disposition": `attachment; filename="${row.id}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=0, must-revalidate",
+      ETag: `"${row.content_hash}"`,
+    },
+  });
+});
