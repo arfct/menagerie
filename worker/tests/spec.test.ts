@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import tools from "@collections/spec/tools.json";
+import { api } from "../src/api";
+import { operations, openapiPath } from "../src/api/spec";
+
+// Tools plan 06 and the distillation name. add_items stands for "add_item(s)";
+// place_page is the tool name for GET /entities/{id}/page.
+const REQUIRED_TOOLS = [
+  "resolve_entity", "get_entity", "search_entities",
+  "list_collections", "get_collection", "create_collection", "update_collection", "add_items",
+  "remove_item", "reorder", "duplicate_collection", "follow_collection",
+  "compare", "next_comparison",
+  "annotate", "comment", "react", "set_status",
+  "get_acl", "grant", "revoke", "create_link", "invite",
+  "search_people", "follow", "friend_request", "list_friends", "create_group", "add_to_group",
+  "friends_map", "place_page", "overlap", "feed", "notifications",
+  "export_collection", "export_entity", "delete_collection",
+];
+
+describe("spec/openapi.yaml", () => {
+  it("names every tool plan 06 and the distillation list", () => {
+    const names = new Set(tools.map((t) => t.name));
+    const missing = REQUIRED_TOOLS.filter((n) => !names.has(n));
+    expect(missing).toEqual([]);
+  });
+
+  it("gives every tool a scope and a flat input object", () => {
+    for (const t of tools) {
+      expect(t.scope, t.name).toMatch(/^(read|write:collections|write:social|share)$/);
+      expect(t.inputSchema.type, t.name).toBe("object");
+    }
+  });
+
+  it("marks the wide-audience and destructive tools for confirmation", () => {
+    const confirm = Object.fromEntries(tools.filter((t) => t.confirm).map((t) => [t.name, t.confirm]));
+    expect(confirm).toEqual({ delete_collection: true, remove_item: "shared", grant: "public", revoke: "all" });
+  });
+});
+
+describe("the Worker serves only routes the spec describes", () => {
+  const described = new Set(operations.filter((o) => o.mount === "api").map((o) => `${o.method} ${o.path}`));
+
+  it("every mounted route is an operation", () => {
+    const served = api.routes
+      .filter((r) => r.method !== "ALL")
+      .map((r) => `${r.method} ${openapiPath(r.path.replace(/^\/api/, ""))}`);
+    const undocumented = [...new Set(served)].filter((s) => !described.has(s));
+    expect(undocumented).toEqual([]);
+  });
+
+  it("every implemented operation validates", async () => {
+    // Each route mounts validated(); a route without it would accept anything.
+    const handlersPerRoute = new Map<string, number>();
+    for (const r of api.routes) {
+      if (r.method === "ALL") continue;
+      const key = `${r.method} ${r.path}`;
+      handlersPerRoute.set(key, (handlersPerRoute.get(key) ?? 0) + 1);
+    }
+    for (const [key, count] of handlersPerRoute) expect(count, key).toBeGreaterThanOrEqual(2);
+  });
+});
