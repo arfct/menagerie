@@ -22,4 +22,16 @@ npm test
 npm run dev
 ```
 
-Copy `worker/.dev.vars.example` to `worker/.dev.vars` for sign-in and Places keys. Local D1 and R2 need no account.
+Copy `worker/.dev.vars.example` to `worker/.dev.vars` for sign-in and Places keys; it also enables the localhost-only dev sign-in. Local D1 and R2 need no account. Run `npm run dev -w render` alongside for previews and the map.
+
+## Agents
+
+The MCP server is at `/mcp` (Streamable HTTP, protocol 2026-07-28 with fallback). Connect with a personal token from Settings, or over OAuth 2.1: the host discovers `/.well-known/oauth-protected-resource`, registers by Client ID Metadata Document or RFC 7591, and the person consents to four scopes. `.mcp.json` points Claude Code at a local server.
+
+## Export
+
+Every collection exports as JSON (with item bytes inline), GeoJSON, KML, CSV, or an ephemeral link that renders on the render origin with no server. Every entity exports as its native bytes or an ephemeral link. Webhooks deliver signed activity rows.
+
+## Deploy
+
+See [docs/deploy.md](docs/deploy.md).

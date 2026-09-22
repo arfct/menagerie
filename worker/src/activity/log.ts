@@ -2,6 +2,8 @@ import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { nowIso } from "../db/ids";
 import { pushLive } from "../collections/coordinator";
+import { deliverActivity } from "../webhooks";
+import { currentContext } from "../api/context";
 
 // One row per change (plans/03, Sharing, activity, notifications). seq is
 // the cursor for feeds, webhooks, and MCP subscriptions/listen. Every write
@@ -42,7 +44,12 @@ export async function record(env: Env, input: RecordInput, ctx?: ExecutionContex
     )
     .first<{ seq: number }>();
   const seq = r?.seq ?? 0;
-  if (seq) pushLive(env, ctx, input.resourceId, seq);
+  if (seq) {
+    const exec = ctx ?? currentContext();
+    pushLive(env, exec, input.resourceId, seq);
+    const delivery = deliverActivity(env, seq).catch((err) => console.error("webhook delivery", err));
+    if (exec) exec.waitUntil(delivery);
+  }
   return seq;
 }
 
