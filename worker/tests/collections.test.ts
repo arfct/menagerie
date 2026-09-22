@@ -1,0 +1,225 @@
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { LD_JSON } from "../src/entities/types";
+import { call, makeAgentToken, makePerson, type Json } from "./helpers";
+
+// Step 5's exit tests: full CRUD through the API, activity on every write,
+// and 404 on the collection and on its bytes for a viewer without a grant.
+
+async function place(headers: Record<string, string>, name: string) {
+  const r = await call("POST", "/entities", { headers, body: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify({ name }), title: name } });
+  return r.json.id as string;
+}
+async function upload(headers: Record<string, string>, text: string, title: string) {
+  const r = await call("POST", "/entities", { headers, body: { media_type: "text/plain", body: text, title } });
+  return r.json.id as string;
+}
+async function list(headers: Record<string, string>, title: string, extra: Json = {}) {
+  const r = await call("POST", "/collections", { headers, body: { title, ...extra } });
+  expect(r.status).toBe(201);
+  return r.json;
+}
+const items = (j: Json) => j.items as Json[];
+
+describe("collections", () => {
+  it("creates, reads, renames, and deletes, recording activity", async () => {
+    const a = await makePerson("ada");
+    const c = await list(a.headers, "Brooklyn coffee", { description: "the good ones" });
+    expect(c).toMatchObject({ title: "Brooklyn coffee", kind: "list", role: "admin", visibility: "private", item_count: 0, items: [] });
+    const id = c.id as string;
+    const got = await call("GET", `/collections/${id}`, { headers: a.headers });
+    expect(got.status).toBe(200);
+    const renamed = await call("PATCH", `/collections/${id}`, { headers: a.headers, body: { title: "BK coffee" } });
+    expect(renamed.json.title).toBe("BK coffee");
+    const activity = await call("GET", `/collections/${id}/activity`, { headers: a.headers });
+    expect(items(activity.json).map((x) => x.verb)).toEqual(["renamed", "created"]);
+    expect((await call("DELETE", `/collections/${id}`, { headers: a.headers })).status).toBe(204);
+    expect((await call("GET", `/collections/${id}`, { headers: a.headers })).status).toBe(404);
+  });
+
+  it("hides a private collection and its items' bytes from others and from logged-out viewers", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const c = await list(a.headers, "Private");
+    const upl = await upload(a.headers, "my dotfiles", "dotfiles");
+    await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ entity_id: upl }] } });
+    expect((await call("GET", `/collections/${c.id}`, { headers: b.headers })).status).toBe(404);
+    expect((await call("GET", `/collections/${c.id}`)).status).toBe(404);
+    expect((await call("GET", `/entities/${upl}/bytes`, { headers: b.headers })).status).toBe(404);
+    expect((await call("GET", `/entities/${upl}`)).status).toBe(404);
+    expect((await call("POST", `/collections/${c.id}/items`, { headers: b.headers, body: { items: [{ entity_id: upl }] } })).status).toBe(404);
+    // Sharing by link opens the collection and, through membership, the bytes.
+    const link = await call("POST", `/collections/${c.id}/link`, { headers: a.headers });
+    expect(link.status).toBe(200);
+    const token = new URL(link.json.url as string).searchParams.get("token")!;
+    const viaLink = await call("GET", `/collections/${c.id}?token=${token}`);
+    expect(viaLink.status).toBe(200);
+    expect(viaLink.json.role).toBe("view");
+    expect(viaLink.json.visibility).toBe("link");
+    // Membership makes the bytes visible to anyone the collection is visible to; a link is not carried on the bytes URL.
+    const viewGrant = await call("POST", `/collections/${c.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
+    expect(viewGrant.status).toBe(200);
+    expect((await call("GET", `/entities/${upl}/bytes`, { headers: b.headers })).status).toBe(200);
+    expect((await call("GET", `/entities/${upl}`, { headers: b.headers })).status).toBe(200);
+    // View cannot add; edit can.
+    expect((await call("POST", `/collections/${c.id}/items`, { headers: b.headers, body: { items: [{ entity_id: upl }] } })).status).toBe(403);
+    await call("POST", `/collections/${c.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.id, role: "edit" } });
+    const other = await place(b.headers, "Bob's place");
+    const added = await call("POST", `/collections/${c.id}/items`, { headers: b.headers, body: { items: [{ entity_id: other, note: "try the bun" }] } });
+    expect(added.status).toBe(200);
+    expect(items({ items: added.json.added })[0]).toMatchObject({ note: "try the bun", added_by: { id: b.id } });
+    // Revoke all closes it again.
+    expect((await call("DELETE", `/collections/${c.id}/grants`, { headers: a.headers, body: { all: true } })).status).toBe(204);
+    expect((await call("GET", `/collections/${c.id}?token=${token}`)).status).toBe(404);
+    expect((await call("GET", `/collections/${c.id}`, { headers: b.headers })).status).toBe(404);
+  });
+
+  it("adds items in bulk, skips duplicates, resolves inline, and reports unresolved", async () => {
+    const a = await makePerson("ada");
+    const c = await list(a.headers, "Bulk");
+    const p1 = await place(a.headers, "Alpha");
+    const p2 = await place(a.headers, "Beta");
+    await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Place", body: '{"name":"Gamma"}', title: "Gamma", aliases: ["google-place:GAMMA"] } });
+    const r = await call("POST", `/collections/${c.id}/items`, {
+      headers: a.headers,
+      body: {
+        items: [
+          { entity_id: p1 },
+          { entity_id: p2, note: "second" },
+          { entity_id: p1 },
+          { resolve: { type: LD_JSON, hint: { uri: "google-place:GAMMA" } } },
+          { entity: { media_type: LD_JSON, subtype: "Place", body: '{"name":"Delta"}', title: "Delta" } },
+          { resolve: { type: LD_JSON, hint: { text: "nowhere at all" } } },
+        ],
+      },
+    });
+    expect(r.status).toBe(200);
+    const added = r.json.added as Json[];
+    expect(added.map((i) => (i.entity as Json).title)).toEqual(["Alpha", "Beta", "Gamma", "Delta"]);
+    expect(r.json.skipped).toEqual([]);
+    expect(r.json.unresolved).toEqual([{ index: 5, candidates: [] }]);
+    const again = await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p1 }] } });
+    expect(again.json.added).toEqual([]);
+    expect(again.json.skipped).toEqual([p1]);
+    const got = await call("GET", `/collections/${c.id}`, { headers: a.headers });
+    expect(got.json.item_count).toBe(4);
+    const positions = items(got.json).map((i) => i.position as number);
+    expect([...positions].sort((x, y) => x - y)).toEqual(positions);
+  });
+
+  it("reorders with one row and inserts after an anchor", async () => {
+    const a = await makePerson("ada");
+    const c = await list(a.headers, "Order");
+    const ids = await Promise.all(["A", "B", "C"].map((n) => place(a.headers, n)));
+    const added = (await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: ids.map((id) => ({ entity_id: id })) } })).json.added as Json[];
+    const [ia, ib, ic] = added.map((i) => i.id as string);
+    const titles = async () => items((await call("GET", `/collections/${c.id}`, { headers: a.headers })).json).map((i) => (i.entity as Json).title);
+    expect(await titles()).toEqual(["A", "B", "C"]);
+    expect((await call("POST", `/collections/${c.id}/reorder`, { headers: a.headers, body: { item_id: ic, after: null } })).status).toBe(200);
+    expect(await titles()).toEqual(["C", "A", "B"]);
+    await call("POST", `/collections/${c.id}/reorder`, { headers: a.headers, body: { item_id: ia, after: ib } });
+    expect(await titles()).toEqual(["C", "B", "A"]);
+    const d = await place(a.headers, "D");
+    await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ entity_id: d }], after: ic } });
+    expect(await titles()).toEqual(["C", "D", "B", "A"]);
+    const e = await place(a.headers, "E");
+    await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ entity_id: e }], after: null } });
+    expect(await titles()).toEqual(["E", "C", "D", "B", "A"]);
+    expect((await call("POST", `/collections/${c.id}/reorder`, { headers: a.headers, body: { item_id: ia, after: "01J8Z3A9K7QWERTYASDFGH1234" } })).status).toBe(404);
+    // Note edit and removal.
+    const noted = await call("PATCH", `/collections/${c.id}/items/${ia}`, { headers: a.headers, body: { note: "last" } });
+    expect(noted.json.note).toBe("last");
+    expect((await call("DELETE", `/collections/${c.id}/items/${ia}`, { headers: a.headers })).status).toBe(204);
+    expect(await titles()).toEqual(["E", "C", "D", "B"]);
+    const verbs = items((await call("GET", `/collections/${c.id}/activity`, { headers: a.headers })).json).map((x) => x.verb);
+    expect(verbs).toEqual(["removed", "noted", "added", "added", "reordered", "reordered", "added", "created"]);
+  });
+
+  it("records agent writes with via and lists them in the activity log", async () => {
+    const a = await makePerson("ada");
+    const agent = await makeAgentToken(a.id, "Assistant");
+    const c = await list(agent.headers, "Agent made");
+    const p = await place(agent.headers, "Agent place");
+    const added = await call("POST", `/collections/${c.id}/items`, { headers: agent.headers, body: { items: [{ entity_id: p }] } });
+    expect((added.json.added as Json[])[0]!.via).toBe("Assistant");
+    const act = items((await call("GET", `/collections/${c.id}/activity`, { headers: a.headers })).json);
+    expect(act[0]).toMatchObject({ verb: "added", via: "Assistant", actor: { id: a.id } });
+  });
+
+  it("Saved is implicit, statuses live there, and private notes stay private", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const p = await place(a.headers, "Status place");
+    const set = await call("PUT", `/entities/${p}/status`, { headers: a.headers, body: { status: "been" } });
+    expect(set.status).toBe(200);
+    expect(set.json.status).toBe("been");
+    expect((await call("PUT", `/entities/${p}/note`, { headers: a.headers, body: { body: "get the cardamom bun" } })).status).toBe(204);
+    const saved = await call("GET", "/me/saved", { headers: a.headers });
+    expect(saved.json.kind).toBe("saved");
+    expect(items(saved.json).map((i) => [(i.entity as Json).id, i.status])).toEqual([[p, "been"]]);
+    expect(items((await call("GET", "/me/saved?status=want", { headers: a.headers })).json)).toEqual([]);
+    // Bob's Saved is his own and empty; Saved never lists among collections.
+    expect(items((await call("GET", "/me/saved", { headers: b.headers })).json)).toEqual([]);
+    expect(items((await call("GET", "/collections", { headers: a.headers })).json).every((c) => c.kind !== "saved")).toBe(true);
+    // Clearing the status leaves the item saved without a status.
+    await call("PUT", `/entities/${p}/status`, { headers: a.headers, body: { status: null } });
+    expect(items((await call("GET", "/me/saved", { headers: a.headers })).json)[0]!.status).toBeNull();
+    // Saved cannot be shared or deleted.
+    expect((await call("POST", `/collections/${saved.json.id}/link`, { headers: a.headers })).status).toBe(400);
+    expect((await call("DELETE", `/collections/${saved.json.id}`, { headers: a.headers })).status).toBe(400);
+  });
+
+  it("duplicates with provenance and follows a collection", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const c = await list(a.headers, "Public list", { visibility: "public" });
+    expect(c.visibility).toBe("public");
+    const p = await place(a.headers, "Shared place");
+    await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p, note: "worth it" }] } });
+    const anon = await call("GET", `/collections/${c.id}`);
+    expect(anon.status).toBe(200);
+    expect(anon.json.role).toBe("view");
+    const dup = await call("POST", `/collections/${c.id}/duplicate`, { headers: b.headers, body: { title: "My copy" } });
+    expect(dup.status).toBe(201);
+    expect(dup.json).toMatchObject({ title: "My copy", derived_from: c.id, owner: { id: b.id }, item_count: 1 });
+    expect(items(dup.json)[0]!.note).toBe("worth it");
+    expect((await call("PUT", `/collections/${c.id}/follow`, { headers: b.headers })).status).toBe(204);
+    expect((await call("PUT", `/collections/${c.id}/follow`, { headers: a.headers })).status).toBe(400);
+    const followed = await call("GET", "/collections?followed=true", { headers: b.headers });
+    expect(items(followed.json).map((x) => x.id)).toEqual([c.id]);
+    expect((await call("DELETE", `/collections/${c.id}/follow`, { headers: b.headers })).status).toBe(204);
+    expect(items((await call("GET", "/collections?followed=true", { headers: b.headers })).json)).toEqual([]);
+    // Ada's public lists are listable by handle; her private ones are not.
+    await list(a.headers, "Hidden");
+    const byHandle = await call("GET", `/collections?owner=${a.handle}`, { headers: b.headers });
+    expect(items(byHandle.json).map((x) => x.title)).toEqual(["Public list"]);
+  });
+
+  it("shows the ACL to admins and lets friends presets resolve at read time", async () => {
+    const a = await makePerson("ada");
+    const f = await makePerson("friend");
+    const c = await list(a.headers, "Friends only", { visibility: "friends" });
+    expect((await call("GET", `/collections/${c.id}`, { headers: f.headers })).status).toBe(404);
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO edge (from_id, to_id, kind, created_at) VALUES (?, ?, 'friend', ?)").bind(a.id, f.id, now),
+      env.DB.prepare("INSERT INTO edge (from_id, to_id, kind, created_at) VALUES (?, ?, 'friend', ?)").bind(f.id, a.id, now),
+    ]);
+    expect((await call("GET", `/collections/${c.id}`, { headers: f.headers })).status).toBe(200);
+    const acl = await call("GET", `/collections/${c.id}/acl`, { headers: a.headers });
+    expect(acl.status).toBe(200);
+    expect((acl.json.grants as Json[]).map((g) => [g.principal_kind, g.role])).toEqual([["friends", "view"]]);
+    expect((await call("GET", `/collections/${c.id}/acl`, { headers: f.headers })).status).toBe(403);
+    expect((await call("POST", `/collections/${c.id}/grants`, { headers: f.headers, body: { principal_kind: "public", role: "view" } })).status).toBe(403);
+  });
+
+  it("requires item_type for ranked and refuses reorder on ranked", async () => {
+    const a = await makePerson("ada");
+    expect((await call("POST", "/collections", { headers: a.headers, body: { title: "Top", kind: "ranked" } })).status).toBe(400);
+    const r = await list(a.headers, "Top coffee", { kind: "ranked", item_type: LD_JSON, category: "coffee" });
+    const p = await place(a.headers, "Ranked place");
+    const added = await call("POST", `/collections/${r.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p }] } });
+    const itemId = (added.json.added as Json[])[0]!.id;
+    expect((await call("POST", `/collections/${r.id}/reorder`, { headers: a.headers, body: { item_id: itemId, after: null } })).status).toBe(400);
+  });
+});

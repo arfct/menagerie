@@ -1,0 +1,75 @@
+import type { Env } from "../../workers/env";
+import { visibilityPreset, type Role } from "../access/roleFor";
+import { getPerson, serializePerson, type PersonRow } from "../auth/people";
+import type { Viewer } from "../auth/viewer";
+import { chunked } from "../db/d1";
+import { serializeEntity } from "../entities/routes";
+import { getEntity, type EntityRow } from "../entities/store";
+import { attrsOf, derivedFrom, grantsFor, memberCount, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
+
+// Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
+
+const personCache = new Map<string, PersonRow | null>();
+async function person(env: Env, id: string): Promise<PersonRow | null> {
+  if (!personCache.has(id)) personCache.set(id, await getPerson(env, id));
+  return personCache.get(id)!;
+}
+
+export async function clientName(env: Env, clientId: string | null): Promise<string | null> {
+  if (!clientId) return null;
+  const r = await env.DB.prepare("SELECT name FROM oauth_client WHERE id = ?").bind(clientId).first<{ name: string }>();
+  return r?.name ?? null;
+}
+
+export async function serializeSummary(env: Env, row: CollectionRow, role: Role) {
+  const body = parseBody(row);
+  const owner = await person(env, row.owner_id);
+  const grants = await grantsFor(env, row.id);
+  const cover = body.cover_entity_id ? await getEntity(env, body.cover_entity_id) : null;
+  return {
+    id: row.id,
+    owner: owner ? serializePerson(owner) : { id: row.owner_id, handle: "deleted", display_name: "Deleted person" },
+    kind: row.subtype,
+    title: body.title,
+    description: body.description ?? null,
+    cover_url: cover?.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${cover.id}/preview` : null,
+    region: body.region ?? null,
+    item_type: body.item_type ?? null,
+    category: body.category ?? null,
+    item_count: await memberCount(env, row.id),
+    role,
+    visibility: visibilityPreset(grants),
+    derived_from: await derivedFrom(env, row.id),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[]) {
+  const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
+  const entities = new Map<string, EntityRow>();
+  for (const batch of chunked(entityIds, 1)) {
+    const res = await env.DB.prepare(`SELECT * FROM entity WHERE id IN (${batch.map(() => "?").join(", ")})`).bind(...batch).all<EntityRow>();
+    for (const e of res.results) entities.set(e.id, e);
+  }
+  const statuses = await statusesFor(env, viewer, entityIds);
+  const out = [];
+  for (const r of rows) {
+    const e = entities.get(r.to_id!);
+    if (!e) continue;
+    const adder = await person(env, r.author_id);
+    out.push({
+      id: r.id,
+      entity: await serializeEntity(env, e),
+      position: r.position ?? 0,
+      note: attrsOf<{ note?: string }>(r).note ?? null,
+      status: statuses.get(e.id) ?? null,
+      score: null,
+      added_by: adder ? serializePerson(adder) : { id: r.author_id, handle: "deleted", display_name: "Deleted person" },
+      via: await clientName(env, r.via_client_id),
+      reactions: {},
+      created_at: r.created_at,
+    });
+  }
+  return out;
+}
