@@ -2,6 +2,7 @@
 // the Durable Object classes bound in wrangler.test.jsonc; the production
 // entry imports the React Router virtual build, which does not exist here.
 export { CollectionCoordinator } from "../src/collections/coordinator";
+export { TokenRateLimiter } from "../src/auth/ratelimit";
 
 export default {
   fetch() {

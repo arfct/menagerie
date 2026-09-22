@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { authRoutes } from "../auth/routes";
+import { rateLimitWrites } from "../auth/ratelimit";
 import { authenticate } from "../auth/viewer";
 import { me } from "../me/routes";
 import { people } from "../people/routes";
@@ -22,6 +23,7 @@ export type ApiEnv = { Bindings: Env };
 export const api = new Hono<ApiEnv>().basePath("/api");
 
 api.use("*", authenticate);
+api.use("*", rateLimitWrites);
 
 api.get("/health", validated("health"), async (c) => {
   const row = await c.env.DB.prepare(

@@ -33,13 +33,13 @@ export async function makeAgentToken(personId: string, clientName: string, scope
 
 export type Json = Record<string, unknown>;
 
-export async function call(method: string, path: string, opts: { headers?: Record<string, string>; body?: unknown } = {}) {
+export async function call(method: string, path: string, opts: { headers?: Record<string, string>; body?: unknown; env?: typeof env } = {}) {
   const init: RequestInit = { method, headers: { ...(opts.headers ?? {}) } };
   if (opts.body !== undefined) {
     (init.headers as Record<string, string>)["content-type"] = "application/json";
     init.body = JSON.stringify(opts.body);
   }
-  const res = await api.request(`http://localhost/api${path}`, init, env, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+  const res = await api.request(`http://localhost/api${path}`, init, opts.env ?? env, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
   const text = await res.text();
   let json: unknown = null;
   try {
