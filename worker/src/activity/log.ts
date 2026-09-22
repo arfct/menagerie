@@ -1,6 +1,7 @@
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { nowIso } from "../db/ids";
+import { pushLive } from "../collections/coordinator";
 
 // One row per change (plans/03, Sharing, activity, notifications). seq is
 // the cursor for feeds, webhooks, and MCP subscriptions/listen. Every write
@@ -11,7 +12,7 @@ export type Verb =
   | "added" | "removed" | "reordered" | "noted"
   | "status" | "compared" | "commented" | "reacted"
   | "granted" | "revoked" | "linked" | "unlinked" | "invited"
-  | "followed" | "unfollowed";
+  | "followed" | "unfollowed" | "friend_requested" | "befriended" | "requested_access" | "reported";
 
 export interface RecordInput {
   resourceKind: "entity";
@@ -23,7 +24,7 @@ export interface RecordInput {
   attrs?: Record<string, unknown>;
 }
 
-export async function record(env: Env, input: RecordInput): Promise<number> {
+export async function record(env: Env, input: RecordInput, ctx?: ExecutionContext): Promise<number> {
   const r = await env.DB.prepare(
     `INSERT INTO activity (resource_kind, resource_id, actor_id, via_client_id, verb, target_kind, target_id, attrs, at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING seq`,
@@ -40,7 +41,9 @@ export async function record(env: Env, input: RecordInput): Promise<number> {
       nowIso(),
     )
     .first<{ seq: number }>();
-  return r?.seq ?? 0;
+  const seq = r?.seq ?? 0;
+  if (seq) pushLive(env, ctx, input.resourceId, seq);
+  return seq;
 }
 
 export interface ActivityRow {

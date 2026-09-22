@@ -112,11 +112,11 @@ collections.post("/", validated("createCollection"), requireScope("write:collect
   if (kind === "ranked" && !input.item_type) return c.json({ error: "invalid", message: "A ranked collection needs item_type" }, 400);
   const { kind: _k, visibility, ...body } = input;
   const row = await createCollection(c.env, viewer, kind, body);
+  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "created", attrs: { title: body.title, kind } });
   if (visibility && visibility !== "private") {
     await applyPreset(c.env, viewer, row.id, visibility);
     if (visibility === "public") await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "granted", attrs: { principal_kind: "public", role: "view" } });
   }
-  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "created", attrs: { title: body.title, kind } });
   return c.json(await fullCollection(c, row, "admin"), 201);
 });
 
@@ -281,6 +281,15 @@ collections.delete("/:id/follow", validated("unfollowCollection"), requireScope(
   if (!row) return c.json({ error: "not_found" }, 404);
   await setFollow(c.env, c.var.viewer!, row.id, false);
   return c.body(null, 204);
+});
+
+collections.get("/:id/live", validated("liveCollection"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  if (!c.env.COORDINATOR) return c.json({ error: "unavailable", message: "Live updates are not enabled" }, 426);
+  if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "upgrade_required", message: "Connect with a WebSocket" }, 426);
+  const stub = c.env.COORDINATOR.get(c.env.COORDINATOR.idFromName(r.row.id));
+  return stub.fetch("https://coordinator/connect", c.req.raw);
 });
 
 collections.get("/:id/activity", validated("collectionActivity"), async (c) => {

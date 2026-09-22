@@ -20,6 +20,8 @@
     }
   ],
   "r2_buckets": [{ "binding": "BYTES", "bucket_name": "collections-bytes" }],
+  "durable_objects": { "bindings": [{ "name": "COORDINATOR", "class_name": "CollectionCoordinator" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CollectionCoordinator"] }],
   // PUBLIC_ORIGIN is the canonical origin; RENDER_ORIGIN is the separate
   // registrable domain renderers run on (a workers.dev subdomain for now).
   "vars": {

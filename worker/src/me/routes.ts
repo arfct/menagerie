@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
-import { changeHandle, getPerson, serializePerson } from "../auth/people";
+import { changeHandle, getPerson, serializePerson, type PersonRow } from "../auth/people";
 import { requireScope, type Scope } from "../auth/viewer";
 import { nowIso, secret, sha256Hex } from "../db/ids";
+import { deleteAccount } from "./delete";
+import { clearSessionCookie } from "../auth/session";
 
 // /api/me: the signed-in person, their profile, and their tokens. Saved,
 // feed, notifications, and friends mount here in later steps.
@@ -34,6 +36,38 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
   }
   if (sets.length) await c.env.DB.prepare(`UPDATE person SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, personId).run();
   return c.json(serializePerson((await getPerson(c.env, personId))!));
+});
+
+me.get("/friends", validated("listFriends"), requireScope("read"), async (c) => {
+  const me = c.var.viewer!.personId;
+  const rows = await c.env.DB.prepare(
+    `SELECT e.kind, e.from_id, e.to_id, p.* FROM edge e JOIN person p ON p.id = CASE WHEN e.from_id = ? THEN e.to_id ELSE e.from_id END
+     WHERE (e.from_id = ? OR e.to_id = ?) AND e.kind IN ('friend', 'friend_request') AND p.deleted_at IS NULL ORDER BY p.handle`,
+  )
+    .bind(me, me, me)
+    .all<PersonRow & { kind: string; from_id: string; to_id: string }>();
+  const friends = [];
+  const incoming = [];
+  const outgoing = [];
+  const seen = new Set<string>();
+  for (const r of rows.results) {
+    if (r.kind === "friend") {
+      if (r.from_id === me && !seen.has(r.id)) {
+        seen.add(r.id);
+        friends.push(serializePerson(r));
+      }
+    } else if (r.to_id === me) incoming.push(serializePerson(r));
+    else outgoing.push(serializePerson(r));
+  }
+  return c.json({ friends, incoming, outgoing });
+});
+
+me.delete("/", validated("deleteAccount"), requireScope("share"), async (c) => {
+  const viewer = c.var.viewer!;
+  if (viewer.clientId !== "session") return c.json({ error: "forbidden", message: "Delete your account from a signed-in browser" }, 403);
+  await deleteAccount(c.env, viewer.personId);
+  clearSessionCookie(c);
+  return c.body(null, 204);
 });
 
 interface TokenRow {

@@ -115,3 +115,106 @@ sharing.delete("/:id/link", validated("revokeLink"), requireScope("share"), asyn
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "unlinked" });
   return c.body(null, 204);
 });
+
+// ---------------------------------------------------------------- invites and requests
+
+const INVITES_PER_HOUR = 20;
+
+async function recentInvites(env: ApiEnv["Bindings"], personId: string): Promise<number> {
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const r = await env.DB.prepare("SELECT count(*) AS n FROM pending_grant WHERE invited_by = ? AND created_at > ?").bind(personId, since).first<{ n: number }>();
+  return r?.n ?? 0;
+}
+
+sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const viewer = c.var.viewer!;
+  const { email, role } = c.var.validated.body as { email: string; role: Role };
+  const addr = email.trim().toLowerCase();
+  // An address already attached to a person becomes a grant now.
+  const known = await c.env.DB.prepare("SELECT p.* FROM auth_identity a JOIN person p ON p.id = a.person_id WHERE a.email = ? AND p.deleted_at IS NULL LIMIT 1").bind(addr).first<{ id: string }>();
+  if (known) {
+    if (known.id === r.row.owner_id) return c.json({ error: "invalid", message: "That is you" }, 400);
+    await putGrant(c.env, viewer, r.row.id, "person", known.id, role);
+    const seq = await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "granted", targetKind: "person", targetId: known.id, attrs: { principal_kind: "person", role, by_invite: true } });
+    const { notify } = await import("../social/notify");
+    await notify(c.env, seq, [known.id], viewer.personId);
+    const g = (await grantsFor(c.env, r.row.id)).find((x) => x.principal_kind === "person" && x.principal_id === known.id)!;
+    return c.json(await serializeGrant(c.env, g), 201);
+  }
+  if ((await recentInvites(c.env, viewer.personId)) >= INVITES_PER_HOUR) return c.json({ error: "rate_limited" }, 429);
+  const { ulid, nowIso } = await import("../db/ids");
+  const id = ulid();
+  const now = nowIso();
+  await c.env.DB.prepare("INSERT INTO pending_grant (id, email, resource_kind, resource_id, role, invited_by, created_at) VALUES (?, ?, 'entity', ?, ?, ?, ?)").bind(id, addr, r.row.id, role, viewer.personId, now).run();
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "invited", attrs: { role } });
+  const { resendMailer } = await import("../auth/email");
+  const mailer = resendMailer(c.env);
+  if (mailer) {
+    const { getPerson } = await import("../auth/people");
+    const inviter = await getPerson(c.env, viewer.personId);
+    const link = `${c.env.PUBLIC_ORIGIN}/c/${r.row.id}`;
+    const title = (JSON.parse(r.row.body ?? "{}") as { title?: string }).title ?? "a list";
+    c.executionCtx.waitUntil(
+      mailer.send({
+        to: addr,
+        subject: `${inviter?.display_name ?? "Someone"} shared “${title}” with you`,
+        text: `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Collections. Sign in with this address to open it:\n\n${link}\n`,
+        html: `<p>${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Collections. Sign in with this address to open it:</p><p><a href="${link}">${link}</a></p>`,
+      }).catch((err) => console.error("invite send failed", err)),
+    );
+  }
+  return c.json({ id, email: addr, role, created_at: now }, 201);
+});
+
+sharing.get("/:id/requests", validated("listAccessRequests"), requireScope("read"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const rows = await c.env.DB.prepare("SELECT * FROM access_request WHERE resource_kind = 'entity' AND resource_id = ? AND status = 'open' ORDER BY created_at").bind(r.row.id).all<{ id: string; requester_id: string; role: Role; status: string; created_at: string }>();
+  const items = [];
+  for (const q of rows.results) {
+    const p = await getPerson(c.env, q.requester_id);
+    items.push({ id: q.id, requester: p ? serializePerson(p) : { id: q.requester_id, handle: "deleted", display_name: "Deleted person" }, role: q.role, status: q.status, created_at: q.created_at });
+  }
+  return c.json({ items });
+});
+
+sharing.post("/:id/requests", validated("requestAccess"), requireScope("write:social"), async (c) => {
+  const row = await getCollection(c.env, c.var.validated.params.id!);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  const viewer = c.var.viewer!;
+  const { role, token } = c.var.validated.body as { role: Role; token?: string };
+  const current = await collectionRole(c.env, viewer, row, token ?? null);
+  if (!current) return c.json({ error: "not_found" }, 404);
+  if (roleAtLeast(current, role) && !token) return c.json({ error: "invalid", message: `You already have ${current}` }, 400);
+  const { ulid, nowIso } = await import("../db/ids");
+  const existing = await c.env.DB.prepare("SELECT id FROM access_request WHERE resource_kind = 'entity' AND resource_id = ? AND requester_id = ? AND status = 'open'").bind(row.id, viewer.personId).first<{ id: string }>();
+  if (existing) return c.json({ error: "conflict", message: "A request is already open" }, 409);
+  const id = ulid();
+  const now = nowIso();
+  await c.env.DB.prepare("INSERT INTO access_request (id, requester_id, resource_kind, resource_id, role, created_at) VALUES (?, ?, 'entity', ?, ?, ?)").bind(id, viewer.personId, row.id, role, now).run();
+  const seq = await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "requested_access", attrs: { role } });
+  const { notify } = await import("../social/notify");
+  await notify(c.env, seq, [row.owner_id], viewer.personId);
+  const p = await getPerson(c.env, viewer.personId);
+  return c.json({ id, requester: serializePerson(p!), role, status: "open", created_at: now }, 201);
+});
+
+sharing.post("/:id/requests/:request_id", validated("resolveAccessRequest"), requireScope("share"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const q = await c.env.DB.prepare("SELECT * FROM access_request WHERE id = ? AND resource_id = ? AND status = 'open'").bind(c.var.validated.params.request_id!, r.row.id).first<{ id: string; requester_id: string; role: Role; created_at: string }>();
+  if (!q) return c.json({ error: "not_found" }, 404);
+  const { decision } = c.var.validated.body as { decision: "granted" | "denied" };
+  const { nowIso } = await import("../db/ids");
+  await c.env.DB.prepare("UPDATE access_request SET status = ?, resolved_at = ? WHERE id = ?").bind(decision, nowIso(), q.id).run();
+  if (decision === "granted") {
+    await putGrant(c.env, c.var.viewer!, r.row.id, "person", q.requester_id, q.role);
+    const seq = await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "granted", targetKind: "person", targetId: q.requester_id, attrs: { principal_kind: "person", role: q.role, by_request: true } });
+    const { notify } = await import("../social/notify");
+    await notify(c.env, seq, [q.requester_id], c.var.viewer!.personId);
+  }
+  const p = await getPerson(c.env, q.requester_id);
+  return c.json({ id: q.id, requester: p ? serializePerson(p) : null, role: q.role, status: decision, created_at: q.created_at });
+});

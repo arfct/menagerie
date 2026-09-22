@@ -602,6 +602,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * WebSocket of change notices for a collection you can view
+         * @description Upgrades to a WebSocket. Each message is a JSON object with seq when the collection's activity gains a row; clients re-fetch. Served by the CollectionCoordinator Durable Object (plans/02).
+         */
+        get: operations["liveCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/activity": {
         parameters: {
             query?: never;
@@ -2492,6 +2514,29 @@ export interface operations {
                     "text/csv": string;
                 };
             };
+        };
+    };
+    liveCollection: {
+        parameters: {
+            query?: {
+                token?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching protocols. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            426: components["responses"]["Error"];
         };
     };
     collectionActivity: {

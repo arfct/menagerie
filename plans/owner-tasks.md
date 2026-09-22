@@ -5,7 +5,7 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 ## Accounts and access
 
 - [ ] Run `npx wrangler login` on this machine, or set `CLOUDFLARE_API_TOKEN`. Needed to create the D1 database, the R2 bucket, the zone, and to deploy.
-- [ ] After login: `cd worker && npx wrangler d1 create collections`, then replace the placeholder `database_id` in `worker/wrangler.jsonc` and `worker/wrangler.test.jsonc`. Then `npx wrangler r2 bucket create collections-bytes`.
+- [ ] After login: `cd worker && npx wrangler d1 create collections`, then replace the placeholder `database_id` in `worker/wrangler.jsonc` and `worker/wrangler.test.jsonc`. Then `npx wrangler r2 bucket create collections-bytes`. The `CollectionCoordinator` Durable Object needs no setup beyond the first deploy, which runs its migration.
 - [ ] Add the `collections.fyi` zone to the Cloudflare account and set its two nameservers at Porkbun. Registered 2026-09-22; no nameservers were delegated at that check.
 
 ## Credentials for `worker/.dev.vars` (copy from `.dev.vars.example`)
