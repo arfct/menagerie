@@ -40,7 +40,7 @@ export default function LabGallery() {
     <div style={{ position: "fixed", inset: 0, background: "#eceee4", color: "#23241f" }}>
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} aria-hidden={!ready} />
 
-      {labels.map((l) => (
+      {labels.filter((l) => l.visible && l.hovered).map((l) => (
         <div
           key={l.key}
           style={{
@@ -49,8 +49,6 @@ export default function LabGallery() {
             top: l.y,
             transform: "translate(-50%, -100%)",
             pointerEvents: "none",
-            opacity: l.visible ? (l.supported ? 1 : 0.55) : 0,
-            transition: "opacity 120ms linear",
             whiteSpace: "nowrap",
           }}
         >
@@ -61,13 +59,12 @@ export default function LabGallery() {
               borderRadius: 999,
               fontSize: 12,
               fontWeight: 500,
-              background: l.supported ? "#1c1917" : "rgba(28,25,23,0.55)",
+              background: "#1c1917",
               color: "#faf9f5",
               marginBottom: 4,
             }}
           >
             {l.label}
-            {!l.supported && <span style={{ opacity: 0.7 }}> · soon</span>}
           </span>
         </div>
       ))}

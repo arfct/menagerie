@@ -56,20 +56,35 @@ function place(color: number): THREE.Group {
 
 /** A clapperboard: a base box and a hinged, tilted top box with two stripes. */
 function film(): THREE.Group {
-  const base = mesh(new RoundedBoxGeometry(0.9, 0.55, 0.14, 2, 0.03), 0x22242c);
-  base.position.y = 0.275;
-  const top = mesh(new RoundedBoxGeometry(0.9, 0.16, 0.16, 2, 0.02), 0xf4f4f0);
-  top.position.set(0, 0.58, 0.02);
-  top.rotation.z = 0.28;
-  const stripeGeo = new THREE.BoxGeometry(0.16, 0.17, 0.17);
-  const stripes = new THREE.Group();
-  for (let i = -3; i <= 3; i++) {
-    const s = mesh(stripeGeo, i % 2 === 0 ? 0x1c1c22 : 0xf4f4f0);
-    s.position.set(i * 0.13, 0.58, 0.02);
-    s.rotation.z = 0.28;
-    stripes.add(s);
+  const base = mesh(new RoundedBoxGeometry(0.9, 0.5, 0.12, 2, 0.03), 0x22242c);
+  base.position.y = 0.25;
+
+  // The clapper: a light panel with dark stripes standing proud of its own
+  // front face. The previous version put the stripes at the same depth and
+  // position as the panel itself — two large, nearly coincident opaque
+  // volumes, which is exactly what z-fights. Here the stripes are thin,
+  // offset outward along the panel's own local Z by more than half of
+  // each one's combined thickness plus a clear gap, and are children of
+  // the panel's group so a single rotation carries both without the
+  // stripes ever re-entering the panel's own volume.
+  const panelDepth = 0.1;
+  const panel = mesh(new RoundedBoxGeometry(0.9, 0.16, panelDepth, 2, 0.02), 0xf4f4f0);
+  const stripeDepth = 0.03;
+  const stripeCount = 4;
+  const stripeWidth = 0.9 / (stripeCount * 2 - 1);
+  const stripeFrontZ = panelDepth / 2 + stripeDepth / 2 + 0.008;
+  const stripeGeo = new THREE.BoxGeometry(stripeWidth, 0.15, stripeDepth);
+  const clapper = new THREE.Group();
+  clapper.add(panel);
+  for (let i = 0; i < stripeCount; i++) {
+    const s = mesh(stripeGeo, 0x1c1c22);
+    s.position.set(-0.9 / 2 + stripeWidth * (1 + 2 * i), 0, stripeFrontZ);
+    clapper.add(s);
   }
-  return group(base, top, stripes);
+  clapper.position.set(0, 0.52, 0.03);
+  clapper.rotation.z = 0.26;
+
+  return group(base, clapper);
 }
 
 /** A vinyl record: a wide black disc with a colored label and a spindle hole. */

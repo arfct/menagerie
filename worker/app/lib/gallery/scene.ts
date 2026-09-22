@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
+import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { buildIcon } from "./icons";
 import { GALLERY_TYPES } from "./types";
 
@@ -8,97 +10,74 @@ import { GALLERY_TYPES } from "./types";
 // files, no network requests — every shape is built from primitive geometry
 // in icons.ts.
 //
-// Fading and reflecting are both done as one flat-alpha layer, not by
-// making individual materials transparent. A dimmed icon has several
-// overlapping opaque parts (a pot's rim over its body, a bubble over its
-// tail); giving each part its own opacity makes every overlap blend again,
-// so the whole object reads as one indistinct haze instead of one
-// translucent shape. Instead each layer — the dimmed icons, and each
-// reflection — is rendered opaque to its own offscreen target, then that
-// target is composited onto the canvas once at a single flat alpha. Internal
-// overlaps resolve correctly (normal opaque depth test) before the fade is
-// ever applied.
+// Every icon renders at full color for now — no dimming by type support.
+// That distinction is shelved, not deleted: GALLERY_TYPES.supported is
+// still there in types.ts, plans/04-entity-types.md still orders the
+// twenty, and re-enabling it later is a small diff against this file's
+// git history rather than a redesign.
 //
-// Reflections are a flipped, vertically squashed clone of each icon, not a
-// true mirror-camera reflection. A physically exact mirror of a tall object,
-// viewed from this steep a camera angle, sits almost directly under the
-// object in screen space and reads as a smeared double image rather than a
-// floor reflection — a real mirror would show it, but it looks wrong here.
-// Squashing keeps the reflection compact and legible at a fixed angle,
-// matching the reference screenshot's short, soft reflections.
+// Reflections are a true, full-height flipped clone of each icon, not
+// squashed. Left alone, an unsquashed reflection at this steep, fixed
+// camera angle would overlap the real object it reflects and look like a
+// double exposure — so the reflection's offscreen render target is seeded
+// with the real icons' own depth before the reflection is drawn into it,
+// and ordinary GPU depth testing hides whatever part of the reflection a
+// real object would actually be standing in front of. The visible result
+// is then softened with a two-pass separable blur (three.js's own
+// Horizontal/VerticalBlurShader) before it's composited onto the canvas —
+// a crisp mirror image of small flat-shaded primitives reads as busy;
+// blurred, it reads as a reflective floor.
 
 const COLUMNS = 5;
 const SPACING = 1.7;
 const BG = 0xeceee4;
 const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 
-// Every icon (and its reflection clone) gets its own layer so each render
-// pass can select exactly one group without mutating the objects between
-// passes. 0 stays the default so nothing needs tagging just to be "normal".
-const LAYER_DIMMED = 1;
-const LAYER_FLOOR = 2;
-const LAYER_REFLECT_SUPPORTED = 3;
-const LAYER_REFLECT_DIMMED = 4;
+// The floor and the reflection clones each get their own layer so a render
+// pass can select exactly one group without mutating objects between
+// passes. Real icons stay on the default layer (0) — nothing needs
+// tagging just to be "normal", and it's what the depth-seed pass below
+// selects.
+const LAYER_FLOOR = 1;
+const LAYER_REFLECTION = 2;
 
-const DIM_ALPHA = 0.45;
-const REFLECTION_ALPHA_FACTOR = 0.5;
-const REFLECTION_SQUASH = 0.4;
+const REFLECTION_ALPHA = 0.5;
+const BLUR_TEXELS = 3.5; // spread of the 9-tap kernel, in blur-target texels
 
 export interface LabelPlacement {
   key: string;
   label: string;
-  supported: boolean;
   x: number;
   y: number;
   visible: boolean;
+  hovered: boolean;
 }
 
 export interface GalleryHandle {
   dispose(): void;
 }
 
-/** Desaturates an icon toward grey and drops its shadow, marking it "not yet". Stays fully opaque: the fade is applied once, to the whole group, by the compositor below. */
-function dim(icon: THREE.Group) {
-  icon.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = false;
-    obj.layers.set(LAYER_DIMMED);
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const m of mats) {
-      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
-      const hsl = { h: 0, s: 0, l: 0 };
-      m.color.getHSL(hsl);
-      m.color.setHSL(hsl.h, hsl.s * 0.22, Math.min(0.74, hsl.l + 0.14));
-      if (m.emissiveIntensity) m.emissiveIntensity *= 0.3;
-    }
-  });
-}
-
-/** A flipped, squashed clone of `icon` for the reflection layer: shares geometry and material with the original (dim() has already run, so a dimmed icon's reflection is dimmed too), tagged with its own layer. */
-function reflect(icon: THREE.Group, layer: number): THREE.Group {
+/** A flipped, full-height clone of `icon` for the reflection layer, anchored at the icon's own base. */
+function reflect(icon: THREE.Group): THREE.Group {
   const clone = icon.clone(true);
-  clone.scale.set(1, -REFLECTION_SQUASH, 1);
+  clone.scale.set(1, -1, 1);
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     obj.castShadow = false;
     obj.receiveShadow = false;
-    obj.layers.set(layer);
+    obj.layers.set(LAYER_REFLECTION);
   });
   return clone;
 }
 
-/** One offscreen layer: render `layer` through the camera into a target, then draw that target back at a flat `alpha`. */
-class CompositeLayer {
-  target: THREE.WebGLRenderTarget;
-  constructor(width: number, height: number, public layer: number, public alpha: number) {
-    this.target = new THREE.WebGLRenderTarget(width, height, { depthBuffer: true, stencilBuffer: false });
-  }
-  setSize(w: number, h: number) {
-    this.target.setSize(w, h);
-  }
-  dispose() {
-    this.target.dispose();
-  }
+/** A full-screen NDC quad plus the orthographic camera to draw it with — the unit every offscreen-to-canvas step in this scene composites through. */
+function makeFullscreenQuad(material: THREE.Material) {
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  camera.position.z = 1;
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  scene.add(quad);
+  return { scene, camera, quad };
 }
 
 export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void): GalleryHandle {
@@ -167,20 +146,19 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const reflections = new THREE.Group();
   scene.add(reflections);
 
-  const labelAnchors: { key: string; label: string; supported: boolean; anchor: THREE.Vector3 }[] = [];
+  const labelAnchors: { key: string; label: string; anchor: THREE.Vector3 }[] = [];
   GALLERY_TYPES.forEach((t, i) => {
     const col = i % COLUMNS;
     const row = Math.floor(i / COLUMNS);
     const icon = buildIcon(t.key, t.color);
     icon.position.set((col - (COLUMNS - 1) / 2) * SPACING, 0, (row - (rows - 1) / 2) * SPACING);
-    if (!t.supported) dim(icon);
     rig.add(icon);
-    // icon.clone() inside reflect() already carries icon's position (set
-    // just above), so the clone's local origin — where the flip happens —
-    // sits at this icon's own base on the floor, not at the world origin.
-    reflections.add(reflect(icon, t.supported ? LAYER_REFLECT_SUPPORTED : LAYER_REFLECT_DIMMED));
+    // icon.clone() inside reflect() carries icon's position (set just
+    // above), so the clone's local origin — where the flip happens — sits
+    // at this icon's own base on the floor, not at the world origin.
+    reflections.add(reflect(icon));
     const box = new THREE.Box3().setFromObject(icon);
-    labelAnchors.push({ key: t.key, label: t.label, supported: t.supported, anchor: new THREE.Vector3(icon.position.x, box.max.y + 0.16, icon.position.z) });
+    labelAnchors.push({ key: t.key, label: t.label, anchor: new THREE.Vector3(icon.position.x, box.max.y + 0.16, icon.position.z) });
   });
 
   // Fit the orthographic frustum to the built rig: project every corner of
@@ -222,26 +200,54 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   controls.maxZoom = 2.2;
   controls.update();
 
-  // The three faded layers, all rendered through the same camera as
-  // everything else: the real dimmed icons, and each group's reflection.
-  // Reflections carry half the alpha of the thing they reflect.
+  // Hover: raycast the real icons (not their reflections) against the
+  // pointer, and walk up from whatever was hit to the icon Group directly
+  // under `rig` — buildIcon() names that group after the icon's own key,
+  // so no separate lookup table is needed.
+  const raycaster = new THREE.Raycaster();
+  const pointerNDC = new THREE.Vector2(-2, -2);
+  let hoveredKey: string | null = null;
+  function iconKeyAt(pointerX: number, pointerY: number): string | null {
+    pointerNDC.set(pointerX, pointerY);
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hit = raycaster.intersectObjects(rig.children, true)[0];
+    if (!hit) return null;
+    let o: THREE.Object3D | null = hit.object;
+    while (o && o.parent !== rig) o = o.parent;
+    return o ? o.name : null;
+  }
+  function onPointerMove(e: PointerEvent) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    hoveredKey = iconKeyAt(x, y);
+    renderer.domElement.style.cursor = hoveredKey ? "pointer" : "";
+  }
+  function onPointerLeave() {
+    hoveredKey = null;
+    renderer.domElement.style.cursor = "";
+  }
+  renderer.domElement.addEventListener("pointermove", onPointerMove);
+  renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+
+  // Reflection pipeline: one full-resolution target the reflection clones
+  // render into (depth-seeded first, see tick() below), and two smaller
+  // targets that ping-pong a two-pass separable blur before the result is
+  // composited onto the canvas.
   const w0 = container.clientWidth * pixelRatio;
   const h0 = Math.max(1, container.clientHeight * pixelRatio);
-  const layerList = [
-    new CompositeLayer(w0, h0, LAYER_REFLECT_SUPPORTED, REFLECTION_ALPHA_FACTOR),
-    new CompositeLayer(w0, h0, LAYER_REFLECT_DIMMED, REFLECTION_ALPHA_FACTOR * DIM_ALPHA),
-    new CompositeLayer(w0, h0, LAYER_DIMMED, DIM_ALPHA),
-  ];
-  // Draw order: both reflections first (they sit "under" the real
-  // objects), then the real dimmed icons last, so they correctly cover
-  // their own reflection at the point where they meet the floor.
+  const reflectionTarget = new THREE.WebGLRenderTarget(w0, h0, { depthBuffer: true, stencilBuffer: false });
+  const blurScale = 0.5;
+  const blurTargetA = new THREE.WebGLRenderTarget(Math.max(1, w0 * blurScale), Math.max(1, h0 * blurScale), { depthBuffer: false });
+  const blurTargetB = new THREE.WebGLRenderTarget(Math.max(1, w0 * blurScale), Math.max(1, h0 * blurScale), { depthBuffer: false });
 
-  const quadScene = new THREE.Scene();
-  const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  quadCamera.position.z = 1;
-  const quadMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMaterial);
-  quadScene.add(quad);
+  const hBlurMaterial = new THREE.ShaderMaterial({ ...HorizontalBlurShader, depthTest: false, depthWrite: false });
+  const vBlurMaterial = new THREE.ShaderMaterial({ ...VerticalBlurShader, depthTest: false, depthWrite: false });
+  const hBlurQuad = makeFullscreenQuad(hBlurMaterial);
+  const vBlurQuad = makeFullscreenQuad(vBlurMaterial);
+
+  const compositeMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, opacity: REFLECTION_ALPHA });
+  const compositeQuad = makeFullscreenQuad(compositeMaterial);
 
   function resize() {
     const w = container.clientWidth;
@@ -258,7 +264,13 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     renderer.setSize(w, h);
     const rw = w * pixelRatio;
     const rh = h * pixelRatio;
-    for (const l of layerList) l.setSize(rw, rh);
+    reflectionTarget.setSize(rw, rh);
+    const bw = Math.max(1, rw * blurScale);
+    const bh = Math.max(1, rh * blurScale);
+    blurTargetA.setSize(bw, bh);
+    blurTargetB.setSize(bw, bh);
+    hBlurMaterial.uniforms.h.value = BLUR_TEXELS / bw;
+    vBlurMaterial.uniforms.v.value = BLUR_TEXELS / bh;
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -270,31 +282,46 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     raf = requestAnimationFrame(tick);
     controls.update();
 
-    // Base pass: floor + supported icons, straight to the canvas.
-    // scene.background paints every pixel a render touches, including ones
-    // no object in the current camera.layers mask covers — fine here, it's
-    // the page's own background, but it would opaquely fill the transparent
-    // offscreen targets below if left set for those passes.
+    // Base pass: floor + every icon, straight to the canvas, full color.
     scene.background = bgColor;
     camera.layers.set(0);
     camera.layers.enable(LAYER_FLOOR);
     renderer.setRenderTarget(null);
     renderer.autoClear = true;
     renderer.render(scene, camera);
-
     scene.background = null;
+
+    // Reflection: seed the target's depth with the real icons alone (not
+    // the floor — the floor sits between the camera and everything below
+    // it, so including it here would depth-test away every reflection),
+    // then clear only color and draw the flipped clones with ordinary
+    // depth testing against that seed. Wherever a real icon is in front of
+    // its own reflection, the reflection fragment now fails the depth test
+    // and is never written — the composite step below sees transparent
+    // there and leaves the real icon untouched.
     renderer.autoClear = false;
-    for (const l of layerList) {
-      camera.layers.set(l.layer);
-      renderer.setRenderTarget(l.target);
-      renderer.setClearColor(0x000000, 0);
-      renderer.clear(true, true, true);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      quadMaterial.map = l.target.texture;
-      quadMaterial.opacity = l.alpha;
-      renderer.render(quadScene, quadCamera);
-    }
+    renderer.setRenderTarget(reflectionTarget);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear(true, true, true);
+    camera.layers.set(0);
+    renderer.render(scene, camera);
+    renderer.clear(true, false, false);
+    camera.layers.set(LAYER_REFLECTION);
+    renderer.render(scene, camera);
+
+    // Blur: two passes, ping-ponged through the smaller targets.
+    renderer.setRenderTarget(blurTargetA);
+    renderer.clear(true, false, false);
+    hBlurMaterial.uniforms.tDiffuse.value = reflectionTarget.texture;
+    renderer.render(hBlurQuad.scene, hBlurQuad.camera);
+    renderer.setRenderTarget(blurTargetB);
+    renderer.clear(true, false, false);
+    vBlurMaterial.uniforms.tDiffuse.value = blurTargetA.texture;
+    renderer.render(vBlurQuad.scene, vBlurQuad.camera);
+
+    renderer.setRenderTarget(null);
+    compositeMaterial.map = blurTargetB.texture;
+    renderer.render(compositeQuad.scene, compositeQuad.camera);
 
     const w = container.clientWidth;
     const h = container.clientHeight;
@@ -303,10 +330,10 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       return {
         key: a.key,
         label: a.label,
-        supported: a.supported,
         x: (projected.x * 0.5 + 0.5) * w,
         y: (1 - (projected.y * 0.5 + 0.5)) * h,
         visible: projected.z < 1,
+        hovered: a.key === hoveredKey,
       };
     });
     onFrame(placements);
@@ -316,10 +343,16 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   function dispose() {
     cancelAnimationFrame(raf);
     ro.disconnect();
+    renderer.domElement.removeEventListener("pointermove", onPointerMove);
+    renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
     controls.dispose();
-    for (const l of layerList) l.dispose();
-    quad.geometry.dispose();
-    quadMaterial.dispose();
+    reflectionTarget.dispose();
+    blurTargetA.dispose();
+    blurTargetB.dispose();
+    for (const q of [hBlurQuad, vBlurQuad, compositeQuad]) {
+      q.quad.geometry.dispose();
+      (q.quad.material as THREE.Material).dispose();
+    }
     scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
