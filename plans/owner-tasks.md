@@ -17,3 +17,9 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 - [ ] Google Places API (New) key, restricted to that API.
 
 Production copies go in with `wrangler secret put NAME` from `worker/`.
+
+## Sign-in (step 4)
+
+- [ ] Google: create the OAuth client in Google Cloud Console with redirect URIs `https://collections.fyi/api/auth/google/callback` and `http://localhost:5173/api/auth/google/callback`. Put id and secret in `.dev.vars`.
+- [ ] Apple: create a Services ID with Sign in with Apple enabled, return URL `https://collections.fyi/api/auth/apple/callback`, and a key; put Services ID, Team ID, Key ID, and the `.p8` contents (with `\n` for newlines) in `.dev.vars`. Apple does not accept localhost return URLs; test Apple against a deployed preview.
+- [ ] Resend: verify the sending domain (DNS records go in the Cloudflare zone), then put `RESEND_API_KEY` and `SEND_FROM_EMAIL` in `.dev.vars`.
