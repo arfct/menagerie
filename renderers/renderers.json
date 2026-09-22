@@ -1,0 +1,4 @@
+{
+  "$comment": "media type (and schema.org sub-type) to renderer script. Step 7 fills this; the contract is plans/02-technical.md, Renderers.",
+  "renderers": {}
+}

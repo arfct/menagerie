@@ -1,0 +1,7 @@
+{
+  "name": "@collections/spec",
+  "private": true,
+  "type": "module",
+  "description": "The OpenAPI document and the generators that derive types, validation, the UI client, and the MCP tool list from it.",
+  "scripts": {}
+}
