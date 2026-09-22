@@ -180,3 +180,27 @@ entities.put("/:id/note", validated("annotate"), requireScope("write:collections
   await setPrivateNote(c.env, viewer, row.id, body);
   return c.body(null, 204);
 });
+
+entities.get("/:id/export", validated("exportEntity"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const { format } = c.var.validated.query as { format: "link" | "json" | "native" };
+  const bytes = await readBytes(c.env, row);
+  if (!bytes) return c.json({ error: "not_found" }, 404);
+  if (format === "link") {
+    const { encodeLink } = await import("@collections/renderers/link");
+    const fragment = await encodeLink({ title: row.title ?? row.id, mediaType: row.media_type, subtype: row.subtype, bytes });
+    return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
+  }
+  if (format === "json") {
+    return c.json({ ...(await serializeEntity(c.env, row)), body: new TextDecoder().decode(bytes) });
+  }
+  const type = typeFor(row.media_type, row.subtype);
+  return new Response(bytes as BodyInit, {
+    headers: {
+      "Content-Type": type.mediaType.startsWith("text/") ? `${type.mediaType}; charset=utf-8` : type.mediaType,
+      "Content-Disposition": `attachment; filename="${(row.title ?? row.id).replace(/[^\w.-]+/g, "_")}"`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+});

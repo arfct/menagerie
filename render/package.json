@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8788",
-    "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "dev": "node ../renderers/build.mjs && wrangler dev --port 8788",
+    "deploy": "node ../renderers/build.mjs && wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node ../renderers/build.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250101.0",
