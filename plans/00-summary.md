@@ -44,3 +44,4 @@ A project of the Artifact Creative Foundation, open source, non-commercial, on C
 4. [Entity types](04-entity-types.md): the inventory, the rubric, the build order.
 5. [Brand and positioning](05-brand-and-positioning.md): name, domain, promises, refusals.
 6. [Agents and MCP](06-agents-and-mcp.md): what a person authorizes and what an agent can do.
+7. [Implementation plan](07-implementation.md): the order of the work, exit tests, and the decisions that gate each step.
