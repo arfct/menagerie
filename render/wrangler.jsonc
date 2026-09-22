@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The render origin: renderer scripts and the iframe page, nothing else.
+  // Deployed to a workers.dev subdomain, a separate registrable domain from
+  // collections.fyi, so no cookie or same-site request can reach the API
+  // from content rendered here (plans/02-technical.md, "Renderers").
+  "name": "collections-render",
+  "compatibility_date": "2026-08-01",
+  "main": "./src/index.ts",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "observability": { "enabled": true }
+}

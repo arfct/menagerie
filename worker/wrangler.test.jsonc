@@ -1,0 +1,18 @@
+{
+  // Bindings for vitest-pool-workers. Same bindings as wrangler.jsonc without
+  // "main": tests import handlers directly, and the production entry imports
+  // the React Router virtual server build, which does not exist under vitest.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "collections-test",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "collections", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [{ "binding": "BYTES", "bucket_name": "collections-bytes" }],
+  "vars": {
+    "PUBLIC_ORIGIN": "http://localhost:5173",
+    "RENDER_ORIGIN": "http://localhost:8788",
+    "BODY_THRESHOLD_BYTES": "65536"
+  }
+}
