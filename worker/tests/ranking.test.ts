@@ -62,7 +62,7 @@ describe("ranking", () => {
     expect(items[0]!.score).toBe(10);
     expect(items[63]!.score).toBe(0.2);
     expect(items.map((i) => (i.entity as Json).id)).toEqual(truth);
-  });
+  }, 60_000); // about 400 requests; the CI runner is several times slower than a laptop
 
   it("re-comparing two ranked items moves the winner above the loser when the order disagrees", async () => {
     const a = await makePerson("ranker");
