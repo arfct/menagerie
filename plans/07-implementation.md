@@ -80,7 +80,7 @@ Exit: full CRUD through the generated client; the activity log records every wri
 
 The MCP server over Streamable HTTP in the same Worker, tools generated from the spec, resources for person, collection, entity, Saved, feed. Auth is a personal access token issued from settings, standing in for OAuth until step 12. `input_required` on the tools plan 06 lists. `subscriptions/listen` reading `activity` from the last delivered `seq`.
 
-Whether `@modelcontextprotocol/sdk` 1.25.2, the version vapor pins, implements the 2026-07-28 specification is unverified, and so is whether Cloudflare's `agents` package does. Step 6 starts by checking both.
+Checked 2026-09-22: `@modelcontextprotocol/sdk` 1.30.0, the newest published, declares `LATEST_PROTOCOL_VERSION = "2025-11-25"`, keeps `Mcp-Session-Id`, and has `resources/subscribe` with no `subscriptions/listen`. It does not implement 2026-07-28. The project ships its own server in `worker/src/mcp/`: stateless JSON-RPC over Streamable HTTP, tools dispatched to the API in process, negotiating 2026-07-28 and falling back to 2025-11-25 and 2025-06-18 for older hosts. The `input_required` result shape (`status`, `requestState`, `input`) follows the plan's description and is unverified against a host; a signed `requestState` binds the confirmation to the tool, arguments, and person for ten minutes. Cloudflare's `agents` package was not checked once the SDK it wraps was found short.
 
 Exit: a host connects, calls `resolve_entity` then `add_item`, and the activity log shows the write "via" the client name.
 
@@ -144,6 +144,6 @@ Gray: whether MCP before UI holds if no host in reach implements 2026-07-28; whe
 
 ## Reopens when
 
-The owner names a render origin domain, which changes step 7's deploy target only. A checked MCP library does not implement 2026-07-28, which moves step 6 after step 8. Plan 01 changes the v1 type list. Any plan 00 through 06 reopens on its own terms.
+The owner names a render origin domain, which changes step 7's deploy target only. The MCP SDK ships 2026-07-28, which makes the in-house server in step 6 replaceable. Plan 01 changes the v1 type list. Any plan 00 through 06 reopens on its own terms.
 
 The first pull request after this one carries migration `0001` and the amended plans, and nothing else.
