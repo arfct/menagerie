@@ -40,7 +40,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 export function parseTakeout(text: string): TakeoutRow[] {
-  const rows = parseCsv(text.replace(/^﻿/, ""));
+  const rows = parseCsv(text.replace(/^\uFEFF/, ""));
   if (rows.length === 0) return [];
   const header = rows[0]!.map((h) => h.trim().toLowerCase());
   const ti = header.indexOf("title");
