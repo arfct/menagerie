@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w worker",
-    "build": "npm run build -w worker",
+    "build": "npm run build -w spec && npm run build -w renderers && npm run build -w worker",
     "typecheck": "npm run typecheck -ws --if-present",
     "lint": "eslint .",
     "test": "npm run test -ws --if-present",

@@ -2,6 +2,7 @@
 .obsidian/
 node_modules/
 build/
+render/public/
 dist/
 .wrangler/
 .react-router/

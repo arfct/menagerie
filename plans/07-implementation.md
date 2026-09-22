@@ -86,7 +86,7 @@ Exit: a host connects, calls `resolve_entity` then `add_item`, and the activity 
 
 ### 7. Renderers and the render origin
 
-`renderers.json` keyed by media type and schema.org sub-type. The product page fetches bytes through the API and posts `{media_type, params, bytes}` into an iframe on the render origin with `sandbox="allow-scripts allow-forms allow-popups"` and no `allow-same-origin`. CSP on the product origin names the render origin in `frame-src`. Port the recipe and color renderers from [arfct/itty-bitty](https://github.com/arfct/itty-bitty) unchanged, add generic fallbacks for JSON, text, and an OpenGraph card. Ephemeral link export and import in the itty-bitty format. `CompressionStream` on Workers is unverified; the client path is the reference, as plan 02 says.
+`renderers.json` keyed by media type and schema.org sub-type. The product page fetches bytes through the API and posts `{media_type, params, bytes}` into an iframe on the render origin with `sandbox="allow-scripts allow-forms allow-popups"` and no `allow-same-origin`. CSP on the product origin names the render origin in `frame-src`. Port the recipe and color renderers from [arfct/itty-bitty](https://github.com/arfct/itty-bitty) unchanged, add generic fallbacks for JSON, text, and an OpenGraph card. Ephemeral link export and import in the itty-bitty format. `CompressionStream` runs on workerd: verified 2026-09-22 by a test that encodes a link in the Worker and decodes it with the shared codec.
 
 Exit: a recipe entity renders in the iframe; its ephemeral link renders with the API stopped; an existing itty-bitty link imports.
 

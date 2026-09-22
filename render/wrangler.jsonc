@@ -7,6 +7,8 @@
   "name": "collections-render",
   "compatibility_date": "2026-08-01",
   "main": "./src/index.ts",
-  "assets": { "directory": "./public", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "404-page" },
+  "observability": { "enabled": true },
+  // Set to the product origin(s) in production so only they can embed the frame.
+  "vars": { "FRAME_ANCESTORS": "" }
 }
