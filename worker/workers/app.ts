@@ -25,6 +25,9 @@ export default {
     if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/oauth-")) {
       return oauth.fetch(request, env, ctx);
     }
+    if (pathname === "/robots.txt") {
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /import\n", { headers: { "content-type": "text/plain" } });
+    }
     if (pathname === "/mcp" || pathname === "/mcp/") {
       return mcp.fetch(new Request(new URL("/", request.url), request), env, ctx);
     }

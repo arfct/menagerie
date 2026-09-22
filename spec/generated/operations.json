@@ -1850,6 +1850,47 @@
     ]
   },
   {
+    "operationId": "collectionOgImage",
+    "method": "GET",
+    "path": "/collections/{id}/og.png",
+    "mount": "api",
+    "summary": "The OpenGraph image, a stored cover or a synthesized card",
+    "description": "",
+    "tags": [
+      "collections"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "token",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "liveCollection",
     "method": "GET",
     "path": "/collections/{id}/live",

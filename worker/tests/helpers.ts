@@ -39,8 +39,12 @@ export async function call(method: string, path: string, opts: { headers?: Recor
     (init.headers as Record<string, string>)["content-type"] = "application/json";
     init.body = JSON.stringify(opts.body);
   }
-  const res = await api.request(`http://localhost/api${path}`, init, opts.env ?? env, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+  // Background work (R2 cache writes, webhook deliveries) is awaited so tests see it.
+  const pending: Promise<unknown>[] = [];
+  const ctx = { waitUntil(p: Promise<unknown>) { pending.push(p.catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
+  const res = await api.request(`http://localhost/api${path}`, init, opts.env ?? env, ctx);
   const text = await res.text();
+  await Promise.all(pending);
   let json: unknown = null;
   try {
     json = text ? JSON.parse(text) : null;

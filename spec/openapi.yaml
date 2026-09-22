@@ -724,6 +724,20 @@ paths:
             application/geo+json: { schema: {} }
             application/vnd.google-earth.kml+xml: { schema: { type: string } }
             text/csv: { schema: { type: string } }
+  /collections/{id}/og.png:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: collectionOgImage
+      tags: [collections]
+      summary: The OpenGraph image, a stored cover or a synthesized card
+      parameters:
+        - { name: token, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: PNG when og-svg is configured, otherwise SVG.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/svg+xml: { schema: { type: string } }
   /collections/{id}/live:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

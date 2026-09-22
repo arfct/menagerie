@@ -2,12 +2,15 @@ import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { authRoutes } from "../auth/routes";
 import { rateLimitWrites } from "../auth/ratelimit";
+import { sharedLog } from "./sharedlog";
+import { withRequestContext } from "./context";
 import { authenticate } from "../auth/viewer";
 import { me } from "../me/routes";
 import { people } from "../people/routes";
 import { groups } from "../groups/routes";
 import { comments, reactions } from "../comments/routes";
 import { feed, notifications, reports } from "../feed/routes";
+import { webhooks } from "../webhooks";
 import { collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
 import { ranking } from "../ranking/routes";
@@ -22,8 +25,10 @@ export type ApiEnv = { Bindings: Env };
 
 export const api = new Hono<ApiEnv>().basePath("/api");
 
+api.use("*", withRequestContext);
 api.use("*", authenticate);
 api.use("*", rateLimitWrites);
+api.use("*", sharedLog);
 
 api.get("/health", validated("health"), async (c) => {
   const row = await c.env.DB.prepare(
@@ -43,6 +48,7 @@ api.route("/reactions", reactions);
 api.route("/me/feed", feed);
 api.route("/me/notifications", notifications);
 api.route("/reports", reports);
+api.route("/webhooks", webhooks);
 api.route("/collections", ranking);
 api.route("/collections", sharing);
 api.route("/collections", collections);

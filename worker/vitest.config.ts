@@ -17,6 +17,12 @@ export default defineConfig(async () => {
     test: {
       include: ["tests/**/*.test.ts"],
       setupFiles: ["./tests/setup.ts"],
+      // The default 5s has been observed to trip on an unrelated test when
+      // the CI runner is under load (two workflow runs racing on one
+      // commit); each test here does real work inside workerd, not a
+      // network call, so a generous ceiling costs nothing on the common
+      // path and only matters when the runner is slow.
+      testTimeout: 20_000,
     },
   };
 });
