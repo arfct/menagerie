@@ -12,6 +12,7 @@ import { bytesFromInput } from "../entities/routes";
 import { getEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
+import { rankedMembers, scoreFor } from "../ranking";
 import {
   addMembers, applyPreset, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   memberById, members, moveMember, parseBody, removeMember, savedFor, setFollow, setNote, updateCollectionBody,
@@ -24,6 +25,12 @@ import {
 export const collections = new Hono<ApiEnv>();
 
 const PAGE = 100;
+
+/** Entity id to derived score for a ranked collection's slotted items. */
+async function rankScores(env: ApiEnv["Bindings"], collectionId: string): Promise<Map<string, number>> {
+  const { ranked } = await rankedMembers(env, collectionId);
+  return new Map(ranked.map((r, i) => [r.to_id!, scoreFor(i, ranked.length)]));
+}
 
 type Ctx = Context<ApiEnv>;
 
@@ -39,7 +46,7 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
 
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: number) {
   const rows = await members(c.env, row.id, { after, limit: PAGE });
-  const items = await serializeItems(c.env, c.var.viewer, rows);
+  const items = await serializeItems(c.env, c.var.viewer, rows, row.subtype === "ranked" ? await rankScores(c.env, row.id) : undefined);
   const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
   return { ...(await serializeSummary(c.env, row, role)), items, next };
 }
@@ -193,7 +200,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
     else unresolved.push({ index, candidates: s.candidates });
   }
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
-  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after);
+  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked" });
   if (r.row.subtype === "saved") {
     const { setStatus } = await import("./store");
     for (const s of settled) if (s.status) await setStatus(c.env, viewer, s.entityId, s.status);

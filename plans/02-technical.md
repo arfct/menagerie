@@ -45,7 +45,7 @@ The render origin is a separate registrable domain, not a subdomain. A subdomain
 Each call is a billable request and SQLite storage is billed on the D1 schedule (since January 2026), so an object exists only where one writer is required, writes through to D1, and keeps nothing D1 has.
 
 - `CollectionCoordinator`, per collection with more than one `edit` grant: serializes reorders, batches writes, pushes to WebSocket clients.
-- `RankingSession`, per person and collection: holds binary-search bounds and the pending pair; deletes itself when the item is slotted.
+- `RankingSession` was planned here and dropped in step 10 (2026-09-22): the binary-search bounds derive from the stored `beats` relations, so there is no pending state to hold.
 - `TokenRateLimiter`, per token: sliding window on writes and MCP calls, not public reads.
 
 No object per MCP session. The MCP specification dated 2026-07-28 removed protocol sessions and replaced `resources/subscribe` with `subscriptions/listen` ([changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog), read 2026-09-21). The listen handler holds its subscription list for the life of the stream and reads `activity` since the last delivered `seq`.

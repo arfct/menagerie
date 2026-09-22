@@ -126,10 +126,11 @@ export async function memberCount(env: Env, collectionId: string): Promise<numbe
 }
 
 export async function members(env: Env, collectionId: string, opts: { after?: number; limit: number }): Promise<RelationRow[]> {
+  // Ranked collections hold unslotted items with a null position; they list last.
   const rows =
     opts.after === undefined
-      ? await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY position, id LIMIT ?").bind(collectionId, opts.limit).all<RelationRow>()
-      : await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? ORDER BY position, id LIMIT ?").bind(collectionId, opts.after, opts.limit).all<RelationRow>();
+      ? await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY position IS NULL, position, id LIMIT ?").bind(collectionId, opts.limit).all<RelationRow>()
+      : await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? ORDER BY position IS NULL, position, id LIMIT ?").bind(collectionId, opts.after, opts.limit).all<RelationRow>();
   return rows.results;
 }
 
@@ -164,8 +165,13 @@ export interface NewMember {
   note?: string | null;
 }
 
+export interface AddOptions {
+  /** Ranked collections: new items wait unslotted (null position) for comparisons. */
+  unranked?: boolean;
+}
+
 /** Inserts members that are not already present; returns the new rows in order. */
-export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null): Promise<{ added: RelationRow[]; skipped: string[] }> {
+export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null, opts: AddOptions = {}): Promise<{ added: RelationRow[]; skipped: string[] }> {
   const wanted = [...new Map(items.map((i) => [i.entityId, i])).values()];
   const existing = new Set<string>();
   for (const batch of chunked(wanted, 1)) {
@@ -176,7 +182,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
   }
   const fresh = wanted.filter((w) => !existing.has(w.entityId));
   if (fresh.length === 0) return { added: [], skipped: [...existing] };
-  const positions = await positionsAfter(env, collectionId, after, fresh.length);
+  const positions = opts.unranked ? fresh.map(() => null) : await positionsAfter(env, collectionId, after, fresh.length);
   const now = nowIso();
   const rows: RelationRow[] = fresh.map((w, i) => ({
     id: ulid(),
@@ -186,7 +192,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     to_kind: "entity",
     author_id: viewer.personId,
     via_client_id: viaOf(viewer),
-    position: positions[i]!,
+    position: positions[i] ?? null,
     attrs: w.note ? JSON.stringify({ note: w.note }) : null,
     visibility: "inherit",
     created_at: now,
