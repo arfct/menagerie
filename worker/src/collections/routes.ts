@@ -13,9 +13,11 @@ import { getEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
 import { rankedMembers, scoreFor } from "../ranking";
+import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
+import { cardSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  memberById, members, moveMember, parseBody, removeMember, savedFor, setFollow, setNote, updateCollectionBody,
+  memberById, memberCount, members, moveMember, parseBody, removeMember, savedFor, setFollow, setNote, updateCollectionBody,
   visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
 } from "./store";
 
@@ -281,6 +283,55 @@ collections.delete("/:id/follow", validated("unfollowCollection"), requireScope(
   if (!row) return c.json({ error: "not_found" }, 404);
   await setFollow(c.env, c.var.viewer!, row.id, false);
   return c.body(null, 204);
+});
+
+collections.get("/:id/export", validated("exportCollection"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  const { format } = c.var.validated.query as { format: Format };
+  const seq = await latestSeq(c.env, r.row.id);
+  const rows = await members(c.env, r.row.id, { limit: 10_000 });
+  if (format === "link") {
+    const items = await collectItems(c.env, rows);
+    const json = exportJson(r.row, items, c.env.PUBLIC_ORIGIN);
+    const { encodeLink } = await import("@collections/renderers/link");
+    const fragment = await encodeLink({ title: parseBody(r.row).title, mediaType: LIST_MEDIA_TYPE, subtype: r.row.subtype, bytes: new TextEncoder().encode(json) });
+    return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
+  }
+  const spec = FORMATS[format];
+  const key = `export/${r.row.id}/${format}/${seq}`;
+  const cached = await c.env.BYTES.get(key);
+  const filename = `${parseBody(r.row).title.replace(/[^\w.-]+/g, "_") || r.row.id}.${spec.ext}`;
+  const headers = { "Content-Type": spec.contentType, "Content-Disposition": `attachment; filename="${filename}"`, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=60" };
+  if (cached) return new Response(cached.body, { headers });
+  const items = await collectItems(c.env, rows);
+  const text = format === "json" ? exportJson(r.row, items, c.env.PUBLIC_ORIGIN) : format === "geojson" ? exportGeoJson(r.row, items) : format === "kml" ? exportKml(r.row, items) : exportCsv(items, c.env.PUBLIC_ORIGIN);
+  c.executionCtx.waitUntil(c.env.BYTES.put(key, text, { httpMetadata: { contentType: spec.contentType } }));
+  return new Response(text, { headers });
+});
+
+collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  const body = parseBody(r.row);
+  if (body.cover_entity_id) {
+    const cover = await getEntity(c.env, body.cover_entity_id);
+    if (cover?.preview_key) {
+      const obj = await c.env.BYTES.get(cover.preview_key);
+      if (obj) return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "public, max-age=86400" } });
+    }
+  }
+  const rows = await members(c.env, r.row.id, { limit: 5 });
+  const titles = [];
+  for (const m of rows) {
+    const e = await getEntity(c.env, m.to_id!);
+    if (e?.title) titles.push(e.title);
+  }
+  const owner = await getPerson(c.env, r.row.owner_id);
+  const count = await memberCount(c.env, r.row.id);
+  const svg = cardSvg({ title: body.title, subtitle: `${count} ${count === 1 ? "item" : "items"}${owner ? ` · @${owner.handle}` : ""}`, lines: titles, footer: new URL(c.env.PUBLIC_ORIGIN).host });
+  const out = await rasterize(c.env, svg);
+  return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 });
 
 collections.get("/:id/live", validated("liveCollection"), async (c) => {

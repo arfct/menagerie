@@ -602,6 +602,25 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/og.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /** The OpenGraph image, a stored cover or a synthesized card */
+        get: operations["collectionOgImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/live": {
         parameters: {
             query?: never;
@@ -2512,6 +2531,31 @@ export interface operations {
                     "application/geo+json": unknown;
                     "application/vnd.google-earth.kml+xml": string;
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    collectionOgImage: {
+        parameters: {
+            query?: {
+                token?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG when og-svg is configured, otherwise SVG. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/svg+xml": string;
                 };
             };
         };

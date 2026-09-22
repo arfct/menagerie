@@ -42,3 +42,11 @@ Production copies go in with `wrangler secret put NAME` from `worker/`.
 ## OAuth (step 12)
 
 - [ ] Connect an MCP host over OAuth once deployed: point Claude Code or claude.ai connectors at `https://collections.fyi/mcp`; the host should discover `/.well-known/oauth-protected-resource`, register (by Client ID Metadata Document or RFC 7591), send you to the consent screen, and come back with a token. Report which registration path it used and whether the consent screen renders in its browser flow.
+
+## Launch (step 13)
+
+- [ ] OpenGraph PNGs: deploy [og-svg](https://github.com/arfct/og-svg) (its README says implementation has not started; check the repo) and set `OG_SVG_URL` in `worker/wrangler.jsonc`, or accept SVG `og:image`, which most unfurlers ignore.
+- [ ] Follow `docs/deploy.md` once the account, database, buckets, zone, and secrets exist. Then run the five checks it lists.
+- [ ] Set `FRAME_ANCESTORS` in `render/wrangler.jsonc` to `https://collections.fyi` and `RENDER_ORIGIN` in `worker/wrangler.jsonc` to the render Worker's workers.dev URL, or a domain if you register one.
+- [ ] Webhook retries: deliveries are one attempt each with the status recorded. A retry sweep needs a Cron Trigger; decide whether to add one.
+- [ ] Merge the stack, #2 through #16, in order; each is stacked on the previous. CI is green on each at the time of writing except where noted in the summary.

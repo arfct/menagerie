@@ -124,6 +124,8 @@ Exit: a host completes the OAuth flow without a pre-registered client; `grant` t
 
 ### 13. Exports, unfurls, webhooks, launch
 
+Built 2026-09-22. OG images are a stored cover or an og-svg card behind `OG_SVG_URL`, with SVG served when unset. Webhooks deliver once per activity row, signed per Standard Webhooks; no retry sweep. The launch checks are in `docs/deploy.md`; the owner's remaining actions are in `owner-tasks.md`.
+
 `export_collection` in JSON, GeoJSON, KML, CSV, and the native format, written under `export/{collection_id}/{format}/{activity_seq}`. OG images: a stored image when the record references one, else a card from [arfct/og-svg](https://github.com/arfct/og-svg). Plan 02's Browser Rendering choice is amended out. Webhooks with signed deliveries. The logging policy in plan 02. Paid plan is in place; the render origin domain, if the owner names one, replaces the workers.dev origin here. README with the MIT license and the itty-bitty attribution line. Launch definition is plan 05's.
 
 Exit: plan 05's launch definition holds, and plan 01's proposed success test is runnable: a shared link renders for someone who has never signed in, and an entity exports to an ephemeral link and renders there.

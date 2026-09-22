@@ -51,7 +51,9 @@ export function meta({ data }: Route.MetaArgs) {
     { property: "og:site_name", content: "Collections" },
     { name: "twitter:card", content: "summary" },
   ];
-  if (c.cover_url) tags.push({ property: "og:image", content: c.cover_url });
+  tags.push({ property: "og:image", content: `${data.canonical.replace(/\/c\//, "/api/collections/")}/og.png${data.token ? `?token=${encodeURIComponent(data.token)}` : ""}` });
+  tags.push({ property: "og:image:width", content: "1200" });
+  tags.push({ property: "og:image:height", content: "630" });
   if (c.visibility !== "public") tags.push({ name: "robots", content: "noindex" });
   return tags;
 }
