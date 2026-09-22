@@ -1,4 +1,6 @@
 # Copy to .dev.vars (gitignored). Production values: `wrangler secret put NAME`.
+# Local browser sign-in without a provider: POST /api/auth/dev. Never set in production.
+DEV_LOGIN=1
 # Step 4: sign-in.
 SESSION_SECRET=
 GOOGLE_CLIENT_ID=

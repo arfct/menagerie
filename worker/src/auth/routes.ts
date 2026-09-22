@@ -5,7 +5,7 @@ import { validated } from "../api/spec";
 import { secret } from "../db/ids";
 import { sign, verify } from "./crypto";
 import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
-import { findOrCreatePerson } from "./people";
+import { changeHandle, findOrCreatePerson } from "./people";
 import { authorizeUrl, exchangeCode, providerConfig, type Provider } from "./providers";
 import { clearSessionCookie, createSession, deleteSession, readSessionCookie, writeSessionCookie } from "./session";
 
@@ -112,6 +112,19 @@ export function authRoutes(deps: AuthDeps = {}) {
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
     return c.redirect(found.next, 302);
+  });
+
+  // Development only: sign in as a handle. Gated twice, by DEV_LOGIN=1 and a
+  // localhost PUBLIC_ORIGIN, so a deployed Worker answers 404 here.
+  auth.post("/dev", validated("authDev"), async (c) => {
+    const origin = new URL(c.env.PUBLIC_ORIGIN).hostname;
+    if (c.env.DEV_LOGIN !== "1" || (origin !== "localhost" && origin !== "127.0.0.1")) return c.json({ error: "not_found" }, 404);
+    const { handle, next } = c.var.validated.body as { handle: string; next?: string };
+    const { person } = await findOrCreatePerson(c.env, { provider: "email", subject: `dev:${handle}`, email: null, name: handle });
+    if (person.handle !== handle) await changeHandle(c.env, person.id, handle);
+    const session = await createSession(c.env.DB, person.id);
+    writeSessionCookie(c, session.cookieValue, session.expiresAt);
+    return c.redirect(safeNext(next), 302);
   });
 
   auth.post("/logout", validated("logout"), async (c) => {

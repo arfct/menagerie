@@ -218,6 +218,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/auth/dev": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Development sign-in by handle, only when DEV_LOGIN is set and the origin is localhost
+         * @description Creates the person if needed and sets a session cookie. Never available in production; the route answers 404 unless the Worker runs with DEV_LOGIN=1 on a localhost origin.
+         */
+        post: operations["authDev"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -1899,6 +1919,32 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+        };
+    };
+    authDev: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    handle: components["schemas"]["Handle"];
+                    next?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Session cookie set; redirect to next. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     logout: {

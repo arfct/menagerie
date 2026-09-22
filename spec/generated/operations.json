@@ -577,6 +577,44 @@
     ]
   },
   {
+    "operationId": "authDev",
+    "method": "POST",
+    "path": "/auth/dev",
+    "mount": "api",
+    "summary": "Development sign-in by handle, only when DEV_LOGIN is set and the origin is localhost",
+    "description": "Creates the person if needed and sets a session cookie. Never available in production; the route answers 404 unless the Worker runs with DEV_LOGIN=1 on a localhost origin.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": true,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "handle"
+        ],
+        "properties": {
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+          },
+          "next": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": [
+      "302",
+      "404"
+    ]
+  },
+  {
     "operationId": "logout",
     "method": "POST",
     "path": "/auth/logout",

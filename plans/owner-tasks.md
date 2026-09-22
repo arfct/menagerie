@@ -26,5 +26,9 @@ Production copies go in with `wrangler secret put NAME` from `worker/`.
 
 ## MCP (step 6)
 
-- [ ] Connect Claude Code to the local server: run `npm run dev`, sign in at http://localhost:5173 once sign-in exists (step 8), create a personal access token in settings, then `export COLLECTIONS_TOKEN=cfyi_...` and start Claude Code in this repo; `.mcp.json` points at http://localhost:5173/mcp. Until the UI exists, a token can be minted in a test or by inserting into `oauth_token` directly (see `worker/tests/helpers.ts`).
+- [ ] Connect Claude Code to the local server: copy `worker/.dev.vars.example` to `worker/.dev.vars` (it enables the localhost-only dev sign-in), run `npm run dev`, sign in at http://localhost:5173/login with any handle, create a personal access token under Settings, then `export COLLECTIONS_TOKEN=cfyi_...` and start Claude Code in this repo; `.mcp.json` points at http://localhost:5173/mcp.
 - [ ] Report which protocol version Claude Code negotiates and whether it renders the `input_required` confirmation; the shape is unverified against a real host.
+
+## Web UI (step 8)
+
+- [ ] Open the app in a browser once: `npm run dev` in `worker/` and `npm run dev` in `render/`, sign in with the dev login, create a list, add an item, open it, and confirm the preview frame renders (the render origin must be running on port 8788). I verified the pages server-side with curl; the iframe handshake is unverified in a real browser.
