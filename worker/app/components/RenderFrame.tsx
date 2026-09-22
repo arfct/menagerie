@@ -33,8 +33,6 @@ export function RenderFrame({ entity, height = 360, className = "" }: { entity: 
         if (!cancelled) setState("error");
       }
     };
-    // onMessage sets state only when a later message arrives, not during the effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     window.addEventListener("message", onMessage);
     return () => {
       cancelled = true;

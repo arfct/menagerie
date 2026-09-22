@@ -34,7 +34,11 @@ export default function Import({ loaderData }: Route.ComponentProps) {
   }
 
   useEffect(() => {
-    if (window.location.hash.length > 1) decode(window.location.hash);
+    // Decode after paint so the first render is the empty form, not a state change inside the effect.
+    if (window.location.hash.length > 1) {
+      const t = setTimeout(() => decode(window.location.hash), 0);
+      return () => clearTimeout(t);
+    }
   }, []);
 
   async function save() {
