@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The product Worker: API, web UI, and MCP server in one deployment
+  // (plans/02-technical.md). Bindings are created per step as the plan
+  // reaches them; every name here is referenced from workers/env.ts.
+  "name": "collections",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./workers/app.ts",
+  "observability": { "enabled": true },
+  // "routes": [{ "pattern": "collections.fyi", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "collections",
+      // database_id is assigned by `wrangler d1 create collections`; a
+      // placeholder keeps local dev and tests working without an account.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BYTES", "bucket_name": "collections-bytes" }],
+  // PUBLIC_ORIGIN is the canonical origin; RENDER_ORIGIN is the separate
+  // registrable domain renderers run on (a workers.dev subdomain for now).
+  "vars": {
+    "PUBLIC_ORIGIN": "http://localhost:5173",
+    "RENDER_ORIGIN": "http://localhost:8788",
+    "BODY_THRESHOLD_BYTES": "65536"
+  },
+  "keep_vars": true
+}

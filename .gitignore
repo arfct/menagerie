@@ -1,2 +1,13 @@
 .env
 .obsidian/
+node_modules/
+build/
+dist/
+.wrangler/
+.react-router/
+worker-configuration.d.ts
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+coverage/
+.DS_Store
