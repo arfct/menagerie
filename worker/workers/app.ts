@@ -2,6 +2,8 @@ import { createRequestHandler, RouterContextProvider } from "react-router";
 import { cloudflareContext } from "../app/lib/cloudflare.server";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
+
+export { CollectionCoordinator } from "../src/collections/coordinator";
 import type { Env } from "./env";
 
 const mcp = mcpApp();

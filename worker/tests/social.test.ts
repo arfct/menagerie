@@ -1,0 +1,229 @@
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { createSession } from "../src/auth/session";
+import { LD_JSON } from "../src/entities/types";
+import { call, makePerson, type Json } from "./helpers";
+
+// Step 11's exit tests: after a block neither person appears to the other
+// on any surface enumerated here; after deletion no row names the person
+// except tombstoned comments, and the handle resolves to nothing.
+
+async function place(headers: Record<string, string>, name: string) {
+  return (await call("POST", "/entities", { headers, body: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify({ name }), title: name } })).json.id as string;
+}
+const items = (j: Json) => j.items as Json[];
+
+describe("graph", () => {
+  it("follow is one-way, friend needs accept, and both show in the relationship", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    expect((await call("PUT", `/people/${b.handle}/follow`, { headers: a.headers })).status).toBe(204);
+    let rel = (await call("GET", `/people/${b.handle}`, { headers: a.headers })).json.relationship as Json;
+    expect(rel).toMatchObject({ following: true, friend: false });
+    expect(((await call("GET", `/people/${a.handle}`, { headers: b.headers })).json.relationship as Json).followed_by).toBe(true);
+    const req = await call("POST", `/people/${b.handle}/friend`, { headers: a.headers });
+    expect(req.json).toMatchObject({ friend_requested: true, friend: false });
+    const friends = await call("GET", "/me/friends", { headers: b.headers });
+    expect(items({ items: friends.json.incoming }).map((p) => p.id)).toEqual([a.id]);
+    const accept = await call("POST", `/people/${a.handle}/friend`, { headers: b.headers });
+    expect(accept.json).toMatchObject({ friend: true });
+    rel = (await call("GET", `/people/${b.handle}`, { headers: a.headers })).json.relationship as Json;
+    expect(rel.friend).toBe(true);
+    expect(items({ items: (await call("GET", "/me/friends", { headers: a.headers })).json.friends }).map((p) => p.id)).toEqual([b.id]);
+    // Bob's notifications: a follow and a friend request from Ada.
+    const notes = await call("GET", "/me/notifications", { headers: b.headers });
+    expect(items(notes.json).map((n) => (n.activity as Json).verb)).toEqual(["friend_requested", "followed"]);
+    expect((await call("POST", "/me/notifications", { headers: b.headers, body: {} })).status).toBe(204);
+    expect(items((await call("GET", "/me/notifications?unread=true", { headers: b.headers })).json)).toEqual([]);
+    expect((await call("DELETE", `/people/${b.handle}/friend`, { headers: a.headers })).status).toBe(204);
+    expect(((await call("GET", `/people/${b.handle}`, { headers: a.headers })).json.relationship as Json).friend).toBe(false);
+    expect((await call("PUT", `/people/${a.handle}/follow`, { headers: a.headers })).status).toBe(400);
+  });
+
+  it("block hides each person from the other everywhere and breaks every edge and grant", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    // Build every relationship, then block.
+    await call("PUT", `/people/${b.handle}/follow`, { headers: a.headers });
+    await call("POST", `/people/${b.handle}/friend`, { headers: a.headers });
+    await call("POST", `/people/${a.handle}/friend`, { headers: b.headers });
+    const shared = (await call("POST", "/collections", { headers: a.headers, body: { title: "Shared with Bob", visibility: "friends" } })).json;
+    await call("POST", `/collections/${shared.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "edit" } });
+    const pub = (await call("POST", "/collections", { headers: b.headers, body: { title: "Bob public", visibility: "public" } })).json;
+    await call("PUT", `/collections/${pub.id}/follow`, { headers: a.headers });
+    expect((await call("GET", `/collections/${shared.id}`, { headers: b.headers })).status).toBe(200);
+
+    expect((await call("PUT", `/people/${b.handle}/block`, { headers: a.headers })).status).toBe(204);
+
+    // Profiles, search, collections, and the friends preset all close in both directions.
+    expect((await call("GET", `/people/${b.handle}`, { headers: a.headers })).status).toBe(404);
+    expect((await call("GET", `/people/${a.handle}`, { headers: b.headers })).status).toBe(404);
+    expect(items((await call("GET", `/people?q=${a.handle.slice(0, 6)}`, { headers: b.headers })).json).some((p) => p.id === a.id)).toBe(false);
+    expect((await call("GET", `/collections/${shared.id}`, { headers: b.headers })).status).toBe(404);
+    expect((await call("GET", `/collections/${pub.id}`, { headers: a.headers })).status).toBe(404);
+    expect(items((await call("GET", "/collections?followed=true", { headers: a.headers })).json)).toEqual([]);
+    expect(items({ items: (await call("GET", "/me/friends", { headers: a.headers })).json.friends })).toEqual([]);
+    const edges = await env.DB.prepare("SELECT kind FROM edge WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)").bind(a.id, b.id, b.id, a.id).all<{ kind: string }>();
+    expect(edges.results.map((e) => e.kind)).toEqual(["block"]);
+    const grants = await env.DB.prepare("SELECT count(*) AS n FROM access_grant WHERE principal_id IN (?, ?)").bind(a.id, b.id).first<{ n: number }>();
+    expect(grants?.n).toBe(0);
+    // Bob cannot request, follow, or comment his way back in.
+    expect((await call("PUT", `/people/${a.handle}/follow`, { headers: b.headers })).status).toBe(404);
+    expect((await call("POST", `/people/${a.handle}/friend`, { headers: b.headers })).status).toBe(404);
+    // A logged-out visitor still sees Bob's public list; the block cannot identify them (plans/03).
+    expect((await call("GET", `/collections/${pub.id}`)).status).toBe(200);
+    // Unblock restores nothing automatically.
+    expect((await call("DELETE", `/people/${b.handle}/block`, { headers: a.headers })).status).toBe(204);
+    expect((await call("GET", `/people/${b.handle}`, { headers: a.headers })).status).toBe(200);
+    expect(((await call("GET", `/people/${b.handle}`, { headers: a.headers })).json.relationship as Json).friend).toBe(false);
+  });
+});
+
+describe("groups", () => {
+  it("owner-only add by default, members may leave, grants follow the group", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const cc = await makePerson("cyd");
+    const g = await call("POST", "/groups", { headers: a.headers, body: { name: "Brooklyn crew", members: [b.handle, "nobody-here-x"] } });
+    expect(g.status).toBe(201);
+    expect(g.headers.get("x-missing-handles")).toBe("nobody-here-x");
+    expect(items({ items: g.json.members }).map((p) => p.id).sort()).toEqual([a.id, b.id].sort());
+    expect((await call("POST", `/groups/${g.json.id}/members`, { headers: b.headers, body: { members: [cc.handle] } })).status).toBe(403);
+    expect((await call("GET", `/groups/${g.json.id}`, { headers: cc.headers })).status).toBe(404);
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Crew list" } })).json;
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "group", principal_id: g.json.id, role: "edit" } });
+    expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).json.role).toBe("edit");
+    expect((await call("DELETE", `/groups/${g.json.id}/members/${b.handle}`, { headers: b.headers })).status).toBe(204);
+    expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).status).toBe(404);
+    expect(items((await call("GET", "/groups", { headers: a.headers })).json).map((x) => x.id)).toEqual([g.json.id]);
+    expect((await call("DELETE", `/groups/${g.json.id}`, { headers: a.headers })).status).toBe(204);
+    const acl = await call("GET", `/collections/${list.id}/acl`, { headers: a.headers });
+    expect(acl.json.grants).toEqual([]);
+  });
+});
+
+describe("comments and reactions", () => {
+  it("need the comment role, thread one level, notify the owner, and tombstone on account deletion", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const cc = await makePerson("cyd");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Comments" } })).json;
+    const p = await place(a.headers, "Commented place");
+    const item = ((await call("POST", `/collections/${list.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p }] } })).json.added as Json[])[0]!;
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "comment" } });
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: cc.handle, role: "view" } });
+    expect((await call("POST", "/comments", { headers: cc.headers, body: { target_kind: "collection", target_id: list.id, body: "nope" } })).status).toBe(403);
+    const root = await call("POST", "/comments", { headers: b.headers, body: { target_kind: "item", target_id: item.id, body: "Is the bun good?" } });
+    expect(root.status).toBe(201);
+    const reply = await call("POST", "/comments", { headers: a.headers, body: { target_kind: "item", target_id: item.id, body: "Yes.", parent_id: root.json.id } });
+    expect(reply.status).toBe(201);
+    expect((await call("POST", "/comments", { headers: b.headers, body: { target_kind: "item", target_id: item.id, body: "deeper", parent_id: reply.json.id } })).status).toBe(400);
+    expect((await call("PUT", "/reactions", { headers: b.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(204);
+    expect((await call("PUT", "/reactions", { headers: cc.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(403);
+    const got = await call("GET", `/collections/${list.id}`, { headers: a.headers });
+    expect(items(got.json)[0]!.reactions).toEqual({ "☕": 1 });
+    const notes = items((await call("GET", "/me/notifications", { headers: a.headers })).json).map((n) => (n.activity as Json).verb);
+    expect(notes).toEqual(["reacted", "commented"]);
+    expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("commented");
+    // Cyd (view only) cannot delete Bob's comment; Ada (admin) can delete a reply; Bob deleting the root removes the thread.
+    expect((await call("DELETE", `/comments/${root.json.id}`, { headers: cc.headers })).status).toBe(403);
+    expect((await call("DELETE", `/comments/${reply.json.id}`, { headers: a.headers })).status).toBe(204);
+    // Tombstone: Bob deletes his account; his comment stays with no author and an empty body.
+    const bobSession = await createSession(env.DB, b.id);
+    expect((await call("DELETE", "/me", { headers: { cookie: `session=${bobSession.cookieValue}` } })).status).toBe(204);
+    const stone = await env.DB.prepare("SELECT author_id, attrs FROM relation WHERE id = ?").bind(root.json.id).first<{ author_id: string; attrs: string }>();
+    expect(stone?.author_id).toBe("");
+    expect(JSON.parse(stone!.attrs)).toMatchObject({ tombstoned: true, body: "" });
+  });
+});
+
+describe("invites and requests", () => {
+  it("invites by email become grants at sign-up, and requests resolve to grants", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Invite me", visibility: "link" } })).json;
+    const email = `invitee-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const inv = await call("POST", `/collections/${list.id}/invites`, { headers: a.headers, body: { email, role: "edit" } });
+    expect(inv.status).toBe(201);
+    expect(inv.json).toMatchObject({ email, role: "edit" });
+    expect(((await call("GET", `/collections/${list.id}/acl`, { headers: a.headers })).json.pending as Json[]).length).toBe(1);
+    // The invitee signs up with that address and holds edit.
+    const { findOrCreatePerson } = await import("../src/auth/people");
+    const { person } = await findOrCreatePerson(env, { provider: "google", subject: `g-${email}`, email });
+    const s = await createSession(env.DB, person.id);
+    expect((await call("GET", `/collections/${list.id}`, { headers: { cookie: `session=${s.cookieValue}` } })).json.role).toBe("edit");
+    // A known address becomes a grant at once.
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('google', ?, ?, ?, ?)").bind(`g-${b.handle}`, b.id, `${b.handle}@example.com`, new Date().toISOString()).run();
+    const direct = await call("POST", `/collections/${list.id}/invites`, { headers: a.headers, body: { email: `${b.handle}@example.com`, role: "view" } });
+    expect(direct.status).toBe(201);
+    expect(direct.json).toMatchObject({ principal_kind: "person", role: "view" });
+    // Bob asks for edit; Ada grants it.
+    const req = await call("POST", `/collections/${list.id}/requests`, { headers: b.headers, body: { role: "edit" } });
+    expect(req.status).toBe(201);
+    expect((await call("POST", `/collections/${list.id}/requests`, { headers: b.headers, body: { role: "edit" } })).status).toBe(409);
+    expect(items((await call("GET", `/collections/${list.id}/requests`, { headers: a.headers })).json).length).toBe(1);
+    const resolved = await call("POST", `/collections/${list.id}/requests/${req.json.id}`, { headers: a.headers, body: { decision: "granted" } });
+    expect(resolved.json.status).toBe("granted");
+    expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).json.role).toBe("edit");
+    expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("granted");
+  });
+});
+
+describe("feed", () => {
+  it("shows activity from people you follow on collections you may see, newest first", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    await call("PUT", `/people/${b.handle}/follow`, { headers: a.headers });
+    const pub = (await call("POST", "/collections", { headers: b.headers, body: { title: "Bob public", visibility: "public" } })).json;
+    const priv = (await call("POST", "/collections", { headers: b.headers, body: { title: "Bob private" } })).json;
+    const p = await place(b.headers, "Feed place");
+    await call("POST", `/collections/${pub.id}/items`, { headers: b.headers, body: { items: [{ entity_id: p }] } });
+    await call("POST", `/collections/${priv.id}/items`, { headers: b.headers, body: { items: [{ entity_id: p }] } });
+    const feed = await call("GET", "/me/feed", { headers: a.headers });
+    expect(feed.status).toBe(200);
+    const rows = items(feed.json);
+    expect(rows.every((r) => (r.actor as Json).id === b.id)).toBe(true);
+    expect(rows.map((r) => `${r.verb}:${(r.collection as Json | null)?.title}`)).toEqual(["added:Bob public", "granted:Bob public", "created:Bob public"]);
+    expect(items((await call("GET", "/me/feed", { headers: b.headers })).json)).toEqual([]);
+  });
+});
+
+describe("account deletion", () => {
+  it("leaves no row naming the person except tombstones, and the handle resolves to nothing", async () => {
+    const a = await makePerson("gone");
+    const b = await makePerson("stays");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Mine", visibility: "public" } })).json;
+    const p = await place(a.headers, "Their place");
+    await call("POST", `/collections/${list.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p }] } });
+    await call("PUT", `/entities/${p}/status`, { headers: a.headers, body: { status: "been" } });
+    await call("PUT", `/people/${b.handle}/follow`, { headers: a.headers });
+    await call("POST", "/groups", { headers: a.headers, body: { name: "G", members: [b.handle] } });
+    const bl = (await call("POST", "/collections", { headers: b.headers, body: { title: "Bob's", visibility: "public" } })).json;
+    await call("POST", `/collections/${bl.id}/grants`, { headers: b.headers, body: { principal_kind: "person", principal_id: a.handle, role: "edit" } });
+    const handle = a.handle;
+    const s = await createSession(env.DB, a.id);
+    expect((await call("DELETE", "/me", { headers: a.headers })).status).toBe(403);
+    expect((await call("DELETE", "/me", { headers: { cookie: `session=${s.cookieValue}` } })).status).toBe(204);
+
+    expect((await call("GET", `/people/${handle}`, { headers: b.headers })).status).toBe(404);
+    expect((await call("GET", `/collections/${list.id}`)).status).toBe(404);
+    expect((await call("GET", "/me", { headers: a.headers })).status).toBe(401);
+    const tables: [string, string][] = [
+      ["person", "id"], ["auth_identity", "person_id"], ["session", "person_id"], ["edge", "from_id"], ["edge", "to_id"],
+      ["person_group", "owner_id"], ["group_member", "person_id"], ["access_grant", "principal_id"], ["access_grant", "granted_by"],
+      ["pending_grant", "invited_by"], ["access_request", "requester_id"], ["notification", "person_id"], ["oauth_token", "person_id"],
+      ["relation", "author_id"], ["entity", "owner_id"], ["activity", "actor_id"], ["handle_redirect", "person_id"], ["entity_override", "person_id"],
+    ];
+    for (const [table, col] of tables) {
+      const r = await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${col} = ?`).bind(a.id).first<{ n: number }>();
+      expect(r?.n, `${table}.${col}`).toBe(0);
+    }
+    // The place they stored is a shared public record and stays, ownerless.
+    expect((await call("GET", `/entities/${p}`)).status).toBe(200);
+    // The handle is free again.
+    const again = await makePerson("gone");
+    expect(again.handle).not.toBe(handle);
+    const { handleTaken } = await import("../src/auth/people");
+    expect(await handleTaken(env, handle)).toBe(false);
+  });
+});

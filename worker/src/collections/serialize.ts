@@ -6,6 +6,7 @@ import { chunked } from "../db/d1";
 import { serializeEntity } from "../entities/routes";
 import { getEntity, type EntityRow } from "../entities/store";
 import { attrsOf, derivedFrom, grantsFor, memberCount, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
+import { reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 
@@ -53,6 +54,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     for (const e of res.results) entities.set(e.id, e);
   }
   const statuses = await statusesFor(env, viewer, entityIds);
+  const reactions = await reactionsFor(env, rows.map((r) => r.id));
   const out = [];
   for (const r of rows) {
     const e = entities.get(r.to_id!);
@@ -67,7 +69,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : { id: r.author_id, handle: "deleted", display_name: "Deleted person" },
       via: await clientName(env, r.via_client_id),
-      reactions: {},
+      reactions: reactions.get(r.id) ?? {},
       created_at: r.created_at,
     });
   }
