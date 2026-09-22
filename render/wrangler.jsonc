@@ -14,5 +14,5 @@
   // `wrangler r2 bucket create collections-tiles` and upload the extract.
   "r2_buckets": [{ "binding": "TILES", "bucket_name": "collections-tiles" }],
   // Set to the product origin(s) in production so only they can embed the frame.
-  "vars": { "FRAME_ANCESTORS": "" }
+  "vars": { "FRAME_ANCESTORS": "https://collections.arfct.workers.dev https://collections.fyi" }
 }

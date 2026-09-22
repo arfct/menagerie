@@ -4,13 +4,13 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 
 ## Accounts and access
 
-- [ ] Run `npx wrangler login` on this machine, or set `CLOUDFLARE_API_TOKEN`. Needed to create the D1 database, the R2 bucket, the zone, and to deploy.
-- [ ] After login: `cd worker && npx wrangler d1 create collections`, then replace the placeholder `database_id` in `worker/wrangler.jsonc` and `worker/wrangler.test.jsonc`. Then `npx wrangler r2 bucket create collections-bytes`. The `CollectionCoordinator` Durable Object needs no setup beyond the first deploy, which runs its migration.
-- [ ] Add the `collections.fyi` zone to the Cloudflare account and set its two nameservers at Porkbun. Registered 2026-09-22; no nameservers were delegated at that check.
+- [x] `npx wrangler login`: done 2026-09-22 (account Artifact).
+- [x] Database `collections` (776c1fa5-bb72-499d-9671-fde74fcd6627), buckets `collections-bytes` and `collections-tiles`, migrations 0001 to 0003 applied remotely, both Workers deployed: done 2026-09-22. Product: https://collections.arfct.workers.dev. Render origin: https://collections-render.arfct.workers.dev. `SESSION_SECRET` set.
+- [ ] Add the `collections.fyi` zone in the Cloudflare dashboard (Add a site, Free plan is fine for DNS) and set its two nameservers at Porkbun. The wrangler token lacks zone.create, so this is dashboard work. Then set `PUBLIC_ORIGIN` to `https://collections.fyi`, uncomment the `routes` line in `worker/wrangler.jsonc`, add the origin to `FRAME_ANCESTORS` in `render/wrangler.jsonc` (already listed), and redeploy.
 
 ## Credentials for `worker/.dev.vars` (copy from `.dev.vars.example`)
 
-- [ ] `SESSION_SECRET`: any 32+ random bytes, base64.
+- [x] `SESSION_SECRET`: set in production 2026-09-22. For `.dev.vars` any string works.
 - [ ] Google OAuth client id and secret, redirect URIs `https://collections.fyi/auth/google/callback` and `http://localhost:5173/auth/google/callback`.
 - [ ] Sign in with Apple: Services ID, Team ID, Key ID, `.p8` private key.
 - [ ] Resend API key, and the sending address once the domain's DNS records are added.
