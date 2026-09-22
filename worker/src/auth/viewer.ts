@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import type { ApiEnv } from "../api";
 import { nowIso, sha256Hex } from "../db/ids";
+import { readSessionCookie, viewerFromSession } from "./session";
 
 // Who is asking. Set by authenticate() from a bearer token (personal or
 // OAuth) or, from step 4, a session cookie. roleFor takes the person from
@@ -56,10 +57,11 @@ export async function viewerFromBearer(db: D1Database, token: string): Promise<V
   };
 }
 
-/** Sets c.var.viewer from the Authorization header, or null. Never rejects. */
+/** Sets c.var.viewer from the Authorization header or the session cookie, or null. Never rejects. */
 export const authenticate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   let viewer: Viewer | null = null;
   const auth = c.req.header("authorization");
+  const cookie = readSessionCookie(c);
   if (auth && /^Bearer\s+/i.test(auth)) {
     viewer = await viewerFromBearer(c.env.DB, auth.replace(/^Bearer\s+/i, "").trim());
     if (viewer?.tokenId) {
@@ -67,6 +69,8 @@ export const authenticate: MiddlewareHandler<ApiEnv> = async (c, next) => {
         c.env.DB.prepare("UPDATE oauth_token SET last_used_at = ? WHERE id = ?").bind(nowIso(), viewer.tokenId).run(),
       );
     }
+  } else if (cookie) {
+    viewer = await viewerFromSession(c.env.DB, cookie);
   }
   c.set("viewer", viewer);
   await next();

@@ -384,11 +384,11 @@
         "name": "id",
         "in": "path",
         "required": true,
-        "description": "",
+        "description": "A token id or a client id.",
         "schema": {
           "type": "string",
-          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "ULID."
+          "minLength": 1,
+          "maxLength": 512
         }
       }
     ],

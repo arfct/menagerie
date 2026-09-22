@@ -1,0 +1,137 @@
+import type { Env } from "../../workers/env";
+import { nowIso, ulid } from "../db/ids";
+
+// Person rows and the auth identities that attach to them (plans/03,
+// Identity). Ownership references person_id, never a provider. Linking a
+// second provider is explicit; email matching is not automatic because Apple
+// issues relay addresses.
+
+export interface PersonRow {
+  id: string;
+  handle: string;
+  display_name: string;
+  avatar: string | null;
+  bio: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export const HANDLE_RE = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
+const RESERVED = new Set(["me", "api", "auth", "oauth", "admin", "settings", "about", "help", "new", "login", "logout", "c", "e", "p", "people", "collections", "entities", "static", "assets", "render", "mcp", "well-known"]);
+
+export function isValidHandle(h: string): boolean {
+  return HANDLE_RE.test(h) && !RESERVED.has(h);
+}
+
+/** A handle from an email or name: lowercase, hyphens, trimmed to the pattern. */
+export function suggestHandle(seed: string): string {
+  const base = seed
+    .split("@")[0]!
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  const h = base.length >= 3 ? base : `${base}${"person".slice(0, 3 - base.length)}`;
+  return isValidHandle(h) ? h : `${h}-1`.replace(/^-/, "p");
+}
+
+export async function getPerson(env: Env, id: string): Promise<PersonRow | null> {
+  return env.DB.prepare("SELECT * FROM person WHERE id = ? AND deleted_at IS NULL").bind(id).first<PersonRow>();
+}
+
+export async function getPersonByHandle(env: Env, handle: string): Promise<PersonRow | null> {
+  const direct = await env.DB.prepare("SELECT * FROM person WHERE handle = ? AND deleted_at IS NULL").bind(handle).first<PersonRow>();
+  if (direct) return direct;
+  const redirect = await env.DB.prepare("SELECT person_id FROM handle_redirect WHERE old_handle = ?").bind(handle).first<{ person_id: string }>();
+  return redirect ? getPerson(env, redirect.person_id) : null;
+}
+
+export async function handleTaken(env: Env, handle: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    "SELECT 1 AS x FROM person WHERE handle = ? UNION ALL SELECT 1 FROM handle_redirect WHERE old_handle = ? LIMIT 1",
+  )
+    .bind(handle, handle)
+    .first();
+  return row !== null;
+}
+
+async function freeHandle(env: Env, seed: string): Promise<string> {
+  const base = suggestHandle(seed);
+  if (!(await handleTaken(env, base))) return base;
+  for (let i = 2; i < 1000; i++) {
+    const h = `${base.slice(0, 28)}-${i}`;
+    if (!(await handleTaken(env, h))) return h;
+  }
+  return `${base.slice(0, 20)}-${ulid().slice(-6).toLowerCase()}`;
+}
+
+export interface IdentityInput {
+  provider: "google" | "apple" | "email";
+  subject: string;
+  email: string | null;
+  name?: string | null;
+  avatar?: string | null;
+}
+
+/** Finds the person behind an identity, or creates one and converts pending grants for the email. */
+export async function findOrCreatePerson(env: Env, input: IdentityInput): Promise<{ person: PersonRow; created: boolean }> {
+  const existing = await env.DB.prepare(
+    "SELECT p.* FROM auth_identity a JOIN person p ON p.id = a.person_id WHERE a.provider = ? AND a.subject = ? AND p.deleted_at IS NULL",
+  )
+    .bind(input.provider, input.subject)
+    .first<PersonRow>();
+  if (existing) return { person: existing, created: false };
+
+  const id = ulid();
+  const now = nowIso();
+  const handle = await freeHandle(env, input.name || input.email || "person");
+  const displayName = (input.name || input.email?.split("@")[0] || handle).slice(0, 80);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO person (id, handle, display_name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, handle, displayName, input.avatar ?? null, now),
+    env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES (?, ?, ?, ?, ?)").bind(input.provider, input.subject, id, input.email, now),
+  ]);
+  if (input.email) await claimPendingGrants(env, id, input.email);
+  const person = (await getPerson(env, id))!;
+  return { person, created: true };
+}
+
+/** Invites sent to this email before sign-up become grants now (plans/03, Sharing). */
+export async function claimPendingGrants(env: Env, personId: string, email: string): Promise<number> {
+  const pending = await env.DB.prepare("SELECT * FROM pending_grant WHERE email = ? AND claimed_at IS NULL").bind(email).all<{
+    id: string; resource_kind: string; resource_id: string; role: string; invited_by: string;
+  }>();
+  if (pending.results.length === 0) return 0;
+  const now = nowIso();
+  const stmts = pending.results.flatMap((p) => [
+    env.DB.prepare(
+      `INSERT INTO access_grant (resource_kind, resource_id, principal_kind, principal_id, role, granted_by, created_at)
+       VALUES (?, ?, 'person', ?, ?, ?, ?)
+       ON CONFLICT (resource_kind, resource_id, principal_kind, principal_id) DO UPDATE SET role = excluded.role`,
+    ).bind(p.resource_kind, p.resource_id, personId, p.role, p.invited_by, now),
+    env.DB.prepare("UPDATE pending_grant SET claimed_at = ? WHERE id = ?").bind(now, p.id),
+  ]);
+  await env.DB.batch(stmts);
+  return pending.results.length;
+}
+
+export async function changeHandle(env: Env, personId: string, newHandle: string): Promise<"ok" | "invalid" | "taken"> {
+  if (!isValidHandle(newHandle)) return "invalid";
+  const person = await getPerson(env, personId);
+  if (!person) return "invalid";
+  if (person.handle === newHandle) return "ok";
+  // A person may take back one of their own old handles.
+  const owned = await env.DB.prepare("SELECT 1 AS x FROM handle_redirect WHERE old_handle = ? AND person_id = ?").bind(newHandle, personId).first();
+  if (!owned && (await handleTaken(env, newHandle))) return "taken";
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM handle_redirect WHERE old_handle = ? AND person_id = ?").bind(newHandle, personId),
+    env.DB.prepare("INSERT OR REPLACE INTO handle_redirect (old_handle, person_id, created_at) VALUES (?, ?, ?)").bind(person.handle, personId, nowIso()),
+    env.DB.prepare("UPDATE person SET handle = ? WHERE id = ?").bind(newHandle, personId),
+  ]);
+  return "ok";
+}
+
+export function serializePerson(p: PersonRow) {
+  return { id: p.id, handle: p.handle, display_name: p.display_name, avatar: p.avatar, bio: p.bio };
+}

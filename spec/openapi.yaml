@@ -219,7 +219,8 @@ paths:
                     properties:
                       secret: { type: string }
   /me/tokens/{id}:
-    parameters: [{ $ref: "#/components/parameters/id" }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 512 }, description: A token id or a client id. }
     delete:
       operationId: revokeToken
       tags: [me]

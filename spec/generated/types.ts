@@ -134,7 +134,8 @@ export type paths = {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["id"];
+                /** @description A token id or a client id. */
+                id: string;
             };
             cookie?: never;
         };
@@ -1773,7 +1774,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["id"];
+                /** @description A token id or a client id. */
+                id: string;
             };
             cookie?: never;
         };
