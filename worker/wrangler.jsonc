@@ -15,7 +15,7 @@
       "database_name": "collections",
       // database_id is assigned by `wrangler d1 create collections`; a
       // placeholder keeps local dev and tests working without an account.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "776c1fa5-bb72-499d-9671-fde74fcd6627",
       "migrations_dir": "migrations"
     }
   ],
@@ -25,8 +25,8 @@
   // PUBLIC_ORIGIN is the canonical origin; RENDER_ORIGIN is the separate
   // registrable domain renderers run on (a workers.dev subdomain for now).
   "vars": {
-    "PUBLIC_ORIGIN": "http://localhost:5173",
-    "RENDER_ORIGIN": "http://localhost:8788",
+    "PUBLIC_ORIGIN": "https://collections.arfct.workers.dev",
+    "RENDER_ORIGIN": "https://collections-render.arfct.workers.dev",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "1",
     "WEBHOOK_DRY_RUN": "0"
