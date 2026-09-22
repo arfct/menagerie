@@ -1,0 +1,46 @@
+# Collections: keep things, make lists, share them
+
+_Plan 00 of 06. 2026-09-22. The summary. Plans [01](01-intent-and-strategy.md) through [06](06-agents-and-mcp.md) hold the decisions._
+
+## The idea
+
+People already keep lists of things they like: coffee shops, recipes, the gear on their desk, a color palette, a hiking route. Each list lives inside the app that produced it. Google Maps holds the places, Letterboxd the films, a notes app the recipe links, a screenshot the desk setup. None of them talk to each other, none of them export cleanly, and sharing one with a friend means sending a link into an app they may not use.
+
+Collections is one place for all of it. A thing is stored once, with its type. A list is an ordered set of things with a note on each. A person owns their lists and decides who sees them. Anything can be exported, and any list can be sent as a link that opens for someone who has never signed in.
+
+## How it works
+
+Everything is a typed thing. A place, a recipe, a palette, a product, a person, and a list itself are all entities with a media type. The type picks a renderer from a registry, so a recipe shows as a recipe and a palette as swatches, and adding a new type means adding a renderer, not a schema.
+
+Identity is solved once. The same coffee shop saved by two friends is one row, matched on its Google Place ID. The same recipe pasted from two sites is one row, matched on its ingredients. Where a public identifier exists it is used; where it does not, the content itself is the identity.
+
+Lists are relationships. Membership in a list, position on a canvas, a pairwise "this beats that" ranking, a note on an item: each is a relation between two entities with attributes, authored by one person. A new kind of container is a new set of attributes on the same table.
+
+Sharing is a grant. Private, link, friends, or public, plus named people and groups with view, comment, edit, or admin. One function answers every access question, for a person or for an agent acting as one.
+
+Ranking is comparison. Adding a place to a ranked list asks "better or worse than this one?" three to six times. The order falls out. Nobody assigns a score.
+
+## Agents are users
+
+Every action in the interface is one API call and one MCP tool. An assistant connected with a person's permission can save the ramen spot from the group chat, import a Google Takeout file, merge two lists and remove duplicates, or run the ranking conversation. It sees exactly what the person sees and every write is labeled with its name.
+
+## What ships first
+
+Places (maps, restaurants, trails), recipes, colors, and setups: how someone has arranged their desk, home, or network, as a list of products, apps, and configs with the reasoning attached. Renderers for recipes and colors already exist.
+
+## What it is not
+
+Not a social network. There is a friends graph because sharing needs one, and no feed algorithm, no discovery page, no ads, no growth loops. Not a walled garden. Export is a first-class tool, every public list carries machine-readable markup, and a list can leave as a self-contained link that needs no server.
+
+## Who and where
+
+A project of the Artifact Creative Foundation, open source, non-commercial, on Cloudflare so it costs little and needs no upkeep. The working name is Collections, at `collections.fyi`.
+
+## The plans
+
+1. [Intent and strategy](01-intent-and-strategy.md): what is being built and why.
+2. [Technical decisions](02-technical.md): schema, storage, renderers, hosting, prices.
+3. [Social fabric](03-social-fabric.md): identity, graph, access control, phone-auth cost.
+4. [Entity types](04-entity-types.md): the inventory, the rubric, the build order.
+5. [Brand and positioning](05-brand-and-positioning.md): name, domain, promises, refusals.
+6. [Agents and MCP](06-agents-and-mcp.md): what a person authorizes and what an agent can do.
