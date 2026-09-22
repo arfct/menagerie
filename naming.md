@@ -1,5 +1,7 @@
 # Naming: leaning collections.fyi
 
+_Status 2026-09-22: `collections.fyi` is registered through Porkbun. The .fyi registry RDAP record shows registration 2026-09-22. The argument below is kept as written._
+
 **Status: leaning, not decided. Nothing is registered.**
 
 ## Summary

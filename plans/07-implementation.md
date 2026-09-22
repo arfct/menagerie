@@ -4,7 +4,7 @@ _Plan 07 of 07. 2026-09-21. Siblings: [00](00-summary.md) through [06](06-agents
 
 ## Summary
 
-Code starts with the schema and the OpenAPI document, not the map. The order is: settle the data model, scaffold, write the spec, build the entity store, build identity and `roleFor`, build collections, connect an agent over MCP with a personal token, stand up the render origin, build the web UI, ship the four types, add ranking, add the social features, finish OAuth and MCP hardening, then exports, unfurls, and launch. Every step has an exit test. Eight owner decisions gate steps and are listed first. Five Artifact repositories supply code or precedent. I have not run any of this; the plan is a reading of plans 00 through 06 and the sibling repositories as of today.
+Code starts with the schema and the OpenAPI document, not the map. The order is: settle the data model, scaffold, write the spec, build the entity store, build identity and `roleFor`, build collections, connect an agent over MCP with a personal token, stand up the render origin, build the web UI, ship the four types, add ranking, add the social features, finish OAuth and MCP hardening, then exports, unfurls, and launch. Every step has an exit test. Eight owner decisions gate steps and are listed first; one is taken. Five Artifact repositories supply code or precedent. I have not run any of this; the plan is a reading of plans 00 through 06 and the sibling repositories as of today.
 
 ## The received order is the maps app first; the plans say model first
 
@@ -18,7 +18,7 @@ Each is the owner's. The step that waits on it is named.
 
 1. **Data model** (gates step 0). PR #1 records that plans 01, 02, and 04 describe `collection`, `item`, and Annotation as tables and a primitive, while plan 00 describes entity plus relation with aliases as URIs. Plan 02 is titled "one schema" and describes a schema plan 00 has already replaced. Proposal below under step 0.
 2. **Render origin domain** (gates step 7). Plan 05 lists unchecked candidates. Plan 02 says a subdomain is not sufficient.
-3. **Purchase of `collections.fyi`** (gates step 13, and the URI scheme in step 2 stays a placeholder until then).
+3. **Purchase of `collections.fyi`**. Taken. RDAP at the .fyi registry shows it registered 2026-09-22 through Porkbun; no nameservers were delegated when I checked the same day. Remaining: a Cloudflare zone and the nameserver change at Porkbun, in step 1, so every later step deploys under the real domain. The URI scheme in step 2 is `collections.fyi`.
 4. **UI framework** (gates step 8). Proposal: React Router 7, the Cloudflare Vite plugin, Tailwind 4, as in [arfct/vapor](https://github.com/arfct/vapor). One toolchain across the org's Workers projects.
 5. **Email sender for magic links** (gates step 4). Plan 03 names email by magic link and gives no provider.
 6. **Sign in with Apple** (gates step 4). Requires an Apple Developer Program membership. The fee is not verified here. Alternative: ship Google and email first, add Apple when the membership exists.
@@ -43,7 +43,7 @@ Exit: `npm test` passes on an empty suite; `wrangler dev` answers a health route
 
 ### 2. The OpenAPI document
 
-`spec/openapi.yaml`, version 3.1, covering every route in plans 02, 03, and 06: entities, collections, relations, grants, links, invites, requests, people, edges, groups, feed, notifications, reports, auth, oauth, export. Each operation carries an `operationId`, an `x-mcp-tool` name where plan 06 names one, and an `x-scope`. Generators produce TypeScript types, request validation, the UI client, and the MCP tool list from this one file. The URI scheme is a placeholder until decision 3.
+`spec/openapi.yaml`, version 3.1, covering every route in plans 02, 03, and 06: entities, collections, relations, grants, links, invites, requests, people, edges, groups, feed, notifications, reports, auth, oauth, export. Each operation carries an `operationId`, an `x-mcp-tool` name where plan 06 names one, and an `x-scope`. Generators produce TypeScript types, request validation, the UI client, and the MCP tool list from this one file. The URI scheme follows `collections.fyi`, per decision 3.
 
 Exit: every tool in plan 06 and the distillation maps to one operation; a test fails when the Worker serves a route the document does not describe.
 
@@ -111,7 +111,7 @@ Exit: a host completes the OAuth flow without a pre-registered client; `grant` t
 
 ### 13. Exports, unfurls, webhooks, launch
 
-`export_collection` in JSON, GeoJSON, KML, CSV, and the native format, written under `export/{collection_id}/{format}/{activity_seq}`. OG images: [arfct/og-svg](https://github.com/arfct/og-svg) renders SVG to PNG on Workers already; plan 02 chose Browser Rendering because its price is published, so the choice between them is a comparison to make here, not a decision taken. Webhooks with signed deliveries. The logging policy in plan 02. Paid plan, domains under decisions 2 and 3, README with the attribution line under decision 8. Launch definition is plan 05's.
+`export_collection` in JSON, GeoJSON, KML, CSV, and the native format, written under `export/{collection_id}/{format}/{activity_seq}`. OG images: [arfct/og-svg](https://github.com/arfct/og-svg) renders SVG to PNG on Workers already; plan 02 chose Browser Rendering because its price is published, so the choice between them is a comparison to make here, not a decision taken. Webhooks with signed deliveries. The logging policy in plan 02. Paid plan, the render origin under decision 2, README with the attribution line under decision 8. Launch definition is plan 05's.
 
 Exit: plan 05's launch definition holds, and plan 01's proposed success test is runnable: a shared link renders for someone who has never signed in, and an entity exports to an ephemeral link and renders there.
 
