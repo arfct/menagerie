@@ -45,7 +45,7 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
   };
 }
 
-export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[]) {
+export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const entities = new Map<string, EntityRow>();
   for (const batch of chunked(entityIds, 1)) {
@@ -64,7 +64,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       position: r.position ?? 0,
       note: attrsOf<{ note?: string }>(r).note ?? null,
       status: statuses.get(e.id) ?? null,
-      score: null,
+      score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : { id: r.author_id, handle: "deleted", display_name: "Deleted person" },
       via: await clientName(env, r.via_client_id),
       reactions: {},

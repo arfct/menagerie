@@ -104,9 +104,11 @@ Exit per type: messy input returns candidates with confidence; two people adding
 
 ### 10. Ranking
 
-`RankingSession` Durable Object per person and collection holding the binary-search bounds and the pending pair, deleting itself when the item is slotted. `next_comparison` and `compare`. Order derived from stored comparison relations; the 0 to 10 score is a display artifact of position. A re-compare surface for two items.
+Order derived from stored `beats` relations; `next_comparison` and `compare`; the 0 to 10 score is a display artifact of position; a re-compare of two ranked items moves the winner above the loser when the answer disagrees with the order.
 
-Exit: inserting into a 64-item list takes at most 6 comparisons; recomputing order from the raw comparisons equals the stored order.
+Built 2026-09-22 without the `RankingSession` Durable Object plan 02 lists. The binary-search bounds for an item derive from the answers already stored about it (beat the item at index i: slot at or above i; lost: below), so there is no pending state to hold and nothing a second writer could corrupt. Plan 02's object count falls to two. Plan 02 is amended.
+
+Exit: inserting into an n-item list takes at most ceil(log2(n + 1)) comparisons (6 for the 64th item); recomputing order from the raw comparisons equals the stored order. Both hold in `worker/tests/ranking.test.ts`.
 
 ### 11. Social features
 
