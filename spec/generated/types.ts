@@ -1375,6 +1375,7 @@ export type components = {
             entity_id?: components["schemas"]["Id"];
             resolve?: {
                 type: components["schemas"]["MediaType"];
+                subtype?: string;
                 hint: Record<string, never>;
             };
             entity?: components["schemas"]["EntityInput"];
@@ -1976,6 +1977,8 @@ export interface operations {
             content: {
                 "application/json": {
                     type: components["schemas"]["MediaType"];
+                    /** @description schema.org type for JSON-LD */
+                    subtype?: string;
                     /** @description At least one of the fields. */
                     hint: {
                         /** @description A name or free text. */

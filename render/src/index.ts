@@ -3,8 +3,12 @@
 // registrable domain from the product, so no cookie or same-site request
 // from content rendered here can reach the API. The frame is embedded with
 // sandbox="allow-scripts allow-forms allow-popups" and no allow-same-origin.
+import { serveTile } from "./tiles";
+
 interface Env {
   ASSETS: Fetcher;
+  /** R2 bucket holding tiles/basemap.pmtiles. */
+  TILES?: R2Bucket;
   /** Origins allowed to embed the frame, space separated. Empty allows any. */
   FRAME_ANCESTORS?: string;
 }
@@ -18,7 +22,9 @@ const CSP = (ancestors: string) =>
     "img-src * data: blob:",
     "media-src * data: blob:",
     "font-src * data:",
-    "connect-src 'self' data:",
+    // Glyphs and sprites for the basemap come from Protomaps' asset host.
+    "connect-src 'self' data: https://protomaps.github.io",
+    "worker-src 'self' blob:",
     "frame-src 'self' data: blob: about:",
     "form-action *",
     "base-uri 'self'",
@@ -29,6 +35,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+    const tile = /^\/tiles\/(\d+)\/(\d+)\/(\d+)\.mvt$/.exec(url.pathname);
+    if (tile) return serveTile(env.TILES, Number(tile[1]), Number(tile[2]), Number(tile[3]));
     const res = await env.ASSETS.fetch(request);
     const headers = new Headers(res.headers);
     headers.set("X-Content-Type-Options", "nosniff");

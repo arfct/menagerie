@@ -3,7 +3,8 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, findByAlias, findByHash, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { resolveHint } from "../resolvers";
 import { isJsonMediaType, typeFor } from "./types";
 import { record } from "../activity/log";
 import { savedFor, setPrivateNote, setStatus, visibleThroughCollection, type Status } from "../collections/store";
@@ -71,6 +72,13 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       aliases: input.aliases ?? [],
       ownerId: c.var.viewer!.personId,
     });
+    // Storing bytes someone else stored first: the same row, and it goes into
+    // this person's Saved so it stays visible to them (plans/04, Saved).
+    if (!result.created && result.entity.owner_id !== c.var.viewer!.personId) {
+      const saved = await savedFor(c.env, c.var.viewer!);
+      const { addMembers } = await import("../collections/store");
+      await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
+    }
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     return c.json(body, result.created ? 201 : 200);
@@ -97,39 +105,13 @@ entities.get("/search", validated("searchEntities"), async (c) => {
 
 interface ResolveInput {
   type: string;
+  subtype?: string;
   hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } };
 }
 
 entities.post("/resolve", validated("resolveEntity"), async (c) => {
-  const { type, hint } = c.var.validated.body as ResolveInput;
-  const viewer = c.var.viewer;
-  const scopes = aliasScopes(viewer);
-  const candidates: unknown[] = [];
-  const seen = new Set<string>();
-  const push = async (row: EntityRow, confidence: number) => {
-    if (seen.has(row.id) || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return;
-    seen.add(row.id);
-    candidates.push({
-      entity_id: row.id,
-      media_type: row.media_type,
-      title: row.title ?? undefined,
-      aliases: await getAliases(c.env, row.id),
-      confidence,
-    });
-  };
-  // Step 3 resolves by exact identity only: an alias URI, a URL, or the bytes.
-  // Per-type resolvers (Places, OpenGraph, JSON-LD) arrive in step 9.
-  for (const uri of [hint.uri, hint.url]) {
-    if (uri) for (const row of await findByAlias(c.env, uri, scopes)) await push(row, 1);
-  }
-  if (hint.body) {
-    const found = await findByHash(c.env, type, new TextEncoder().encode(hint.body), scopes);
-    if (found) await push(found, 1);
-  }
-  if (hint.text && candidates.length === 0) {
-    const rows = await searchEntities(c.env, hint.text, { mediaType: type, visible: visibleWhere(viewer), aliasScopes: scopes, limit: 10 });
-    for (const row of rows) await push(row, row.title?.toLowerCase() === hint.text.toLowerCase() ? 0.9 : 0.5);
-  }
+  const { type, subtype, hint } = c.var.validated.body as ResolveInput;
+  const candidates = await resolveHint(c.env, c.var.viewer, { type, subtype: subtype ?? null, hint }, { memberCheck: viaCollection(c.env) });
   return c.json({ candidates });
 });
 

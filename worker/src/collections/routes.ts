@@ -6,9 +6,10 @@ import { activityFor, record } from "../activity/log";
 import { getPerson, getPersonByHandle, serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { nowIso, ulid } from "../db/ids";
-import { aliasScopes, canSeeEntity, visibleWhere } from "../entities/access";
+import { canSeeEntity } from "../entities/access";
+import { resolveHint } from "../resolvers";
 import { bytesFromInput } from "../entities/routes";
-import { findByAlias, findByHash, getEntity, putEntity, searchEntities, type EntityRow } from "../entities/store";
+import { getEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
 import {
@@ -139,11 +140,14 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
 
 interface ItemInput {
   entity_id?: string;
-  resolve?: { type: string; hint: { text?: string; url?: string; uri?: string; body?: string } };
+  resolve?: { type: string; subtype?: string; hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } } };
   entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[] };
   note?: string;
   status?: "been" | "want" | "recommend" | "own";
 }
+
+/** Confidence at or above which add_items stores a resolver's candidate without asking. */
+export const AUTO_ADD_CONFIDENCE = 0.9;
 
 /** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
 export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput): Promise<{ entityId: string } | { candidates: unknown[] }> {
@@ -160,23 +164,20 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
     return { entityId: result.entity.id };
   }
-  const { type, hint } = input.resolve!;
-  const scopes = aliasScopes(viewer);
-  const found: EntityRow[] = [];
-  for (const uri of [hint.uri, hint.url]) if (uri) found.push(...(await findByAlias(env, uri, scopes)));
-  if (hint.body) {
-    const byHash = await findByHash(env, type, new TextEncoder().encode(hint.body), scopes);
-    if (byHash) found.push(byHash);
+  const { type, subtype, hint } = input.resolve!;
+  const candidates = await resolveHint(env, viewer, { type, subtype: subtype ?? null, hint }, { memberCheck: (v, id) => visibleThroughCollection(env, v, id), limit: 5 });
+  const best = candidates[0];
+  if (!best) return { candidates: [] };
+  const runnerUp = candidates[1];
+  const clear = best.confidence >= AUTO_ADD_CONFIDENCE && (!runnerUp || runnerUp.confidence < best.confidence - 0.1 || runnerUp.entity_id === best.entity_id);
+  if (!clear) return { candidates };
+  if (best.entity_id) return { entityId: best.entity_id };
+  if (best.entity_input) {
+    const bytes = new TextEncoder().encode(best.entity_input.body);
+    const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+    return { entityId: result.entity.id };
   }
-  if (found.length === 1) return { entityId: found[0]!.id };
-  if (found.length > 1) return { candidates: found.map((f) => ({ entity_id: f.id, media_type: f.media_type, title: f.title ?? undefined, confidence: 0.5 })) };
-  if (hint.text) {
-    const rows = await searchEntities(env, hint.text, { mediaType: type, visible: visibleWhere(viewer), aliasScopes: scopes, limit: 5 });
-    const exact = rows.filter((r) => r.title?.toLowerCase() === hint.text!.toLowerCase());
-    if (exact.length === 1) return { entityId: exact[0]!.id };
-    return { candidates: rows.map((r) => ({ entity_id: r.id, media_type: r.media_type, title: r.title ?? undefined, confidence: exact.includes(r) ? 0.9 : 0.5 })) };
-  }
-  return { candidates: [] };
+  return { candidates };
 }
 
 collections.post("/:id/items", validated("addItems"), requireScope("write:collections"), async (c) => {
