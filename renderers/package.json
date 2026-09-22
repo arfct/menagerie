@@ -5,7 +5,7 @@
   "description": "The renderer registry keyed by media type and the renderer scripts the render origin serves.",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/"
+    "test": "node --test 'tests/*.test.mjs'"
   },
   "exports": {
     "./renderers.json": "./renderers.json",
