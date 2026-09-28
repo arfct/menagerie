@@ -666,10 +666,7 @@
           "subtype": {
             "type": "string",
             "maxLength": 100,
-            "description": "schema.org type for JSON-LD",
-            "such as Place": null,
-            "Recipe": null,
-            "Product. Sniffed from the hint when omitted.": null
+            "description": "schema.org type for JSON-LD, such as Place, Recipe, Product. Sniffed from the hint when omitted."
           },
           "hint": {
             "type": "object",
@@ -690,8 +687,7 @@
               },
               "body": {
                 "type": "string",
-                "description": "The bytes as text",
-                "for hash-identified types.": null
+                "description": "The bytes as text, for hash-identified types."
               },
               "near": {
                 "type": "object",
@@ -1210,8 +1206,7 @@
           "category": {
             "type": "string",
             "maxLength": 100,
-            "description": "Ranking category",
-            "such as coffee.": null
+            "description": "Ranking category, such as coffee."
           },
           "visibility": {
             "type": "string",
@@ -2281,8 +2276,7 @@
           },
           "principal_id": {
             "type": "string",
-            "description": "Person id or handle",
-            "or group id.": null
+            "description": "Person id or handle, or group id."
           },
           "role": {
             "type": "string",
@@ -2594,8 +2588,7 @@
           },
           "token": {
             "type": "string",
-            "description": "The link token",
-            "when asking to be named.": null
+            "description": "The link token, when asking to be named."
           }
         }
       }

@@ -42,6 +42,14 @@ describe("MCP server", () => {
     expect((await rpc(p.headers, "nope/method")).body.error!.code).toBe(-32601);
   });
 
+  it("answers a standalone SSE GET with 405 and a plain GET with the info document", async () => {
+    const p = await makePerson("sse");
+    const sse = await mcp.request("http://x/", { headers: { ...p.headers, accept: "text/event-stream" } }, withSecret, ctx);
+    expect(sse.status).toBe(405);
+    const info = await mcp.request("http://x/", { headers: p.headers }, withSecret, ctx);
+    expect(await info.json()).toMatchObject({ transport: "streamable-http" });
+  });
+
   it("an agent resolves, adds, and shows up as via in the log", async () => {
     const p = await makePerson("owner");
     const agent = await makeAgentToken(p.id, "Assistant", "read write:collections");
