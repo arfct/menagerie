@@ -1,6 +1,6 @@
 # Brand, domain, and positioning
 
-_Plan 05 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [06](06-agents-and-mcp.md)._
+_Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md)): homepage shape, visual rules, and "a wiki of things" as a candidate line. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -31,6 +31,17 @@ Places, recipes, colors, setups. Positioning copy names them together. Build ord
 ## Friends-first
 
 A person arrives holding a collection sent by someone they know. No explore page, no trending list. The front page describes what the visitor was sent and points to the repository.
+
+For a cold arrival, the front page is sparse and demonstrative (added 2026-09-28): one plain line saying what the product is; one small interactive example, a pasted URL becoming a typed thing in a list; a short tour of a few renderers and collection views; one sign-in action. No feature wall. "A wiki of things" is a candidate second line, held back until entities are editable ([08](08-design-notes-review.md), A), because a wiki that cannot be edited sets the wrong expectation.
+
+## Visual rules
+
+Added 2026-09-28. Calm and infrastructural; typography, spacing, and the shape of each type do the work.
+
+1. Color carries meaning (type, provenance, state, visibility) or is absent.
+2. Warmth comes from type, spacing, proportion, and the content, not from gloss.
+3. A type keeps its own shape: a place looks like a place, a color like a color, a person like a profile, a recipe like a recipe. A person's space is a lens on what they keep, not a themed skin.
+4. Cards preview and compose. They are not the interface; a document flow, map, table, gallery, or profile is used when the type or view calls for it.
 
 ## Domains
 

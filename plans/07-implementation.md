@@ -146,6 +146,10 @@ Every field is known, one resolver, one preview component, and a demo exists aft
 
 Gray: whether MCP before UI holds if no host in reach implements 2026-07-28; whether `subscriptions/listen` fits a Worker's request lifetime; the Protomaps extract region; whether Google's Places terms permit storing Place IDs alongside OSM data in one row. Not verified: any library version, any Cloudflare binding under `vitest-pool-workers`, the contents of `geocode`. The one certain claim: a step that skips `roleFor` on a read cannot pass step 4's test suite, because the suite is what step 4 produces.
 
+## After launch
+
+Added 2026-09-28. The second wave's order is proposed in [08](08-design-notes-review.md): `same_as` and merge, then revision and idempotency, then the Link fallback with Queues, then the owner's decisions on editable entities and permission inheritance, then the types.
+
 ## Reopens when
 
 The owner names a render origin domain, which changes step 7's deploy target only. The MCP SDK ships 2026-07-28, which makes the in-house server in step 6 replaceable. Plan 01 changes the v1 type list. Any plan 00 through 06 reopens on its own terms.
