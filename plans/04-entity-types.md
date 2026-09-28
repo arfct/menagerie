@@ -1,6 +1,6 @@
 # Entity types and collection types: inventory and build order
 
-_Plan 04 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 04 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Amended 2026-09-28 ([08](08-design-notes-review.md)): `link` joins v1 as the fallback for any URL; event, file, and organization rows added. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -26,7 +26,10 @@ An entity is typed bytes: a media type, with schema.org `@type` as sub-type for 
 | wine | LWIN (coverage unverified) | JSON | label image | CellarTracker CSV | what to bring |
 | color palette | hash of ordered colors, color space explicit | CSS Color 4 list | renderer exists | palette files, palette-site URLs | designers trade them |
 | font | family + foundry | name + URL | specimen | OS listing | type pairings |
-| bookmark | canonical URL | URL | OG card | browser HTML, Pocket | link roundups |
+| link (was bookmark) | canonical URL | URL | OG card | browser HTML, Pocket; any pasted URL | link roundups; the fallback when no resolver claims a URL |
+| event | hash of start, title, place | ld+json Event | text | ICS | invitations, which calendars already send |
+| file | content hash; external URL as alias | the file, or a reference | icon card | cloud share links | manuals, PDFs |
+| organization | website domain | ld+json Organization | text | none | none yet; waits for relationships |
 | small HTML site | hash | text/html | the page, sandboxed | ephemeral links | existing use |
 | contact | hash of fields | mecard | renderer exists | vCard | one at a time |
 | prompt / agent config | hash | markdown | rendered markdown | the file | practitioners trade them |
@@ -36,7 +39,7 @@ An entity is typed bytes: a media type, with schema.org `@type` as sub-type for 
 | Gmail filter | hash | XML | text | XML export | kept, not sent |
 | Chrome search | URL template | JSON | text | none | none observed |
 
-Registry mode by identity: global for public identifiers and exact hashes (place, film, music, palette, HTML site, prompt, terminal, keyboard, workout); global with per-person override where identifiers split or match fuzzily (book, trail, product, app, recipe, wine, font, bookmark); personal where nothing is sent (Gmail filter, Chrome search, contact).
+Registry mode by identity: global for public identifiers and exact hashes (place, film, music, palette, HTML site, prompt, terminal, keyboard, workout); global with per-person override where identifiers split or match fuzzily (book, trail, product, app, recipe, wine, font, link); personal where nothing is sent (Gmail filter, Chrome search, contact).
 
 ## Setups are a collection kind
 
@@ -65,8 +68,10 @@ Five inputs, 0 to 2 each. Identity: public identifier or defining hash (2); spli
 | 9 | product | 1 | 2 | 1 | 2 | 1 | 7 |
 | 9 | app | 1 | 2 | 1 | 2 | 1 | 7 |
 | 9 | wine | 1 | 1 | 1 | 2 | 2 | 7 |
-| 12 | bookmark | 1 | 2 | 2 | 1 | 0 | 6 |
+| 12 | link (was bookmark) | 1 | 2 | 2 | 1 | 0 | 6 |
 | 12 | small HTML site | 1 | 2 | 2 | 1 | 0 | 6 |
+| 12 | file | 2 | 1 | 2 | 1 | 0 | 6 |
+| 14 | event | 1 | 1 | 2 | 1 | 0 | 5 |
 | 14 | terminal config | 1 | 1 | 2 | 1 | 0 | 5 |
 | 14 | contact | 1 | 2 | 2 | 0 | 0 | 5 |
 | 16 | font | 1 | 1 | 1 | 1 | 1 | 5 |
@@ -74,10 +79,13 @@ Five inputs, 0 to 2 each. Identity: public identifier or defining hash (2); spli
 | 17 | Gmail filter | 1 | 1 | 2 | 0 | 0 | 4 |
 | 19 | workout | 0 | 1 | 2 | 1 | 0 | 4 |
 | 20 | Chrome search | 2 | 1 | 0 | 0 | 0 | 3 |
+| 21 | organization | 1 | 1 | 0 | 0 | 0 | 2 |
+
+Rank numbers above 12 are as first published; the three rows added 2026-09-28 sit where their totals fall.
 
 ## v1 against the rubric
 
-Places is first; restaurant is a category on the same id; trail ships inside it. Colors is fourth, lifted by an existing renderer. Recipes is tied fifth, lifted by publisher JSON-LD as a documented export and an existing renderer. Setups is a collection kind; its item types score 7, 5, and 4, and the owner ranked it on social pull. Film and music at 9 are passed over by decision and are the rubric's recommendation for the second wave.
+Link is in v1 not on its score but as the fallback: any URL stores as a link entity aliased to its canonical URL before any resolver runs, so adding never fails, and a resolver that later finds the richer entity connects the two by `same_as` ([08](08-design-notes-review.md), items 1 and 2). Event's value here is as a property of a trip collection, not a collected thing, and that is where it should first appear. Places is first; restaurant is a category on the same id; trail ships inside it. Colors is fourth, lifted by an existing renderer. Recipes is tied fifth, lifted by publisher JSON-LD as a documented export and an existing renderer. Setups is a collection kind; its item types score 7, 5, and 4, and the owner ranked it on social pull. Film and music at 9 are passed over by decision and are the rubric's recommendation for the second wave.
 
 ## Steelman for books
 

@@ -1,6 +1,6 @@
 # Technical decisions: one schema, three stores, renderers by type
 
-_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Amended 2026-09-28 from the design notes review ([08](08-design-notes-review.md)): Queues are in, a revision per resource is named, deletion verbs and the search rule are stated. Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -62,9 +62,21 @@ One OpenAPI 3.1 document generates routes, validation, the UI client, and the MC
 
 The canonical URL carries `og:title`, `og:description`, `og:image` for every user agent; link-grant URLs add `noindex`. The OG image is the stored image `preview_key` names when the entity or collection has one; otherwise a card composed in SVG and rasterized by [og-svg](https://github.com/arfct/og-svg), written to `preview/`, regenerated when `content_hash` changes. Browser Rendering is not used.
 
+## Revision, concurrency, and caching
+
+Added 2026-09-28. Every resource has a revision: the highest `activity.seq` written against it. Responses carry it as `revision` and as the `ETag`; collection writes honor `If-Match`; `create_collection`, `comment`, and `invite` accept an `Idempotency-Key` so a retrying agent cannot double-write. Derived artifacts (exports, previews, OG cards, enrichment results) record the revision they were made from and are stale by definition when it moves. Public and link-shared pages are cached at the edge keyed on revision; everything narrower is `private`. Reads are cheap because writes do the work.
+
+## Queues
+
+Added 2026-09-28, replacing the exclusion below. One Cloudflare Queue with its consumer in the same Worker carries webhook delivery with retry, export generation, OG card rasterization, and URL enrichment. A message names the source and its revision; the consumer drops a message whose revision is behind the row. A Queues consumer is a Worker, not a process, so the no-upkeep rule holds.
+
+## Deletion
+
+Added 2026-09-28. Five verbs, each its own operation: `remove_item` (the member row goes, the entity stays), `revoke` (a grant goes), unpublish (the `public` and `link` grants go, the resource stays), detach (an alias or `same_as` goes), and delete (`deleted_at` on the row; comments by a deleted person tombstone). Every read of a derived object under `preview/`, `export/`, or `cache/og/` passes through `roleFor` on its source, so a deleted or unpublished source makes its artifacts unreachable at once; the bytes follow by lifecycle rule.
+
 ## No upkeep
 
-Excluded: a self-hosted search index (search is prefix match on `title` plus exact match on aliases), any queue worker with a process to monitor. Forced: 10 GB per D1 database, so growing tables carry `owner_id` as leading key and `entity.shard` names the database, one at launch; R2 bills operations not egress, so previews serve from R2 directly.
+Excluded: a self-hosted search index (search is prefix match on `title` plus exact match on aliases). Any future full-text or geographic index is derived data, rebuildable, and filtered at query time by the same `visibleWhere` predicate as listing; an index is never a second access system, and a revocation takes effect at the next query. Entity bodies are opaque typed bytes, so a change in what a place or recipe holds is a renderer and resolver change, not a migration; a breaking shape gets a new `subtype` or versioned media type and old rows stay readable. Forced: 10 GB per D1 database, so growing tables carry `owner_id` as leading key and `entity.shard` names the database, one at launch; R2 bills operations not egress, so previews serve from R2 directly.
 
 ## Logging, proposed
 
