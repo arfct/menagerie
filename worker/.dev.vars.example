@@ -1,6 +1,9 @@
 # Copy to .dev.vars (gitignored). Production values: `wrangler secret put NAME`.
 # Local browser sign-in without a provider: POST /api/auth/dev. Never set in production.
 DEV_LOGIN=1
+# wrangler.jsonc holds the production origins; point both at the local servers.
+PUBLIC_ORIGIN=http://localhost:5173
+RENDER_ORIGIN=http://localhost:8788
 # Step 4: sign-in.
 SESSION_SECRET=
 GOOGLE_CLIENT_ID=

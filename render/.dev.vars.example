@@ -1,0 +1,3 @@
+# Copy to .dev.vars (gitignored). Lets the local product origin embed the frame;
+# wrangler.jsonc lists only the production origins.
+FRAME_ANCESTORS=http://localhost:5173
