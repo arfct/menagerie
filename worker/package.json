@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate:local": "wrangler d1 migrations apply collections --local",
-    "db:migrate": "wrangler d1 migrations apply collections --remote"
+    "db:migrate": "wrangler d1 migrations apply collections --remote",
+    "gallery:models": "blender -b --factory-startup --python app/lib/gallery/models/build.py --",
+    "gallery:preview": "blender -b --factory-startup --python app/lib/gallery/models/preview.py --"
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.1.1",
