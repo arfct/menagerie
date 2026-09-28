@@ -32,7 +32,9 @@ Places, recipes, colors, setups. Positioning copy names them together. Build ord
 
 A person arrives holding a collection sent by someone they know. No explore page, no trending list. The front page describes what the visitor was sent and points to the repository.
 
-For a cold arrival, the front page is sparse and demonstrative (added 2026-09-28): one plain line saying what the product is; one small interactive example, a pasted URL becoming a typed thing in a list; a short tour of a few renderers and collection views; one sign-in action. No feature wall. "A wiki of things" is a candidate second line, held back until entities are editable ([08](08-design-notes-review.md), A), because a wiki that cannot be edited sets the wrong expectation.
+For a cold arrival, the front page is sparse and demonstrative (added 2026-09-28): one plain line saying what the product is; the type gallery; one small interactive example, a pasted URL becoming a typed thing in a list; one sign-in action. No feature wall. "A wiki of things" is a candidate second line, held back until entities are editable ([08](08-design-notes-review.md), A), because a wiki that cannot be edited sets the wrong expectation.
+
+The type gallery is the isometric page built as a side project (#32, #33, `worker/app/routes/lab/gallery`): one 3D object per entity type from plan 04 on a mirrored floor, the four v1 types at full strength and the rest dimmed, labels on hover, drag to look around, nothing moving on its own. Decided 2026-09-28: it is the homepage's visual tour, not a lab page. It is the index into the system the notes ask for, it shows the inventory and the build order without a word of copy, and a type lights up when it ships, so the page reports progress by itself. It replaces the tour of renderer screenshots; the renderers are shown by the interactive example and by following a lit object to a sample collection.
 
 ## Visual rules
 
