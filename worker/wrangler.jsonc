@@ -8,7 +8,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
   "observability": { "enabled": true },
-  // "routes": [{ "pattern": "collections.fyi", "custom_domain": true }],
+  "routes": [{ "pattern": "collections.fyi", "custom_domain": true }],
+  "workers_dev": true,
+  "preview_urls": true,
   "d1_databases": [
     {
       "binding": "DB",
@@ -25,7 +27,7 @@
   // PUBLIC_ORIGIN is the canonical origin; RENDER_ORIGIN is the separate
   // registrable domain renderers run on (a workers.dev subdomain for now).
   "vars": {
-    "PUBLIC_ORIGIN": "https://collections.arfct.workers.dev",
+    "PUBLIC_ORIGIN": "https://collections.fyi",
     "RENDER_ORIGIN": "https://collections-render.arfct.workers.dev",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "1",
