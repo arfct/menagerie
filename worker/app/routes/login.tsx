@@ -59,7 +59,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           <input type="hidden" name="intent" value="dev" />
           <input type="hidden" name="next" value={next} />
           <label className="text-sm" htmlFor="handle">Development sign-in (localhost only)</label>
-          <input id="handle" className="input" name="handle" required pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]" placeholder="handle" />
+          <input id="handle" className="input" name="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" placeholder="handle" />
           <button className="btn justify-center" type="submit">Sign in as this handle</button>
         </Form>
       )}
