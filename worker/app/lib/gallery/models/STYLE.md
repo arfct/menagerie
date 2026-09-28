@@ -25,7 +25,7 @@ Plan 05's visual rules apply directly:
 
 ## Color
 
-Use Tailwind tokens only (v3 hex values in `build.py`). Name each material after its token, such as `stone-200` or `red-500`, so the page can restyle materials by name.
+Use Tailwind tokens only (v3 hex values in `build.py`). While building, name each material after its token, such as `stone-200` or `red-500`. The bake flattens them into one texture per model.
 
 **Neutrals.** The stone family is warm, and it sits well on the gallery's `#eceee4` floor. Each object uses about three values:
 
@@ -70,6 +70,7 @@ Every accent differs from the others in hue or by a clear step in value. `GALLER
 - **Gloss:** glossy surfaces such as vinyl, a bottle, or a screen use roughness 0.2 to 0.3.
 - **No transparency.** The gallery composites faded objects through offscreen targets, and transparent parts double-blend. A glass is opaque, like the glass in a resin model.
 - **Emission:** only on lit screen details, at strength 1.5 or less.
+- **Metal is baked as matte.** The bake records diffuse light only, so metallic parts bake as their base color, and gloss doesn't survive. Choose metal colors that read without reflections.
 
 ## Avoid
 
@@ -79,8 +80,16 @@ Every accent differs from the others in hue or by a clear step in value. `GALLER
 - Busy patterns, except where the pattern is the object, like a clapperboard's stripes or keyboard keys
 - A second accent hue added only for decoration
 
+## Lighting
+
+The gallery shows each model unlit, with its lighting baked by Cycles. A soft sun comes from the upper left (three's `(-6, 7, 3)`), so shadows fall to the right where the isometric camera sees them, and camera-facing sides read light on the left and shaded on the right. A sky the color of the floor fills the shadows. The bake includes bounce light from the floor and between parts.
+
+- **Floor match:** the lights are calibrated so the open floor bakes to the gallery background (`#eceee4`). Objects and their shadows then sit on the page's flat floor without a seam. If you change the floor color or the lights, recalibrate until the `floor` value `build.py` prints matches its target.
+- **Highlights:** they roll off above a linear value of 0.8 instead of clipping, so white faces toward the sun keep their form.
+- **Shadows:** each file carries a `<key>-shadow` plane, a black mask whose alpha is the fraction of light the object blocks on the floor. Drawn over any floor, it darkens that floor by exactly the baked amount.
+
 ## Files
 
-- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconKind` in `../types.ts`, with every object parented under a root node named for its type.
-- **Placement:** each root is centered on X and Z, with its base at y=0 in glTF's Y-up space, matching `buildIcon()`.
-- **Regenerate:** run `npm run gallery:models` in `worker/`, or pass type keys after `--` to rebuild only those types. Then run `npm run gallery:preview` to render `preview.jpg` from the exported files.
+- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconKind` in `../types.ts`. Each file holds two meshes: the model (named for its type, one baked 1024 px WebP texture) and `<key>-shadow` (a 256 px WebP mask).
+- **Placement:** each model is centered on X and Z, with its base at y=0 in glTF's Y-up space.
+- **Regenerate:** run `npm run gallery:models` in `worker/`, or pass type keys after `--` to rebuild only those types. Each model takes about 20 seconds to bake on an M4 GPU. Then run `npm run gallery:preview` to render `preview.jpg` from the exported files.

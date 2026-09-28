@@ -17,9 +17,10 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 OUT = os.path.dirname(os.path.abspath(__file__))
+WORKER = os.path.abspath(os.path.join(OUT, "..", "..", "..", ".."))
 TAU = math.tau
 
 # Tailwind v3 palette values for the tokens this set uses.
@@ -510,32 +511,222 @@ MODELS = {
 }
 
 
-def finish(key):
-    """Parents everything under a root named for the type, centered on X/Y with its base at Z=0, and exports."""
+# --- Bake and export ----------------------------------------------------------
+# The gallery draws each model unlit with its lighting baked in by Cycles:
+# soft sun shadows, ambient occlusion, and bounce light between parts and off
+# the floor. Matte lighting is view-independent, so the baked result holds
+# as the camera orbits. Each file also carries a transparent floor-shadow
+# plane, <key>-shadow, that darkens whatever floor it is drawn over.
+
+FLOOR = 0xECEEE4                  # the gallery background in ../scene.ts
+SUN = Vector((-6, -3, 7))         # toward the light: upper left, three's (-6, 7, 3), so shadows fall right, in view
+SUN_STRENGTH, SKY_STRENGTH = 2.37, 0.62  # the open floor bakes to FLOOR
+SHOULDER = 0.8                    # linear value where highlights start rolling off instead of clipping
+TEXTURE, SHADOW_TEXTURE, SAMPLES = 1024, 256, 512
+SHADOW_SIZE = 2.4                 # the shadow plane's side, offset away from the sun
+
+
+def join_centered():
+    """Joins every mesh into one object in world space, centered on X/Y with its base at Z=0."""
     bpy.context.view_layer.update()
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    pts = [o.matrix_world @ v.co for o in meshes for v in o.data.vertices]
+    for o in meshes:
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        o.data.transform(o.matrix_world)
+    for o in list(bpy.context.scene.objects):
+        if o.type != "MESH":
+            bpy.data.objects.remove(o)
+    for o in meshes:
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+    pts = [v.co for o in meshes for v in o.data.vertices]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    root = bpy.data.objects.new(key, None)
-    bpy.context.collection.objects.link(root)
-    for o in list(bpy.context.scene.objects):
-        if o is not root and o.parent is None:
-            o.parent = root
-    root.location = (-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)
-    size = hi - lo
+    shift = Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
+    for o in meshes:
+        o.data.transform(shift)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    return ob, hi - lo
+
+
+def unwrap(ob):
+    while ob.data.uv_layers:
+        ob.data.uv_layers.remove(ob.data.uv_layers[0])
+    ob.data.uv_layers.new(name="bake")
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.006, area_weight=0.0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def plane(name, size, token_hex, loc=(0, 0, 0)):
+    bm = bmesh.new()
+    bm.loops.layers.uv.new("bake")
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size / 2, calc_uvs=True)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    m = bpy.data.materials.new(f"{name}-bake")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = linear(token_hex)
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    ob = link(name, me, m)
+    ob.location = loc
+    return ob
+
+
+def stage_lighting():
+    scene = bpy.context.scene
+    world = bpy.data.worlds.new("sky")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = linear(FLOOR)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = SKY_STRENGTH
+    scene.world = world
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = SUN_STRENGTH
+    sun.data.angle = math.radians(10)
+    sun.rotation_euler = SUN.to_track_quat("Z", "Y").to_euler()
+    scene.collection.objects.link(sun)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = SAMPLES
+    scene.cycles.device = "GPU"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "METAL"
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = True
+    bake = scene.render.bake
+    bake.margin = 8
+    bake.use_pass_direct = bake.use_pass_indirect = bake.use_pass_diffuse = bake.use_pass_emit = True
+    bake.use_pass_glossy = bake.use_pass_transmission = False
+
+
+def bake_into(ob, image):
+    for m in ob.data.materials:
+        for n in m.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                n.inputs["Metallic"].default_value = 0.0  # diffuse-only bake: keep metal parts from going black
+        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = image
+        m.node_tree.nodes.active = node
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.bake(type="COMBINED")
+
+
+def textured(ob, image, name, alpha=False):
+    """Replaces every material on ob with one that shows the baked image."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if alpha:
+        m.node_tree.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = 1.0
+    ob.data.materials.clear()
+    ob.data.materials.append(m)
+    for p in ob.data.polygons:
+        p.material_index = 0
+
+
+def finish(key):
+    """Bakes lighting and the floor shadow, then exports <key>.glb with the model and <key>-shadow."""
+    import numpy as np
+
+    ob, size = join_centered()
+    ob.name = ob.data.name = key
+    unwrap(ob)
+    stage_lighting()
+
+    floor = plane("floor", 8, FLOOR)
+    hdr = bpy.data.images.new(f"{key}-hdr", TEXTURE, TEXTURE, float_buffer=True)
+    bake_into(ob, hdr)
+    rgba = np.array(hdr.pixels[:]).reshape(-1, 4)
+    peak = rgba[:, :3].max()
+    c = rgba[:, :3]
+    over = np.maximum(c - SHOULDER, 0)
+    c = np.where(c > SHOULDER, SHOULDER + (1 - SHOULDER) * (1 - np.exp(-over / (1 - SHOULDER))), c)
+    rgba[:, :3] = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0), 1 / 2.4) - 0.055)
+    rgba[:, 3] = 1
+    lit = bpy.data.images.new(f"{key}-lit", TEXTURE, TEXTURE)
+    lit.pixels[:] = rgba.ravel()
+
+    floor.hide_render = True
+    away = -Vector((SUN.x, SUN.y)).normalized() * 0.3
+    shadow = plane(f"{key}-shadow", SHADOW_SIZE, FLOOR, (away.x, away.y, 0))
+    raw = bpy.data.images.new(f"{key}-shadow-raw", SHADOW_TEXTURE, SHADOW_TEXTURE, float_buffer=True)
+    bake_into(shadow, raw)
+    px = np.array(raw.pixels[:]).reshape(SHADOW_TEXTURE, SHADOW_TEXTURE, 4)
+    lum = px[..., :3].mean(axis=2)
+    edge = np.concatenate([lum[:6].ravel(), lum[-6:].ravel(), lum[:, :6].ravel(), lum[:, -6:].ravel()])
+    unlit = np.percentile(edge, 90)
+    out = np.zeros_like(px)
+    # Drop the last couple of percent (sampling noise on open floor), and
+    # fade to zero near the plane's border so its outline never shows.
+    ramp = np.minimum(np.arange(SHADOW_TEXTURE), np.arange(SHADOW_TEXTURE)[::-1]) / (SHADOW_TEXTURE * 0.12)
+    window = np.clip(np.minimum.outer(ramp, ramp), 0, 1)
+    window = window * window * (3 - 2 * window)
+    out[..., 3] = np.clip((1 - lum / unlit - 0.02) / 0.98, 0, 1) * window
+    mask = bpy.data.images.new(f"{key}-shadow", SHADOW_TEXTURE, SHADOW_TEXTURE, alpha=True)
+    mask.pixels[:] = out.ravel()
+    bpy.data.objects.remove(floor)
+
+    textured(ob, lit, f"{key}-lit")
+    textured(shadow, mask, f"{key}-shadow", alpha=True)
+    for img in (lit, mask):
+        img.filepath_raw = os.path.join(bpy.app.tempdir, f"{img.name}.png")
+        img.file_format = "PNG"
+        img.save()
+
     path = os.path.join(OUT, f"{key}.glb")
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_apply=True,
-                              export_yup=True, export_cameras=False, export_lights=False)
-    print(f"MODEL {key:9s} {size.x:.2f} x {size.y:.2f} x {size.z:.2f}  {os.path.getsize(path) // 1024} KB")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
+                              export_cameras=False, export_lights=False, export_image_format="WEBP", export_image_quality=82)
+    # Meshopt compression and quantization cut the geometry about fourfold;
+    # the gallery's GLTFLoader decodes it with three's MeshoptDecoder.
+    import subprocess
+    packed = path + ".packing.glb"
+    subprocess.run(["npx", "--no-install", "gltfpack", "-i", path, "-o", packed, "-cc", "-kn", "-km"], cwd=WORKER, check=True, capture_output=True)
+    os.replace(packed, path)
+    print(f"MODEL {key:9s} {size.x:.2f} x {size.y:.2f} x {size.z:.2f}  {os.path.getsize(path) // 1024} KB  "
+          f"floor {unlit:.3f} (target {linear(FLOOR)[1]:.3f})  peak {peak:.2f}")
 
 
 def main():
-    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for key in only or MODELS:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        MODELS[key]()
-        finish(key)
+    """With keys, builds those in this process. Without, runs one Blender process per model, retrying crashes."""
+    import subprocess
+
+    keys = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if keys:
+        for key in keys:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            MODELS[key]()
+            finish(key)
+        return
+    # Cycles' Metal backend occasionally crashes while caching kernels;
+    # separate processes keep one crash from losing the rest of the set.
+    for key in MODELS:
+        for attempt in range(3):
+            run = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "--python", __file__, "--", key],
+                                 capture_output=True, text=True)
+            lines = [ln for ln in run.stdout.splitlines() if ln.startswith("MODEL")]
+            if run.returncode == 0 and lines:
+                print(lines[-1], flush=True)
+                break
+            print(f"RETRY {key} (exit {run.returncode})", flush=True)
+        else:
+            sys.exit(f"{key} failed three times")
 
 
 main()

@@ -33,10 +33,13 @@ export default async function handleRequest(
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      // wasm-unsafe-eval lets the gallery's meshopt decoder compile its
+      // WebAssembly; it does not allow eval() of JavaScript.
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' https: data:",
-      "connect-src 'self'",
+      // GLTFLoader decodes a model's embedded textures through blob: URLs.
+      "img-src 'self' https: data: blob:",
+      "connect-src 'self' blob:",
       `frame-src ${env.RENDER_ORIGIN}`,
       "object-src 'none'",
       "base-uri 'self'",

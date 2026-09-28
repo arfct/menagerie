@@ -2,13 +2,18 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
 import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
-import { buildIcon } from "./icons";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GALLERY_TYPES } from "./types";
 
-// A small isometric display case: twenty toy-like objects, one per entity
-// type, standing on a floor with a soft reflection. No textures, no font
-// files, no network requests — every shape is built from primitive geometry
-// in icons.ts.
+// A small isometric display case: twenty miniatures, one per entity type,
+// standing on a floor with a soft reflection. The models come from
+// models/<key>.glb (see models/STYLE.md), each with its lighting baked in
+// by Cycles: soft sun shadows, ambient occlusion, and bounce light. They
+// render unlit, so the scene has no lights and no shadow maps. Baked matte
+// lighting doesn't depend on the view, so it holds as the camera orbits.
+// Each file also carries a <key>-shadow plane, a transparent black mask
+// baked from the same sun, drawn over the floor.
 //
 // Every icon renders at full color for now — no dimming by type support.
 // That distinction is shelved, not deleted: GALLERY_TYPES.supported is
@@ -57,17 +62,68 @@ export interface GalleryHandle {
   dispose(): void;
 }
 
+const MODEL_URLS = import.meta.glob<string>("./models/*.glb", { query: "?url", import: "default", eager: true });
+
+/** Loads a type's model: the baked miniature, unlit, and its floor-shadow plane. */
+async function loadModel(loader: GLTFLoader, key: string, anisotropy: number) {
+  const url = MODEL_URLS[`./models/${key}.glb`];
+  if (!url) throw new Error(`No model for ${key}`);
+  const gltf = await loader.loadAsync(url);
+  const model = new THREE.Group();
+  model.name = key;
+  let shadow: THREE.Mesh | null = null;
+  const meshes: THREE.Mesh[] = [];
+  gltf.scene.traverse((o) => {
+    if (o instanceof THREE.Mesh) meshes.push(o);
+  });
+  for (const mesh of meshes) {
+    const baked = mesh.material as THREE.MeshStandardMaterial;
+    if (baked.map) baked.map.anisotropy = anisotropy;
+    // gltfpack moves node names onto dequantizing parents; material names stay put.
+    if (baked.name.includes("-shadow")) {
+      // The mask is black with the shadow in its alpha, so drawing it
+      // transparent over any floor multiplies that floor by the baked
+      // light the object blocked.
+      mesh.material = new THREE.MeshBasicMaterial({ map: baked.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+      mesh.layers.set(LAYER_FLOOR);
+      shadow = mesh;
+    } else {
+      // Double-sided for the same reason as before: the reflection clone's
+      // negative scale inverts winding.
+      mesh.material = new THREE.MeshBasicMaterial({ map: baked.map, side: THREE.DoubleSide });
+    }
+    baked.dispose();
+  }
+  if (!shadow) throw new Error(`No shadow in ${key}.glb`);
+  // The files are meshopt-compressed and quantized, so meshes sit under
+  // nodes whose transforms dequantize them. Keep that hierarchy: the model
+  // keeps its whole scene, and the shadow leaves it with attach(), which
+  // preserves its world transform.
+  gltf.scene.updateMatrixWorld(true);
+  new THREE.Group().attach(shadow);
+  model.add(gltf.scene);
+  return { model, shadow };
+}
+
 /** A flipped, full-height clone of `icon` for the reflection layer, anchored at the icon's own base. */
 function reflect(icon: THREE.Group): THREE.Group {
   const clone = icon.clone(true);
   clone.scale.set(1, -1, 1);
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = false;
-    obj.receiveShadow = false;
     obj.layers.set(LAYER_REFLECTION);
   });
   return clone;
+}
+
+function disposeMesh(obj: THREE.Object3D) {
+  if (!(obj instanceof THREE.Mesh)) return;
+  obj.geometry.dispose();
+  const mats: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+  for (const m of mats) {
+    (m as THREE.MeshBasicMaterial).map?.dispose();
+    m.dispose();
+  }
 }
 
 /** A full-screen NDC quad plus the orthographic camera to draw it with — the unit every offscreen-to-canvas step in this scene composites through. */
@@ -103,41 +159,17 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(container.clientWidth, container.clientHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
-
-  // A light only illuminates a camera's render when the two share a layer
-  // bit (WebGLRenderer gathers lights via light.layers.test(camera.layers)),
-  // so every light needs every layer this scene renders through, not just
-  // the default layer 0 — otherwise the single-layer offscreen passes below
-  // render completely unlit.
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xd7cdb2, 1.1);
-  hemi.layers.enableAll();
-  scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
-  key.position.set(6, 10, 4);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1536, 1536);
-  const shadowSpan = Math.max(gridWidth, gridDepth) * 0.75 + 2;
-  Object.assign(key.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, near: 1, far: 30 });
-  key.shadow.bias = -0.0015;
-  key.shadow.radius = 3;
-  key.layers.enableAll();
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.35);
-  fill.position.set(-6, 4, -5);
-  fill.layers.enableAll();
-  scene.add(fill);
 
   const floorSize = Math.max(gridWidth, gridDepth) + 6;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(floorSize, floorSize),
-    new THREE.MeshStandardMaterial({ color: 0xded9cb, roughness: 0.92, metalness: 0 }),
+    // The same color the models' floor baked to, so objects and their
+    // shadows sit on it without a seam.
+    new THREE.MeshBasicMaterial({ color: BG }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
   floor.layers.set(LAYER_FLOOR);
   scene.add(floor);
 
@@ -145,29 +177,20 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   scene.add(rig);
   const reflections = new THREE.Group();
   scene.add(reflections);
+  const shadows = new THREE.Group();
+  scene.add(shadows);
 
   const labelAnchors: { key: string; label: string; anchor: THREE.Vector3 }[] = [];
-  GALLERY_TYPES.forEach((t, i) => {
-    const col = i % COLUMNS;
-    const row = Math.floor(i / COLUMNS);
-    const icon = buildIcon(t.key, t.color);
-    icon.position.set((col - (COLUMNS - 1) / 2) * SPACING, 0, (row - (rows - 1) / 2) * SPACING);
-    rig.add(icon);
-    // icon.clone() inside reflect() carries icon's position (set just
-    // above), so the clone's local origin — where the flip happens — sits
-    // at this icon's own base on the floor, not at the world origin.
-    reflections.add(reflect(icon));
-    const box = new THREE.Box3().setFromObject(icon);
-    labelAnchors.push({ key: t.key, label: t.label, anchor: new THREE.Vector3(icon.position.x, box.max.y + 0.16, icon.position.z) });
-  });
+
+  // The frustum is fitted to the built rig once the models load (see fit()).
+  let frustumHalfW = 4;
+  let frustumHalfH = 3;
 
   // Fit the orthographic frustum to the built rig: project every corner of
   // its bounding box (padded upward for floating labels) into camera space
   // and size the frustum to the resulting extent, so the grid fills the
   // view at any aspect ratio instead of floating in an oversized floor.
-  let frustumHalfW = 4;
-  let frustumHalfH = 3;
-  {
+  function fit() {
     camera.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(rig);
     box.max.y += 0.7;
@@ -186,6 +209,34 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     frustumHalfH = ((maxY - minY) / 2) * pad;
   }
 
+  let disposed = false;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  Promise.all(GALLERY_TYPES.map((t) => loadModel(loader, t.key, anisotropy))).then((loaded) => {
+    if (disposed) {
+      for (const { model, shadow } of loaded) for (const o of [model, shadow]) o.traverse(disposeMesh);
+      return;
+    }
+    loaded.forEach(({ model, shadow }, i) => {
+      const t = GALLERY_TYPES[i]!;
+      const col = i % COLUMNS;
+      const row = Math.floor(i / COLUMNS);
+      model.position.set((col - (COLUMNS - 1) / 2) * SPACING, 0, (row - (rows - 1) / 2) * SPACING);
+      rig.add(model);
+      shadow.position.x += model.position.x;
+      shadow.position.z += model.position.z;
+      shadows.add(shadow);
+      // model.clone() inside reflect() carries its position, so the
+      // clone's local origin, where the flip happens, sits at this
+      // model's own base on the floor, not at the world origin.
+      reflections.add(reflect(model));
+      const box = new THREE.Box3().setFromObject(model);
+      labelAnchors.push({ key: t.key, label: t.label, anchor: new THREE.Vector3(model.position.x, box.max.y + 0.16, model.position.z) });
+    });
+    fit();
+    resize();
+  });
+
   // Interaction stays available, but nothing moves on its own: the camera
   // only changes if someone drags it.
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -202,7 +253,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
 
   // Hover: raycast the real icons (not their reflections) against the
   // pointer, and walk up from whatever was hit to the icon Group directly
-  // under `rig` — buildIcon() names that group after the icon's own key,
+  // under `rig` — loadModel() names that group after the type's own key,
   // so no separate lookup table is needed.
   const raycaster = new THREE.Raycaster();
   const pointerNDC = new THREE.Vector2(-2, -2);
@@ -341,6 +392,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   tick();
 
   function dispose() {
+    disposed = true;
     cancelAnimationFrame(raf);
     ro.disconnect();
     renderer.domElement.removeEventListener("pointermove", onPointerMove);
@@ -353,13 +405,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       q.quad.geometry.dispose();
       (q.quad.material as THREE.Material).dispose();
     }
-    scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) m.dispose();
-      }
-    });
+    scene.traverse(disposeMesh);
     renderer.dispose();
     if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
   }

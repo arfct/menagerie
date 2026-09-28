@@ -1,6 +1,8 @@
 # Renders preview.jpg: every exported <key>.glb on one floor, in gallery
-# order, from the gallery's isometric angle. It imports the files rather than
-# rebuilding, so it also checks what the exporter wrote. Run from worker/:
+# order, from the gallery's isometric angle, drawn the way the gallery draws
+# them: baked textures unlit, shadow masks over a flat floor, no lights. It
+# imports the files rather than rebuilding, so it also checks what the
+# exporter wrote. Run from worker/:
 #
 #   npm run gallery:preview            # all twenty
 #   npm run gallery:preview -- place   # close-ups: one render per key, <key>.preview.jpg
@@ -26,6 +28,28 @@ def linear(hexv):
     return (ch((hexv >> 16) & 255), ch((hexv >> 8) & 255), ch(hexv & 255), 1.0)
 
 
+def emissive(material, shadow):
+    """Rebuilds an imported material the way the gallery draws it: the baked texture, unlit."""
+    nt = material.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return  # already converted
+    # Keep the texture's UV and mapping nodes: they carry gltfpack's texture transform.
+    tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    nt.nodes.remove(bsdf)
+    glow = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(tex.outputs["Color"], glow.inputs["Color"])
+    if not shadow:
+        nt.links.new(glow.outputs["Emission"], out.inputs["Surface"])
+        return
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
+    nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+    nt.links.new(glow.outputs["Emission"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+
+
 def stage(keys):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -33,27 +57,29 @@ def stage(keys):
     rows = math.ceil(len(keys) / cols)
     for i, key in enumerate(keys):
         bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, f"{key}.glb"))
-        root = bpy.data.objects[key]
-        root.location = ((i % cols - (cols - 1) / 2) * SPACING, ((i // cols) - (rows - 1) / 2) * SPACING, 0)
+        offset = Vector(((i % cols - (cols - 1) / 2) * SPACING, ((i // cols) - (rows - 1) / 2) * SPACING, 0))
+        # gltfpack nests meshes under dequantizing nodes: move the top-level
+        # objects, and recognize the shadow by its material.
+        for ob in bpy.context.selected_objects:
+            if ob.parent is None:
+                ob.location += offset
+            if ob.type != "MESH":
+                continue
+            shadow = any("-shadow" in m.name for m in ob.data.materials)
+            if shadow:
+                ob.location.z += 0.001
+            for m in ob.data.materials:
+                emissive(m, shadow)
 
     floor_mat = bpy.data.materials.new("floor")
     floor_mat.use_nodes = True
-    floor_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = linear(FLOOR)
-    floor_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    nt = floor_mat.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    glow = nt.nodes.new("ShaderNodeEmission")
+    glow.inputs["Color"].default_value = linear(FLOOR)
+    nt.links.new(glow.outputs["Emission"], nt.nodes["Material Output"].inputs["Surface"])
     bpy.ops.mesh.primitive_plane_add(size=60)
     bpy.context.object.data.materials.append(floor_mat)
-
-    world = bpy.data.worlds.new("world")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = linear(FLOOR)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.45
-    scene.world = world
-
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 2.4
-    sun.data.angle = math.radians(12)
-    sun.rotation_euler = (math.radians(38), math.radians(-18), math.radians(-35))
-    scene.collection.objects.link(sun)
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.type = "ORTHO"
@@ -64,9 +90,9 @@ def stage(keys):
     scene.collection.objects.link(cam)
     scene.camera = cam
 
+    # No lights: everything on screen is baked, as in the gallery.
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 96
-    scene.cycles.use_denoising = True
+    scene.cycles.samples = 64
     scene.cycles.device = "GPU"
     prefs = bpy.context.preferences.addons["cycles"].preferences
     prefs.compute_device_type = "METAL"
