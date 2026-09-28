@@ -45,3 +45,4 @@ A project of the Artifact Creative Foundation, open source, non-commercial, on C
 5. [Brand and positioning](05-brand-and-positioning.md): name, domain, promises, refusals.
 6. [Agents and MCP](06-agents-and-mcp.md): what a person authorizes and what an agent can do.
 7. [Implementation plan](07-implementation.md): the order of the work, exit tests, and the decisions that gate each step.
+8. [Design notes review](08-design-notes-review.md): the owner's September design notes read against plans 00 to 07; what to keep, add, and reconsider, and the order of the second wave.

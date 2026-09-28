@@ -22,7 +22,7 @@ The distillation rejects both a hosted identity platform and link-only sharing, 
 
 `Grant(resource_kind, resource_id, principal_kind, principal_id, role)`. Principals: `person`, `group`, `friends` (evaluated at read), `link` (the resource's regenerable token), `public`. Roles ordered `view < comment < edit < admin`.
 
-`roleFor(viewer, resource)`: owner returns `admin`; a block in either direction returns none; otherwise the highest matching grant. Presets are grant lists: Private is none, Link is `(link, view)`, Public is `(public, view)`. Items inherit; annotations never exceed the collection's ACL; aggregates hold no grants and show what the viewer's grants already reveal. Public is indexable at a canonical URL; link is `noindex`; narrower requires sign-in.
+`roleFor(viewer, resource)`: owner returns `admin`; a block in either direction returns none; otherwise the highest matching grant. Proposed 2026-09-28 ([08](08-design-notes-review.md), item 5), not built: a `contribute` role between `comment` and `edit` that adds items and changes or removes only the viewer's own, for group lists. Presets are grant lists: Private is none, Link is `(link, view)`, Public is `(public, view)`. Items inherit; annotations never exceed the collection's ACL; aggregates hold no grants and show what the viewer's grants already reveal. Public is indexable at a canonical URL; link is `noindex`; narrower requires sign-in.
 
 ## Sharing, activity, notifications
 
