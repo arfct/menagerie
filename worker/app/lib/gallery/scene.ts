@@ -46,7 +46,7 @@ const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 const LAYER_FLOOR = 1;
 const LAYER_REFLECTION = 2;
 
-const REFLECTION_ALPHA = 0.25;
+const REFLECTION_ALPHA = 0.1;
 const BLUR_TEXELS = 0; // spread of the 9-tap kernel, in blur-target texels; 0 composites the sharp reflection
 
 export interface LabelPlacement {
