@@ -17,12 +17,17 @@ export function RenderFrame({ entity, body, height = 360, className = "" }: { en
     let cancelled = false;
     const frame = ref.current;
     if (!frame || !renderOrigin) return;
+    let sent = false;
+    // The frame is sandboxed without allow-same-origin, so its origin is
+    // opaque: its messages arrive from "null" and ours must target "*". The
+    // source check pins them to this frame, which only the render page loads.
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== renderOrigin || e.source !== frame.contentWindow) return;
-      if (e.data?.ready) send();
+      if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
+      if (e.data?.ready && !sent) send();
       if (e.data?.rendered) setState("ready");
     };
     const send = async () => {
+      sent = true;
       try {
         let text = body;
         if (text === undefined) {
@@ -32,12 +37,14 @@ export function RenderFrame({ entity, body, height = 360, className = "" }: { en
           text = await res.text();
         }
         if (cancelled) return;
-        frame.contentWindow?.postMessage({ body: text, media_type: entity.media_type, subtype: entity.subtype, title: entity.title }, renderOrigin);
+        frame.contentWindow?.postMessage({ body: text, media_type: entity.media_type, subtype: entity.subtype, title: entity.title }, "*");
       } catch {
         if (!cancelled) setState("error");
       }
     };
     window.addEventListener("message", onMessage);
+    // A server-rendered frame can announce ready before this listener exists; ask again.
+    frame.contentWindow?.postMessage({ hello: true }, "*");
     return () => {
       cancelled = true;
       window.removeEventListener("message", onMessage);
