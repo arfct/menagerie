@@ -3,7 +3,8 @@
 // vector tiles served from this origin's /tiles route (decision: MapLibre
 // plus Protomaps on R2, plans/07). Without tiles the pins still show over
 // a plain background, and a note says so.
-import maplibregl from "/vendor/maplibre-gl.mjs";
+// MapLibre 6 ships an ES module with named exports only, no default.
+import * as maplibregl from "/vendor/maplibre-gl.mjs";
 
 const dark = matchMedia("(prefers-color-scheme: dark)").matches;
 let features = [];
