@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Form, Link, useFetcher } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Form, Link, useFetcher, useNavigation } from "react-router";
 import type { Route } from "./+types/collection";
 import { ItemRow } from "../components/ItemRow";
 import { RenderFrame } from "../components/RenderFrame";
@@ -100,7 +100,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       const isUrl = /^https?:\/\//i.test(text);
       const isJson = text.startsWith("{");
       const item = isJson
-        ? { entity: { media_type: "application/ld+json", body: text } }
+        ? { entity: { media_type: "application/ld+json", body: text, title: jsonLdName(text) } }
         : { resolve: { type: "application/ld+json", hint: isUrl ? { url: text } : { text } } };
       const res = await apiCall<{ added: Item[]; unresolved: unknown[] }>(context, request, `/collections/${id}/items`, { method: "POST", json: { items: [item] } });
       if (!res.ok) return fail(res);
@@ -112,11 +112,27 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 }
 
+/** The schema.org name of pasted JSON-LD, used as the entity title. */
+function jsonLdName(text: string): string | undefined {
+  try {
+    const name = (JSON.parse(text) as { name?: unknown }).name;
+    return typeof name === "string" && name.trim() ? name.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function CollectionPage({ loaderData, actionData }: Route.ComponentProps) {
   const { collection: c, acl, activity, token } = loaderData;
   const root = useRoot();
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  const addForm = useRef<HTMLFormElement>(null);
+  const navigation = useNavigation();
+  // A successful add returns null; clear the field then, and keep it on error.
+  useEffect(() => {
+    if (navigation.state === "idle" && actionData === null) addForm.current?.reset();
+  }, [navigation.state, actionData]);
   const fetcher = useFetcher();
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
@@ -160,7 +176,7 @@ export default function CollectionPage({ loaderData, actionData }: Route.Compone
       </header>
 
       {canEdit && (
-        <Form method="post" className="flex gap-2">
+        <Form method="post" className="flex gap-2" ref={addForm}>
           <input type="hidden" name="intent" value="add" />
           <input className="input" name="hint" placeholder="Add: a name, a URL, or pasted JSON-LD" aria-label="Add an item" />
           <button className="btn" type="submit">Add</button>

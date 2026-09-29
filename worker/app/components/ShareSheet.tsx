@@ -68,7 +68,7 @@ export function ShareSheet({ collection, acl, onClose }: { collection: Collectio
           <fetcher.Form method="post" className="flex gap-2" onSubmit={() => setTimeout(() => (document.getElementById("share-handle") as HTMLInputElement | null)?.form?.reset(), 0)}>
             <input type="hidden" name="intent" value="grant" />
             <input type="hidden" name="principal_kind" value="person" />
-            <input id="share-handle" className="input" name="principal_id" placeholder="handle" required pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]" />
+            <input id="share-handle" className="input" name="principal_id" placeholder="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" />
             <select className="input" name="role" defaultValue="view" style={{ width: "auto" }}>
               <option value="view">view</option>
               <option value="comment">comment</option>
