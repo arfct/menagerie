@@ -57,7 +57,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
         <Form method="post" className="card flex flex-col gap-3 p-4">
           <input type="hidden" name="intent" value="profile" />
           <label className="text-sm" htmlFor="handle">Handle</label>
-          <input id="handle" className="input" name="handle" defaultValue={me.handle} pattern="[a-z0-9][a-z0-9-]{1,30}[a-z0-9]" required />
+          <input id="handle" className="input" name="handle" defaultValue={me.handle} pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" required />
           <p className="text-xs muted">Old handles keep redirecting to you.</p>
           <label className="text-sm" htmlFor="display_name">Name</label>
           <input id="display_name" className="input" name="display_name" defaultValue={me.display_name} maxLength={80} required />
