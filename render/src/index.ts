@@ -42,6 +42,9 @@ export default {
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "no-referrer");
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    // The sandboxed frame has an opaque origin, so its module scripts and
+    // fetches are CORS requests from Origin: null. Everything here is public.
+    headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Opener-Policy", "same-origin");
     if (url.pathname === "/" || url.pathname.endsWith(".html")) {
       headers.set("Content-Security-Policy", CSP(env.FRAME_ANCESTORS ?? ""));

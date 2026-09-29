@@ -90,6 +90,7 @@ function showError(message) {
 // them; the frame checks nothing else because it holds no credentials.
 window.addEventListener("message", (e) => {
   const d = e.data;
+  if (d?.hello && e.source === parent) return parent.postMessage({ ready: true }, "*");
   if (!d || typeof d !== "object" || !("body" in d) || !d.media_type) return;
   render({ ...d, origin: e.origin });
 });
