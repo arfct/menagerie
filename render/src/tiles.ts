@@ -33,7 +33,6 @@ export async function serveTile(bucket: R2Bucket | undefined, z: number, x: numb
         "content-type": "application/vnd.mapbox-vector-tile",
         "content-encoding": header.tileCompression === 2 ? "gzip" : header.tileCompression === 3 ? "br" : "identity",
         "cache-control": "public, max-age=86400",
-        "access-control-allow-origin": "*",
       },
     });
   } catch (err) {

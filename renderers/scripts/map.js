@@ -27,8 +27,22 @@ const note = el("div.map-note", { style: "position:absolute;left:8px;bottom:8px;
 document.body.style.margin = "0";
 document.body.replaceChildren(root, note);
 
-const styleUrl = `/vendor/basemap-${dark ? "dark" : "light"}.json`;
-const map = new maplibregl.Map({ container: root, style: styleUrl, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
+// MapLibre's worker, bundled as a classic script by renderers/build.mjs.
+// Inside the product's sandboxed frame the origin is opaque (though
+// location.origin still reads as this origin), so a worker can only start
+// from a blob: URL this frame made, and only as a classic worker. MapLibre
+// starts a classic worker only for a URL ending in .cjs, hence the fragment.
+const workerSource = await (await fetch(new URL("/vendor/maplibre-gl-worker.cjs", location.href))).text();
+maplibregl.setWorkerUrl(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })) + "#maplibre-gl-worker.cjs");
+
+// The style's tile URL is relative, and the worker, running from a blob:
+// URL, has nothing to resolve it against; make it absolute. (Built by hand:
+// new URL() would percent-encode the {z}/{x}/{y} placeholders.)
+const style = await (await fetch(`/vendor/basemap-${dark ? "dark" : "light"}.json`)).json();
+for (const source of Object.values(style.sources)) {
+  source.tiles = source.tiles?.map((t) => (t.startsWith("/") ? new URL("/", location.href).origin + t : t));
+}
+const map = new maplibregl.Map({ container: root, style, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
 let tileFailures = 0;
