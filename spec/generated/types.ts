@@ -1275,7 +1275,7 @@ export type components = {
         CollectionKind: "list" | "ranked" | "saved" | "setup";
         Scopes: ("read" | "write:collections" | "write:social" | "share")[];
         Error: {
-            /** @description A stable code such as not_found */
+            /** @description A stable code such as not_found, forbidden, invalid, rate_limited. */
             error: string;
             message?: string;
             details?: unknown;
@@ -1338,11 +1338,11 @@ export type components = {
             entity_id?: components["schemas"]["Id"];
             media_type: components["schemas"]["MediaType"];
             title?: string;
-            /** @description Address */
+            /** @description Address, author, or other disambiguator. */
             subtitle?: string;
             aliases?: components["schemas"]["Alias"][];
             confidence: number;
-            /** @description What createEntity would store */
+            /** @description What createEntity would store, when no entity exists yet. */
             entity_input?: components["schemas"]["EntityInput"];
         };
         EntityPage: {
@@ -1372,7 +1372,7 @@ export type components = {
             region?: string;
             /** @description Required for ranked collections. */
             item_type?: components["schemas"]["MediaType"];
-            /** @description Ranking category */
+            /** @description Ranking category, such as coffee. */
             category?: string;
             /**
              * @description Preset written as grants.
@@ -1429,7 +1429,7 @@ export type components = {
             position: number;
             note?: string | null;
             status?: components["schemas"]["Status"] | null;
-            /** @description 0 to 10 */
+            /** @description 0 to 10, one decimal, derived from rank. */
             score?: number | null;
             added_by: components["schemas"]["Person"];
             /** @description Client name when added by an agent. */
@@ -1449,7 +1449,7 @@ export type components = {
         };
         GrantInput: {
             principal_kind: components["schemas"]["PrincipalKind"];
-            /** @description Person id or handle */
+            /** @description Person id or handle, or group id. */
             principal_id?: string;
             role: components["schemas"]["Role"];
         };
@@ -1486,7 +1486,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added */
+            /** @description added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             attrs?: Record<string, never>;
@@ -2018,7 +2018,7 @@ export interface operations {
             content: {
                 "application/json": {
                     type: components["schemas"]["MediaType"];
-                    /** @description schema.org type for JSON-LD */
+                    /** @description schema.org type for JSON-LD, such as Place, Recipe, Product. Sniffed from the hint when omitted. */
                     subtype?: string;
                     /** @description At least one of the fields. */
                     hint: {
@@ -2028,7 +2028,7 @@ export interface operations {
                         url?: string;
                         /** @description An alias URI such as google-place:ChIJ... or isbn:978... */
                         uri?: string;
-                        /** @description The bytes as text */
+                        /** @description The bytes as text, for hash-identified types. */
                         body?: string;
                         near?: {
                             lat: number;
@@ -2951,7 +2951,7 @@ export interface operations {
             content: {
                 "application/json": {
                     role: components["schemas"]["Role"];
-                    /** @description The link token */
+                    /** @description The link token, when asking to be named. */
                     token?: string;
                 };
             };

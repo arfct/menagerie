@@ -23,7 +23,9 @@ export function mcpApp(opts: McpOptions = {}) {
   const app = new Hono<{ Bindings: Env }>();
   app.use("*", authenticate);
 
-  app.get("/", (c) => c.json({ name: SERVER_INFO.name, protocol: PROTOCOL_LATEST, transport: "streamable-http", endpoint: "/mcp", auth: "bearer" }));
+  // A client opening a standalone SSE stream must get a stream or 405
+  // (Streamable HTTP); streams live at subscriptions/listen instead.
+  app.get("/", (c) => (c.req.header("accept") ?? "").includes("text/event-stream") ? c.body(null, 405, { Allow: "POST" }) : c.json({ name: SERVER_INFO.name, protocol: PROTOCOL_LATEST, transport: "streamable-http", endpoint: "/mcp", auth: "bearer" }));
 
   app.post("/", async (c) => {
     const viewer = c.var.viewer;

@@ -338,7 +338,7 @@ paths:
               required: [type, hint]
               properties:
                 type: { $ref: "#/components/schemas/MediaType" }
-                subtype: { type: string, maxLength: 100, description: schema.org type for JSON-LD, such as Place, Recipe, Product. Sniffed from the hint when omitted. }
+                subtype: { type: string, maxLength: 100, description: "schema.org type for JSON-LD, such as Place, Recipe, Product. Sniffed from the hint when omitted." }
                 hint:
                   type: object
                   description: At least one of the fields.
@@ -346,7 +346,7 @@ paths:
                     text: { type: string, maxLength: 2000, description: A name or free text. }
                     url: { type: string, format: uri }
                     uri: { type: string, description: "An alias URI such as google-place:ChIJ... or isbn:978..." }
-                    body: { type: string, description: The bytes as text, for hash-identified types. }
+                    body: { type: string, description: "The bytes as text, for hash-identified types." }
                     near:
                       type: object
                       required: [lat, lng]
@@ -1040,7 +1040,7 @@ paths:
               required: [role]
               properties:
                 role: { $ref: "#/components/schemas/Role" }
-                token: { type: string, description: The link token, when asking to be named. }
+                token: { type: string, description: "The link token, when asking to be named." }
       responses:
         "201":
           description: The request.
@@ -1580,7 +1580,7 @@ components:
       type: object
       required: [error]
       properties:
-        error: { type: string, description: A stable code such as not_found, forbidden, invalid, rate_limited. }
+        error: { type: string, description: "A stable code such as not_found, forbidden, invalid, rate_limited." }
         message: { type: string }
         details: {}
     Person:
@@ -1656,10 +1656,10 @@ components:
         entity_id: { $ref: "#/components/schemas/Id" }
         media_type: { $ref: "#/components/schemas/MediaType" }
         title: { type: string }
-        subtitle: { type: string, description: Address, author, or other disambiguator. }
+        subtitle: { type: string, description: "Address, author, or other disambiguator." }
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         confidence: { type: number, minimum: 0, maximum: 1 }
-        entity_input: { $ref: "#/components/schemas/EntityInput", description: What createEntity would store, when no entity exists yet. }
+        entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet." }
     EntityPage:
       type: object
       required: [entity, savers, collections]
@@ -1694,7 +1694,7 @@ components:
         cover_entity_id: { $ref: "#/components/schemas/Id" }
         region: { type: string, maxLength: 200 }
         item_type: { $ref: "#/components/schemas/MediaType", description: Required for ranked collections. }
-        category: { type: string, maxLength: 100, description: Ranking category, such as coffee. }
+        category: { type: string, maxLength: 100, description: "Ranking category, such as coffee." }
         visibility: { type: string, enum: [private, link, friends, public], default: private, description: Preset written as grants. }
     CollectionPatch:
       type: object
@@ -1755,7 +1755,7 @@ components:
         position: { type: number }
         note: { type: [string, "null"] }
         status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
-        score: { type: [number, "null"], description: 0 to 10, one decimal, derived from rank. }
+        score: { type: [number, "null"], description: "0 to 10, one decimal, derived from rank." }
         added_by: { $ref: "#/components/schemas/Person" }
         via: { type: [string, "null"], description: Client name when added by an agent. }
         reactions: { type: object, additionalProperties: { type: integer } }
@@ -1774,7 +1774,7 @@ components:
       required: [principal_kind, role]
       properties:
         principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
-        principal_id: { type: string, description: Person id or handle, or group id. }
+        principal_id: { type: string, description: "Person id or handle, or group id." }
         role: { $ref: "#/components/schemas/Role" }
     Grant:
       type: object
@@ -1818,7 +1818,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. }
+        verb: { type: string, description: "added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         attrs: { type: object }
         at: { $ref: "#/components/schemas/Timestamp" }
