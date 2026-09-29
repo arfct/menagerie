@@ -82,14 +82,14 @@ Every accent differs from the others in hue or by a clear step in value. `GALLER
 
 ## Lighting
 
-The gallery shows each model unlit, with its lighting baked by Cycles. A soft sun comes from the upper left (three's `(-6, 7, 3)`), so shadows fall to the right where the isometric camera sees them, and camera-facing sides read light on the left and shaded on the right. A sky the color of the floor fills the shadows. The bake includes bounce light from the floor and between parts.
+The gallery shows each model unlit, with its lighting baked by Cycles. A soft sun comes from the upper left (three's `(-6, 7, 3)`), so camera-facing sides read light on the left and shaded on the right, and shadows fall to the right where the isometric camera sees them. A sky the color of the floor fills the shadows. The bake includes bounce light from the floor and between parts.
 
-- **Floor match:** the lights are calibrated so the open floor bakes to the gallery background (`#eceee4`). Objects and their shadows then sit on the page's flat floor without a seam. If you change the floor color or the lights, recalibrate until the `floor` value `build.py` prints matches its target.
+- **Floor match:** the lights are calibrated so the open floor bakes to the gallery background (`#eceee4`). Objects then sit on the page's flat floor without a seam. If you change the floor color or the lights, recalibrate until the `floor` value `build.py` prints matches its target.
 - **Highlights:** they roll off above a linear value of 0.8 instead of clipping, so white faces toward the sun keep their form.
-- **Shadows:** each file carries a `<key>-shadow` plane, a black mask whose alpha is the fraction of light the object blocks on the floor. Drawn over any floor, it darkens that floor by exactly the baked amount.
+- **Floor shadows aren't baked.** The gallery casts them live as hard shadows from a directional light aimed along the same sun. The light is infinitely distant, so a model that lifts on hover keeps its baked shading, and its shadow slides across the floor without changing shape. Models cast shadows but never receive them, so the baked texture is all you see on an object. If you move the sun, change `SUN` in `build.py` and `SUN_DIR` in `../scene.ts` together.
 
 ## Files
 
-- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconKind` in `../types.ts`. Each file holds two meshes: the model (named for its type, one baked 1024 px WebP texture) and `<key>-shadow` (a 256 px WebP mask).
+- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconKind` in `../types.ts`. Each file holds the model, named for its type, with one baked 1024 px WebP texture.
 - **Placement:** each model is centered on X and Z, with its base at y=0 in glTF's Y-up space.
 - **Regenerate:** run `npm run gallery:models` in `worker/`, or pass type keys after `--` to rebuild only those types. Each model takes about 20 seconds to bake on an M4 GPU. Then run `npm run gallery:preview` to render `preview.jpg` from the exported files.

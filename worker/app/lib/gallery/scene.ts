@@ -10,10 +10,11 @@ import { GALLERY_TYPES } from "./types";
 // standing on a floor with a soft reflection. The models come from
 // models/<key>.glb (see models/STYLE.md), each with its lighting baked in
 // by Cycles: soft sun shadows, ambient occlusion, and bounce light. They
-// render unlit, so the scene has no lights and no shadow maps. Baked matte
-// lighting doesn't depend on the view, so it holds as the camera orbits.
-// Each file also carries a <key>-shadow plane, a transparent black mask
-// baked from the same sun, drawn over the floor.
+// render unlit, so baked matte lighting holds as the camera orbits, and
+// they never receive shadows. Their floor shadows are cast live, as hard
+// shadows from a directional light aimed along the bake's sun: a light at
+// infinite distance, so a model that lifts on hover keeps its shading and
+// its shadow slides away across the floor without changing shape.
 //
 // Every icon renders at full color for now — no dimming by type support.
 // That distinction is shelved, not deleted: GALLERY_TYPES.supported is
@@ -44,6 +45,12 @@ const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 // tagging just to be "normal", and it's what the depth-seed pass below
 // selects.
 const LAYER_FLOOR = 1;
+// Toward the bake's sun (SUN in models/build.py, converted to three's Y-up axes).
+const SUN_DIR = new THREE.Vector3(-6, 7, 3).normalize();
+const SHADOW_COLOR = 0x44403c; // stone-700
+const SHADOW_OPACITY = 0.3;
+const LIFT = 0.16; // how far a hovered model rises
+const LIFT_RATE = 14; // per second, for the exponential ease toward the target height
 const LAYER_REFLECTION = 2;
 
 const REFLECTION_ALPHA = 0.1;
@@ -64,45 +71,27 @@ export interface GalleryHandle {
 
 const MODEL_URLS = import.meta.glob<string>("./models/*.glb", { query: "?url", import: "default", eager: true });
 
-/** Loads a type's model: the baked miniature, unlit, and its floor-shadow plane. */
+/** Loads a type's model: the baked miniature, unlit, casting but never receiving shadows. */
 async function loadModel(loader: GLTFLoader, key: string, anisotropy: number) {
   const url = MODEL_URLS[`./models/${key}.glb`];
   if (!url) throw new Error(`No model for ${key}`);
   const gltf = await loader.loadAsync(url);
   const model = new THREE.Group();
   model.name = key;
-  let shadow: THREE.Mesh | null = null;
-  const meshes: THREE.Mesh[] = [];
   gltf.scene.traverse((o) => {
-    if (o instanceof THREE.Mesh) meshes.push(o);
-  });
-  for (const mesh of meshes) {
-    const baked = mesh.material as THREE.MeshStandardMaterial;
+    if (!(o instanceof THREE.Mesh)) return;
+    const baked = o.material as THREE.MeshStandardMaterial;
     if (baked.map) baked.map.anisotropy = anisotropy;
-    // gltfpack moves node names onto dequantizing parents; material names stay put.
-    if (baked.name.includes("-shadow")) {
-      // The mask is black with the shadow in its alpha, so drawing it
-      // transparent over any floor multiplies that floor by the baked
-      // light the object blocked.
-      mesh.material = new THREE.MeshBasicMaterial({ map: baked.map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
-      mesh.layers.set(LAYER_FLOOR);
-      shadow = mesh;
-    } else {
-      // Double-sided for the same reason as before: the reflection clone's
-      // negative scale inverts winding.
-      mesh.material = new THREE.MeshBasicMaterial({ map: baked.map, side: THREE.DoubleSide });
-    }
+    // Double-sided for the same reason as before: the reflection clone's
+    // negative scale inverts winding.
+    o.material = new THREE.MeshBasicMaterial({ map: baked.map, side: THREE.DoubleSide });
+    o.castShadow = true;
     baked.dispose();
-  }
-  if (!shadow) throw new Error(`No shadow in ${key}.glb`);
+  });
   // The files are meshopt-compressed and quantized, so meshes sit under
-  // nodes whose transforms dequantize them. Keep that hierarchy: the model
-  // keeps its whole scene, and the shadow leaves it with attach(), which
-  // preserves its world transform.
-  gltf.scene.updateMatrixWorld(true);
-  new THREE.Group().attach(shadow);
+  // nodes whose transforms dequantize them; keep that hierarchy whole.
   model.add(gltf.scene);
-  return { model, shadow };
+  return model;
 }
 
 /** A flipped, full-height clone of `icon` for the reflection layer, anchored at the icon's own base. */
@@ -111,6 +100,7 @@ function reflect(icon: THREE.Group): THREE.Group {
   clone.scale.set(1, -1, 1);
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
+    obj.castShadow = false;
     obj.layers.set(LAYER_REFLECTION);
   });
   return clone;
@@ -160,6 +150,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Hard-edged, and only re-rendered while something moves (see tick()):
+  // the light and the resting models are static, and orbiting the camera
+  // doesn't change a shadow map.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   container.appendChild(renderer.domElement);
 
   const floorSize = Math.max(gridWidth, gridDepth) + 6;
@@ -172,15 +168,35 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   floor.rotation.x = -Math.PI / 2;
   floor.layers.set(LAYER_FLOOR);
   scene.add(floor);
+  // Shadows only: transparent except where the sun is blocked.
+  const shadowFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(floorSize, floorSize),
+    new THREE.ShadowMaterial({ color: SHADOW_COLOR, opacity: SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }),
+  );
+  shadowFloor.rotation.x = -Math.PI / 2;
+  shadowFloor.receiveShadow = true;
+  shadowFloor.layers.set(LAYER_FLOOR);
+  scene.add(shadowFloor);
+
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  sun.castShadow = true;
+  const shadowMapSize = Math.min(4096, renderer.capabilities.maxTextureSize);
+  sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+  sun.shadow.bias = -0.0005;
+  scene.add(sun, sun.target);
+  // Render the (empty) map once now, so the floor never samples a shadow
+  // texture that hasn't been allocated yet.
+  renderer.shadowMap.needsUpdate = true;
 
   const rig = new THREE.Group();
   scene.add(rig);
   const reflections = new THREE.Group();
   scene.add(reflections);
-  const shadows = new THREE.Group();
-  scene.add(shadows);
 
-  const labelAnchors: { key: string; label: string; anchor: THREE.Vector3 }[] = [];
+  // One per type: its model and reflection, its current lift, the label
+  // anchor at rest, and `reach`, the space it occupies at rest and when
+  // lifted, which keeps it hovered while it rises out from under the pointer.
+  const entries: { key: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; anchor: THREE.Vector3; reach: THREE.Box3 }[] = [];
 
   // The frustum is fitted to the built rig once the models load (see fit()).
   let frustumHalfW = 4;
@@ -209,31 +225,56 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     frustumHalfH = ((maxY - minY) / 2) * pad;
   }
 
+  // Aim the sun at the grid's center and fit its shadow camera around every
+  // model, lifted or not, in the light's own view space.
+  function fitSun() {
+    const box = new THREE.Box3().setFromObject(rig);
+    box.max.y += LIFT;
+    const center = box.getCenter(new THREE.Vector3()).setY(0);
+    sun.target.position.copy(center);
+    sun.position.copy(center).addScaledVector(SUN_DIR, 20);
+    sun.updateMatrixWorld(true);
+    sun.target.updateMatrixWorld(true);
+    const view = new THREE.Matrix4().lookAt(sun.position, center, new THREE.Vector3(0, 1, 0)).setPosition(sun.position).invert();
+    const lo = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(view);
+      lo.min(corner);
+      hi.max(corner);
+    }
+    Object.assign(sun.shadow.camera, { left: lo.x - 0.2, right: hi.x + 0.2, bottom: lo.y - 0.2, top: hi.y + 0.2, near: -hi.z - 1, far: -lo.z + 1 });
+    sun.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   let disposed = false;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
-  Promise.all(GALLERY_TYPES.map((t) => loadModel(loader, t.key, anisotropy))).then((loaded) => {
+  Promise.all(GALLERY_TYPES.map((t) => loadModel(loader, t.key, anisotropy))).then((models) => {
     if (disposed) {
-      for (const { model, shadow } of loaded) for (const o of [model, shadow]) o.traverse(disposeMesh);
+      for (const m of models) m.traverse(disposeMesh);
       return;
     }
-    loaded.forEach(({ model, shadow }, i) => {
+    models.forEach((model, i) => {
       const t = GALLERY_TYPES[i]!;
       const col = i % COLUMNS;
       const row = Math.floor(i / COLUMNS);
       model.position.set((col - (COLUMNS - 1) / 2) * SPACING, 0, (row - (rows - 1) / 2) * SPACING);
       rig.add(model);
-      shadow.position.x += model.position.x;
-      shadow.position.z += model.position.z;
-      shadows.add(shadow);
       // model.clone() inside reflect() carries its position, so the
       // clone's local origin, where the flip happens, sits at this
       // model's own base on the floor, not at the world origin.
-      reflections.add(reflect(model));
-      const box = new THREE.Box3().setFromObject(model);
-      labelAnchors.push({ key: t.key, label: t.label, anchor: new THREE.Vector3(model.position.x, box.max.y + 0.16, model.position.z) });
+      const reflection = reflect(model);
+      reflections.add(reflection);
+      const rest = new THREE.Box3().setFromObject(model);
+      const reach = rest.clone();
+      reach.max.y += LIFT;
+      entries.push({ key: t.key, label: t.label, model, reflection, lift: 0, anchor: new THREE.Vector3(model.position.x, rest.max.y + 0.16, model.position.z), reach });
     });
     fit();
+    fitSun();
     resize();
   });
 
@@ -262,10 +303,15 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     pointerNDC.set(pointerX, pointerY);
     raycaster.setFromCamera(pointerNDC, camera);
     const hit = raycaster.intersectObjects(rig.children, true)[0];
-    if (!hit) return null;
-    let o: THREE.Object3D | null = hit.object;
-    while (o && o.parent !== rig) o = o.parent;
-    return o ? o.name : null;
+    if (hit) {
+      let o: THREE.Object3D | null = hit.object;
+      while (o && o.parent !== rig) o = o.parent;
+      if (o) return o.name;
+    }
+    // A lifted model stays hovered while the pointer is over the space it
+    // rose from or into, so it doesn't drop the moment it clears the pointer.
+    const held = entries.find((e) => e.key === hoveredKey);
+    return held && raycaster.ray.intersectsBox(held.reach) ? held.key : null;
   }
   function onPointerMove(e: PointerEvent) {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -328,10 +374,25 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   resize();
 
   const projected = new THREE.Vector3();
+  const timer = new THREE.Timer();
   let raf = 0;
   function tick() {
     raf = requestAnimationFrame(tick);
     controls.update();
+
+    // Ease each model toward its target height; its reflection mirrors it
+    // below the floor. The shadow map re-renders only on frames where
+    // something moved.
+    timer.update();
+    const ease = 1 - Math.exp(-Math.min(timer.getDelta(), 0.1) * LIFT_RATE);
+    for (const e of entries) {
+      const target = e.key === hoveredKey ? LIFT : 0;
+      if (e.lift === target) continue;
+      e.lift = Math.abs(target - e.lift) < 1e-4 ? target : e.lift + (target - e.lift) * ease;
+      e.model.position.y = e.lift;
+      e.reflection.position.y = -e.lift;
+      renderer.shadowMap.needsUpdate = true;
+    }
 
     // Base pass: floor + every icon, straight to the canvas, full color.
     scene.background = bgColor;
@@ -380,8 +441,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
 
     const w = container.clientWidth;
     const h = container.clientHeight;
-    const placements: LabelPlacement[] = labelAnchors.map((a) => {
-      projected.copy(a.anchor).project(camera);
+    const placements: LabelPlacement[] = entries.map((a) => {
+      projected.copy(a.anchor).setY(a.anchor.y + a.lift).project(camera);
       return {
         key: a.key,
         label: a.label,
@@ -402,6 +463,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     renderer.domElement.removeEventListener("pointermove", onPointerMove);
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
     controls.dispose();
+    sun.dispose();
     reflectionTarget.dispose();
     blurTargetA.dispose();
     blurTargetB.dispose();
