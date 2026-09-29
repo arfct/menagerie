@@ -515,15 +515,14 @@ MODELS = {
 # The gallery draws each model unlit with its lighting baked in by Cycles:
 # soft sun shadows, ambient occlusion, and bounce light between parts and off
 # the floor. Matte lighting is view-independent, so the baked result holds
-# as the camera orbits. Each file also carries a transparent floor-shadow
-# plane, <key>-shadow, that darkens whatever floor it is drawn over.
+# as the camera orbits. Floor shadows are not baked: the gallery casts them
+# live from a light aimed along SUN, so they follow a model that lifts.
 
 FLOOR = 0xECEEE4                  # the gallery background in ../scene.ts
 SUN = Vector((-6, -3, 7))         # toward the light: upper left, three's (-6, 7, 3), so shadows fall right, in view
 SUN_STRENGTH, SKY_STRENGTH = 2.37, 0.62  # the open floor bakes to FLOOR
 SHOULDER = 0.8                    # linear value where highlights start rolling off instead of clipping
-TEXTURE, SHADOW_TEXTURE, SAMPLES = 1024, 256, 512
-SHADOW_SIZE = 2.4                 # the shadow plane's side, offset away from the sun
+TEXTURE, PROBE_TEXTURE, SAMPLES = 1024, 64, 512
 
 
 def join_centered():
@@ -642,7 +641,7 @@ def textured(ob, image, name, alpha=False):
 
 
 def finish(key):
-    """Bakes lighting and the floor shadow, then exports <key>.glb with the model and <key>-shadow."""
+    """Bakes the model's lighting and exports <key>.glb."""
     import numpy as np
 
     ob, size = join_centered()
@@ -663,32 +662,20 @@ def finish(key):
     lit = bpy.data.images.new(f"{key}-lit", TEXTURE, TEXTURE)
     lit.pixels[:] = rgba.ravel()
 
+    # Calibration probe: open floor away from the model, lit the same way.
+    # Its value is what the lights put on the floor; it should match FLOOR.
     floor.hide_render = True
-    away = -Vector((SUN.x, SUN.y)).normalized() * 0.3
-    shadow = plane(f"{key}-shadow", SHADOW_SIZE, FLOOR, (away.x, away.y, 0))
-    raw = bpy.data.images.new(f"{key}-shadow-raw", SHADOW_TEXTURE, SHADOW_TEXTURE, float_buffer=True)
-    bake_into(shadow, raw)
-    px = np.array(raw.pixels[:]).reshape(SHADOW_TEXTURE, SHADOW_TEXTURE, 4)
-    lum = px[..., :3].mean(axis=2)
-    edge = np.concatenate([lum[:6].ravel(), lum[-6:].ravel(), lum[:, :6].ravel(), lum[:, -6:].ravel()])
-    unlit = np.percentile(edge, 90)
-    out = np.zeros_like(px)
-    # Drop the last couple of percent (sampling noise on open floor), and
-    # fade to zero near the plane's border so its outline never shows.
-    ramp = np.minimum(np.arange(SHADOW_TEXTURE), np.arange(SHADOW_TEXTURE)[::-1]) / (SHADOW_TEXTURE * 0.12)
-    window = np.clip(np.minimum.outer(ramp, ramp), 0, 1)
-    window = window * window * (3 - 2 * window)
-    out[..., 3] = np.clip((1 - lum / unlit - 0.02) / 0.98, 0, 1) * window
-    mask = bpy.data.images.new(f"{key}-shadow", SHADOW_TEXTURE, SHADOW_TEXTURE, alpha=True)
-    mask.pixels[:] = out.ravel()
-    bpy.data.objects.remove(floor)
+    probe = plane("probe", 1.0, FLOOR, (3, 3, 0))
+    raw = bpy.data.images.new("probe", PROBE_TEXTURE, PROBE_TEXTURE, float_buffer=True)
+    bake_into(probe, raw)
+    unlit = float(np.median(np.array(raw.pixels[:]).reshape(-1, 4)[:, :3].mean(axis=1)))
+    for o in (floor, probe):
+        bpy.data.objects.remove(o)
 
     textured(ob, lit, f"{key}-lit")
-    textured(shadow, mask, f"{key}-shadow", alpha=True)
-    for img in (lit, mask):
-        img.filepath_raw = os.path.join(bpy.app.tempdir, f"{img.name}.png")
-        img.file_format = "PNG"
-        img.save()
+    lit.filepath_raw = os.path.join(bpy.app.tempdir, f"{lit.name}.png")
+    lit.file_format = "PNG"
+    lit.save()
 
     path = os.path.join(OUT, f"{key}.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False, export_apply=True, export_yup=True,
