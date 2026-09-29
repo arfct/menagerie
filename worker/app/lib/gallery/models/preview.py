@@ -1,6 +1,7 @@
 # Renders preview.jpg: every exported <key>.glb on one floor, in gallery
 # order, from the gallery's isometric angle, drawn the way the gallery draws
-# them: baked textures unlit, shadow masks over a flat floor, no lights. It
+# them: baked textures unlit on a flat floor, no lights. The page's live
+# floor shadows aren't drawn here. It
 # imports the files rather than rebuilding, so it also checks what the
 # exporter wrote. Run from worker/:
 #
@@ -28,7 +29,7 @@ def linear(hexv):
     return (ch((hexv >> 16) & 255), ch((hexv >> 8) & 255), ch(hexv & 255), 1.0)
 
 
-def emissive(material, shadow):
+def emissive(material):
     """Rebuilds an imported material the way the gallery draws it: the baked texture, unlit."""
     nt = material.node_tree
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
@@ -40,14 +41,7 @@ def emissive(material, shadow):
     nt.nodes.remove(bsdf)
     glow = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(tex.outputs["Color"], glow.inputs["Color"])
-    if not shadow:
-        nt.links.new(glow.outputs["Emission"], out.inputs["Surface"])
-        return
-    mix = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(tex.outputs["Alpha"], mix.inputs["Fac"])
-    nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
-    nt.links.new(glow.outputs["Emission"], mix.inputs[2])
-    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    nt.links.new(glow.outputs["Emission"], out.inputs["Surface"])
 
 
 def stage(keys):
@@ -58,18 +52,13 @@ def stage(keys):
     for i, key in enumerate(keys):
         bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, f"{key}.glb"))
         offset = Vector(((i % cols - (cols - 1) / 2) * SPACING, ((i // cols) - (rows - 1) / 2) * SPACING, 0))
-        # gltfpack nests meshes under dequantizing nodes: move the top-level
-        # objects, and recognize the shadow by its material.
+        # gltfpack nests meshes under dequantizing nodes: move the top-level objects.
         for ob in bpy.context.selected_objects:
             if ob.parent is None:
                 ob.location += offset
-            if ob.type != "MESH":
-                continue
-            shadow = any("-shadow" in m.name for m in ob.data.materials)
-            if shadow:
-                ob.location.z += 0.001
-            for m in ob.data.materials:
-                emissive(m, shadow)
+            if ob.type == "MESH":
+                for m in ob.data.materials:
+                    emissive(m)
 
     floor_mat = bpy.data.materials.new("floor")
     floor_mat.use_nodes = True
