@@ -27,11 +27,11 @@ import { GALLERY_TYPES } from "./types";
 // double exposure — so the reflection's offscreen render target is seeded
 // with the real icons' own depth before the reflection is drawn into it,
 // and ordinary GPU depth testing hides whatever part of the reflection a
-// real object would actually be standing in front of. The visible result
-// is then softened with a two-pass separable blur (three.js's own
-// Horizontal/VerticalBlurShader) before it's composited onto the canvas —
-// a crisp mirror image of small flat-shaded primitives reads as busy;
-// blurred, it reads as a reflective floor.
+// real object would actually be standing in front of. The result is
+// composited onto the canvas at REFLECTION_ALPHA. A two-pass separable blur
+// (three.js's own Horizontal/VerticalBlurShader) can soften it first; it is
+// off (BLUR_TEXELS = 0) now that the baked models carry their own soft
+// shadows, and a faint, sharp mirror reads as a polished floor.
 
 const COLUMNS = 5;
 const SPACING = 1.7;
@@ -46,8 +46,8 @@ const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 const LAYER_FLOOR = 1;
 const LAYER_REFLECTION = 2;
 
-const REFLECTION_ALPHA = 0.5;
-const BLUR_TEXELS = 3.5; // spread of the 9-tap kernel, in blur-target texels
+const REFLECTION_ALPHA = 0.25;
+const BLUR_TEXELS = 0; // spread of the 9-tap kernel, in blur-target texels; 0 composites the sharp reflection
 
 export interface LabelPlacement {
   key: string;
@@ -360,18 +360,22 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     camera.layers.set(LAYER_REFLECTION);
     renderer.render(scene, camera);
 
-    // Blur: two passes, ping-ponged through the smaller targets.
-    renderer.setRenderTarget(blurTargetA);
-    renderer.clear(true, false, false);
-    hBlurMaterial.uniforms.tDiffuse.value = reflectionTarget.texture;
-    renderer.render(hBlurQuad.scene, hBlurQuad.camera);
-    renderer.setRenderTarget(blurTargetB);
-    renderer.clear(true, false, false);
-    vBlurMaterial.uniforms.tDiffuse.value = blurTargetA.texture;
-    renderer.render(vBlurQuad.scene, vBlurQuad.camera);
+    // Blur: two passes, ping-ponged through the smaller targets. At zero
+    // spread, skip them and composite the full-resolution target instead,
+    // since the half-size blur targets would soften it on their own.
+    if (BLUR_TEXELS > 0) {
+      renderer.setRenderTarget(blurTargetA);
+      renderer.clear(true, false, false);
+      hBlurMaterial.uniforms.tDiffuse.value = reflectionTarget.texture;
+      renderer.render(hBlurQuad.scene, hBlurQuad.camera);
+      renderer.setRenderTarget(blurTargetB);
+      renderer.clear(true, false, false);
+      vBlurMaterial.uniforms.tDiffuse.value = blurTargetA.texture;
+      renderer.render(vBlurQuad.scene, vBlurQuad.camera);
+    }
 
     renderer.setRenderTarget(null);
-    compositeMaterial.map = blurTargetB.texture;
+    compositeMaterial.map = BLUR_TEXELS > 0 ? blurTargetB.texture : reflectionTarget.texture;
     renderer.render(compositeQuad.scene, compositeQuad.camera);
 
     const w = container.clientWidth;
