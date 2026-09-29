@@ -13,7 +13,11 @@ interface Env {
   FRAME_ANCESTORS?: string;
 }
 
-const CSP = (ancestors: string) =>
+// `self` is this origin, named explicitly in connect-src alongside 'self':
+// inside the product's sandboxed frame, MapLibre's worker runs from a blob:
+// URL with an opaque origin, where 'self' matches nothing, and it fetches
+// the basemap tiles.
+const CSP = (ancestors: string, self: string) =>
   [
     "default-src 'self'",
     // Renderers are modules from this origin; user HTML runs inside a nested sandboxed srcdoc frame and needs inline scripts.
@@ -23,7 +27,8 @@ const CSP = (ancestors: string) =>
     "media-src * data: blob:",
     "font-src * data:",
     // Glyphs and sprites for the basemap come from Protomaps' asset host.
-    "connect-src 'self' data: https://protomaps.github.io",
+    // blob: because MapLibre reads its worker back from a blob URL (scripts/map.js).
+    `connect-src 'self' ${self} data: blob: https://protomaps.github.io`,
     "worker-src 'self' blob:",
     "frame-src 'self' data: blob: about:",
     "form-action *",
@@ -36,7 +41,15 @@ export default {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     const tile = /^\/tiles\/(\d+)\/(\d+)\/(\d+)\.mvt$/.exec(url.pathname);
-    if (tile) return serveTile(env.TILES, Number(tile[1]), Number(tile[2]), Number(tile[3]));
+    if (tile) {
+      // CORS on every tile response, not only hits: the sandboxed frame's
+      // fetches are cross-origin, and a 204 or 404 without the header
+      // reaches MapLibre as a network error instead of an empty tile.
+      const res = await serveTile(env.TILES, Number(tile[1]), Number(tile[2]), Number(tile[3]));
+      const headers = new Headers(res.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      return new Response(res.body, { status: res.status, headers });
+    }
     const res = await env.ASSETS.fetch(request);
     const headers = new Headers(res.headers);
     headers.set("X-Content-Type-Options", "nosniff");
@@ -47,7 +60,7 @@ export default {
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Opener-Policy", "same-origin");
     if (url.pathname === "/" || url.pathname.endsWith(".html")) {
-      headers.set("Content-Security-Policy", CSP(env.FRAME_ANCESTORS ?? ""));
+      headers.set("Content-Security-Policy", CSP(env.FRAME_ANCESTORS ?? "", url.origin));
       headers.set("Cache-Control", "no-cache");
     } else {
       headers.set("Cache-Control", "public, max-age=3600");
