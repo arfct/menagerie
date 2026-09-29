@@ -19,13 +19,19 @@ cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
 cpSync(path.join(here, "scripts/render.js"), path.join(out, "render.js"));
 writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
 
-// MapLibre GL (ESM, with its worker) and the Protomaps basemap style, served
-// from the render origin so the frame's CSP stays first-party.
+// MapLibre GL (ESM) and the Protomaps basemap style, served from the render
+// origin so the frame's CSP stays first-party.
 const maplibreDist = path.dirname(require.resolve("maplibre-gl/package.json")) + "/dist";
 mkdirSync(path.join(out, "vendor"), { recursive: true });
-for (const f of ["maplibre-gl.mjs", "maplibre-gl-shared.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css"]) {
+for (const f of ["maplibre-gl.mjs", "maplibre-gl-shared.mjs", "maplibre-gl.css"]) {
   cpSync(path.join(maplibreDist, f), path.join(out, "vendor", f));
 }
+// MapLibre's worker, bundled with its shared chunk into one classic script.
+// Inside the product's sandboxed frame the origin is opaque, and Chrome
+// won't start a module worker there; scripts/map.js starts this one as a
+// classic worker from a blob.
+const { buildSync } = require("esbuild");
+buildSync({ entryPoints: [path.join(maplibreDist, "maplibre-gl-worker.mjs")], bundle: true, format: "iife", minify: true, outfile: path.join(out, "vendor", "maplibre-gl-worker.cjs"), logLevel: "warning" });
 const basemaps = require("@protomaps/basemaps");
 for (const [name, flavor] of [["light", "light"], ["dark", "dark"]]) {
   const style = {
