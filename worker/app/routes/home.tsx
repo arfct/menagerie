@@ -102,7 +102,7 @@ function LoggedOut() {
       </div>
       <p className="mt-8 flex gap-3">
         <Link to="/login" className="btn btn-filled">Sign in</Link>
-        <a href="https://github.com/arfct/brooklyn" className="btn btn-text">Source</a>
+        <a href="https://github.com/arfct/menagerie" className="btn btn-text">Source</a>
       </p>
       <p className="body-small muted mt-10">A project of the Artifact Creative Foundation. No ads, no feed algorithm, no lock-in.</p>
     </main>

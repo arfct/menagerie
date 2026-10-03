@@ -83,7 +83,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
       code_challenge_methods_supported: ["S256"],
       client_id_metadata_document_supported: true,
       resource_indicators_supported: true,
-      service_documentation: "https://github.com/arfct/brooklyn",
+      service_documentation: "https://github.com/arfct/menagerie",
     });
   });
 
@@ -96,7 +96,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
       scopes_supported: SCOPE_NAMES,
       bearer_methods_supported: ["header"],
       resource_name: "Menagerie",
-      resource_documentation: "https://github.com/arfct/brooklyn",
+      resource_documentation: "https://github.com/arfct/menagerie",
     });
   });
 
