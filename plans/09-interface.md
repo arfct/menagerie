@@ -1,6 +1,6 @@
 # Interface: shell, pages, and a Material 3 token system
 
-_Plan 09 of 09. 2026-10-02. Siblings: [00](00-summary.md) through [08](08-design-notes-review.md). Plan 05 holds the copy rules, the visual rules, and the homepage decision; this plan does not re-argue them. The reference is a widely used saved-items product the owner pointed at; its structure was analyzed from its documented behavior and the owner's description, not from a signed-in session, so the checklist at the end is for the owner to confirm in a browser. The current UI is the one plan 07 step 8 shipped: one column, a header strip, list rows, no navigation surface, no theme control._
+_Plan 09 of 09. 2026-10-02. Siblings: [00](00-summary.md) through [08](08-design-notes-review.md). Plan 05 holds the copy rules, the visual rules, and the homepage decision; this plan does not re-argue them. The reference is a widely used saved-items product the owner pointed at. Its structure was first analyzed from its documented behavior and the owner's description; on 2026-10-03 it was checked in a signed-in session on a wide window, in light and dark, and this plan was corrected where the live product disagreed. The section near the end records what was checked. A narrow window was not checked. The current UI is the one plan 07 step 8 shipped: one column, a header strip, list rows, no navigation surface, no theme control._
 
 ## Summary
 
@@ -8,26 +8,26 @@ One shell with three anchors: a top bar holding search and the account, a left n
 
 ## The reference does one thing the current UI does not: it gives everything saved one home
 
-The current UI is a list of lists. A person signs in, sees "Your lists," opens one, sees rows. There is no search, no view of what they have saved across lists, no place where a type (every place they ever saved) is its own surface, and no visual cue that distinguishes a palette from a recipe until the row is opened. The reference puts a search bar over everything a person has saved, treats collections as the organizing unit, gives each type its own filtered view, and makes a collection legible from a distance with a cover built from its items. The thesis: **adopt the reference's anchoring structure and its calm, tonal surfaces, and let this product's typed renderers, notes, and sharing model fill the content region, where the reference has only image cards.**
+The current UI is a list of lists. A person signs in, sees "Your lists," opens one, sees rows. There is no search, no view of what they have saved across lists, no place where a type (every place they ever saved) is its own surface, and no visual cue that distinguishes a palette from a recipe until the row is opened. The reference puts a search bar over everything a person has saved, treats collections as the organizing unit, folds everything saved into one pseudo-collection at the front of the library, and makes a collection legible from a distance with a cover built from its items. The thesis: **adopt the reference's anchoring structure and its calm, tonal surfaces, and let this product's typed renderers, notes, and sharing model fill the content region, where the reference has only image cards.**
 
 ## Analysis of the reference
 
 What it does well, and what this plan takes:
 
-- **One search over everything saved.** The bar sits in the top bar on every page. Results group by type and by collection. Taken as is; the API already has `search_entities` and `search_people`.
-- **Collections as the organizing unit, with covers.** The library is a grid of collection cards; each cover is a mosaic of up to four item images, so a list reads at a glance. Taken, with the cover built from the renderer's preview when an item has no image: a palette's cover is its swatches, a places list's cover is its map thumbnail.
-- **Type pages.** "All the places you have saved" is one surface, filterable by chips. Taken as the Saved page with a chip per type, each type opening in its own view.
-- **Save is one gesture and one confirmation.** Save, then a snackbar reading "Saved to Tokyo · Change." Taken; `set_status` and `add_item` are the calls.
-- **Collaborators are avatars in the header.** Who can edit a list is visible without opening a dialog. Taken; grants of `edit` and above show as avatars with an add button.
+- **One search over everything saved.** The bar sits in the top bar of the library page; collection pages replace the top bar with a back arrow and a menu. Results are one flat list of items, each row a thumbnail, the title, the collection it sits in, and the source domain; collections themselves are not matched. Taken, with two additions: results also match lists and people, and they group by type, since the API already has `search_entities` and `search_people`.
+- **Collections as the organizing unit, with covers.** The library is a grid of collection cards under one "Collections" header, with an "All saved items" pseudo-collection first; each card shows the cover, the title, and the count. A cover is a mosaic: one item fills it alone, a collection of several shows one large tile with two small tiles stacked at the right, and the all-items collection shows a two-by-two grid of four. Taken as a mosaic of up to four, with the cover built from the renderer's preview when an item has no image: a palette's cover is its swatches, a places list's cover is its map thumbnail.
+- **Everything saved in one place.** The reference has no type pages and no left navigation; its one cross-collection surface is the all-items collection, a plain grid. The Saved page here keeps that one surface and adds a chip per type, each type opening in its own view, because the typed renderers are what make a per-type view worth having.
+- **Adding from inside a collection.** The reference's Add is a header action that opens a full page with three sources: a checkbox grid of things already saved, an image from the device, and a link, which fetches every image on the page into a picker with multi-select and one Save. A save made elsewhere in the parent product confirms with a snackbar. Here the flow is one field and one confirmation, "Saved to Tokyo · Change," because `resolve_entity` can turn a URL into a typed item without a picker; `set_status` and `add_item` are the calls.
+- **Reorder and multi-select as modes.** Reorder opens a full-screen "Drag to reorder" mode with Done; Select opens a full-screen mode with Select all, Add, Move, and Remove. Taken as modes of the collection page rather than separate pages: drag reorder in List and Grid, and a select mode with the same four actions.
 - **Calm surfaces.** Tonal containers instead of borders, generous padding, one accent, type doing the hierarchy. Taken; it is also plan 05's visual rule set.
-- **A side sheet for the item.** On a wide window an item opens beside the grid, not over it, so the list stays in view. Taken.
+- **A side sheet for the item.** On a wide window an item opens in a panel at the right edge, in the flow rather than over the grid, and the grid reflows to the remaining width (six columns became four beside a panel about a third of the window wide). The panel header carries the source, the collection and save time, previous and next arrows, a menu, and close. Taken, including previous and next.
 
 What it does poorly or differently, and where this product departs:
 
-- **Every item is an image card.** A recipe, a place, and a product look the same until opened. Here the type picks the renderer, so a palette shows swatches in the grid and a recipe shows its ingredients count and time. Cards remain for collections and for types that are images; other types use list items, swatch rows, map pins, or document flow (plan 05, visual rule 4).
-- **Notes are hidden.** A note is a line revealed on open. Here the note is the point of a shared list, so it is visible in the item at list density and full in the sheet.
-- **Suggestions and "for you."** Refused by plan 05. No recommendation surface anywhere.
-- **Sharing is a toggle.** Link on or off, collaborators can edit or view. Here it is four presets and named grants with four roles ([03](03-social-fabric.md)); the dialog shows the preset first and the grant list second.
+- **Every item is an image card.** A card is an image, a title, and a source domain; the only type cue is an "Image" chip on the open item. A recipe, a place, and a product look the same until opened. Here the type picks the renderer, so a palette shows swatches in the grid and a recipe shows its ingredients count and time. Cards remain for collections and for types that are images; other types use list items, swatch rows, map pins, or document flow (plan 05, visual rule 4).
+- **Notes are hidden.** "Add a note" appears only in the open item's panel, below the title and the Share and Saved buttons. Here the note is the point of a shared list, so it is visible in the item at list density and full in the sheet.
+- **Suggestions and "for you."** The reference's item panel ends with a grid of visually similar images from other sites, and its Edit dialog has a toggle allowing the collection to personalize recommendations. Refused by plan 05. No recommendation surface anywhere.
+- **Sharing is two presets and a toggle.** The dialog asks "Who can access" with two choices, Only you and Anyone with link, and once the link is on, an access option, Collaboration, meaning anyone who joins can edit; turning that on asks once to confirm, since the link then grants editing. There are no named grants, no roles, and no collaborator avatars anywhere in the collection header. Here it is four presets and named grants with four roles ([03](03-social-fabric.md)); the dialog shows the preset first and the grant list second, and the collaborators do show as avatars in the header with an add button, which the reference lacks.
 - **No export, no agents, no ranking.** Export is a menu item on every collection; connected agents are a settings page; ranking is a view and a comparison dialog.
 - **Sign-in wall.** The reference shows nothing to a logged-out visitor. Here a shared link renders in full for someone who has never signed in (plan 01's success test), and the homepage is the type gallery (plan 05).
 
@@ -41,7 +41,7 @@ One seed, the current accent `#0f766e`. From it, Material's tonal palettes give 
 
 Color carries meaning (plan 05, visual rule 1). Where it is used: `primary` for the one action on a page and for selected state; `tertiary` for provenance ("added by", "via agent"); `error` for destructive actions and for Public in the share dialog, since publishing is the action that cannot be unseen; `secondary-container` for chips and the selected navigation item. Type has no color of its own; a type is told by its renderer and its icon.
 
-Light and dark are the two palettes Material derives from the same seed. Dark `surface` is tone 6, a near-black with the seed's hue, never `#000`. Elevation in dark is tonal: a raised surface is a lighter container tier, not a shadow. Light keeps shadows at level 1 for the floating action button and the side sheet only. The theme is `system` by default; the setting offers System, Light, Dark; the choice is stored per viewer and applied through the `data-theme` attribute that already exists, before first paint, so there is no flash. Every renderer in the sandboxed frame receives the resolved theme in `params` and must honor it; the existing renderers are audited for this.
+Light and dark are the two palettes Material derives from the same seed. Dark `surface` is tone 6, a near-black with the seed's hue, never `#000`; the reference's dark page is likewise a tinted near-black, cool rather than neutral, with its tonal buttons a lighter tint of the same hue and its side panel on the same surface with an outline rather than a shadow. Elevation in dark is tonal: a raised surface is a lighter container tier, not a shadow. Light keeps shadows at level 1 for the floating action button and the side sheet only. The theme is `system` by default; the setting offers System, Light, Dark, the same three the reference offers under its parent product's settings, with device default as its default; the choice is stored per viewer and applied through the `data-theme` attribute that already exists, before first paint, so there is no flash. Every renderer in the sandboxed frame receives the resolved theme in `params` and must honor it; the existing renderers are audited for this.
 
 ### Type
 
@@ -61,9 +61,9 @@ Material's emphasized easing for container changes and standard easing for every
 | --- | --- | --- | --- | --- |
 | compact | under 600 | navigation bar at the bottom, three destinations; floating action button for Add | full page | 2 |
 | medium | 600 to 839 | navigation rail, labels under icons | modal side sheet | 3 |
-| expanded | 840 to 1199 | navigation rail | standard side sheet, 360 wide | 3 |
-| large | 1200 to 1599 | standard navigation drawer, 280 wide | standard side sheet, 400 wide | 4 |
-| extra-large | 1600 and up | standard navigation drawer | standard side sheet | 5, content capped at 1440 |
+| expanded | 840 to 1199 | navigation rail | standard side sheet, 400 wide | 3 |
+| large | 1200 to 1599 | standard navigation drawer, 280 wide | standard side sheet, 480 wide | 4 |
+| extra-large | 1600 and up | standard navigation drawer | standard side sheet, 560 wide | 5, content capped at 1440 |
 
 ## The shell
 
@@ -75,7 +75,7 @@ Three anchors on every signed-in page.
 
 **Content region.** Padding 24 on medium and up, 16 on compact. A page header at the top: title in `headline-medium`, an optional one-line description in `body-medium` `on-surface-variant`, and the page's actions at the right end of the same row. Below it one view. The content region is the only region that scrolls.
 
-**Side sheet.** From expanded up, a standard side sheet at the right edge holds the open item; the grid reflows to the remaining width. On medium it is modal over the grid with a scrim. On compact the item is a page. The sheet has a header (type icon, title in `title-large`, close), the renderer frame at the top, then the sections the page description below lists.
+**Side sheet.** From expanded up, a standard side sheet at the right edge holds the open item; the grid reflows to the remaining width. On medium it is modal over the grid with a scrim. On compact the item is a page. The sheet has a header (type icon, title in `title-large`, previous and next within the current list, close), the renderer frame at the top, then the sections the page description below lists. The reference's panel measures about a third of a wide window; the widths in the table follow that proportion.
 
 ## Whitespace
 
@@ -99,7 +99,7 @@ Plan 05's homepage: one line, the type gallery, the interactive example, one sig
 
 ### Library (`/`, signed in)
 
-Header: "Library," action New list. View: the collection grid, cards with a mosaic cover of up to four item previews, title in `title-medium`, one metadata line reading count, visibility, and kind when not a plain list, and the owner's avatar when the list is someone else's. Order: most recently updated. Sections, in this order, each a `title-medium` header: Your lists; Shared with you (lists where the viewer holds a grant and is not the owner); Following. Empty state: "No lists yet," action New list, and a second line pointing at Saved.
+Header: "Library," action New list at the right end of the header row, where the reference keeps its Create. View: the collection grid, cards with a mosaic cover of up to four item previews, title in `title-medium`, one metadata line reading count, visibility, and kind when not a plain list, and the owner's avatar when the list is someone else's. Order: most recently updated. Sections, in this order, each a `title-medium` header: Your lists; Shared with you (lists where the viewer holds a grant and is not the owner); Following. Empty state: "No lists yet," action New list, and a second line pointing at Saved.
 
 ### Saved (`/saved`)
 
@@ -107,11 +107,11 @@ Header: "Saved," with the count in `label-medium`. Below the header a row of fil
 
 ### Collection (`/c/:id`)
 
-Header, two rows. Row one: title in `title-large`, editable in place for `edit` and above; at the right, the collaborators' avatars (grants of `edit` and above, overlapping, up to five then "+n") with an add-person button, then Share, then a menu holding Duplicate, Export (JSON, GeoJSON, KML, CSV, native, link), Follow, Rename, Delete. Row two: the description in `body-medium`, the visibility as a chip (Private, Link, Friends, Public, Custom), and the view switcher at the right end as segmented buttons. Views: List (the default; list items with note, status, and the adder when the list is shared), Grid (cards), Map (places only; the existing MapLibre renderer, full width, with the list as a sheet), Ranked (the ranked kind; the list with positions and the comparison action). An Add bar sits above the items for `contribute` and above: a single field that accepts a URL, a name, or pasted text, resolves through `resolve_entity`, and shows candidates with confidence as a menu under the field before committing. Items are reorderable by drag in List and Grid for `edit` and above. Comments, where the viewer holds `comment` or above, are a section at the end of the page, not in the sheet. The page carries h-feed and h-entry markup for link and public grants (plan 05).
+Header, two rows. Row one: title in `title-large`, editable in place for `edit` and above; at the right, the collaborators' avatars (grants of `edit` and above, overlapping, up to five then "+n") with an add-person button, then Share, then Add, then a menu holding Select, Reorder, Duplicate, Export (JSON, GeoJSON, KML, CSV, native, link), Follow, Rename, Delete. Select and Reorder are modes of the page, each with its own bar and a Done, as the reference does them. Row two: the description in `body-medium`, the visibility as a chip (Private, Link, Friends, Public, Custom), and the view switcher at the right end as segmented buttons. Views: List (the default; list items with note, status, and the adder when the list is shared), Grid (cards), Map (places only; the existing MapLibre renderer, full width, with the list as a sheet), Ranked (the ranked kind; the list with positions and the comparison action). An Add bar sits above the items for `contribute` and above: a single field that accepts a URL, a name, or pasted text, resolves through `resolve_entity`, and shows candidates with confidence as a menu under the field before committing. Items are reorderable by drag in List and Grid for `edit` and above. Comments, where the viewer holds `comment` or above, are a section at the end of the page, not in the sheet. The page carries h-feed and h-entry markup for link and public grants (plan 05).
 
 ### Item (`/e/:id`, and the side sheet)
 
-The same content in both places. Header: type icon, title, close or back. The renderer frame first, at the sheet's width, with its own height. Then: the note, editable for the author; the status buttons; "In your lists," each a chip that navigates; "Saved by," the viewer's friends who hold it, as avatars, shown only when the viewer's grants already reveal those lists ([03](03-social-fabric.md), aggregates hold no grants); provenance as one `label-medium` line in `tertiary` ("added by @handle via Claude, 3 days ago"); Open source link when the entity has a URL; Export. A menu holds Remove from this list and Move to another list.
+The same content in both places. Header: type icon, title, previous and next, close or back. The renderer frame first, at the sheet's width, with its own height. Then: the note, editable for the author; the status buttons; "In your lists," each a chip that navigates; "Saved by," the viewer's friends who hold it, as avatars, shown only when the viewer's grants already reveal those lists ([03](03-social-fabric.md), aggregates hold no grants); provenance as one `label-medium` line in `tertiary` ("added by @handle via Claude, 3 days ago"); Open source link when the entity has a URL; Export. A menu holds Remove from this list and Move to another list.
 
 ### Person (`/p/:handle`)
 
@@ -127,11 +127,11 @@ Opened from the top bar. A full-screen search view on compact, a results page ot
 
 ### Share (dialog)
 
-Opened from Share on a collection. Row one: the preset as segmented buttons, Private, Link, Friends, Public; Public is styled `error` and asks once. Below: the link, with Copy, and an expiry menu (none, 7 days, 30 days) once link expiry exists ([08](08-design-notes-review.md), item 6). Then the grant list: avatar, name, role as a menu (view, comment, contribute, edit, admin), remove; and a field to add a person, group, or email, which becomes a pending grant. The dialog states who can see the list in one line at the top, per plan 05 copy rule 2.
+Opened from Share on a collection. Row one: the preset as segmented buttons, Private, Link, Friends, Public; Public is styled `error` and asks once, the way the reference asks once before a link grants editing. Below: the link, with Copy, and an expiry menu (none, 7 days, 30 days) once link expiry exists ([08](08-design-notes-review.md), item 6). Then the grant list: avatar, name, role as a menu (view, comment, contribute, edit, admin), remove; and a field to add a person, group, or email, which becomes a pending grant. The dialog states who can see the list in one line at the top, per plan 05 copy rule 2.
 
 ### Add (floating action button and the Add bar)
 
-One flow from either entry point. A field, autofocused. Pasting a URL or typing a name calls `resolve_entity`; candidates appear with their type icon, title, a confidence indicator as a `label-medium` word (exact, likely, possible), and the source. Choosing one asks for a list in a second step unless the flow started inside a list; the Saved list is the default and the most recent list is first. Confirmation is a snackbar: "Saved to Tokyo · Change," four seconds, with Change reopening the list step. A URL no resolver claims saves as a link ([08](08-design-notes-review.md), item 1); until that lands, the field says what it could not resolve.
+One flow from either entry point, replacing the reference's three-source page and image picker. A field, autofocused. Pasting a URL or typing a name calls `resolve_entity`; candidates appear with their type icon, title, a confidence indicator as a `label-medium` word (exact, likely, possible), and the source. Choosing one asks for a list in a second step unless the flow started inside a list; the Saved list is the default and the most recent list is first. Confirmation is a snackbar: "Saved to Tokyo · Change," four seconds, with Change reopening the list step. A URL no resolver claims saves as a link ([08](08-design-notes-review.md), item 1); until that lands, the field says what it could not resolve.
 
 ### Settings (`/settings`)
 
@@ -165,7 +165,7 @@ One pull request per step, stacked, as plan 07 did.
 2. Shell: top bar, navigation at each window size class, content region, account menu. Exit: every route sits inside the shell at every size class; the logged-out routes carry the reduced bar.
 3. Library grid and collection covers. Exit: a list with four items of different types shows a four-part cover.
 4. Collection page: header, view switcher, List and Grid, Add bar, drag reorder. Exit: the owner can add, reorder, and switch views without a page load.
-5. Side sheet and the item page. Exit: an item opens beside the grid at expanded and as a page at compact, with identical content.
+5. Side sheet and the item page. Exit: an item opens beside the grid at expanded and as a page at compact, with identical content, and previous and next move through the list without closing the sheet.
 6. Saved with type chips and the per-type views, including the map split. Exit: each v1 type opens in its view.
 7. Add flow and snackbar, from the floating action button and the Add bar. Exit: a pasted URL becomes an item in two steps or fewer.
 8. Search. Exit: a query returns lists, items by type, and people, all permission-filtered.
@@ -173,16 +173,18 @@ One pull request per step, stacked, as plan 07 did.
 10. Settings with the theme control and connected clients; sign-in; the logged-out collection page; the gallery on the index route. Exit: plan 05's launch definition holds in both palettes.
 11. Motion and the renderer theme audit. Exit: the three transitions run; every renderer honors the theme parameter; reduced motion holds.
 
-## For the owner to confirm in a browser
+## Checked in a browser
 
-The analysis above was written without a signed-in view of the reference. Six things to check, each of which changes one line here if wrong:
+The six questions the first draft left open, answered from a signed-in session on a wide window on 2026-10-03, and what each answer changed here:
 
-1. Whether the reference's left navigation lists types under Saved as separate destinations or as chips on one page. This plan uses chips.
-2. Whether a collection's cover is a two-by-two mosaic or a single image; this plan uses up to four.
-3. Whether the item opens in a side panel or a dialog on a wide window; this plan uses a side sheet.
-4. Where the create action sits: in the navigation header or floating over content. This plan uses both, by size class.
-5. Whether collaborators show as avatars in the collection header. This plan assumes they do.
-6. Whether the reference offers a dark theme at all, and if so whether its dark surfaces are tinted or neutral. This plan tints them with the seed.
+1. **Types under Saved.** The reference has no left navigation and no type destinations; the only cross-collection surface is the all-items collection, a plain grid. The chips on the Saved page are this product's addition, and the analysis above now says so.
+2. **Covers.** A mosaic, with the layout set by the count: one image alone, one large tile with two small tiles for a collection of several, and a two-by-two grid for the all-items collection. This plan keeps up to four.
+3. **Item on a wide window.** A side panel in the flow at the right edge, about a third of the window wide, with the grid reflowing beside it, and previous and next in its header. The sheet widths in the size-class table and the sheet header changed to match.
+4. **Create action.** A tonal button at the right end of the library's header row; on a collection page, Share, Add, and Select sit at the right end of the row that carries the count. No floating button on a wide window. The compact floating action button here is this product's own choice; a narrow window was not checked.
+5. **Collaborators in the header.** None. The header is title, description, count and time, and the three actions. Sharing is Only you or Anyone with link, with a Collaboration toggle for editing that asks once before it takes effect. The avatars here are an addition, and the analysis now says so.
+6. **Dark theme.** Offered through the parent product's settings as On, Off, or Device default, not from inside the saved-items product, whose own menu holds only feedback. The dark page is a cool-tinted near-black, not neutral gray; buttons are a lighter tint of the same hue; the side panel sits on the page surface with an outline. This plan's tinted dark palette stands.
+
+Also seen and folded in: the top bar's search field appears only on the library and results pages; a collection remembers a grid or list layout and switches between them from its menu; the Edit dialog holds a name of at most 40 characters, a description of at most 280, and a recommendations toggle; an empty collection shows an illustration, a one-line heading, one line of help, a filled Add action, and an outlined search action; the item panel ends with a grid of visually similar images from other sites.
 
 ## Steelman: a component library
 
@@ -190,10 +192,10 @@ A Material 3 React library would supply every component with accessibility and t
 
 ## Calibration
 
-Gray: whether Inter or Roboto Flex is the better voice; whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether the side sheet at 360 is wide enough for the recipe renderer. Not verified: the six browser checks above; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
+Gray: whether Inter or Roboto Flex is the better voice; whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether the side sheet at 400 is wide enough for the recipe renderer. Not verified: the reference on a narrow window; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
 
 ## Reopens when
 
-The owner's browser check changes the structure, not a detail. A renderer cannot honor the theme parameter. Material publishes a change to the color system or the size classes. A page needs an API operation the spec lacks.
+A check of the reference on a narrow window changes the structure, not a detail. A renderer cannot honor the theme parameter. Material publishes a change to the color system or the size classes. A page needs an API operation the spec lacks.
 
 Three anchors, one token system from one seed, two palettes, eleven pages; the reference supplies the structure and this product's renderers and sharing supply what fills it.
