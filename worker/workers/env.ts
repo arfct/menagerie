@@ -21,6 +21,8 @@ export interface Env {
   GOOGLE_PLACES_API_KEY?: string;
   /** "1" skips background webhook deliveries; tests only. */
   WEBHOOK_DRY_RUN?: string;
+  /** "0" skips preview image fetches; tests only. */
+  PREVIEW_FETCH?: string;
   /** og-svg deployment for OpenGraph PNGs; unset serves SVG. */
   OG_SVG_URL?: string;
   /** Multiplies every rate limit; tests set it high. */

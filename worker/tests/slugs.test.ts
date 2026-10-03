@@ -91,3 +91,37 @@ describe("bulk move and remove", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("shared with you", () => {
+  it("lists collections others granted the viewer, directly or through a group", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const direct = await call("POST", "/collections", { headers: a.headers, body: { title: "Direct" } });
+    await call("POST", `/collections/${direct.json.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
+    await call("POST", "/collections", { headers: a.headers, body: { title: "Not shared" } });
+    const own = await call("POST", "/collections", { headers: b.headers, body: { title: "Bob's own" } });
+    const res = await call("GET", "/collections?shared=true", { headers: b.headers });
+    expect(res.status).toBe(200);
+    const titles = (res.json.items as Json[]).map((c) => c.title);
+    expect(titles).toEqual(["Direct"]);
+    expect(titles).not.toContain(own.json.title);
+    expect((await call("GET", "/collections?shared=true")).status).toBe(401);
+  });
+});
+
+describe("previews", () => {
+  it("serves an image entity as its own preview and 404s when there is none", async () => {
+    const a = await makePerson("ada");
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const img = await call("POST", "/entities", { headers: a.headers, body: { media_type: "image/png", bytes_base64: png, title: "dot" } });
+    expect(img.status).toBe(201);
+    expect(img.json.preview_url).toMatch(/\/api\/entities\/.*\/preview$/);
+    const got = await call("GET", `/entities/${img.json.id}/preview`, { headers: a.headers });
+    expect(got.status).toBe(200);
+    expect(got.headers.get("content-type")).toBe("image/png");
+    const txt = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/plain", body: "no image", title: "t" } });
+    expect(txt.json.preview_url).toBeNull();
+    expect((await call("GET", `/entities/${txt.json.id}/preview`, { headers: a.headers })).status).toBe(404);
+    expect((await call("GET", `/entities/${img.json.id}/preview`)).status).toBe(404);
+  });
+});

@@ -19,21 +19,21 @@ export function meta(_: Route.MetaArgs) {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall(context, request, "/me");
   if (!me.ok) return { signedIn: false as const };
-  const [mine, followed, saved] = await Promise.all([
+  const [mine, shared, followed, saved] = await Promise.all([
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
+    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?followed=true"),
     apiCall<Collection>(context, request, "/me/saved"),
   ]);
   const savedSummary = saved.ok ? ({ ...saved.data, items: undefined } as unknown as CollectionSummary) : null;
-  return { signedIn: true as const, mine: mine.ok ? mine.data.items : [], followed: followed.ok ? followed.data.items : [], saved: savedSummary };
+  return { signedIn: true as const, mine: mine.ok ? mine.data.items : [], shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], saved: savedSummary };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const root = useRoot();
   if (!loaderData.signedIn) return <LoggedOut />;
   const me = root?.me ?? null;
-  const { mine, followed, saved } = loaderData;
-  const shared = mine.filter((c) => c.owner.id !== me?.id);
+  const { mine, shared, followed, saved } = loaderData;
   const own = mine.filter((c) => c.owner.id === me?.id);
   return (
     <main className="page mx-auto max-w-[1440px]">

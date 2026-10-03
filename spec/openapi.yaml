@@ -407,6 +407,19 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Entity" }
         "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/preview:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getEntityPreview
+      tags: [entities]
+      summary: The preview image, when the entity has one
+      description: "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none."
+      responses:
+        "200":
+          description: The image.
+          content:
+            "image/*": { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/bytes:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
@@ -513,6 +526,7 @@ paths:
         - { name: owner, in: query, schema: { $ref: "#/components/schemas/Handle" }, description: Another person's handle. }
         - { name: kind, in: query, schema: { $ref: "#/components/schemas/CollectionKind" } }
         - { name: followed, in: query, schema: { type: boolean }, description: Collections the viewer follows. }
+        - { name: shared, in: query, schema: { type: boolean }, description: Collections others own that the viewer holds a named grant on, directly or through a group. }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/CollectionPage" }

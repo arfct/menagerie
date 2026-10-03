@@ -9,6 +9,7 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import { bytesFromInput } from "../entities/routes";
+import { schedulePreview } from "../entities/preview";
 import { getEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
@@ -60,10 +61,23 @@ function parseCursor(cursor: string | undefined): number | undefined {
 }
 
 collections.get("/", validated("listCollections"), async (c) => {
-  const { owner, kind, followed, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; cursor?: string };
+  const { owner, kind, followed, shared, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; shared?: boolean; cursor?: string };
   const viewer = c.var.viewer;
   let rows: CollectionRow[] = [];
-  if (followed) {
+  if (shared) {
+    // Lists others own that the viewer holds a named grant on, directly or through a group (plans/09, Library).
+    if (!viewer) return c.json({ error: "unauthenticated" }, 401);
+    const res = await c.env.DB.prepare(
+      `SELECT DISTINCT e.* FROM access_grant g JOIN entity e ON e.id = g.resource_id
+       WHERE g.resource_kind = 'entity' AND e.media_type = ? AND e.deleted_at IS NULL AND e.owner_id <> ?
+         AND ((g.principal_kind = 'person' AND g.principal_id = ?)
+           OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?)))
+       ORDER BY e.updated_at DESC LIMIT ?`,
+    )
+      .bind(LIST_MEDIA_TYPE, viewer.personId, viewer.personId, viewer.personId, PAGE + 1)
+      .all<CollectionRow>();
+    rows = res.results;
+  } else if (followed) {
     if (!viewer) return c.json({ error: "unauthenticated" }, 401);
     const ids = await followedCollections(c.env, viewer);
     for (const id of ids) {
@@ -168,7 +182,7 @@ interface ItemInput {
 export const AUTO_ADD_CONFIDENCE = 0.9;
 
 /** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
-export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput): Promise<{ entityId: string } | { candidates: unknown[] }> {
+export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<{ entityId: string } | { candidates: unknown[] }> {
   const present = [input.entity_id, input.resolve, input.entity].filter((x) => x !== undefined).length;
   if (present !== 1) return { candidates: [] };
   if (input.entity_id) {
@@ -180,6 +194,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     const bytes = bytesFromInput(input.entity);
     if (!bytes) return { candidates: [] };
     const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
+    if (result.created) schedulePreview(env, ctx, result.entity);
     return { entityId: result.entity.id };
   }
   const { type, subtype, hint } = input.resolve!;
@@ -193,6 +208,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
     const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+    if (result.created) schedulePreview(env, ctx, result.entity);
     return { entityId: result.entity.id };
   }
   return { candidates };
@@ -206,7 +222,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const settled: { entityId: string; note?: string | null; status?: ItemInput["status"] }[] = [];
   const unresolved: { index: number; candidates: unknown[] }[] = [];
   for (const [index, item] of items.entries()) {
-    const s = await settleItem(c.env, viewer, item);
+    const s = await settleItem(c.env, viewer, item, c.executionCtx);
     if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, status: item.status });
     else unresolved.push({ index, candidates: s.candidates });
   }

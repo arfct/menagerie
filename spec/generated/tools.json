@@ -530,6 +530,10 @@
           "type": "boolean",
           "description": "Collections the viewer follows."
         },
+        "shared": {
+          "type": "boolean",
+          "description": "Collections others own that the viewer holds a named grant on"
+        },
         "cursor": {
           "type": "string",
           "description": "Opaque page cursor from a previous response's `next`."

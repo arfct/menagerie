@@ -864,6 +864,39 @@
     ]
   },
   {
+    "operationId": "getEntityPreview",
+    "method": "GET",
+    "path": "/entities/{id}/preview",
+    "mount": "api",
+    "summary": "The preview image, when the entity has one",
+    "description": "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "getEntityBytes",
     "method": "GET",
     "path": "/entities/{id}/bytes",
@@ -1128,6 +1161,15 @@
         "in": "query",
         "required": false,
         "description": "Collections the viewer follows.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "shared",
+        "in": "query",
+        "required": false,
+        "description": "Collections others own that the viewer holds a named grant on",
         "schema": {
           "type": "boolean"
         }

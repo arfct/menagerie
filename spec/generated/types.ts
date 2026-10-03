@@ -330,6 +330,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The preview image, when the entity has one
+         * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.
+         */
+        get: operations["getEntityPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}/bytes": {
         parameters: {
             query?: never;
@@ -2194,6 +2216,29 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getEntityPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     getEntityBytes: {
         parameters: {
             query?: never;
@@ -2330,6 +2375,8 @@ export interface operations {
                 kind?: components["schemas"]["CollectionKind"];
                 /** @description Collections the viewer follows. */
                 followed?: boolean;
+                /** @description Collections others own that the viewer holds a named grant on */
+                shared?: boolean;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };
