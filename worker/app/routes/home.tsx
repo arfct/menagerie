@@ -43,7 +43,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </div>
       <section className="mt-6">
         {own.length === 0 && !saved?.item_count ? (
-          <div className="flex flex-col items-center gap-3 pt-24 text-center">
+          <div className="flex flex-col items-start gap-3 pt-16">
             <Icon name="bookmarks" className="!h-12 !w-12 muted" />
             <p className="body-large">No lists yet.</p>
             <div className="flex gap-2"><Link to="/new" className="btn btn-filled">New list</Link><Link to="/add" className="btn btn-outlined">Save something</Link></div>
@@ -90,9 +90,9 @@ function LoggedOut() {
   }, []);
   return (
     <main className="page mx-auto max-w-[1440px]">
-      <h1 className="headline-large mx-auto max-w-2xl pt-8 text-center">Keep things, make lists, share them.</h1>
-      <p className="body-large muted mx-auto mt-3 max-w-xl text-center">Places, recipes, palettes, and setups, stored once as what they are, collected into lists, and shared with the people you choose.</p>
-      <div className="relative mx-auto mt-8 h-[52vh] min-h-[320px] w-full max-w-5xl overflow-hidden rounded-xl" style={{ background: "#eceee4", color: "#23241f" }}>
+      <h1 className="headline-large max-w-2xl pt-8">Keep things, make lists, share them.</h1>
+      <p className="body-large muted mt-3 max-w-xl">Places, recipes, palettes, and setups, stored once as what they are, collected into lists, and shared with the people you choose.</p>
+      <div className="relative mt-8 h-[52vh] min-h-[320px] w-full overflow-hidden" style={{ color: "#23241f" }}>
         <div ref={containerRef} className="absolute inset-0" />
         {labels.filter((l) => l.visible && l.hovered).map((l) => (
           <div key={l.key} className="pointer-events-none absolute whitespace-nowrap" style={{ left: l.x, top: l.y, transform: "translate(-50%, -100%)" }}>
@@ -100,11 +100,11 @@ function LoggedOut() {
           </div>
         ))}
       </div>
-      <p className="mt-8 flex justify-center gap-3">
+      <p className="mt-8 flex gap-3">
         <Link to="/login" className="btn btn-filled">Sign in</Link>
         <a href="https://github.com/arfct/brooklyn" className="btn btn-text">Source</a>
       </p>
-      <p className="body-small muted mt-10 text-center">A project of the Artifact Creative Foundation. No ads, no feed algorithm, no lock-in.</p>
+      <p className="body-small muted mt-10">A project of the Artifact Creative Foundation. No ads, no feed algorithm, no lock-in.</p>
     </main>
   );
 }

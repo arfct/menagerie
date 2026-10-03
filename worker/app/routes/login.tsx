@@ -37,8 +37,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const { next } = loaderData;
   return (
-    <main className="grid min-h-screen place-items-center p-4">
-      <div className="card card-elevated flex w-full max-w-sm flex-col gap-5 !rounded-xl p-6">
+    <main className="page mx-auto max-w-[1440px]">
+      <div className="flex w-full max-w-sm flex-col gap-5 pt-8">
         <Link to="/" className="title-large">Collections</Link>
         <p className="body-large">Keep things, make lists, share them.</p>
         <div className="flex flex-col gap-2">

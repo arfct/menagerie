@@ -26,7 +26,7 @@ export default function Following({ loaderData }: Route.ComponentProps) {
     <main className="page mx-auto max-w-3xl">
       <div className="page-header"><h1 className="headline-medium">Following</h1></div>
       {loaderData.items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 pt-24 text-center">
+        <div className="flex flex-col items-start gap-3 pt-16">
           <Icon name="rss" className="!h-12 !w-12 muted" />
           <p className="body-large">Nothing yet. Follow a list or a person and their changes show here.</p>
         </div>

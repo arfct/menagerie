@@ -108,7 +108,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       {(selecting || reordering) && <Outlet context={ctx} />}
 
       {!selecting && !reordering && (
-        <header className="mx-auto flex max-w-3xl flex-col items-center gap-2 pt-4 text-center sm:pt-8">
+        <header className="flex max-w-3xl flex-col gap-2 pt-4 sm:pt-8">
           <h1 className="p-name headline-medium">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
           {c.description && <p className="p-summary body-medium muted measure">{c.description}</p>}
           {!own && <p className="label-medium muted">Shared by <Link to={`/@${c.owner.handle}`} className="p-author h-card">@{c.owner.handle}</Link></p>}
@@ -260,7 +260,7 @@ function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string
 
 function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canEdit: boolean; basePath: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 pt-24 text-center">
+    <div className="flex flex-col items-start gap-3 pt-16">
       <Icon name={savedMode ? "bookmark" : "bookmarks"} className="!h-12 !w-12 muted" />
       <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this list yet."}</p>
       {canEdit && (

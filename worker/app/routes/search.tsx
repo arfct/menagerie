@@ -46,12 +46,12 @@ export default function Search({ loaderData }: Route.ComponentProps) {
   const empty = q && lists.length === 0 && entities.length === 0 && people.length === 0;
   return (
     <main className="page mx-auto max-w-[1440px]">
-      <Form method="get" className="search-bar mx-auto max-w-2xl sm:hidden" role="search">
+      <Form method="get" className="search-bar max-w-2xl sm:hidden" role="search">
         <Icon name="search" />
         <input name="q" type="search" defaultValue={q} placeholder="Search your things and lists" aria-label="Search" autoFocus />
       </Form>
       {q && <h1 className="headline-small mt-6">Results for “{q}”</h1>}
-      {empty && <p className="body-large muted mt-8 text-center">Nothing matched.</p>}
+      {empty && <p className="body-large muted mt-8">Nothing matched.</p>}
       {lists.length > 0 && (
         <section className="mt-6">
           <h2 className="title-medium mb-3">Lists</h2>
@@ -78,7 +78,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
           </ul>
         </section>
       )}
-      {!q && lists.length === 0 && <p className="body-large muted mt-16 text-center">Search your lists, the things in them, and people.</p>}
+      {!q && lists.length === 0 && <p className="body-large muted mt-16">Search your lists, the things in them, and people.</p>}
     </main>
   );
 }
