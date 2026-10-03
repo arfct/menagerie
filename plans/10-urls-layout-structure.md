@@ -54,7 +54,7 @@ What the reference does: a top bar with the mark, a search field, help, and the 
 
 ### Take
 
-- **The collection page as a document.** Centered title, description under it, one row with the count and age at the left and the actions at the right, then the items. No sidebar, no persistent chrome competing with the list. This is what makes a shared list read as something a person made rather than a screen in an app, and it is the page a logged-out visitor lands on, so it carries the product.
+- **The collection page as a document.** Title, description under it, one row with the count and age at the left and the actions at the right, then the items; left-aligned, by the owner's decision of 2026-10-03, where the reference centers. No sidebar, no persistent chrome competing with the list. This is what makes a shared list read as something a person made rather than a screen in an app, and it is the page a logged-out visitor lands on, so it carries the product.
 - **The side sheet, in the flow.** An item opens beside its list and the list reflows; the sheet is about a third of the window; previous and next move through the list without closing it. Plan 09 has this since its correction.
 - **The view remembered per collection.** A collection carries its default view; the reference remembers grid or list. Here the owner picks List, Grid, Map, or Ranked and the collection opens that way for everyone; a viewer can switch for the session. The default follows the kind until the owner sets one: places open on the map, palettes in the grid, a ranked list ranked, everything else as a list.
 - **The dark palette tinted, following the device.** Already plan 09's position; the reference confirmed it.
