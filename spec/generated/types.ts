@@ -1329,6 +1329,8 @@ export type components = {
         Id: string;
         Handle: string;
         Slug: string;
+        /** @enum {string} */
+        View: "list" | "grid" | "map" | "ranked";
         Preview: {
             entity_id: components["schemas"]["Id"];
             media_type: components["schemas"]["MediaType"];
@@ -1443,6 +1445,7 @@ export type components = {
             title: string;
             /** @description Defaults to a slug made from the title */
             slug?: components["schemas"]["Slug"];
+            default_view?: components["schemas"]["View"];
             /** @default list */
             kind: components["schemas"]["CollectionKind"];
             description?: string;
@@ -1463,6 +1466,7 @@ export type components = {
             title?: string;
             /** @description The old slug keeps redirecting. */
             slug?: components["schemas"]["Slug"];
+            default_view?: components["schemas"]["View"] | null;
             description?: string | null;
             cover_entity_id?: components["schemas"]["Id"] | null;
             region?: string | null;
@@ -1475,6 +1479,8 @@ export type components = {
             title: string;
             /** @description Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation. */
             slug: components["schemas"]["Slug"];
+            /** @description The view the collection opens in; null follows the kind. */
+            default_view?: components["schemas"]["View"] | null;
             description?: string | null;
             cover_url?: string | null;
             /** @description The first items with a preview, for the cover mosaic. */

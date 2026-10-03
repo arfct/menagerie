@@ -1181,6 +1181,15 @@
             "description": "Defaults to a slug made from the title",
             "made unique among the owner's collections.": null
           },
+          "default_view": {
+            "type": "string",
+            "enum": [
+              "list",
+              "grid",
+              "map",
+              "ranked"
+            ]
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -1325,6 +1334,22 @@
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$",
             "description": "The old slug keeps redirecting."
+          },
+          "default_view": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "grid",
+                  "map",
+                  "ranked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "description": {
             "type": [

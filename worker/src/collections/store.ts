@@ -17,6 +17,7 @@ export interface CollectionBody {
   title: string;
   /** Readable address under the owner's handle (plans/10). Always present after ensureSlug. */
   slug?: string | null;
+  default_view?: "list" | "grid" | "map" | "ranked" | null;
   description?: string | null;
   cover_entity_id?: string | null;
   region?: string | null;

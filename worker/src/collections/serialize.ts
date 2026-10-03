@@ -34,6 +34,7 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
     kind: row.subtype,
     title: body.title,
     slug,
+    default_view: body.default_view ?? null,
     description: body.description ?? null,
     cover_url: cover?.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${cover.id}/preview` : null,
     previews: await previewsFor(env, row.id),

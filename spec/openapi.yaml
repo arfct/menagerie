@@ -1633,6 +1633,9 @@ components:
     Slug:
       type: string
       pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$"
+    View:
+      type: string
+      enum: [list, grid, map, ranked]
     Preview:
       type: object
       required: [entity_id, media_type]
@@ -1780,6 +1783,7 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
         slug: { $ref: "#/components/schemas/Slug", description: Defaults to a slug made from the title, made unique among the owner's collections. }
+        default_view: { $ref: "#/components/schemas/View" }
         kind: { $ref: "#/components/schemas/CollectionKind", default: list }
         description: { type: string, maxLength: 5000 }
         cover_entity_id: { $ref: "#/components/schemas/Id" }
@@ -1792,6 +1796,7 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
         slug: { $ref: "#/components/schemas/Slug", description: The old slug keeps redirecting. }
+        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }] }
         description: { type: [string, "null"], maxLength: 5000 }
         cover_entity_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
         region: { type: [string, "null"], maxLength: 200 }
@@ -1805,6 +1810,7 @@ components:
         kind: { $ref: "#/components/schemas/CollectionKind" }
         title: { type: string }
         slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
+        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: The view the collection opens in; null follows the kind. }
         description: { type: [string, "null"] }
         cover_url: { type: [string, "null"] }
         previews:
