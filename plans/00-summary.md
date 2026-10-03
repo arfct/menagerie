@@ -34,7 +34,7 @@ Not a social network. There is a friends graph because sharing needs one, and no
 
 ## Who and where
 
-A project of the Artifact Creative Foundation, open source, non-commercial, on Cloudflare so it costs little and needs no upkeep. The name is Menagerie, at `menagerie.fyi` (renamed 2026-10-03 from Collections).
+A project of Artifact (named only on the legal pages, by the owner's decision of 2026-10-03), open source, non-commercial, on Cloudflare so it costs little and needs no upkeep. The name is Menagerie, at `menagerie.fyi` (renamed 2026-10-03 from Collections).
 
 ## The plans
 

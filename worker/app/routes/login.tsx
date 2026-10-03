@@ -66,7 +66,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
           </Form>
         )}
         {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
-        <p className="body-small muted">No passwords. Signing in creates an account if you do not have one.</p>
+        <p className="body-small muted">No passwords. Signing in creates an account if you do not have one. By signing in you agree to the <Link to="/terms" className="link">terms</Link>; the <Link to="/privacy" className="link">privacy page</Link> says what is stored.</p>
       </div>
     </main>
   );

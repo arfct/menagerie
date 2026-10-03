@@ -148,6 +148,11 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <section className="mt-8">
+        <h2 className="title-medium mb-1">Terms and privacy</h2>
+        <p className="body-medium muted"><a className="link" href="/terms">Terms of service</a> · <a className="link" href="/privacy">Privacy</a> · <a className="link" href="/support">Support</a></p>
+      </section>
+
+      <section className="mt-8">
         <h2 className="title-medium mb-1 text-error">Delete account</h2>
         <p className="body-medium muted">Deleting your account removes your lists and notes and anonymizes your comments on others' lists. It arrives with the social step.</p>
       </section>

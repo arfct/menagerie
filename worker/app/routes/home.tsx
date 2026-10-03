@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Route } from "./+types/home";
 import { CollectionCard } from "../components/Cards";
 import { Icon } from "../components/Icon";
+import { LegalFooter } from "../components/LegalPage";
 import { apiCall } from "../lib/api.server";
 import type { LabelPlacement } from "../lib/gallery/scene";
 import type { Collection, CollectionSummary } from "../lib/types";
@@ -102,9 +103,9 @@ function LoggedOut() {
       </div>
       <p className="mt-8 flex gap-3">
         <Link to="/login" className="btn btn-filled">Sign in</Link>
-        <a href="https://github.com/arfct/menagerie" className="btn btn-text">Source</a>
       </p>
-      <p className="body-small muted mt-10">A project of the Artifact Creative Foundation. No ads, no feed algorithm, no lock-in.</p>
+      <p className="body-medium muted mt-10">Open source and non-commercial. No ads, no feed algorithm, no lock-in.</p>
+      <LegalFooter />
     </main>
   );
 }

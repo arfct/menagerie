@@ -90,6 +90,7 @@ function AccountMenu({ me }: { me: Person }) {
       </div>
       <MenuItem icon="person" onClick={() => navigate(personPath(me.handle))}>Profile</MenuItem>
       <MenuItem icon="settings" onClick={() => navigate("/settings")}>Settings</MenuItem>
+      <MenuItem icon="info" onClick={() => navigate("/support")}>Support</MenuItem>
       <MenuItem icon={themeIcon[theme]} onClick={() => applyTheme(next[theme])}>{themeLabel[theme]}</MenuItem>
       <Form method="post" action="/logout"><MenuItem icon="logout" type="submit">Sign out</MenuItem></Form>
     </>

@@ -4,7 +4,7 @@ _Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md))
 
 ## Summary
 
-The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact Creative Foundation: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
+The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 
@@ -61,7 +61,7 @@ Decided 2026-09-21: h-feed and h-entry on every public and link-shared collectio
 
 ## Launch
 
-The repository is public under the Foundation with a license; `menagerie.fyi` serves one collection with h-entry markup; one import bridge round-trips; one entity exports to an ephemeral link that renders. The README is the announcement.
+The repository is public under Artifact with a license; `menagerie.fyi` serves one collection with h-entry markup; one import bridge round-trips; one entity exports to an ephemeral link that renders. The README is the announcement.
 
 ## Steelman
 
@@ -73,6 +73,6 @@ Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whe
 
 ## Reopens when
 
-Any naming.md condition fires. The Foundation's stance changes. Public discovery enters scope. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
+Any naming.md condition fires. Artifact's stance changes. Public discovery enters scope. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
 
 Name the render origin, add the two attribution lines, mark up collection pages, hold copy to the three rules.
