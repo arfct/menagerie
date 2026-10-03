@@ -58,26 +58,26 @@ export default function Import({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6">
+    <main className="page mx-auto flex max-w-2xl flex-col gap-8">
       <TakeoutImport signedIn={loaderData.signedIn} collections={loaderData.collections} />
       <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Import a link</h1>
-      <p className="text-sm muted">Paste an itty-bitty or Collections ephemeral link. It is decoded here in your browser.</p>
+      <h1 className="headline-small">Import a link</h1>
+      <p className="body-medium muted">Paste an itty-bitty or Collections ephemeral link. It is decoded here in your browser.</p>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); try { decode(new URL(input).hash); } catch { decode(input); } }}>
-        <input className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://…/#Title/…" aria-label="Link" />
-        <button className="btn" type="submit">Decode</button>
+        <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://…/#Title/…" aria-label="Link" />
+        <button className="btn btn-tonal" type="submit">Decode</button>
       </form>
-      {state.phase === "decoding" && <p className="text-sm muted">Decoding…</p>}
-      {state.phase === "error" && <p className="text-sm" style={{ color: "var(--danger)" }}>{state.error}</p>}
+      {state.phase === "decoding" && <p className="body-medium muted">Decoding…</p>}
+      {state.phase === "error" && <p className="body-medium text-error">{state.error}</p>}
       {(state.phase === "preview" || state.phase === "saving") && (
         <div className="card flex flex-col gap-2 p-4">
           <p className="font-medium">{state.title || "Untitled"}</p>
           <p className="text-xs muted">{state.mediaType}{state.subtype ? `; ${state.subtype}` : ""} · {state.body?.length} characters</p>
           <pre className="max-h-48 overflow-auto text-xs" style={{ whiteSpace: "pre-wrap" }}>{state.body?.slice(0, 2000)}</pre>
           {loaderData.signedIn ? (
-            <button className="btn btn-primary self-start" type="button" disabled={state.phase === "saving"} onClick={save}>Save to my things</button>
+            <button className="btn btn-filled self-start" type="button" disabled={state.phase === "saving"} onClick={save}>Save to my things</button>
           ) : (
-            <Link to={`/login?next=/import`} className="btn self-start no-underline">Sign in to save</Link>
+            <Link to={`/login?next=/import`} className="btn btn-outlined self-start">Sign in to save</Link>
           )}
         </div>
       )}
@@ -129,16 +129,16 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-semibold">Import Google Maps saved places</h1>
-      <p className="text-sm muted">Export from <a href="https://takeout.google.com" rel="noopener noreferrer" target="_blank">Google Takeout</a>, choose Maps (your places) or Saved, and pick the CSV for one list. Each row is matched to a place by name and its Maps link; rows that cannot be settled are listed for you.</p>
-      <input className="input" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Takeout CSV" />
+      <h1 className="headline-small">Import Google Maps saved places</h1>
+      <p className="body-medium muted">Export from <a href="https://takeout.google.com" rel="noopener noreferrer" target="_blank">Google Takeout</a>, choose Maps (your places) or Saved, and pick the CSV for one list. Each row is matched to a place by name and its Maps link; rows that cannot be settled are listed for you.</p>
+      <input className="field" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Takeout CSV" />
       {rows.length > 0 && (
         <div className="card flex flex-col gap-3 p-4">
           <p className="text-sm">{fileName}: {rows.length} rows. First: {rows.slice(0, 3).map((r) => r.title).filter(Boolean).join(", ")}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="text-sm" htmlFor="takeout-target">Add to</label>
-              <select id="takeout-target" className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+              <select id="takeout-target" className="field" value={target} onChange={(e) => setTarget(e.target.value)}>
                 <option value="__new__">A new list</option>
                 {collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
@@ -146,24 +146,24 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
             {target === "__new__" && (
               <div>
                 <label className="text-sm" htmlFor="takeout-title">New list title</label>
-                <input id="takeout-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+                <input id="takeout-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
             )}
           </div>
           {signedIn ? (
-            <button className="btn btn-primary self-start" type="button" disabled={progress.phase === "running"} onClick={run}>{progress.phase === "running" ? "Importing…" : `Import ${rows.length} places`}</button>
+            <button className="btn btn-filled self-start" type="button" disabled={progress.phase === "running"} onClick={run}>{progress.phase === "running" ? "Importing…" : `Import ${rows.length} places`}</button>
           ) : (
-            <Link to="/login?next=/import" className="btn self-start no-underline">Sign in to import</Link>
+            <Link to="/login?next=/import" className="btn btn-outlined self-start">Sign in to import</Link>
           )}
           {progress.phase !== "idle" && (
             <p className="text-sm">
               {progress.added} added, {progress.skipped} already present, {progress.unresolved.length} unresolved.
               {progress.collectionId && <> <Link to={`/c/${progress.collectionId}`}>Open the list</Link>.</>}
-              {progress.error && <span style={{ color: "var(--danger)" }}> {progress.error}</span>}
+              {progress.error && <span className="text-error"> {progress.error}</span>}
             </p>
           )}
           {progress.unresolved.length > 0 && (
-            <ul className="text-sm muted">
+            <ul className="body-medium muted">
               {progress.unresolved.slice(0, 50).map((u, i) => <li key={i}>{u.title}{u.candidates.length ? `: maybe ${u.candidates.slice(0, 3).map((c) => c.title).join(", ")}` : ""}</li>)}
             </ul>
           )}

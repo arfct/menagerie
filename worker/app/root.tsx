@@ -1,7 +1,13 @@
-import { Form, isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
+import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
+import { BackSwipe } from "./components/BackSwipe";
+import { Icon } from "./components/Icon";
+import { SnackbarProvider } from "./components/Snackbar";
+import { NavigationBar, TopBar } from "./components/TopBar";
 import { apiCall, envOf } from "./lib/api.server";
+import { THEME_SCRIPT } from "./lib/theme";
 import type { Person } from "./lib/types";
+import { isRootPath } from "./lib/urls";
 import "./app.css";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -21,7 +27,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <Meta />
         <Links />
       </head>
@@ -34,32 +42,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// Pages that carry the reduced bar: the mark and Sign in only (plans/09).
+const BARE = new Set(["/login"]);
+
 export default function App({ loaderData }: Route.ComponentProps) {
   const me = loaderData.me;
+  const { pathname } = useLocation();
+  const bare = BARE.has(pathname);
+  const signedIn = Boolean(me);
   return (
-    <>
-      <header className="border-b" style={{ borderColor: "var(--line)" }}>
-        <nav className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-3 text-sm">
-          <Link to="/" className="font-semibold no-underline">Collections</Link>
-          {me ? (
-            <>
-              <Link to="/saved" className="muted">Saved</Link>
-              <Link to="/new" className="muted">New list</Link>
-              <span className="grow" />
-              <Link to={`/p/${me.handle}`} className="muted">@{me.handle}</Link>
-              <Link to="/settings" className="muted">Settings</Link>
-              <Form method="post" action="/logout"><button className="btn btn-sm" type="submit">Sign out</button></Form>
-            </>
-          ) : (
-            <>
-              <span className="grow" />
-              <Link to="/login" className="btn btn-sm">Sign in</Link>
-            </>
-          )}
-        </nav>
-      </header>
-      <Outlet />
-    </>
+    <SnackbarProvider>
+      {!bare && <TopBar me={me} />}
+      <div id="app-main">
+        <Outlet />
+      </div>
+      {signedIn && !bare && <NavigationBar />}
+      {signedIn && !bare && !isRootPath(pathname) && (
+        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
+      )}
+      {signedIn && !bare && isRootPath(pathname) && (
+        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
+      )}
+      <BackSwipe enabled={!isRootPath(pathname)} />
+    </SnackbarProvider>
   );
 }
 
@@ -73,10 +78,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     details = error.message;
   }
   return (
-    <main className="mx-auto max-w-2xl p-4">
-      <h1 className="text-xl font-semibold">{message}</h1>
-      <p className="mt-2 muted">{details}</p>
-      <p className="mt-4"><Link to="/">Home</Link></p>
+    <main className="page mx-auto max-w-2xl">
+      <h1 className="headline-medium">{message}</h1>
+      <p className="body-large muted mt-2">{details}</p>
+      <p className="mt-6"><Link to="/" className="btn btn-tonal">Library</Link></p>
     </main>
   );
 }

@@ -73,6 +73,11 @@ export async function render(params) {
   window.params = { ...params, script: scriptUrl, origin: params.origin ?? null };
   if (params.title) document.title = params.title;
   document.body.dataset.mediaType = params.media_type;
+  // The product resolves light or dark and passes it; a renderer honors it
+  // through [data-theme] on the root (plans/09, Color). Absent, the frame
+  // follows the device.
+  if (params.theme === "light" || params.theme === "dark") document.documentElement.dataset.theme = params.theme;
+  else delete document.documentElement.dataset.theme;
   if (entry.style) await loadStyle(new URL(entry.style, location.origin).href);
   try {
     await loadScript(scriptUrl);

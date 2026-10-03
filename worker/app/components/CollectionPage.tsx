@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
+import { AvatarGroup } from "./Avatar";
+import { AddFlow } from "./AddFlow";
+import { ItemCard, ItemListRow } from "./Cards";
+import { Dialog } from "./Dialog";
+import { Icon } from "./Icon";
+import { Menu, MenuItem } from "./Menu";
+import { RenderFrame } from "./RenderFrame";
+import { useSheetMode } from "./SideSheet";
+import type { CollectionData } from "../lib/collection.server";
+import { plural, timeAgo } from "../lib/format";
+import { featureCollection, placeFeatures } from "../lib/geo";
+import { typeKey, typeMeta, type CollectionSummary, type Item } from "../lib/types";
+import { useRoot } from "../root";
+
+// The collection page as a document (plans/10, Layout): centered title and
+// description, one row with the count and age at the left and the actions at
+// the right, then the view. Modes and the open item are child routes; the
+// parent owns the items and the selection, and hands them down as context.
+
+export type View = "list" | "grid" | "map" | "ranked";
+export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
+
+export interface CollectionContext {
+  data: CollectionData;
+  items: Item[];
+  view: View;
+  selected: Set<string>;
+  setSelected: (s: Set<string>) => void;
+  collections: CollectionSummary[];
+  close: () => void;
+}
+
+export function modeOf(matches: ReturnType<typeof useMatches>): Mode {
+  const last = matches[matches.length - 1]?.id ?? "";
+  if (last.endsWith("-item")) return "item";
+  if (last.endsWith("-select")) return "select";
+  if (last.endsWith("-reorder")) return "reorder";
+  if (last.endsWith("-add")) return "add";
+  if (last.endsWith("-share")) return "share";
+  return null;
+}
+
+function defaultView(c: CollectionData["collection"], hasMap: boolean): View {
+  if (c.default_view && (c.default_view !== "map" || hasMap)) return c.default_view;
+  if (c.kind === "ranked") return "ranked";
+  if (hasMap && c.items.every((i) => typeMeta(i.entity).key === "place")) return "map";
+  if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || typeMeta(i.entity).key === "palette")) return "grid";
+  return "list";
+}
+
+export function CollectionPage({ data, actionData, collections, typeFilter, chips }: {
+  data: CollectionData;
+  actionData?: { error?: string; redirect?: string } | null;
+  collections: CollectionSummary[];
+  typeFilter?: string | null;
+  chips?: ReactNode;
+}) {
+  const { collection: c, basePath, savedMode } = data;
+  const root = useRoot();
+  const me = root?.me ?? null;
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const matches = useMatches();
+  const mode = modeOf(matches);
+  const sheetMode = useSheetMode();
+  const [params, setParams] = useSearchParams();
+  const { search } = useLocation();
+  const fetcher = useFetcher();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
+  const features = useMemo(() => placeFeatures(items), [items]);
+  const hasMap = features.length > 0 && Boolean(root?.renderOrigin);
+  const view: View = ((params.get("view") as View | null) ?? defaultView(c, hasMap));
+  const canEdit = c.role === "edit" || c.role === "admin";
+  const admin = c.role === "admin";
+  const own = me?.id === c.owner.id;
+  const signedIn = Boolean(me);
+  const collaborators = (data.acl?.grants ?? []).filter((g) => g.principal_kind === "person" && (g.role === "edit" || g.role === "admin")).map((g) => g.principal as { id: string; handle: string; display_name: string; avatar?: string | null }).filter(Boolean);
+
+  useEffect(() => {
+    if (actionData?.redirect) navigate(actionData.redirect);
+  }, [actionData, navigate]);
+  const close = () => {
+    setSelected(new Set());
+    navigate(basePath + search);
+  };
+  const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
+  const setView = (v: View) => {
+    const next = new URLSearchParams(params);
+    if (v === defaultView(c, hasMap)) next.delete("view");
+    else next.set("view", v);
+    setParams(next, { replace: true });
+  };
+  const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
+  const withSheet = mode === "item" && sheetMode === "standard";
+  const selecting = mode === "select";
+  const reordering = mode === "reorder";
+  const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
+
+  return (
+    <main className={`page mx-auto max-w-[1440px] h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
+      {/* Modes render their own bar at the top of the page */}
+      {(selecting || reordering) && <Outlet context={ctx} />}
+
+      {!selecting && !reordering && (
+        <header className="mx-auto flex max-w-3xl flex-col items-center gap-2 pt-4 text-center sm:pt-8">
+          <h1 className="p-name headline-medium">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
+          {c.description && <p className="p-summary body-medium muted measure">{c.description}</p>}
+          {!own && <p className="label-medium muted">Shared by <Link to={`/@${c.owner.handle}`} className="p-author h-card">@{c.owner.handle}</Link></p>}
+          {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
+        </header>
+      )}
+
+      {!selecting && !reordering && (
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <p className="label-large tabular muted">
+            {plural(items.length, "item")} · <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time>
+            {!savedMode && c.visibility !== "private" && <> · <span className="capitalize">{c.visibility}</span></>}
+          </p>
+          <span className="grow" />
+          {collaborators.length > 0 && <AvatarGroup people={collaborators} size={28} />}
+          {admin && !savedMode && <Link to={`${basePath}/share${search}`} className="btn btn-tonal" viewTransition><Icon name="share" />Share</Link>}
+          {canEdit && <Link to={`${basePath}/add${search}`} className="btn btn-tonal" viewTransition><Icon name="add" />Add</Link>}
+          {signedIn && !own && !savedMode && (
+            <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><button className="btn btn-outlined" type="submit">Follow</button></fetcher.Form>
+          )}
+          {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled">Sign in to save</Link>}
+          <Menu>
+            {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
+            {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
+            {signedIn && <fetcher.Form method="post"><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></fetcher.Form>}
+            <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
+            {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
+            {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete list</MenuItem>}
+          </Menu>
+        </div>
+      )}
+
+      {chips}
+
+      {!selecting && !reordering && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {canEdit && (
+            <div className="min-w-0 grow basis-80">
+              <AddFlow collections={collections} inCollection={c} />
+            </div>
+          )}
+          <span className="grow" />
+          <div className="segmented" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" />List</button>
+            <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" />Grid</button>
+            {hasMap && <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" />Map</button>}
+            {c.kind === "ranked" && <button type="button" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" />Ranked</button>}
+          </div>
+        </div>
+      )}
+
+      <div className={`mt-6 ${withSheet ? "with-sheet" : ""}`}>
+        <div className="min-w-0 grow">
+          {items.length === 0 ? (
+            <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
+          ) : reordering ? (
+            <ReorderList key={items.map((i) => i.id).join(",")} items={items} />
+          ) : view === "grid" ? (
+            <ul className="grid-cards">
+              {items.map((item) => (
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} /></li>
+              ))}
+            </ul>
+          ) : view === "map" ? (
+            <div className="flex flex-col gap-4">
+              <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height={withSheet ? 360 : 440} />
+              <ol className="flex flex-col">
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
+              </ol>
+            </div>
+          ) : (
+            <ol className="flex flex-col">
+              {sortedByView.map((item, i) => (
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={c.owner.id !== item.added_by.id || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} />
+              ))}
+            </ol>
+          )}
+
+          {data.activity.length > 0 && !selecting && !reordering && !savedMode && (
+            <section className="mt-8">
+              <h2 className="title-medium mb-3">Activity</h2>
+              <ul className="flex flex-col gap-1 body-medium muted">
+                {data.activity.map((a) => (
+                  <li key={a.seq}>
+                    {a.actor ? <Link to={`/@${a.actor.handle}`}>@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
+                    {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        {!selecting && !reordering && <Outlet context={ctx} />}
+      </div>
+
+      {editing && (
+        <Dialog title="Edit list" onClose={() => setEditing(false)}>
+          <fetcher.Form method="post" className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
+            <input type="hidden" name="intent" value="edit" />
+            <input type="hidden" name="was_slug" value={c.slug} />
+            <div>
+              <label className="field-label" htmlFor="edit-title">Name</label>
+              <input id="edit-title" className="field" name="title" defaultValue={c.title} required maxLength={80} />
+              <div className="counter">{c.title.length}/80</div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="edit-description">Description</label>
+              <textarea id="edit-description" className="field" name="description" defaultValue={c.description ?? ""} rows={3} maxLength={280} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="edit-slug">Address</label>
+              <div className="flex items-center gap-1 body-medium muted"><span>/@{c.owner.handle}/</span><input id="edit-slug" className="field" name="slug" defaultValue={c.slug} pattern="[a-z0-9][a-z0-9-]{0,78}[a-z0-9]|[a-z0-9]" /></div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="edit-view">Opens as</label>
+              <select id="edit-view" className="field" name="default_view" defaultValue={c.default_view ?? ""}>
+                <option value="">Follow the kind</option>
+                <option value="list">List</option>
+                <option value="grid">Grid</option>
+                <option value="map">Map</option>
+                {c.kind === "ranked" && <option value="ranked">Ranked</option>}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={navigation.state !== "idle"}>Save</button></div>
+          </fetcher.Form>
+        </Dialog>
+      )}
+      {confirmDelete && (
+        <Dialog title="Delete this list?" onClose={() => setConfirmDelete(false)} actions={
+          <>
+            <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <fetcher.Form method="post"><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></fetcher.Form>
+          </>
+        }>
+          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other lists.</p>
+        </Dialog>
+      )}
+    </main>
+  );
+}
+
+function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string) {
+  const next = new Set(selected);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  set(next);
+}
+
+function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canEdit: boolean; basePath: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3 pt-24 text-center">
+      <Icon name={savedMode ? "bookmark" : "bookmarks"} className="!h-12 !w-12 muted" />
+      <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this list yet."}</p>
+      {canEdit && (
+        <div className="flex gap-2">
+          <Link to={`${basePath}/add`} className="btn btn-filled"><Icon name="add" />Add</Link>
+          <Link to="/import" className="btn btn-outlined"><Icon name="import" />Import</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Reorder mode: drag rows, or use the arrows; each drop writes one fractional position. */
+function ReorderList({ items }: { items: Item[] }) {
+  const fetcher = useFetcher();
+  const [order, setOrder] = useState(items);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const commit = (list: Item[], movedId: string) => {
+    const idx = list.findIndex((i) => i.id === movedId);
+    const after = idx > 0 ? list[idx - 1]!.id : "";
+    fetcher.submit({ intent: "reorder", item_id: movedId, after }, { method: "post" });
+  };
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const list = [...order];
+    const [m] = list.splice(from, 1);
+    list.splice(to, 0, m!);
+    setOrder(list);
+    commit(list, m!.id);
+  };
+  return (
+    <ol className="flex flex-col">
+      {order.map((item, i) => (
+        <li
+          key={item.id}
+          draggable
+          onDragStart={(e) => { setDragging(item.id); e.dataTransfer.effectAllowed = "move"; }}
+          onDragOver={(e) => { e.preventDefault(); if (dragging && dragging !== item.id) { const from = order.findIndex((x) => x.id === dragging); const list = [...order]; const [m] = list.splice(from, 1); list.splice(i, 0, m!); setOrder(list); } }}
+          onDrop={(e) => { e.preventDefault(); if (dragging) commit(order, dragging); setDragging(null); }}
+          onDragEnd={() => setDragging(null)}
+          className={`row-item cursor-grab ${dragging === item.id ? "opacity-50" : ""}`}
+        >
+          <Icon name="drag" className="muted" />
+          <span className="label-large tabular muted w-6 text-right">{i + 1}</span>
+          <span className="min-w-0 grow title-medium truncate">{item.entity.title ?? typeMeta(item.entity).label}</span>
+          <button type="button" className="btn btn-icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}><Icon name="prev" className="rotate-90" /></button>
+          <button type="button" className="btn btn-icon" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}><Icon name="next" className="rotate-90" /></button>
+        </li>
+      ))}
+    </ol>
+  );
+}

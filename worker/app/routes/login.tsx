@@ -1,9 +1,9 @@
-import { Form, redirect } from "react-router";
+import { Form, Link, redirect } from "react-router";
 import type { Route } from "./+types/login";
 import { apiCall, envOf } from "../lib/api.server";
 
 export function meta() {
-  return [{ title: "Sign in" }];
+  return [{ title: "Sign in · Collections" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -37,34 +37,37 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const { next } = loaderData;
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-12">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <div className="flex flex-col gap-2">
-        {loaderData.google && <a className="btn no-underline justify-center" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}
-        {loaderData.apple && <a className="btn no-underline justify-center" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Continue with Apple</a>}
-        {!loaderData.google && !loaderData.apple && !loaderData.email && !loaderData.dev && <p className="text-sm muted">No sign-in provider is configured on this server.</p>}
+    <main className="grid min-h-screen place-items-center p-4">
+      <div className="card card-elevated flex w-full max-w-sm flex-col gap-5 !rounded-xl p-6">
+        <Link to="/" className="title-large">Collections</Link>
+        <p className="body-large">Keep things, make lists, share them.</p>
+        <div className="flex flex-col gap-2">
+          {loaderData.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}
+          {loaderData.apple && <a className="btn btn-outlined" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Continue with Apple</a>}
+          {!loaderData.google && !loaderData.apple && !loaderData.email && !loaderData.dev && <p className="body-medium muted">No sign-in provider is configured on this server.</p>}
+        </div>
+        {loaderData.email && (
+          <Form method="post" className="flex flex-col gap-2">
+            <input type="hidden" name="intent" value="email" />
+            <input type="hidden" name="next" value={next} />
+            <label className="field-label" htmlFor="email">Email a sign-in link</label>
+            <input id="email" className="field" name="email" type="email" required autoComplete="email" />
+            <button className="btn btn-filled" type="submit">Send link</button>
+            {actionData?.sent && <p className="body-medium muted">If that address can receive mail, a link is on its way. It works once, for fifteen minutes.</p>}
+          </Form>
+        )}
+        {loaderData.dev && (
+          <Form method="post" className="flex flex-col gap-2">
+            <input type="hidden" name="intent" value="dev" />
+            <input type="hidden" name="next" value={next} />
+            <label className="field-label" htmlFor="handle">Development sign-in (localhost only)</label>
+            <input id="handle" className="field" name="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" placeholder="handle" />
+            <button className="btn btn-tonal" type="submit">Sign in as this handle</button>
+          </Form>
+        )}
+        {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
+        <p className="body-small muted">No passwords. Signing in creates an account if you do not have one.</p>
       </div>
-      {loaderData.email && (
-        <Form method="post" className="card flex flex-col gap-2 p-4">
-          <input type="hidden" name="intent" value="email" />
-          <input type="hidden" name="next" value={next} />
-          <label className="text-sm" htmlFor="email">Email a sign-in link</label>
-          <input id="email" className="input" name="email" type="email" required autoComplete="email" />
-          <button className="btn btn-primary justify-center" type="submit">Send link</button>
-          {actionData?.sent && <p className="text-sm muted">If that address can receive mail, a link is on its way. It works once, for fifteen minutes.</p>}
-        </Form>
-      )}
-      {loaderData.dev && (
-        <Form method="post" className="card flex flex-col gap-2 p-4">
-          <input type="hidden" name="intent" value="dev" />
-          <input type="hidden" name="next" value={next} />
-          <label className="text-sm" htmlFor="handle">Development sign-in (localhost only)</label>
-          <input id="handle" className="input" name="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" placeholder="handle" />
-          <button className="btn justify-center" type="submit">Sign in as this handle</button>
-        </Form>
-      )}
-      {actionData?.error && <p className="text-sm" style={{ color: "var(--danger)" }}>{actionData.error}</p>}
-      <p className="text-xs muted">No passwords. Signing in creates an account if you do not have one.</p>
     </main>
   );
 }
