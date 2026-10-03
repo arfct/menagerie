@@ -29,7 +29,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [];
-  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Collections` }];
+  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Menagerie` }];
 }
 
 export default function CollectionItem({ loaderData }: Route.ComponentProps) {

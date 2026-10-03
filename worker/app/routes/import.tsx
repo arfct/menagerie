@@ -10,7 +10,7 @@ import type { CollectionSummary, Entity } from "../lib/types";
 // (plans/02, Ephemeral link).
 
 export function meta() {
-  return [{ title: "Import · Collections" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Import · Menagerie" }, { name: "robots", content: "noindex" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -27,7 +27,7 @@ export default function Import({ loaderData }: Route.ComponentProps) {
   async function decode(fragment: string) {
     setState({ phase: "decoding" });
     try {
-      const { decodeLink, textOf } = await import("@collections/renderers/link");
+      const { decodeLink, textOf } = await import("@menagerie/renderers/link");
       const link = await decodeLink(fragment);
       setState({ phase: "preview", title: link.title, mediaType: link.mediaType, subtype: link.subtype, body: textOf(link.bytes) });
     } catch (e) {
@@ -62,7 +62,7 @@ export default function Import({ loaderData }: Route.ComponentProps) {
       <TakeoutImport signedIn={loaderData.signedIn} collections={loaderData.collections} />
       <section className="flex flex-col gap-4">
       <h1 className="headline-small">Import a link</h1>
-      <p className="body-medium muted">Paste an itty-bitty or Collections ephemeral link. It is decoded here in your browser.</p>
+      <p className="body-medium muted">Paste an itty-bitty or Menagerie ephemeral link. It is decoded here in your browser.</p>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); try { decode(new URL(input).hash); } catch { decode(input); } }}>
         <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://…/#Title/…" aria-label="Link" />
         <button className="btn btn-tonal" type="submit">Decode</button>

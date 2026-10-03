@@ -194,7 +194,7 @@
         "type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
         },
         "subtype": {
           "type": "string",
@@ -264,7 +264,7 @@
         "media_type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
         },
         "subtype": {
           "type": "string",
@@ -321,7 +321,7 @@
         "type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
         },
         "cursor": {
           "type": "string",
@@ -814,7 +814,7 @@
                   "type": {
                     "type": "string",
                     "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-                    "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
                   },
                   "subtype": {
                     "type": "string",
@@ -834,7 +834,7 @@
                   "media_type": {
                     "type": "string",
                     "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-                    "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
                   },
                   "subtype": {
                     "type": "string",
@@ -1969,7 +1969,7 @@
         "type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-          "description": "A media type such as application/ld+json. Collections are application/vnd.collections+json."
+          "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
         }
       },
       "required": [

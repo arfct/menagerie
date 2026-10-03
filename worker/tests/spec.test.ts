@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import tools from "@collections/spec/tools.json";
+import tools from "@menagerie/spec/tools.json";
 import { api } from "../src/api";
 import { operations, openapiPath } from "../src/api/spec";
 

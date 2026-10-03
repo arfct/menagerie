@@ -13,7 +13,7 @@ import { useRoot } from "../root";
 // then people. Everything shown passes roleFor on the API side.
 
 export function meta({ data }: Route.MetaArgs) {
-  return [{ title: data?.q ? `${data.q} · Search` : "Search · Collections" }];
+  return [{ title: data?.q ? `${data.q} · Search` : "Search · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

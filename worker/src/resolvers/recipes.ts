@@ -97,7 +97,7 @@ export const recipesResolver: Resolver = {
       }
     }
     if (!hint.url) return [];
-    const res = await fetchWithTimeout(ctx.fetcher, hint.url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Collections/0.1; +https://collections.fyi)" } });
+    const res = await fetchWithTimeout(ctx.fetcher, hint.url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
     if (!res.ok) return [];
     const html = await res.text();
     const c = await recipeCandidateFromHtml(html, res.url || hint.url);

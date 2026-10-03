@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeLink, textOf } from "@collections/renderers/link";
+import { decodeLink, textOf } from "@menagerie/renderers/link";
 import { LD_JSON } from "../src/entities/types";
 import { call, makePerson } from "./helpers";
 
@@ -25,11 +25,11 @@ describe("GET /entities/{id}/export", () => {
   it("serves json and native formats and hides what the viewer cannot see", async () => {
     const a = await makePerson("exporter");
     const b = await makePerson("other");
-    const created = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/vnd.collections.colors", body: "#ff0000\n#00ff00\n", title: "RG" } });
+    const created = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/vnd.menagerie.colors", body: "#ff0000\n#00ff00\n", title: "RG" } });
     const json = await call("GET", `/entities/${created.json.id}/export?format=json`, { headers: a.headers });
     expect(json.json.body).toBe("#ff0000\n#00ff00\n");
     const native = await call("GET", `/entities/${created.json.id}/export?format=native`, { headers: a.headers });
-    expect(native.headers.get("content-type")).toBe("text/vnd.collections.colors; charset=utf-8");
+    expect(native.headers.get("content-type")).toBe("text/vnd.menagerie.colors; charset=utf-8");
     expect(native.headers.get("content-disposition")).toBe('attachment; filename="RG"');
     expect(native.text).toBe("#ff0000\n#00ff00\n");
     expect((await call("GET", `/entities/${created.json.id}/export?format=link`, { headers: b.headers })).status).toBe(404);

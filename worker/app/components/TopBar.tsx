@@ -44,7 +44,7 @@ export function TopBar({ me, reduced = false }: { me: Person | null; reduced?: b
         {!atRoot && (
           <button type="button" className="btn btn-icon sm:hidden" aria-label="Back" onClick={back}><Icon name="back" /></button>
         )}
-        <Link to="/" className={`title-large px-2 ${!atRoot ? "hidden sm:inline" : ""}`} viewTransition>Collections</Link>
+        <Link to="/" className={`title-large px-2 ${!atRoot ? "hidden sm:inline" : ""}`} viewTransition>Menagerie</Link>
         {me && !reduced && (
           <nav className="hidden items-center sm:flex" aria-label="Sections">
             {TABS.map((t) => (

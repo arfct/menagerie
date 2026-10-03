@@ -1,4 +1,4 @@
-# Collections
+# Menagerie
 
 Keep things, make lists, share them. A store of typed things that people collect into ordered lists, annotate, rank, and share. Agents connect over MCP as clients of the same API.
 

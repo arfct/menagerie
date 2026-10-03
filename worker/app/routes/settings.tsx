@@ -10,7 +10,7 @@ import type { Person, Token } from "../lib/types";
 // Settings (plans/09): Account, Appearance, Connected, Delete account.
 
 export function meta() {
-  return [{ title: "Settings · Collections" }];
+  return [{ title: "Settings · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

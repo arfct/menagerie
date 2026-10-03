@@ -1,5 +1,5 @@
 {
-  "name": "@collections/renderers",
+  "name": "@menagerie/renderers",
   "private": true,
   "type": "module",
   "description": "The renderer registry keyed by media type and the renderer scripts the render origin serves.",

@@ -53,7 +53,7 @@ describe("sessions and /me", () => {
     const created = await call("POST", "/me/tokens", { headers: cookie, body: { name: "agent", scopes: ["read", "write:collections"] } });
     expect(created.status).toBe(201);
     const secret = created.json.secret as string;
-    expect(secret).toMatch(/^cfyi_/);
+    expect(secret).toMatch(/^mfyi_/);
     const asToken = await call("GET", "/me", { headers: { authorization: `Bearer ${secret}` } });
     expect(asToken.status).toBe(200);
     const list = await call("GET", "/me/tokens", { headers: cookie });

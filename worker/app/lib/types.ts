@@ -1,4 +1,4 @@
-import type { components } from "@collections/spec/types";
+import type { components } from "@menagerie/spec/types";
 
 export type Person = components["schemas"]["Person"];
 export type PersonWithRelationship = components["schemas"]["PersonWithRelationship"];
@@ -36,14 +36,14 @@ const BY_SUBTYPE: Record<string, TypeMeta> = {
   Event: { key: "event", label: "Event", plural: "Events", icon: "star" },
 };
 const BY_MEDIA: Record<string, TypeMeta> = {
-  "text/vnd.collections.colors": { key: "palette", label: "Palette", plural: "Palettes", icon: "palette" },
+  "text/vnd.menagerie.colors": { key: "palette", label: "Palette", plural: "Palettes", icon: "palette" },
   "text/html": { key: "site", label: "Site", plural: "Sites", icon: "code" },
   "text/plain": { key: "text", label: "Text", plural: "Texts", icon: "text" },
   "text/markdown": { key: "text", label: "Note", plural: "Notes", icon: "text" },
   "text/uri-list": { key: "link", label: "Link", plural: "Links", icon: "link" },
   "application/gpx+xml": { key: "trail", label: "Route", plural: "Routes", icon: "map" },
   "application/geo+json": { key: "place", label: "Map", plural: "Maps", icon: "map" },
-  "application/vnd.collections+json": { key: "list", label: "List", plural: "Lists", icon: "bookmarks" },
+  "application/vnd.menagerie+json": { key: "list", label: "List", plural: "Lists", icon: "bookmarks" },
   "application/json": { key: "json", label: "Data", plural: "Data", icon: "code" },
   "application/ld+json": { key: "json", label: "Data", plural: "Data", icon: "code" },
 };

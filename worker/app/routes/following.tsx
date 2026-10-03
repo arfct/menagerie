@@ -12,7 +12,7 @@ import { collectionPath } from "../lib/urls";
 // viewer follows or holds a grant on. No grouping, no ranking, no badge.
 
 export function meta() {
-  return [{ title: "Following · Collections" }];
+  return [{ title: "Following · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

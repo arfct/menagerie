@@ -17,9 +17,9 @@ export interface EntityType {
   aliasSchemes: string[];
 }
 
-export const LIST_MEDIA_TYPE = "application/vnd.collections+json";
+export const LIST_MEDIA_TYPE = "application/vnd.menagerie+json";
 export const LD_JSON = "application/ld+json";
-export const COLORS_MEDIA_TYPE = "text/vnd.collections.colors";
+export const COLORS_MEDIA_TYPE = "text/vnd.menagerie.colors";
 
 export const TYPES: EntityType[] = [
   { key: "list", mediaType: LIST_MEDIA_TYPE, mode: "unique", publicRecord: false, aliasSchemes: [] },

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import tools from "@collections/spec/tools.json";
+import tools from "@menagerie/spec/tools.json";
 import { mcpApp } from "../src/mcp/server";
 import { pathForUri } from "../src/mcp/resources";
 import { LD_JSON } from "../src/entities/types";

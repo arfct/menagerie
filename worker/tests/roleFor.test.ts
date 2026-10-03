@@ -12,7 +12,7 @@ const viewerOf = (personId: string): Viewer => ({ personId, clientId: "session",
 
 async function resource(ownerId: string) {
   const id = ulid();
-  await env.DB.prepare("INSERT INTO entity (id, media_type, content_hash, scope, body, size, owner_id, created_at, updated_at) VALUES (?, 'application/vnd.collections+json', ?, ?, '{}', 2, ?, ?, ?)")
+  await env.DB.prepare("INSERT INTO entity (id, media_type, content_hash, scope, body, size, owner_id, created_at, updated_at) VALUES (?, 'application/vnd.menagerie+json', ?, ?, '{}', 2, ?, ?, ?)")
     .bind(id, ulid(), id, ownerId, nowIso(), nowIso())
     .run();
   return { kind: "entity" as const, id, ownerId };

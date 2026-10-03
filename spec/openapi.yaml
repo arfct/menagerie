@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Collections API
+  title: Menagerie API
   version: 0.1.0
   summary: Keep things, make lists, share them.
   description: |
@@ -17,7 +17,7 @@ info:
     name: MIT
     identifier: MIT
 servers:
-  - url: https://collections.fyi/api
+  - url: https://menagerie.fyi/api
     description: Production. Local development is http://localhost:5173/api.
 tags:
   - name: me
@@ -1504,7 +1504,7 @@ paths:
 
   # ---------------------------------------------------------------- oauth (origin root)
   /.well-known/oauth-authorization-server:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthAuthorizationServerMetadata
       tags: [oauth]
@@ -1513,7 +1513,7 @@ paths:
       responses:
         "200": { description: Metadata JSON. }
   /.well-known/oauth-protected-resource:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthProtectedResourceMetadata
       tags: [oauth]
@@ -1522,7 +1522,7 @@ paths:
       responses:
         "200": { description: Metadata JSON. }
   /oauth/authorize:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthAuthorize
       tags: [oauth]
@@ -1532,7 +1532,7 @@ paths:
         "200": { description: The consent page. }
         "302": { description: Redirect back with a code. }
   /oauth/token:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthToken
       tags: [oauth]
@@ -1541,7 +1541,7 @@ paths:
       responses:
         "200": { description: Token response. }
   /oauth/register:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthRegister
       tags: [oauth]
@@ -1550,7 +1550,7 @@ paths:
       responses:
         "201": { description: Client registered. }
   /oauth/revoke:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthRevoke
       tags: [oauth]
@@ -1665,7 +1665,7 @@ components:
     MediaType:
       type: string
       pattern: "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$"
-      description: A media type such as application/ld+json. Collections are application/vnd.collections+json.
+      description: A media type such as application/ld+json. Collections are application/vnd.menagerie+json.
     Role:
       type: string
       enum: [view, comment, edit, admin]

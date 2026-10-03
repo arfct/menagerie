@@ -1363,7 +1363,7 @@ export type components = {
         };
         /** Format: date-time */
         Timestamp: string;
-        /** @description A media type such as application/ld+json. Collections are application/vnd.collections+json. */
+        /** @description A media type such as application/ld+json. Collections are application/vnd.menagerie+json. */
         MediaType: string;
         /** @enum {string} */
         Role: "view" | "comment" | "edit" | "admin";

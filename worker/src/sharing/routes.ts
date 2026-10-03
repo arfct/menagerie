@@ -160,8 +160,8 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
       mailer.send({
         to: addr,
         subject: `${inviter?.display_name ?? "Someone"} shared “${title}” with you`,
-        text: `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Collections. Sign in with this address to open it:\n\n${link}\n`,
-        html: `<p>${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Collections. Sign in with this address to open it:</p><p><a href="${link}">${link}</a></p>`,
+        text: `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Menagerie. Sign in with this address to open it:\n\n${link}\n`,
+        html: `<p>${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Menagerie. Sign in with this address to open it:</p><p><a href="${link}">${link}</a></p>`,
       }).catch((err) => console.error("invite send failed", err)),
     );
   }

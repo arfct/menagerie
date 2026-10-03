@@ -21,13 +21,13 @@ export function meta({ data }: Route.MetaArgs) {
   const c = data.collection;
   const description = c.description ?? `${c.item_count} ${c.item_count === 1 ? "item" : "items"} by @${c.owner.handle}`;
   const tags: Record<string, string>[] = [
-    { title: `${c.title} · Collections` },
+    { title: `${c.title} · Menagerie` },
     { name: "description", content: description },
     { property: "og:title", content: c.title },
     { property: "og:description", content: description },
     { property: "og:type", content: "article" },
     { property: "og:url", content: data.canonical },
-    { property: "og:site_name", content: "Collections" },
+    { property: "og:site_name", content: "Menagerie" },
     { name: "twitter:card", content: "summary_large_image" },
     { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${data.token ? `?token=${encodeURIComponent(data.token)}` : ""}` },
     { property: "og:image:width", content: "1200" },

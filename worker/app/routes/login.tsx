@@ -3,7 +3,7 @@ import type { Route } from "./+types/login";
 import { apiCall, envOf } from "../lib/api.server";
 
 export function meta() {
-  return [{ title: "Sign in · Collections" }];
+  return [{ title: "Sign in · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -39,7 +39,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
   return (
     <main className="page mx-auto max-w-[1440px]">
       <div className="flex w-full max-w-sm flex-col gap-5 pt-8">
-        <Link to="/" className="title-large">Collections</Link>
+        <Link to="/" className="title-large">Menagerie</Link>
         <p className="body-large">Keep things, make lists, share them.</p>
         <div className="flex flex-col gap-2">
           {loaderData.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}

@@ -13,7 +13,7 @@ import { useRoot } from "../root";
 // gallery, one sign-in action.
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Collections" }, { name: "description", content: "Keep things, make lists, share them." }];
+  return [{ title: "Menagerie" }, { name: "description", content: "Keep things, make lists, share them." }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

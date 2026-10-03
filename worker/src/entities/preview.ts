@@ -44,7 +44,7 @@ export async function fetchPreview(env: Env, row: EntityRow, fetcher: typeof fet
   if (!url) return null;
   const u = new URL(url);
   if (isInternalHost(u.hostname)) return null;
-  const res = await fetchWithTimeout(fetcher, url, { headers: { accept: "image/*", "user-agent": "Mozilla/5.0 (compatible; Collections/0.1; +https://collections.fyi)" } });
+  const res = await fetchWithTimeout(fetcher, url, { headers: { accept: "image/*", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
   if (!res.ok) return null;
   const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!type.startsWith("image/") || type === "image/svg+xml") return null;

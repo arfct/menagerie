@@ -21,7 +21,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
-  return [{ title: `@${data.person.handle} · Collections` }, { property: "og:title", content: data.person.display_name }];
+  return [{ title: `@${data.person.handle} · Menagerie` }, { property: "og:title", content: data.person.display_name }];
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {

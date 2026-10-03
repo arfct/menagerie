@@ -187,7 +187,7 @@ entities.get("/:id/export", validated("exportEntity"), async (c) => {
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   if (format === "link") {
-    const { encodeLink } = await import("@collections/renderers/link");
+    const { encodeLink } = await import("@menagerie/renderers/link");
     const fragment = await encodeLink({ title: row.title ?? row.id, mediaType: row.media_type, subtype: row.subtype, bytes });
     return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
   }

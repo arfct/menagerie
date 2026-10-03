@@ -1,4 +1,4 @@
-import toolsJson from "@collections/spec/tools.json";
+import toolsJson from "@menagerie/spec/tools.json";
 import type { Env } from "../../workers/env";
 import { api } from "../api";
 import { honoPath, operationById } from "../api/spec";

@@ -10,7 +10,7 @@ import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
 // plus a chip per type the person has saved anything of.
 
 export function meta() {
-  return [{ title: "Saved · Collections" }];
+  return [{ title: "Saved · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

@@ -5,7 +5,7 @@ import type { Collection } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 export function meta() {
-  return [{ title: "New list · Collections" }];
+  return [{ title: "New list · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

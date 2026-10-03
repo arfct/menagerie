@@ -17,8 +17,8 @@ This plan is not a schedule. No step carries a duration, because no input for on
 All eight were taken by the owner on 2026-09-22, in this session. Recorded here so no step re-asks.
 
 1. **Data model**: entity plus relation, as plan 00 describes. Plans 01, 02, and 04 are amended in step 0. PR #1 had recorded the gap.
-2. **Render origin**: deferred. Renderers serve from a `*.workers.dev` subdomain, which is a separate registrable domain from `collections.fyi`, so plan 02's cookie argument holds. A named domain replaces it when the owner registers one.
-3. **`collections.fyi`**: registered 2026-09-22 through Porkbun, per the .fyi registry's RDAP record. No nameservers were delegated at that check. In step 1 I create the Cloudflare zone and report the two nameservers; the owner sets them at Porkbun.
+2. **Render origin**: deferred. Renderers serve from a `*.workers.dev` subdomain, which is a separate registrable domain from `menagerie.fyi`, so plan 02's cookie argument holds. A named domain replaces it when the owner registers one.
+3. **`menagerie.fyi`**: registered 2026-09-22 through Porkbun, per the .fyi registry's RDAP record. No nameservers were delegated at that check. In step 1 I create the Cloudflare zone and report the two nameservers; the owner sets them at Porkbun.
 4. **UI stack**: React Router 7, Cloudflare Vite plugin, Tailwind 4, as in [arfct/vapor](https://github.com/arfct/vapor).
 5. **Email**: Resend, over HTTP from the Worker, for magic links and invites. The owner supplies the API key; I add the DNS records to the zone.
 6. **Sign-in providers in v1**: Google, email magic link, Apple. The owner has an Apple Developer Program membership and supplies the Services ID and key. Passkeys were not selected.
@@ -48,13 +48,13 @@ Exit: plans 01, 02, and 04 read the same schema as plan 00, and migration `0001`
 
 ### 1. Scaffold
 
-npm workspaces: `worker` (API, UI, MCP in one Worker, per plan 02), `render` (the render origin, static assets only), `spec` (the OpenAPI document and generators), `renderers` (the registry and scripts). TypeScript, Vite, `wrangler`, `vitest` with `@cloudflare/vitest-pool-workers`, eslint, D1 migrations under `worker/migrations`. A GitHub Actions workflow running typecheck, lint, and test on pull requests. The `gh` token in use here cannot push workflow files; the owner pushes that file. The Cloudflare zone for `collections.fyi` is created and its nameservers reported. `LICENSE` is MIT.
+npm workspaces: `worker` (API, UI, MCP in one Worker, per plan 02), `render` (the render origin, static assets only), `spec` (the OpenAPI document and generators), `renderers` (the registry and scripts). TypeScript, Vite, `wrangler`, `vitest` with `@cloudflare/vitest-pool-workers`, eslint, D1 migrations under `worker/migrations`. A GitHub Actions workflow running typecheck, lint, and test on pull requests. The `gh` token in use here cannot push workflow files; the owner pushes that file. The Cloudflare zone for `menagerie.fyi` is created and its nameservers reported. `LICENSE` is MIT.
 
 Exit: `npm test` passes on an empty suite; `wrangler dev` answers a health route; local D1 migrations apply.
 
 ### 2. The OpenAPI document
 
-`spec/openapi.yaml`, version 3.1, covering every route in plans 02, 03, and 06: entities, collections, relations, grants, links, invites, requests, people, edges, groups, feed, notifications, reports, auth, oauth, export. Each operation carries an `operationId`, an `x-mcp-tool` name where plan 06 names one, and an `x-scope`. Generators produce TypeScript types, request validation, the UI client, and the MCP tool list from this one file. The URI scheme follows `collections.fyi`.
+`spec/openapi.yaml`, version 3.1, covering every route in plans 02, 03, and 06: entities, collections, relations, grants, links, invites, requests, people, edges, groups, feed, notifications, reports, auth, oauth, export. Each operation carries an `operationId`, an `x-mcp-tool` name where plan 06 names one, and an `x-scope`. Generators produce TypeScript types, request validation, the UI client, and the MCP tool list from this one file. The URI scheme follows `menagerie.fyi`.
 
 Exit: every tool in plan 06 and the distillation maps to one operation; a test fails when the Worker serves a route the document does not describe.
 

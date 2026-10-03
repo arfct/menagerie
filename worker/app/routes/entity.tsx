@@ -27,7 +27,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
-  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Collections` }, { name: "robots", content: "noindex" }];
+  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Menagerie` }, { name: "robots", content: "noindex" }];
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {

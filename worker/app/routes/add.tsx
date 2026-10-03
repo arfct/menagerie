@@ -8,7 +8,7 @@ import type { Collection, CollectionSummary } from "../lib/types";
 // arrives with ?url=, ?title=, or ?text= prefilled.
 
 export function meta() {
-  return [{ title: "Add · Collections" }];
+  return [{ title: "Add · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

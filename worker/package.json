@@ -1,5 +1,5 @@
 {
-  "name": "@collections/worker",
+  "name": "@menagerie/worker",
   "private": true,
   "type": "module",
   "scripts": {

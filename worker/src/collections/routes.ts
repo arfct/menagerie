@@ -351,7 +351,7 @@ collections.get("/:id/export", validated("exportCollection"), async (c) => {
   if (format === "link") {
     const items = await collectItems(c.env, rows);
     const json = exportJson(r.row, items, c.env.PUBLIC_ORIGIN);
-    const { encodeLink } = await import("@collections/renderers/link");
+    const { encodeLink } = await import("@menagerie/renderers/link");
     const fragment = await encodeLink({ title: parseBody(r.row).title, mediaType: LIST_MEDIA_TYPE, subtype: r.row.subtype, bytes: new TextEncoder().encode(json) });
     return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
   }
