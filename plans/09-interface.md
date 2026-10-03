@@ -1,6 +1,6 @@
 # Interface: shell, pages, and a Material 3 token system
 
-_Plan 09 of 09. 2026-10-02. Siblings: [00](00-summary.md) through [08](08-design-notes-review.md). Plan 05 holds the copy rules, the visual rules, and the homepage decision; this plan does not re-argue them. The reference is a widely used saved-items product the owner pointed at. Its structure was first analyzed from its documented behavior and the owner's description; on 2026-10-03 it was checked in a signed-in session on a wide window, in light and dark, and this plan was corrected where the live product disagreed. The section near the end records what was checked. A narrow window was not checked. The current UI is the one plan 07 step 8 shipped: one column, a header strip, list rows, no navigation surface, no theme control._
+_Plan 09 of 09. 2026-10-02. Siblings: [00](00-summary.md) through [08](08-design-notes-review.md). Plan 05 holds the copy rules, the visual rules, and the homepage decision; this plan does not re-argue them. The reference is a widely used saved-items product the owner pointed at. Its structure was first analyzed from its documented behavior and the owner's description; on 2026-10-03 it was checked in a signed-in session on a wide window, in light and dark, and this plan was corrected where the live product disagreed. The section near the end records what was checked. A narrow window was not checked. [10](10-urls-layout-structure.md) takes the next step: the route table, the Add picker, select mode, and the proposal to drop the drawer and rail. The current UI is the one plan 07 step 8 shipped: one column, a header strip, list rows, no navigation surface, no theme control._
 
 ## Summary
 
@@ -91,7 +91,7 @@ A spacing scale of 4, 8, 12, 16, 24, 32, 48, 64. Rules, not taste:
 
 ## Pages
 
-Routes exist for most of these already; the plan says what each page holds and how it changes. Routes in parentheses are new.
+Routes exist for most of these already; the plan says what each page holds and how it changes. Routes in parentheses are new. The route table in [10](10-urls-layout-structure.md) supersedes the paths here where they differ: readable collection URLs under the handle, the open item and each mode as child routes, and `/add` as the share target.
 
 ### Home, logged out
 
@@ -131,7 +131,7 @@ Opened from Share on a collection. Row one: the preset as segmented buttons, Pri
 
 ### Add (floating action button and the Add bar)
 
-One flow from either entry point, replacing the reference's three-source page and image picker. A field, autofocused. Pasting a URL or typing a name calls `resolve_entity`; candidates appear with their type icon, title, a confidence indicator as a `label-medium` word (exact, likely, possible), and the source. Choosing one asks for a list in a second step unless the flow started inside a list; the Saved list is the default and the most recent list is first. Confirmation is a snackbar: "Saved to Tokyo · Change," four seconds, with Change reopening the list step. A URL no resolver claims saves as a link ([08](08-design-notes-review.md), item 1); until that lands, the field says what it could not resolve.
+One flow from either entry point, replacing the reference's three-source page and image picker. A field, autofocused. Pasting a URL or typing a name calls `resolve_entity`; candidates appear with their type icon, title, a confidence indicator as a `label-medium` word (exact, likely, possible), and the source. When the resolver returns more than one candidate above the confidence floor, a picker with multi-select and one Save stands between the field and the list step ([10](10-urls-layout-structure.md)). Choosing one asks for a list in a second step unless the flow started inside a list; the Saved list is the default and the most recent list is first. Confirmation is a snackbar: "Saved to Tokyo · Change," four seconds, with Change reopening the list step. A URL no resolver claims saves as a link ([08](08-design-notes-review.md), item 1); until that lands, the field says what it could not resolve.
 
 ### Settings (`/settings`)
 
