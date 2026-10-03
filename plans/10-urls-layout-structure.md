@@ -22,7 +22,7 @@ What the reference does: one prefix, nouns under it, an opaque 22-character id p
 
 ### Evolve
 
-- **Readable addresses under the handle.** Plan 08 item H deferred handle subdomains until collections have slugs and nothing gave them slugs. A collection gets `slug`, unique per owner, set from the title at creation and changeable; `slug_redirect(owner_id, old_slug, entity_id)` keeps old links resolving, as `HandleRedirect` does for handles. The readable form `/@{handle}/{slug}` is the canonical URL for any collection whose grants reach beyond its owner; `/c/{id}` resolves every collection forever and redirects to the readable form when one applies. Entities keep `/e/{id}`: an entity is global and deduplicated, nobody owns a ramen shop, so it has no handle to live under. People move to `/@{handle}`; `/p/{handle}` redirects. Subdomains stay deferred; the path form gives most of the readability at none of the cookie cost. Decided 2026-10-03: the `@` form is taken. Still open: whether the slug is required or optional on private lists.
+- **Readable addresses under the handle.** Plan 08 item H deferred handle subdomains until collections have slugs and nothing gave them slugs. A collection gets `slug`, unique per owner, set from the title at creation and changeable; `slug_redirect(owner_id, old_slug, entity_id)` keeps old links resolving, as `HandleRedirect` does for handles. The readable form `/@{handle}/{slug}` is the canonical URL for every collection; `/c/{id}` resolves every collection forever and redirects to it. Entities keep `/e/{id}`: an entity is global and deduplicated, nobody owns a ramen shop, so it has no handle to live under. People move to `/@{handle}`; `/p/{handle}` redirects. Subdomains stay deferred; the path form gives most of the readability at none of the cookie cost. Decided 2026-10-03: the `@` form is taken, and every list gets a slug, set from the title at creation and present whether or not the list is shared, so sharing never changes an address.
 - **The share key rides the URL once.** The reference's link is the collection URL made visible to anyone. Here a link grant is a token ([02](02-technical.md), `link_token`), and the plan had it in the path. Instead the shared form is the collection's URL with `?key={token}`; the server checks the key, writes a host-only cookie granting that one resource, and redirects to the clean URL. The link a person pastes is the same link anyone with access sees, plus a key; the page they land on is the clean one; revoking the token ends the cookie's effect at the next request. Costs: the grant lives in a browser, so a second browser needs the link again, which is the same as the reference. The ephemeral fragment export ([02](02-technical.md)) is unchanged; it is not a grant. Decided 2026-10-03: taken.
 - **Search as a query string.** `/search?q=`, not a path segment, so a query with a slash or a question mark survives. Filters on Saved are also query strings (`/saved?type=place`), so a chip's state is a link.
 
@@ -38,8 +38,8 @@ What the reference does: one prefix, nouns under it, an opaque 22-character id p
 | `/` | logged out: the type gallery; signed in: the library | unchanged |
 | `/saved`, `/saved?type=` | the Saved collection with type chips | a real collection, below |
 | `/@{handle}` | a person | `/p/{handle}` redirects |
-| `/@{handle}/{slug}` | a collection, readable form | canonical when grants reach beyond the owner |
-| `/c/{id}` | a collection, permanent form | redirects to the readable form when one applies |
+| `/@{handle}/{slug}` | a collection, readable form | canonical for every list; the slug exists from creation |
+| `/c/{id}` | a collection, permanent form | always redirects to the readable form |
 | `…/e/{entity_id}` | an item open in the side sheet, under either collection form | server-rendered; back closes |
 | `…/reorder`, `…/select`, `…/add`, `…/share` | modes of a collection | each a child route with its own bar and Done |
 | `/e/{id}` | an entity on its own | "In your lists," provenance, export |
@@ -105,7 +105,7 @@ What the reference does: an all-items pseudo-collection with a fixed id; collect
 - [09](09-interface.md): the shell (one top bar, no drawer or rail, pending the owner), the route table above, the per-collection default view, the Add picker step, select mode, the empty-state rule, the count-and-age row, limits in the Edit dialog.
 - The OpenAPI document: `slug` on collection create and update; `GET /@{handle}/{slug}` resolution; `POST /collections/{id}/items/move`; `DELETE /collections/{id}/items` with a list; the `key` query parameter on the collection page route.
 
-Applied today: this plan's route table and the Add picker are referenced from plan 09; the schema additions are listed in plan 02's amendment line. Not applied: the slug rule for private lists, which waits on the owner. The `@` form, the key exchange, and the top bar with the zooming hierarchy were decided 2026-10-03 and are in plan 09.
+Applied today: this plan's route table and the Add picker are referenced from plan 09; the schema additions are listed in plan 02's amendment line. Nothing waits on the owner. The `@` form, the slug on every list, the key exchange, and the top bar with the zooming hierarchy were decided 2026-10-03 and are in plan 09.
 
 ## Steelman: copy the reference's addressing as is
 
@@ -113,7 +113,7 @@ Opaque ids everywhere, no slugs, no handle paths, the item as a fragment. It is 
 
 ## Calibration
 
-Gray: whether the key-exchange cookie confuses people who open a link in two browsers; whether `@` in a path reads well in chat clients that linkify; whether 80 characters is the right title cap; whether three text tabs in the top bar hold up when Following has unread work; whether a person's page, reached from inside a collection, should sit at depth under that collection or replace the stack, which decides what back does from a profile. Not verified: the reference on a narrow window, so the compact layout here is this plan's own; the picker's behavior on a page with hundreds of candidates. Certain: every route above maps to an existing API operation or one of the four additions named, and none changes a table beyond adding a column and a redirect table.
+Gray: whether the key-exchange cookie confuses people who open a link in two browsers; whether `@` in a path reads well in chat clients that linkify; whether 80 characters is the right title cap; whether three text tabs in the top bar hold up when Following has unread work. Decided 2026-10-03: a person's page reached from inside a collection sits one level under it, so back returns to the collection. Not verified: the reference on a narrow window, so the compact layout here is this plan's own; the picker's behavior on a page with hundreds of candidates. Certain: every route above maps to an existing API operation or one of the four additions named, and none changes a table beyond adding a column and a redirect table.
 
 ## Reopens when
 
