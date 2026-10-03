@@ -97,13 +97,54 @@ What the reference does: an all-items pseudo-collection with a fixed id; collect
 - **The item is typed.** The reference's item is an image, a caption, a domain. Here it is an entity with a renderer, a note, a status, and provenance. This is the product.
 - **Add is one field.** Three source pages collapse into one route that takes anything; the picker appears only when the resolver finds many things. An image from the device is one of the things the field accepts, not a separate source.
 
+## Fetching a URL
+
+What the reference does: the link source fetches a page, lists every image on it, preselects the first, and saves the chosen ones as items titled with the page title and the domain. The page itself is not a thing; its images are.
+
+What the plans already say: a Worker fetches OpenGraph and caches it under `cache/og/`, the client is the fallback for sites that refuse datacenter fetches, any URL stores as a Link entity before a resolver runs, enrichment is a queue consumer, and a product's identity is its canonical URL after redirects and parameter stripping ([02](02-technical.md), [04](04-entity-types.md), [08](08-design-notes-review.md)). What follows fills the gaps between those sentences.
+
+### One fetch, one snapshot, many readers
+
+A URL is fetched once per add and the result is a page snapshot: the final URL after redirects, the `rel=canonical` URL, the title, description, site name, language, favicon, every `og:` and `twitter:` field, every JSON-LD block, any oEmbed endpoint, and an image candidate list. The snapshot is stored under `cache/og/{sha256(url)}` with `fetched_at`, the response status, and the content type, and every resolver reads it rather than fetching again: the recipe resolver takes the JSON-LD `Recipe`, the place resolver the `Place` or `LocalBusiness`, the product resolver the `Product` and the `og:` fields, and the Link fallback the title, description, and first good image. A snapshot is good for 30 days; "Refresh" on an item re-fetches; a snapshot older than 30 days is re-fetched by the queue when its entity is next opened.
+
+### Canonicalization
+
+Before anything is stored or matched: follow at most five redirects; unwrap known redirectors (search-engine result links, social outbound links, URL shorteners) by following them; prefer `rel=canonical` when it is on the same registrable domain, which also turns an AMP page into its origin; strip tracking parameters by a list (`utm_*`, `fbclid`, `gclid`, `mc_*`, `ref`, and the rest of the usual set) and nothing else, since some sites key content on a query; drop fragments; lowercase the scheme and host; drop credentials. The result is the alias the Link entity carries and the identity the product and recipe resolvers hash from. The unstripped URL is kept on the snapshot for the Visit link, so a person lands where they pasted from.
+
+### Images
+
+The snapshot's image candidates are ranked, not scraped wholesale: `og:image` and `twitter:image` first, then JSON-LD `image`, then content images in document order that pass a floor (at least 200 pixels on the short side by declared size or by fetching the header, not a sprite, not a tracking pixel, not inside `nav`, `header`, or `footer`), capped at 24. The first candidate becomes the preview without asking. The others are offered under "Change image" on the item and in the Add picker's detail, which is where the reference's pick-every-image flow survives, as a secondary control rather than the main path. A chosen image is copied into `preview/{entity_id}/{variant}` at a display size (1200 pixels on the long side, EXIF stripped, two variants), never hotlinked: hotlinks rot, leak the viewer's referrer to the source, and break under mixed content. The source URL stays on the snapshot as attribution, and the Visit link is always present. A collection's cover mosaic reads from the same previews.
+
+### Where the fetch runs, and what happens when it cannot
+
+Four sources of a snapshot, tried in this order, and the first that yields a title wins:
+
+1. The Worker, which hides the person's address from the site and caches for everyone. Declared user agent naming the product, a five-second timeout, a two-megabyte cap on HTML, HTML and JSON content types only.
+2. The client, for sites that refuse datacenter addresses, when the site's CORS allows it. The plans had this; it is rarer than it sounds and is kept as the second step, not the first.
+3. The page itself, when the add started from the bookmarklet, the share target, or an agent. The bookmarklet posts the page's extracted metadata and JSON-LD with the URL; the share target carries title and text; an MCP client that already has the page passes it. `resolve_entity` gains an optional `page` input holding what the caller already knows, and the Worker does not fetch when it is enough.
+4. Nothing. The Link entity stores with the domain as its title and the person edits the title. A save never waits on a fetch and never fails for one.
+
+Paywalls, sign-in walls, and empty single-page-app shells land at step 4 with whatever `og:` fields the shell carried, which is often enough.
+
+### Many things on one page
+
+A page that is a list of things yields candidates, not one entity: a JSON-LD `ItemList`, several `Recipe` or `Place` blocks, or a snapshot whose links include many of one resolvable kind (ten map links, six palette links). `resolve_entity` returns each as a candidate with its confidence and the Add flow shows the picker ([Structure](#structure), above). Heuristic extraction from headings and prose is not in v1; JSON-LD and explicit links are.
+
+### Safety
+
+The Worker refuses to fetch loopback, private, link-local, and metadata addresses, resolved after DNS and again after each redirect, so a pasted URL cannot reach inside the deployment. It fetches `http` and `https` only. It sends no cookies and no referrer. It honors `noindex` and `noimageindex` only in the sense that they are recorded on the snapshot; they are not a reason to refuse a person their own bookmark. Deleting an entity deletes its previews and its snapshot, as the deletion vocabulary requires ([02](02-technical.md)).
+
+### Declined from the reference
+
+Scraping every image as the main path, titling an image with its page's title, and a per-image save. Here the page's images serve the typed thing the page is about, and a person who wants the images themselves adds them as image entities through the same picker.
+
 ## What changes in the sibling plans today
 
-- [02](02-technical.md): `slug` on collection entities and a `slug_redirect` table; `?key=` exchange for link grants with a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as a row per person with the `saved` subtype.
+- [02](02-technical.md): `slug` on collection entities and a `slug_redirect` table; `?key=` exchange for link grants with a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as a row per person with the `saved` subtype; the page snapshot under `cache/og/` as the one artifact every resolver reads, the image candidate list and the preview copy rule, the canonicalization list, the four-step fetch order, and the address guard.
 - [03](03-social-fabric.md): the link-grant URL form; the confirmation rule for widening.
 - [06](06-agents-and-mcp.md): `move_items` and `remove_items` as tools; `resolve_entity` returning many candidates is already its shape.
 - [09](09-interface.md): the shell (one top bar, no drawer or rail, pending the owner), the route table above, the per-collection default view, the Add picker step, select mode, the empty-state rule, the count-and-age row, limits in the Edit dialog.
-- The OpenAPI document: `slug` on collection create and update; `GET /@{handle}/{slug}` resolution; `POST /collections/{id}/items/move`; `DELETE /collections/{id}/items` with a list; the `key` query parameter on the collection page route.
+- The OpenAPI document: `slug` on collection create and update; `GET /@{handle}/{slug}` resolution; `POST /collections/{id}/items/move`; `DELETE /collections/{id}/items` with a list; the `key` query parameter on the collection page route; an optional `page` object on `resolve_entity` for a caller that already holds the page's metadata; `POST /entities/{id}/refresh`; a `candidates` array on the snapshot for Change image.
 
 Applied today: this plan's route table and the Add picker are referenced from plan 09; the schema additions are listed in plan 02's amendment line. Nothing waits on the owner. The `@` form, the slug on every list, the key exchange, and the top bar with the zooming hierarchy were decided 2026-10-03 and are in plan 09.
 
@@ -113,7 +154,7 @@ Opaque ids everywhere, no slugs, no handle paths, the item as a fragment. It is 
 
 ## Calibration
 
-Gray: whether the key-exchange cookie confuses people who open a link in two browsers; whether `@` in a path reads well in chat clients that linkify; whether 80 characters is the right title cap; whether three text tabs in the top bar hold up when Following has unread work. Decided 2026-10-03: a person's page reached from inside a collection sits one level under it, so back returns to the collection. Not verified: the reference on a narrow window, so the compact layout here is this plan's own; the picker's behavior on a page with hundreds of candidates. Certain: every route above maps to an existing API operation or one of the four additions named, and none changes a table beyond adding a column and a redirect table.
+Gray: whether the key-exchange cookie confuses people who open a link in two browsers; whether `@` in a path reads well in chat clients that linkify; whether 80 characters is the right title cap; whether three text tabs in the top bar hold up when Following has unread work. Decided 2026-10-03: a person's page reached from inside a collection sits one level under it, so back returns to the collection. Not verified: the reference on a narrow window, so the compact layout here is this plan's own; the picker's behavior on a page with hundreds of candidates; how many sites refuse the Worker's user agent, which decides how often step 2 and step 3 of the fetch order run. Certain: every route above maps to an existing API operation or one of the four additions named, and none changes a table beyond adding a column and a redirect table.
 
 ## Reopens when
 
