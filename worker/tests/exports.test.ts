@@ -62,7 +62,7 @@ describe("export_collection", () => {
     const b = await makePerson("other");
     expect((await call("GET", `/collections/${c.id}/export?format=csv`, { headers: b.headers })).status).toBe(404);
     const acl = await call("GET", `/collections/${c.id}/acl`, { headers: a.headers });
-    const token = new URL(acl.json.link as string).searchParams.get("token")!;
+    const token = new URL(acl.json.link as string).searchParams.get("key")!;
     expect((await call("GET", `/collections/${c.id}/export?format=csv&token=${token}`)).status).toBe(200);
   });
 

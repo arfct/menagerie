@@ -495,6 +495,50 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/items/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move items to another collection
+         * @description Adds the entities to the target collection the viewer may edit and removes them from this one, as one operation with one activity row on each side.
+         */
+        post: operations["moveItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/items/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove many items
+         * @description The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.
+         */
+        post: operations["removeItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/items/{item_id}": {
         parameters: {
             query?: never;
@@ -919,6 +963,29 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/people/{handle}/collections/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handle: components["parameters"]["handle"];
+                slug: components["schemas"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A collection by its owner's handle and its slug
+         * @description Resolves old handles and old slugs through their redirect tables; the response carries the current ones.
+         */
+        get: operations["getCollectionBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people/{handle}/follow": {
         parameters: {
             query?: never;
@@ -1261,6 +1328,15 @@ export type components = {
         /** @description ULID. */
         Id: string;
         Handle: string;
+        Slug: string;
+        Preview: {
+            entity_id: components["schemas"]["Id"];
+            media_type: components["schemas"]["MediaType"];
+            subtype?: string | null;
+            title?: string | null;
+            /** Format: uri */
+            preview_url?: string | null;
+        };
         /** Format: date-time */
         Timestamp: string;
         /** @description A media type such as application/ld+json. Collections are application/vnd.collections+json. */
@@ -1365,6 +1441,8 @@ export type components = {
         };
         CollectionInput: {
             title: string;
+            /** @description Defaults to a slug made from the title */
+            slug?: components["schemas"]["Slug"];
             /** @default list */
             kind: components["schemas"]["CollectionKind"];
             description?: string;
@@ -1383,6 +1461,8 @@ export type components = {
         };
         CollectionPatch: {
             title?: string;
+            /** @description The old slug keeps redirecting. */
+            slug?: components["schemas"]["Slug"];
             description?: string | null;
             cover_entity_id?: components["schemas"]["Id"] | null;
             region?: string | null;
@@ -1393,8 +1473,12 @@ export type components = {
             owner: components["schemas"]["Person"];
             kind: components["schemas"]["CollectionKind"];
             title: string;
+            /** @description Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation. */
+            slug: components["schemas"]["Slug"];
             description?: string | null;
             cover_url?: string | null;
+            /** @description The first items with a preview, for the cover mosaic. */
+            previews: components["schemas"]["Preview"][];
             region?: string | null;
             item_type?: string | null;
             category?: string | null;
@@ -2368,6 +2452,74 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    moveItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item_ids: components["schemas"]["Id"][];
+                    /** @description The target collection. */
+                    to: components["schemas"]["Id"];
+                };
+            };
+        };
+        responses: {
+            /** @description What moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The new items in the target. */
+                        moved: components["schemas"]["Item"][];
+                        /** @description Entity ids already in the target; still removed from the source. */
+                        skipped: components["schemas"]["Id"][];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    removeItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item_ids: components["schemas"]["Id"][];
+                };
+            };
+        };
+        responses: {
+            /** @description How many went. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
     removeItem: {
         parameters: {
             query?: never;
@@ -3042,6 +3194,27 @@ export interface operations {
                     "application/json": components["schemas"]["PersonWithRelationship"];
                 };
             };
+            404: components["responses"]["Error"];
+        };
+    };
+    getCollectionBySlug: {
+        parameters: {
+            query?: {
+                /** @description Opaque page cursor from a previous response's `next`. */
+                cursor?: components["parameters"]["cursor"];
+                /** @description Link token */
+                token?: string;
+            };
+            header?: never;
+            path: {
+                handle: components["parameters"]["handle"];
+                slug: components["schemas"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Collection"];
             404: components["responses"]["Error"];
         };
     };

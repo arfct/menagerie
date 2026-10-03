@@ -557,6 +557,12 @@
           "minLength": 1,
           "maxLength": 200
         },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$",
+          "description": "Defaults to a slug made from the title",
+          "made unique among the owner's collections.": null
+        },
         "kind": {
           "type": "string",
           "enum": [
@@ -665,6 +671,11 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$",
+          "description": "The old slug keeps redirecting."
         },
         "description": {
           "type": [
@@ -859,6 +870,86 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "move_items",
+    "operationId": "moveItems",
+    "description": "Move items to another collection\n\nAdds the entities to the target collection the viewer may edit and removes them from this one, as one operation with one activity row on each side.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "The target collection."
+        }
+      },
+      "required": [
+        "id",
+        "item_ids",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    }
+  },
+  {
+    "name": "remove_items",
+    "operationId": "removeItems",
+    "description": "Remove many items\n\nThe bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        }
+      },
+      "required": [
+        "id",
+        "item_ids"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": "shared",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
       "idempotentHint": false
     }
   },

@@ -15,6 +15,8 @@ export type Status = "been" | "want" | "recommend" | "own";
 
 export interface CollectionBody {
   title: string;
+  /** Readable address under the owner's handle (plans/10). Always present after ensureSlug. */
+  slug?: string | null;
   description?: string | null;
   cover_entity_id?: string | null;
   region?: string | null;
@@ -61,9 +63,92 @@ function viaOf(viewer: Viewer): string | null {
   return viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId;
 }
 
-export async function createCollection(env: Env, viewer: Viewer, kind: CollectionKind, body: CollectionBody): Promise<CollectionRow> {
+// ---------------------------------------------------------------- slugs
+
+const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$/;
+
+/** A slug from a title: lowercase ASCII words joined by hyphens, at most 80 characters. */
+export function slugify(title: string): string {
+  const s = title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/g, "");
+  return s || "list";
+}
+
+export function isSlug(s: string): boolean {
+  return SLUG_RE.test(s);
+}
+
+/** True when `slug` is free for this owner, ignoring `exceptId`'s own slug and its redirects. */
+async function slugTaken(env: Env, ownerId: string, slug: string, exceptId?: string): Promise<boolean> {
+  const row = await env.DB.prepare(
+    "SELECT id FROM entity WHERE media_type = ? AND owner_id = ? AND json_extract(body, '$.slug') = ? AND deleted_at IS NULL",
+  )
+    .bind(LIST_MEDIA_TYPE, ownerId, slug)
+    .first<{ id: string }>();
+  if (row && row.id !== exceptId) return true;
+  const redirect = await env.DB.prepare("SELECT entity_id FROM slug_redirect WHERE owner_id = ? AND old_slug = ?").bind(ownerId, slug).first<{ entity_id: string }>();
+  return Boolean(redirect && redirect.entity_id !== exceptId);
+}
+
+/** `base`, or `base-2`, `base-3`, ... until one is free for the owner. */
+export async function uniqueSlug(env: Env, ownerId: string, base: string, exceptId?: string): Promise<string> {
+  const root = slugify(base);
+  if (!(await slugTaken(env, ownerId, root, exceptId))) return root;
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${root.slice(0, 80 - String(n).length - 1)}-${n}`;
+    if (!(await slugTaken(env, ownerId, candidate, exceptId))) return candidate;
+  }
+  return `${root.slice(0, 60)}-${ulid().slice(-6).toLowerCase()}`;
+}
+
+/** Collections made before slugs existed get one on first read. */
+export async function ensureSlug(env: Env, row: CollectionRow): Promise<string> {
+  const body = parseBody(row);
+  if (body.slug) return body.slug;
+  const slug = await uniqueSlug(env, row.owner_id, row.subtype === "saved" ? "saved" : body.title, row.id);
+  const text = JSON.stringify({ ...body, slug });
+  await env.DB.prepare("UPDATE entity SET body = ?, size = ? WHERE id = ?").bind(text, text.length, row.id).run();
+  row.body = text;
+  return slug;
+}
+
+/** Changes the slug and keeps the old one redirecting; returns the row. */
+export async function setSlug(env: Env, row: CollectionRow, slug: string): Promise<CollectionRow> {
+  const body = parseBody(row);
+  if (body.slug === slug) return row;
+  if (await slugTaken(env, row.owner_id, slug, row.id)) throw new Error("slug_taken");
+  const text = JSON.stringify({ ...body, slug });
+  const stmts = [env.DB.prepare("UPDATE entity SET body = ?, size = ?, updated_at = ? WHERE id = ?").bind(text, text.length, nowIso(), row.id)];
+  // A slug this collection once held is freed; one it is reclaiming is dropped from redirects.
+  stmts.push(env.DB.prepare("DELETE FROM slug_redirect WHERE owner_id = ? AND old_slug = ?").bind(row.owner_id, slug));
+  if (body.slug) stmts.push(env.DB.prepare("INSERT OR REPLACE INTO slug_redirect (owner_id, old_slug, entity_id, created_at) VALUES (?, ?, ?, ?)").bind(row.owner_id, body.slug, row.id, nowIso()));
+  await env.DB.batch(stmts);
+  return (await getCollection(env, row.id))!;
+}
+
+/** A collection by owner and slug, following slug redirects. */
+export async function collectionBySlug(env: Env, ownerId: string, slug: string): Promise<CollectionRow | null> {
+  const row = await env.DB.prepare(
+    "SELECT * FROM entity WHERE media_type = ? AND owner_id = ? AND json_extract(body, '$.slug') = ? AND deleted_at IS NULL",
+  )
+    .bind(LIST_MEDIA_TYPE, ownerId, slug)
+    .first<CollectionRow>();
+  if (row) return row;
+  const redirect = await env.DB.prepare("SELECT entity_id FROM slug_redirect WHERE owner_id = ? AND old_slug = ?").bind(ownerId, slug).first<{ entity_id: string }>();
+  return redirect ? getCollection(env, redirect.entity_id) : null;
+}
+
+export async function createCollection(env: Env, viewer: Viewer, kind: CollectionKind, input: CollectionBody): Promise<CollectionRow> {
   const id = ulid();
   const now = nowIso();
+  const slug = await uniqueSlug(env, viewer.personId, input.slug ?? (kind === "saved" ? "saved" : input.title));
+  const body = { ...input, slug };
   const text = JSON.stringify(body);
   await env.DB.prepare(
     `INSERT INTO entity (id, media_type, subtype, content_hash, scope, body, size, title, owner_id, created_at, updated_at)
@@ -243,11 +328,23 @@ export async function moveMember(env: Env, collectionId: string, itemId: string,
 }
 
 export async function removeMember(env: Env, item: RelationRow): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM relation WHERE to_kind = 'relation' AND to_id = ?").bind(item.id),
-    env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(item.id),
-  ]);
-  await touch(env, item.from_id);
+  await removeMembers(env, item.from_id, [item.id]);
+}
+
+/** Removes many items of one collection in one batch; returns how many went. */
+export async function removeMembers(env: Env, collectionId: string, itemIds: string[]): Promise<number> {
+  if (itemIds.length === 0) return 0;
+  let removed = 0;
+  for (const batch of chunked(itemIds, 1)) {
+    const marks = batch.map(() => "?").join(", ");
+    const res = await env.DB.batch([
+      env.DB.prepare(`DELETE FROM relation WHERE to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks}))`).bind(collectionId, ...batch),
+      env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks})`).bind(collectionId, ...batch),
+    ]);
+    removed += res[1]?.meta.changes ?? 0;
+  }
+  await touch(env, collectionId);
+  return removed;
 }
 
 // ---------------------------------------------------------------- statuses, notes, follows
@@ -405,8 +502,9 @@ export async function ensureLink(env: Env, viewer: Viewer, collectionId: string,
   return token;
 }
 
+/** The shareable form: the collection's permanent URL with the key, which the product exchanges once for a cookie (plans/10). */
 export function linkUrl(env: Env, collectionId: string, token: string): string {
-  return `${env.PUBLIC_ORIGIN}/c/${collectionId}?token=${token}`;
+  return `${env.PUBLIC_ORIGIN}/c/${collectionId}?key=${token}`;
 }
 
 /** Writes the grants a visibility preset means (plans/03, Access). */

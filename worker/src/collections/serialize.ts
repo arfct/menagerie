@@ -5,7 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import { chunked } from "../db/d1";
 import { serializeEntity } from "../entities/routes";
 import { getEntity, type EntityRow } from "../entities/store";
-import { attrsOf, derivedFrom, grantsFor, memberCount, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
+import { attrsOf, derivedFrom, ensureSlug, grantsFor, memberCount, members, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
 import { reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
@@ -27,13 +27,16 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
   const owner = await person(env, row.owner_id);
   const grants = await grantsFor(env, row.id);
   const cover = body.cover_entity_id ? await getEntity(env, body.cover_entity_id) : null;
+  const slug = await ensureSlug(env, row);
   return {
     id: row.id,
     owner: owner ? serializePerson(owner) : { id: row.owner_id, handle: "deleted", display_name: "Deleted person" },
     kind: row.subtype,
     title: body.title,
+    slug,
     description: body.description ?? null,
     cover_url: cover?.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${cover.id}/preview` : null,
+    previews: await previewsFor(env, row.id),
     region: body.region ?? null,
     item_type: body.item_type ?? null,
     category: body.category ?? null,
@@ -44,6 +47,24 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
+}
+
+/** The first four items, with a preview image when the entity has one, for a cover mosaic. */
+async function previewsFor(env: Env, collectionId: string) {
+  const rows = await members(env, collectionId, { limit: 4 });
+  const out = [];
+  for (const r of rows) {
+    const e = await getEntity(env, r.to_id!);
+    if (!e) continue;
+    out.push({
+      entity_id: e.id,
+      media_type: e.media_type,
+      subtype: e.subtype,
+      title: e.title,
+      preview_url: e.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null,
+    });
+  }
+  return out;
 }
 
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
