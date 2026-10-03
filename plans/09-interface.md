@@ -4,7 +4,7 @@ _Plan 09 of 09. 2026-10-02. Siblings: [00](00-summary.md) through [08](08-design
 
 ## Summary
 
-One shell with three anchors: a top bar holding search and the account, a left navigation surface that collapses from drawer to rail to bottom bar as the window narrows, and a content region with a page header and one view. Items open in a side sheet on wide windows and as a page on narrow ones. Material Design 3 supplies the token system (color roles, type scale, shape, elevation, motion, window size classes) and the component vocabulary; it is implemented as Tailwind 4 theme tokens and a small component layer in this repository, not as a component library dependency. Light and dark are two tonal palettes from one seed, with system as the default and a per-viewer override. Whitespace is a spacing scale and a rule about what a region may hold. Eleven pages are described, each with its header, its view, and its empty state.
+One shell with two anchors: a top bar holding the mark, three tabs, search, Add, and the account, and a content region with a page header and one view. Navigation is a hierarchy that zooms: library, then collection, then item, each a route, each entered by a container transform from the thing that was tapped and left by back, whether that is the browser's button, the arrow in the bar, or a swipe from the left edge. On compact the tabs become a bottom bar. Items open in a side sheet on wide windows and as a zoomed-in page on narrow ones. Decided 2026-10-03, replacing the drawer and rail of the first draft ([10](10-urls-layout-structure.md)). Material Design 3 supplies the token system (color roles, type scale, shape, elevation, motion, window size classes) and the component vocabulary; it is implemented as Tailwind 4 theme tokens and a small component layer in this repository, not as a component library dependency. Light and dark are two tonal palettes from one seed, with system as the default and a per-viewer override. Whitespace is a spacing scale and a rule about what a region may hold. Eleven pages are described, each with its header, its view, and its empty state.
 
 ## The reference does one thing the current UI does not: it gives everything saved one home
 
@@ -53,25 +53,25 @@ Material's shape scale: extra-small 4, small 8, medium 12, large 16, extra-large
 
 ### Motion
 
-Material's emphasized easing for container changes and standard easing for everything else. Three transitions are built: container transform from a collection card to its page, shared axis between the grid and the side sheet, and fade-through between the Saved page's type chips. Durations 200 to 400 ms. `prefers-reduced-motion` turns every transition into a fade.
+Material's emphasized easing for container changes and standard easing for everything else. Three transitions are built, and the first is the navigation model: container transform from a card to its page on the way in and back to the card on the way out, so the hierarchy reads as zooming; shared axis between the grid and the side sheet; and fade-through between the Saved page's type chips and between the three tabs. A back swipe drives the container transform directly, so the page scales toward its card as the finger moves. Durations 200 to 400 ms. `prefers-reduced-motion` turns every transition into a fade.
 
 ### Window size classes and navigation
 
 | Class | Width | Navigation | Item detail | Grid columns |
 | --- | --- | --- | --- | --- |
-| compact | under 600 | navigation bar at the bottom, three destinations; floating action button for Add | full page | 2 |
-| medium | 600 to 839 | navigation rail, labels under icons | modal side sheet | 3 |
-| expanded | 840 to 1199 | navigation rail | standard side sheet, 400 wide | 3 |
-| large | 1200 to 1599 | standard navigation drawer, 280 wide | standard side sheet, 480 wide | 4 |
-| extra-large | 1600 and up | standard navigation drawer | standard side sheet, 560 wide | 5, content capped at 1440 |
+| compact | under 600 | bottom bar with Library, Saved, Following; back arrow replaces the mark below the root; floating action button for Add | full page, zoomed in | 2 |
+| medium | 600 to 839 | tabs in the top bar; Add as a bar button | modal side sheet | 3 |
+| expanded | 840 to 1199 | tabs in the top bar | standard side sheet, 400 wide | 3 |
+| large | 1200 to 1599 | tabs in the top bar | standard side sheet, 480 wide | 4 |
+| extra-large | 1600 and up | tabs in the top bar | standard side sheet, 560 wide | 5, content capped at 1440 |
 
 ## The shell
 
-Three anchors on every signed-in page.
+Two anchors on every signed-in page, and a hierarchy between pages.
 
-**Top bar.** Small top bar, 64 high. Left: the product mark, which is the word Collections in `title-large`, and on compact the navigation menu icon. Center, from medium up: the search bar, Material's search-bar component, 560 wide at most, placeholder "Search your things and lists." Right: the account avatar, which opens a menu with the profile, settings, theme, and sign out. The bar is `surface` at rest and `surface-container` once the content scrolls under it. On compact the search bar becomes an icon that opens the full-screen search view.
+**Top bar.** Small top bar, 64 high. Left: the product mark, which is the word Collections in `title-large`, and from medium up the three tabs, Library, Saved, Following, in `label-large` with the selected one underlined in `primary`. Center, from medium up: the search bar, Material's search-bar component, 560 wide at most, placeholder "Search your things and lists." Right: from medium up, Add as a tonal button with a plus; then the account avatar, which opens a menu with the profile, settings, theme, and sign out. The bar is `surface` at rest and `surface-container` once the content scrolls under it. On compact the tabs leave for the bottom bar, the search bar becomes an icon that opens the full-screen search view, and below the root the mark gives way to a back arrow.
 
-**Navigation.** Five destinations, in this order: Library, Saved, Following, People, and, as a header action rather than a destination, Add. On the drawer and rail the Add action is an extended floating action button at the top reading "Add" with a plus; on compact it is a floating action button over the content. The bottom bar on compact carries Library, Saved, and Following; People moves into the account menu. The selected destination uses `secondary-container` with `on-secondary-container` text, Material's active indicator.
+**Navigation.** Three destinations, Library, Saved, Following, and one hierarchy under each. The hierarchy has three levels: a list of collections, a collection, an item. Tapping a card zooms in one level; back zooms out one. Back is three things that do the same work: the browser's back, because every level is a route ([10](10-urls-layout-structure.md)); the arrow at the left of the page header from medium up and at the left of the top bar on compact; and a swipe from the left edge on touch, which tracks the finger and completes or cancels on release. There is no breadcrumb; the title of the page is where you are and the arrow is the way out. People is not a destination; a person is reached through search, through any avatar, or by a link, and their page is one level below wherever they were found. Add is a button in the top bar from medium up and a floating action button on compact. The selected tab or bottom-bar item uses `primary`, Material's active indicator; nothing else in the shell is colored.
 
 **Content region.** Padding 24 on medium and up, 16 on compact. A page header at the top: title in `headline-medium`, an optional one-line description in `body-medium` `on-surface-variant`, and the page's actions at the right end of the same row. Below it one view. The content region is the only region that scrolls.
 
@@ -151,7 +151,7 @@ Import: a field for a file or a pasted ephemeral link, a type menu, then a previ
 
 ## Components
 
-Written in `worker/app/components/`, each a Material 3 component by name: `TopBar`, `SearchBar`, `NavigationDrawer`, `NavigationRail`, `NavigationBar`, `Fab`, `Chip` (filter and assist), `Card` (elevated and filled), `ListItem`, `SideSheet`, `BottomSheet`, `Dialog`, `Snackbar`, `Menu`, `SegmentedButtons`, `Avatar`, `AvatarGroup`. Existing: `RenderFrame` stays; `ItemRow` becomes `ListItem` with the item content; `ShareSheet` becomes the Share dialog; `StatusButtons` becomes a segmented-button group; `AddToList` becomes the Add flow. Icons are Material Symbols, the variable font, self-hosted and subset to the names used, under its Apache 2.0 license.
+Written in `worker/app/components/`, each a Material 3 component by name: `TopBar`, `Tabs`, `NavigationBar`, `BackSwipe` (the one piece with no Material name), `SearchBar`, `Fab`, `Chip` (filter and assist), `Card` (elevated and filled), `ListItem`, `SideSheet`, `BottomSheet`, `Dialog`, `Snackbar`, `Menu`, `SegmentedButtons`, `Avatar`, `AvatarGroup`. Existing: `RenderFrame` stays; `ItemRow` becomes `ListItem` with the item content; `ShareSheet` becomes the Share dialog; `StatusButtons` becomes a segmented-button group; `AddToList` becomes the Add flow. Icons are Material Symbols, the variable font, self-hosted and subset to the names used, under its Apache 2.0 license.
 
 ## Accessibility
 
@@ -162,7 +162,7 @@ Text contrast 4.5:1 and component contrast 3:1 in both palettes, checked by a te
 One pull request per step, stacked, as plan 07 did.
 
 1. Tokens: the color roles for both palettes, type scale, shape, elevation, motion, spacing, in `app.css` under `@theme`; the theme attribute set before paint; the contrast test. Exit: every existing page renders in both palettes with no hard-coded color left in a route file.
-2. Shell: top bar, navigation at each window size class, content region, account menu. Exit: every route sits inside the shell at every size class; the logged-out routes carry the reduced bar.
+2. Shell: top bar with tabs, bottom bar on compact, content region, account menu, and back as route history, arrow, and swipe. Exit: every route sits inside the shell at every size class; the logged-out routes carry the reduced bar; a swipe from the left edge on a touch device zooms out one level.
 3. Library grid and collection covers. Exit: a list with four items of different types shows a four-part cover.
 4. Collection page: header, view switcher, List and Grid, Add bar, drag reorder. Exit: the owner can add, reorder, and switch views without a page load.
 5. Side sheet and the item page. Exit: an item opens beside the grid at expanded and as a page at compact, with identical content, and previous and next move through the list without closing the sheet.
@@ -186,13 +186,17 @@ The six questions the first draft left open, answered from a signed-in session o
 
 Also seen and folded in: the top bar's search field appears only on the library and results pages; a collection remembers a grid or list layout and switches between them from its menu; the Edit dialog holds a name of at most 40 characters, a description of at most 280, and a recommendations toggle; an empty collection shows an illustration, a one-line heading, one line of help, a filled Add action, and an outlined search action; the item panel ends with a grid of visually similar images from other sites.
 
+## Steelman: a navigation drawer
+
+The first draft had a drawer at large widths and a rail at medium, five destinations, and room for more. It costs two components, 280 pixels at large widths, and a left column that competes with the collection page as a document. It assumes destinations will multiply, and plan 05's refusals are what keep them at three. Replaced 2026-10-03 by the tabs and the zooming hierarchy.
+
 ## Steelman: a component library
 
 A Material 3 React library would supply every component with accessibility and theming done. It assumes the library tracks Material 3 and the stack; the maintained options either wrap an older Material or carry a styling runtime that fights Tailwind 4. The components here number seventeen, each small, and the token layer is the part that matters.
 
 ## Calibration
 
-Gray: whether Inter or Roboto Flex is the better voice; whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether the side sheet at 400 is wide enough for the recipe renderer. Not verified: the reference on a narrow window; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
+Gray: whether Inter or Roboto Flex is the better voice; whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether a left-edge swipe fights the map renderer's pan, which may need the swipe disabled while a pointer is over a frame; whether the side sheet at 400 is wide enough for the recipe renderer. Not verified: the reference on a narrow window; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
 
 ## Reopens when
 
