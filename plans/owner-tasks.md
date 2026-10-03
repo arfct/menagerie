@@ -5,7 +5,7 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 ## Accounts and access
 
 - [x] `npx wrangler login`: done 2026-09-22 (account Artifact).
-- [x] Database `collections` (776c1fa5-bb72-499d-9671-fde74fcd6627), buckets `collections-bytes` and `collections-tiles`, migrations 0001 to 0003 applied remotely, both Workers deployed: done 2026-09-22. Product: https://menagerie.arfct.workers.dev. Render origin: https://menagerie-render.arfct.workers.dev. `SESSION_SECRET` set.
+- [x] Database `collections` (776c1fa5-bb72-499d-9671-fde74fcd6627), buckets `collections-bytes` and `collections-tiles`, migrations 0001 to 0003 applied remotely, both Workers deployed: done 2026-09-22. Product: https://collections.arfct.workers.dev. Render origin: https://menagerie-render.arfct.workers.dev. `SESSION_SECRET` set.
 - [ ] Add the `menagerie.fyi` zone in the Cloudflare dashboard (Add a site, Free plan is fine for DNS) and set its two nameservers at Porkbun. The wrangler token lacks zone.create, so this is dashboard work. Then set `PUBLIC_ORIGIN` to `https://menagerie.fyi`, uncomment the `routes` line in `worker/wrangler.jsonc`, add the origin to `FRAME_ANCESTORS` in `render/wrangler.jsonc` (already listed), and redeploy.
 
 ## Credentials for `worker/.dev.vars` (copy from `.dev.vars.example`)

@@ -3,7 +3,10 @@
   // The product Worker: API, web UI, and MCP server in one deployment
   // (plans/02-technical.md). Bindings are created per step as the plan
   // reaches them; every name here is referenced from workers/env.ts.
-  "name": "menagerie",
+  // The Worker keeps its first name, like the database and the buckets: a
+  // renamed Worker is a new one, and secrets do not move with it. The
+  // product is Menagerie at menagerie.fyi.
+  "name": "collections",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
