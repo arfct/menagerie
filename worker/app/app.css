@@ -395,7 +395,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   .band { grid-template-columns: minmax(0, 1fr); padding: 0 16px; }
   .band-name { position: absolute; left: 16px; top: 0; padding: 0; z-index: 1; }
   .band-wordmark { display: none; }
-.band-mark, .band-mark-plain { display: inline-flex; }
+  .band-mark, .band-mark-plain { display: inline-flex; }
+  /* The about page shows the whole name in the bar. */
+  .shell.over-field-wide .band-wordmark { display: flex; width: auto; padding: 0; }
+  .shell.over-field-wide .band-mark-plain { display: none; }
   .band-view { padding-right: 0; justify-content: flex-end; }
   .view-title { position: absolute; left: 50%; transform: translateX(-50%); margin-left: 0; font-size: 22px; }
   .shell.with-rail .shell-columns { display: block; }

@@ -19,10 +19,13 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="page about-page">
       <aside className="about-aside">
-        <h1 className="title-serif text-[44px] leading-[0.94] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any<br />th&#x131;ng.</h1>
-        <p className="mt-4 text-[16px] leading-[22px] font-medium">curate together,<br />with friends<br />and agents.</p>
+        {/* On a phone the headline and the line beside it share a row; on desktop they stack in the column. */}
+        <div className="grid grid-cols-2 items-end gap-4 expanded:block">
+          <h1 className="title-serif text-[44px] leading-[0.94] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any<br />th&#x131;ng.</h1>
+          <p className="text-[16px] leading-[22px] font-medium expanded:mt-4">curate together,<br />with friends<br />and agents.</p>
+        </div>
         {/* The steps and the action sit together at the foot of the column on desktop, at least 40 pixels below the line above. */}
-        <dl className="mt-6 flex flex-col gap-4 expanded:mt-auto expanded:pt-10">
+        <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 expanded:mt-auto expanded:flex expanded:flex-col expanded:gap-4 expanded:pt-10">
           {STEPS.map(([k, v]) => (
             <div key={k}>
               <dt className="kind accent">{k}</dt>
