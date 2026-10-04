@@ -45,16 +45,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Pages that carry the reduced band: the name only (plans/11).
+// Pages that carry the reduced band: the name only (plans/11). Lab pages
+// are full-window experiments and carry no shell at all.
 const BARE = new Set(["/login"]);
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   return (
     <SnackbarProvider>
-      <Shell me={loaderData.me} bare={BARE.has(pathname)}>
+      {pathname.startsWith("/lab/") ? (
         <Outlet />
-      </Shell>
+      ) : (
+        <Shell me={loaderData.me} bare={BARE.has(pathname)}>
+          <Outlet />
+        </Shell>
+      )}
       <BackSwipe enabled={!isRootPath(pathname)} />
     </SnackbarProvider>
   );

@@ -52,6 +52,25 @@ const LIFT = 0.16; // how far a hovered model rises
 const LIFT_RATE = 14; // per second, for the exponential ease toward the target height
 const LAYER_REFLECTION = 2;
 
+// Phyllotaxis (Vogel's model): the nth seed sits at angle n × the golden
+// angle and radius c·√n. The first PHYLLO_SKIP seeds are left out so the
+// middle stays open for the mark.
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const PHYLLO_C = 1.12;
+const PHYLLO_SKIP = 4;
+const MARK_WIDTH = 3.2;
+
+// Infinite rows: screen-aligned, so the floor's U axis runs across the
+// screen and V runs down it. A row pattern repeats every 20 / COLUMNS rows,
+// so a pool whose row count is a multiple of that wraps without changing
+// which kind sits in a slot.
+const ROW_U = new THREE.Vector3(1, 0, -1).normalize();
+const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
+const ROW_SPACING_U = 1.9;
+const ROW_SPACING_V = 2.2;
+// How far one unit along V moves on screen, from the isometric angle.
+const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
+
 const REFLECTION_ALPHA = 0.1;
 const BLUR_TEXELS = 0; // spread of the 9-tap kernel, in blur-target texels; 0 composites the sharp reflection
 
@@ -71,6 +90,13 @@ export interface GalleryHandle {
 export interface GalleryOptions {
   /** Keys of the kinds to show at full color; the rest are dimmed. Omit for all. */
   lit?: ReadonlySet<string>;
+  /**
+   * How the kinds are placed. "grid" is the five-wide case; "phyllotaxis"
+   * sets them on a golden-angle spiral with its middle left open for the
+   * mark; "infinite" repeats every kind in screen-aligned rows that scroll
+   * without end (wheel or drag).
+   */
+  layout?: "grid" | "phyllotaxis" | "infinite";
   /** The floor and background color, to sit on the page's own surface. Defaults to the light surface. */
   background?: number;
   /** Called with a kind's key when it is clicked or tapped (not dragged), or null for the floor. */
@@ -158,7 +184,36 @@ function makeFullscreenQuad(material: THREE.Material) {
   return { scene, camera, quad };
 }
 
+/** The mark, "m." in the name's italic, as a texture to lie on the floor. */
+async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTexture> {
+  const font = 'italic 400 360px "Libre Baskerville", Baskerville, Georgia, serif';
+  try {
+    await document.fonts.load(font);
+  } catch {
+    // Falls back to Georgia's italic if the face can't load.
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.font = font;
+  ctx.textBaseline = "alphabetic";
+  const mW = ctx.measureText("m").width;
+  const dotW = ctx.measureText(".").width;
+  const x = (canvas.width - mW - dotW) / 2;
+  const y = 340;
+  ctx.fillStyle = ink;
+  ctx.fillText("m", x, y);
+  ctx.fillStyle = accent;
+  ctx.fillText(".", x + mW, y);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void, options: GalleryOptions = {}): GalleryHandle {
+  const layout = options.layout ?? "grid";
   const scene = new THREE.Scene();
   const floorColor = options.background ?? BG;
   const bgColor = new THREE.Color(floorColor);
@@ -191,7 +246,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   renderer.shadowMap.autoUpdate = false;
   container.appendChild(renderer.domElement);
 
-  const floorSize = Math.max(gridWidth, gridDepth) + 6;
+  // Large enough for every layout; the infinite rows scroll across it.
+  const floorSize = layout === "grid" ? Math.max(gridWidth, gridDepth) + 6 : 400;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(floorSize, floorSize),
     // The same color the models' floor baked to, so objects and their
@@ -226,10 +282,23 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const reflections = new THREE.Group();
   scene.add(reflections);
 
-  // One per type: its model and reflection, its current lift, the label
-  // anchor at rest, and `reach`, the space it occupies at rest and when
-  // lifted, which keeps it hovered while it rises out from under the pointer.
-  const entries: { key: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; anchor: THREE.Vector3; reach: THREE.Box3 }[] = [];
+  // One per placed model: its reflection, its current lift, and the space
+  // it occupies at rest and lifted (reachOf), which keeps it hovered while
+  // it rises out from under the pointer. In the infinite layout each kind appears many times, so an entry is an
+  // instance: `key` is unique (the kind's key, then #n), `type` is the kind.
+  // `local` is the model's box with its base at the origin, so the anchor and
+  // reach follow the model wherever it moves. `slot` places an infinite row
+  // instance before scrolling.
+  type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number } };
+  const entries: Entry[] = [];
+  let scroll = 0;
+  let scrollTarget = 0;
+  let poolLength = 0;
+  const reachOf = (e: Entry) => {
+    const box = e.local.clone().translate(new THREE.Vector3(e.model.position.x, 0, e.model.position.z));
+    box.max.y += LIFT;
+    return box;
+  };
 
   // The frustum is fitted to the built rig once the models load (see fit()).
   let frustumHalfW = 4;
@@ -240,6 +309,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // and size the frustum to the resulting extent, so the grid fills the
   // view at any aspect ratio instead of floating in an oversized floor.
   function fit() {
+    if (layout === "infinite") {
+      // Width governs: one row of COLUMNS fills the view across.
+      frustumHalfW = (((COLUMNS - 1) * ROW_SPACING_U) / 2 + 1) * 1.08;
+      frustumHalfH = 0;
+      return;
+    }
     camera.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(rig);
     box.max.y += 0.7;
@@ -290,11 +365,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       for (const m of models) m.traverse(disposeMesh);
       return;
     }
-    models.forEach((model, i) => {
-      const t = GALLERY_TYPES[i]!;
-      const col = i % COLUMNS;
-      const row = Math.floor(i / COLUMNS);
-      model.position.set((col - (COLUMNS - 1) / 2) * SPACING, 0, (row - (rows - 1) / 2) * SPACING);
+    const place = (t: (typeof GALLERY_TYPES)[number], model: THREE.Group, key: string, x: number, z: number, slot?: Entry["slot"]) => {
+      model.name = key;
+      model.position.set(x, 0, z);
       rig.add(model);
       // model.clone() inside reflect() carries its position, so the
       // clone's local origin, where the flip happens, sits at this
@@ -305,11 +378,56 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         dim(model, floorColor);
         reflection.visible = false;
       }
-      const rest = new THREE.Box3().setFromObject(model);
-      const reach = rest.clone();
-      reach.max.y += LIFT;
-      entries.push({ key: t.key, label: t.label, model, reflection, lift: 0, anchor: new THREE.Vector3(model.position.x, rest.max.y + 0.16, model.position.z), reach });
-    });
+      const local = new THREE.Box3().setFromObject(model).translate(new THREE.Vector3(-x, 0, -z));
+      entries.push({ key, type: t.key, label: t.label, model, reflection, lift: 0, local, slot });
+    };
+    if (layout === "infinite") {
+      // Enough rows to cover a tall window with room to wrap, rounded up to
+      // a whole repeat of the row pattern.
+      const repeat = GALLERY_TYPES.length / COLUMNS;
+      const tall = Math.max(1, container.clientHeight / Math.max(1, container.clientWidth));
+      const screenH = (2 * ((((COLUMNS - 1) * ROW_SPACING_U) / 2 + 1) * 1.08)) * Math.max(tall, 0.6);
+      const visibleRows = screenH / V_ON_SCREEN / ROW_SPACING_V;
+      const rowCount = Math.ceil((visibleRows + 4) / repeat) * repeat;
+      poolLength = rowCount * ROW_SPACING_V;
+      const used = new Set<number>();
+      for (let r = 0; r < rowCount; r++) {
+        for (let c = 0; c < COLUMNS; c++) {
+          const i = (r * COLUMNS + c) % GALLERY_TYPES.length;
+          const model = used.has(i) ? models[i]!.clone(true) : models[i]!;
+          used.add(i);
+          const u = (c - (COLUMNS - 1) / 2) * ROW_SPACING_U;
+          const v = r * ROW_SPACING_V - poolLength / 2;
+          const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
+          place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${r * COLUMNS + c}`, p.x, p.z, { u, v });
+        }
+      }
+    } else if (layout === "phyllotaxis") {
+      models.forEach((model, i) => {
+        const n = PHYLLO_SKIP + i;
+        const a = n * GOLDEN_ANGLE;
+        const r = PHYLLO_C * Math.sqrt(n);
+        place(GALLERY_TYPES[i]!, model, GALLERY_TYPES[i]!.key, r * Math.cos(a), r * Math.sin(a));
+      });
+      // The mark lies on the floor in the open middle, turned to read across the screen.
+      markTexture("#23241f", "#1f5a3f").then((map) => {
+        if (disposed) return map.dispose();
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(MARK_WIDTH, MARK_WIDTH / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+        plane.rotation.x = -Math.PI / 2;
+        plane.layers.set(LAYER_FLOOR);
+        const mark = new THREE.Group();
+        mark.rotation.y = Math.PI / 4;
+        mark.position.y = 0.002;
+        mark.add(plane);
+        scene.add(mark);
+      });
+    } else {
+      models.forEach((model, i) => {
+        const col = i % COLUMNS;
+        const row = Math.floor(i / COLUMNS);
+        place(GALLERY_TYPES[i]!, model, GALLERY_TYPES[i]!.key, (col - (COLUMNS - 1) / 2) * SPACING, (row - (rows - 1) / 2) * SPACING);
+      });
+    }
     fit();
     fitSun();
     resize();
@@ -327,6 +445,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   controls.enablePan = false;
   controls.minZoom = 0.55;
   controls.maxZoom = 2.2;
+  controls.enabled = layout !== "infinite";
   controls.update();
 
   // Hover: raycast the real icons (not their reflections) against the
@@ -348,7 +467,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     // A lifted model stays hovered while the pointer is over the space it
     // rose from or into, so it doesn't drop the moment it clears the pointer.
     const held = entries.find((e) => e.key === hoveredKey);
-    return held && raycaster.ray.intersectsBox(held.reach) ? held.key : null;
+    return held && raycaster.ray.intersectsBox(reachOf(held)) ? held.key : null;
   }
   function onPointerMove(e: PointerEvent) {
     const rect = renderer.domElement.getBoundingClientRect();
@@ -372,12 +491,41 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     downAt = null;
     if (moved > 6) return;
     onPointerMove(e);
-    options.onSelect(hoveredKey);
+    options.onSelect(entries.find((x) => x.key === hoveredKey)?.type ?? null);
   }
   renderer.domElement.addEventListener("pointermove", onPointerMove);
   renderer.domElement.addEventListener("pointerleave", onPointerLeave);
   renderer.domElement.addEventListener("pointerdown", onPointerDown);
   renderer.domElement.addEventListener("pointerup", onPointerUp);
+
+  // Infinite rows scroll instead of orbiting: the wheel and a drag move along
+  // the screen's vertical, in world units along V.
+  const worldPerPixel = () => (camera.top - camera.bottom) / camera.zoom / Math.max(1, container.clientHeight) / V_ON_SCREEN;
+  let dragY: number | null = null;
+  function onWheel(e: WheelEvent) {
+    e.preventDefault();
+    scrollTarget += e.deltaY * worldPerPixel();
+  }
+  function onDragStart(e: PointerEvent) {
+    dragY = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
+  }
+  function onDragMove(e: PointerEvent) {
+    if (dragY === null) return;
+    scrollTarget -= (e.clientY - dragY) * worldPerPixel();
+    dragY = e.clientY;
+  }
+  function onDragEnd() {
+    dragY = null;
+  }
+  if (layout === "infinite") {
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    renderer.domElement.addEventListener("pointerdown", onDragStart);
+    renderer.domElement.addEventListener("pointermove", onDragMove);
+    renderer.domElement.addEventListener("pointerup", onDragEnd);
+    renderer.domElement.addEventListener("pointercancel", onDragEnd);
+    renderer.domElement.style.touchAction = "none";
+  }
 
   // Reflection pipeline: one full-resolution target the reflection clones
   // render into (depth-seeded first, see tick() below), and two smaller
@@ -436,7 +584,25 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     // below the floor. The shadow map re-renders only on frames where
     // something moved.
     timer.update();
-    const ease = 1 - Math.exp(-Math.min(timer.getDelta(), 0.1) * LIFT_RATE);
+    const dt = Math.min(timer.getDelta(), 0.1);
+    const ease = 1 - Math.exp(-dt * LIFT_RATE);
+
+    // Infinite rows: ease toward the scroll target, and wrap each slot back
+    // into the pool's span along V so the rows never run out.
+    if (layout === "infinite" && poolLength > 0 && Math.abs(scrollTarget - scroll) > 1e-4) {
+      scroll += (scrollTarget - scroll) * (1 - Math.exp(-dt * 12));
+      for (const e of entries) {
+        if (!e.slot) continue;
+        const v = ((((e.slot.v - scroll + poolLength / 2) % poolLength) + poolLength) % poolLength) - poolLength / 2;
+        const p = ROW_U.clone().multiplyScalar(e.slot.u).addScaledVector(ROW_V, v);
+        e.model.position.x = p.x;
+        e.model.position.z = p.z;
+        e.reflection.position.x = p.x;
+        e.reflection.position.z = p.z;
+      }
+      renderer.shadowMap.needsUpdate = true;
+    }
+
     for (const e of entries) {
       const target = e.key === hoveredKey ? LIFT : 0;
       if (e.lift === target) continue;
@@ -494,7 +660,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     const w = container.clientWidth;
     const h = container.clientHeight;
     const placements: LabelPlacement[] = entries.map((a) => {
-      projected.copy(a.anchor).setY(a.anchor.y + a.lift).project(camera);
+      projected.set(a.model.position.x, a.local.max.y + 0.16 + a.lift, a.model.position.z).project(camera);
       return {
         key: a.key,
         label: a.label,
@@ -516,6 +682,11 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
     renderer.domElement.removeEventListener("pointerdown", onPointerDown);
     renderer.domElement.removeEventListener("pointerup", onPointerUp);
+    renderer.domElement.removeEventListener("wheel", onWheel);
+    renderer.domElement.removeEventListener("pointerdown", onDragStart);
+    renderer.domElement.removeEventListener("pointermove", onDragMove);
+    renderer.domElement.removeEventListener("pointerup", onDragEnd);
+    renderer.domElement.removeEventListener("pointercancel", onDragEnd);
     controls.dispose();
     sun.dispose();
     reflectionTarget.dispose();
