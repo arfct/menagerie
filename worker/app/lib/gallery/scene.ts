@@ -807,7 +807,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         label: a.label,
         x: (projected.x * 0.5 + 0.5) * w,
         y: (1 - (projected.y * 0.5 + 0.5)) * h,
-        visible: projected.z < 1,
+        visible: projected.z < 1 && a.model.visible,
         hovered: a.key === hoveredKey,
       };
     });
