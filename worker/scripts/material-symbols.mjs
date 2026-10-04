@@ -7,7 +7,7 @@ import path from "node:path";
 
 // Interface name -> Material Symbols name.
 const ICONS = {
-  search: "search", add: "add_2", back: "arrow_back", close: "close", more: "more_vert", share: "share", check: "check",
+  search: "search", add: "add_2", back: "arrow_back", close: "close", more: "more_vert", share: "ios_share", check: "check",
   "check-circle": "check_circle", circle: "radio_button_unchecked", drag: "drag_handle", grid: "grid_view", list: "view_list", map: "map",
   ranked: "format_list_numbered", prev: "chevron_left", next: "chevron_right", open: "open_in_new", edit: "edit", delete: "delete",
   bookmark: "bookmark", bookmarks: "bookmarks", person: "person", people: "group", settings: "settings", logout: "logout",

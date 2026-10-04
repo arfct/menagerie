@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { Icon } from "./Icon";
 
-// The page's part of the band (plans/11): a title in place of the view's
-// (a collection's own name), with a back button hanging just left of it; a
+// The page's part of the band (plans/11): a back button hanging just left of
+// the title; optionally a title in place of the view's; a
 // caption beside the title, on the column line after it; and actions at the
 // band's right end. On a phone the band has no room for a caption, so it
 // and the actions head the page instead; the title stays in the bar.
@@ -17,11 +17,13 @@ function useSlot(id: string): HTMLElement | null {
 
 export function PageHeader({ title, back, caption, actions }: { title?: ReactNode; back?: string; caption?: ReactNode; actions?: ReactNode }) {
   const titleSlot = useSlot("band-title");
+  const backSlot = useSlot("band-back");
   const captionSlot = useSlot("band-caption");
   const actionsSlot = useSlot("band-actions");
   return (
     <>
-      {title && titleSlot && createPortal(<>{back && <BackButton fallback={back} />}<h1 className="view-title page-title">{title}</h1></>, titleSlot)}
+      {back && backSlot && createPortal(<BackButton fallback={back} />, backSlot)}
+      {title && titleSlot && createPortal(<h1 className="view-title page-title">{title}</h1>, titleSlot)}
       {caption && captionSlot && createPortal(caption, captionSlot)}
       {actions && actionsSlot && createPortal(actions, actionsSlot)}
       {(caption || actions) && (

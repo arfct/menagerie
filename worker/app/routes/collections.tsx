@@ -1,7 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/collections";
 import { CollectionCard } from "../components/Cards";
-import { Icon } from "../components/Icon";
+import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { apiCall } from "../lib/api.server";
 import { plural } from "../lib/format";
@@ -39,7 +39,7 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
       <h1 className="sr-only">Collections</h1>
       <PageHeader
         caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
-        actions={<Link to="/new" className="band-action" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>}
+        actions={<PageActions addTo="/new" />}
       />
       {own.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-12">

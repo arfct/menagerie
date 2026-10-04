@@ -63,6 +63,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
           </div>
           <div className="band-view">
             {/* A page can name itself here (a collection's title, with a back button); otherwise the view's title shows. */}
+            <div id="band-back" className="band-back-slot" />
             <div id="band-title" className="band-title" />
             {title && !bare && (signedIn || pathname !== "/") && <Link to={title.to} className="view-title view-default" viewTransition>{title.label}</Link>}
             {/* A page can put a one-line caption beside its title (the Gallery's summary). */}
@@ -176,7 +177,7 @@ function MenuCollections({ open }: { open: boolean }) {
 function RailAccount({ me }: { me: Person }) {
   return (
     <div className="rail-account">
-      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-rail rounded-squircle-md">
+      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-large menu-rail rounded-squircle-md">
         <AccountMenu me={me} />
       </Menu>
     </div>

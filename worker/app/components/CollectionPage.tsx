@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
 import { AddFlow } from "./AddFlow";
+import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { Menu, MenuItem } from "./Menu";
+import { MenuItem } from "./Menu";
 import { RenderFrame } from "./RenderFrame";
 import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
@@ -110,9 +111,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <Outlet context={ctx} />}
 
-      {/* The band carries the collection's name (with a way back), its counts and details, and its actions. */}
+      {/* The band keeps the view's title with a way back; beside it the counts and details; at its end the actions. */}
       <PageHeader
-        title={savedMode ? undefined : c.title}
         back={savedMode ? undefined : "/collections"}
         caption={
           <>
@@ -122,27 +122,34 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           </>
         }
         actions={
-          <>
-            {collaborators.length > 0 && <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>}
-            {admin && !savedMode && <Link to={`${basePath}/share${search}`} className="band-action" aria-label="Share" title="Share" viewTransition><Icon name="share" /></Link>}
-            {canEdit && <Link to={`${basePath}/add${search}`} className="band-action" aria-label="Add" title="Add" viewTransition><Icon name="add" /></Link>}
+          <PageActions
+            before={
+              <>
+                {collaborators.length > 0 && <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>}
+                {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
+              </>
+            }
+            addTo={canEdit ? `${basePath}/add${search}` : undefined}
+            shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
+          >
             {signedIn && !own && !savedMode && (
-              <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><button className="band-action" type="submit" aria-label="Follow" title="Follow"><Icon name="rss" /></button></fetcher.Form>
+              <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></fetcher.Form>
             )}
-            {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled">Sign in to save</Link>}
-            <Menu triggerClassName="band-action" label="More">
-              {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
-              {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
-              {signedIn && <fetcher.Form method="post"><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></fetcher.Form>}
-              <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
-              {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
-              {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
-              {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
-            </Menu>
-          </>
+            {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
+            {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
+            {signedIn && <fetcher.Form method="post"><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></fetcher.Form>}
+            <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
+            {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
+            {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
+          </PageActions>
         }
       />
-      {savedMode && <h1 className="sr-only">Saved</h1>}
+      {savedMode ? (
+        <h1 className="sr-only">Saved</h1>
+      ) : (
+        !selecting && !reordering && <h1 className="p-name title-serif mb-3 text-[34px] leading-[1.1] compact:text-[48px]">{c.title}</h1>
+      )}
 
       {!selecting && !reordering && (
         <>

@@ -329,12 +329,14 @@ select.field { appearance: auto; }
 .menu-item.error { color: var(--md-error); } .menu-item.error .icon { color: var(--md-error); }
 .menu-head { padding: 8px 16px; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
-/* Inset from the column's edges by half its 32-pixel row inset; the items
-   pull in by the same 16 pixels so their icons stay in line with the avatar. */
-.menu-rail { left: 18px !important; right: 18px; width: auto; min-width: 0; padding: 8px 0; }
-.menu-rail .menu-head { padding: 8px 18px; }
-.menu-rail .menu-item { height: 48px; gap: 14px; padding: 0 18px; font-size: 16px; font-weight: 500; }
-.menu-rail .menu-item .icon { width: 32px; height: 32px; }
+/* Large menus: the account menu and a page's menu share the column's sizes. */
+.menu-large { min-width: 240px; padding: 8px 0; }
+.menu-large .menu-head { padding: 8px 18px; }
+.menu-large .menu-item { height: 48px; gap: 14px; padding: 0 18px; font-size: 16px; font-weight: 500; }
+.menu-large .menu-item .icon { width: 32px; height: 32px; }
+/* The account menu: inset from the column's edges by half its 36-pixel row
+   inset; its items pull in by the same 18 pixels, in line with the avatar. */
+.menu-rail { left: 18px !important; right: 18px; width: auto; min-width: 0; }
 .menu-divider { height: 1px; margin: 6px 0; border: 0; background: var(--md-outline-variant); }
 dialog.dialog { position: fixed; inset: 0; margin: auto; background: var(--md-surface-container-high); color: var(--md-on-surface); border: 0; border-radius: var(--radius-xl); padding: 24px; max-width: min(92vw, 560px); width: 100%; max-height: calc(100vh - 48px); overflow: auto; box-shadow: var(--md-shadow-3); }
 dialog.dialog::backdrop { background: var(--md-scrim); }
@@ -361,10 +363,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* Focus in the column: no outline around the full-width row; a ring drawn
    inside it, inset 18 pixels from the column's edges (half the row inset,
    like the account menu), with the covers' corner. */
-.rail-row, .menu-rail .menu-item, .band-wordmark { position: relative; }
-.rail-row:focus-visible, .menu-rail .menu-item:focus-visible, .band-wordmark:focus-visible, .rail-search:focus-within input:focus-visible { outline: none; }
+.rail-row, .menu-large .menu-item, .band-wordmark { position: relative; }
+.rail-row:focus-visible, .menu-large .menu-item:focus-visible, .band-wordmark:focus-visible, .rail-search:focus-within input:focus-visible { outline: none; }
 .rail-row:focus-visible::after, .band-wordmark:focus-visible::after { content: ""; position: absolute; inset: 4px 18px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 2px var(--md-primary); pointer-events: none; }
-.menu-rail .menu-item:focus-visible::after { content: ""; position: absolute; inset: 4px 6px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 2px var(--md-primary); pointer-events: none; }
+.menu-large .menu-item:focus-visible::after { content: ""; position: absolute; inset: 4px 6px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 2px var(--md-primary); pointer-events: none; }
 .push-menu .rail-row:focus-visible::after { inset: 4px 14px; }
 @supports (corner-shape: superellipse(1)) {
   .rail-row:focus-visible::after, .band-wordmark:focus-visible::after { border-radius: calc(var(--radius-md) * var(--squircle-scale)); corner-shape: var(--squircle-shape); }
@@ -478,13 +480,16 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-title:empty { display: none; }
 .band-title:not(:empty) ~ .view-default { display: none; }
 .page-title { margin: 0; font-weight: 400; }
-.band-back { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; margin-right: 2px; background: none; border: 0; border-radius: 999px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 150ms var(--ease-standard); }
+.band-back-slot { position: relative; width: 0; height: 40px; flex: none; }
+.band-back-slot:empty { display: none; }
+.band-back { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; margin-right: 2px; background: none; border: 0; border-radius: 999px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 150ms var(--ease-standard); }
 .band-back .icon { width: 28px; height: 28px; }
 .band-back:hover { color: var(--md-primary); }
 @media (max-width: 839px) {
   .band-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 128px); }
   .band-title .view-title { position: static; transform: none; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .band-back { position: static; transform: none; margin-right: 0; flex: none; }
+  .band-back-slot { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); width: 40px; }
+  .band-back { position: static; transform: none; margin-right: 0; }
 }
 .band-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .band-actions:empty { display: none; }
