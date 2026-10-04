@@ -16,6 +16,7 @@ import { entities } from "../entities/routes";
 import { ranking } from "../ranking/routes";
 import { sharing } from "../sharing/routes";
 import { validated } from "./spec";
+import { renderersFor } from "../renderers";
 
 // The API. Every route is one operation in spec/openapi.yaml and, where the
 // spec tags it, one MCP tool (plans/01, plans/06). Routes mount
@@ -37,6 +38,7 @@ api.get("/health", validated("health"), async (c) => {
   return c.json({ ok: true, tables: row?.tables ?? 0 });
 });
 
+api.get("/renderers", validated("getRenderers"), (c) => c.json(renderersFor(c.env.RENDER_ORIGIN)));
 api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);

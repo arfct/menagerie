@@ -1,59 +1,66 @@
 {
-  "$comment": "media type, or media type;schema.org sub-type, to a renderer script and optional stylesheet, served from the render origin. Lookup: exact type;subtype, then type, then application/json for +json types, then text/plain for text/*, then */*. Contract: renderers/scripts/render.js.",
+  "$comment": "media type, or media type;schema.org sub-type, to a renderer and what it can do (plans/13). Lookup: exact type;subtype, then type, then application/json for +json types, then text/plain for text/*, then */*. Contract: src/README.md. modes: one (implied), many, preview, edit. trust: page (the default; the module runs in the product) or frame (it runs on the render origin in a sandboxed frame, for anything that runs content). label and make name the type and its verb on the Add composer. many labels the collection page's view.",
   "renderers": {
     "application/ld+json;Recipe": {
       "script": "/r/recipe.js",
       "style": "/r/recipe.css",
-      "source": "itty-bitty"
+      "source": "itty-bitty",
+      "trust": "frame"
     },
     "application/ld+json;Product": {
       "script": "/r/card.js",
-      "style": "/r/generic.css"
+      "modes": ["one", "preview"]
     },
     "application/ld+json;SoftwareApplication": {
       "script": "/r/card.js",
-      "style": "/r/generic.css"
+      "modes": ["one", "preview"]
     },
     "text/uri-list": {
       "script": "/r/card.js",
-      "style": "/r/generic.css"
-    },
-    "application/vnd.menagerie.marble+json": {
-      "script": "/r/marble.js"
+      "modes": ["one", "preview"]
     },
     "text/vnd.menagerie.colors": {
       "script": "/r/colors.js",
-      "style": "/r/colors.css"
+      "modes": ["one", "preview"]
     },
     "text/html": {
       "script": "/r/html.js",
-      "style": "/r/generic.css"
+      "style": "/r/generic.css",
+      "trust": "frame"
     },
     "text/plain": {
       "script": "/r/text.js",
-      "style": "/r/generic.css"
+      "modes": ["one", "preview"]
     },
     "text/markdown": {
       "script": "/r/text.js",
-      "style": "/r/generic.css"
+      "modes": ["one", "preview"]
     },
     "application/json": {
-      "script": "/r/json.js",
-      "style": "/r/generic.css"
+      "script": "/r/json.js"
     },
     "*/*": {
-      "script": "/r/text.js",
-      "style": "/r/generic.css"
+      "script": "/r/text.js"
     },
     "application/ld+json;Place": {
-      "script": "/r/map.js"
+      "script": "/r/map.js",
+      "modes": ["one", "many"],
+      "many": { "label": "Map", "icon": "map" }
     },
     "application/geo+json": {
       "script": "/r/map.js"
     },
     "application/vnd.menagerie+json": {
       "script": "/r/list.js",
-      "style": "/r/generic.css"
+      "style": "/r/generic.css",
+      "trust": "frame"
+    },
+    "application/vnd.menagerie.marble+json": {
+      "script": "/r/marble.js",
+      "modes": ["one", "many", "preview", "edit"],
+      "label": "Marble",
+      "make": "Make",
+      "many": { "label": "Tray", "icon": "marble" }
     }
   }
 }

@@ -80,10 +80,22 @@ describe("marbles through the API", () => {
     expect(((await call("GET", `/entities/${id}`, { headers: ada.headers })).json as Json).preview_url).toContain(`/api/entities/${id}/preview`);
   });
 
-  it("keeps drawn covers to the types that need them", async () => {
+  it("serves the registry with absolute scripts and defaults filled in", async () => {
+    const res = await call("GET", "/renderers");
+    expect(res.status).toBe(200);
+    const marble = (res.json.renderers as Record<string, { script: string; modes: string[]; trust: string; many?: { label: string } }>)[MARBLE_MEDIA_TYPE]!;
+    expect(marble.script).toMatch(/^https?:\/\/.+\/r\/marble\.js$/);
+    expect(marble.modes).toEqual(["one", "many", "preview", "edit"]);
+    expect(marble.trust).toBe("page");
+    expect(marble.many?.label).toBe("Tray");
+    const recipe = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/ld+json;Recipe"]!;
+    expect(recipe).toMatchObject({ modes: ["one"], trust: "frame" });
+  });
+
+  it("keeps drawn covers to the types that draw previews", async () => {
     const ada = await makePerson("ada");
-    const note = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "text/markdown", body: "# Hello" } });
-    const res = await call("PUT", `/entities/${note.json.id}/preview`, { headers: ada.headers, body: { png_base64: b64(PNG) } });
+    const site = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "text/html", body: "<p>Hello</p>" } });
+    const res = await call("PUT", `/entities/${site.json.id}/preview`, { headers: ada.headers, body: { png_base64: b64(PNG) } });
     expect(res.status).toBe(400);
   });
 });

@@ -97,6 +97,36 @@ paths:
       description: Hard-deletes owned collections and annotations, tombstones comments on others' lists, deletes every row naming the person, releases the handle (plans/03, Safety).
       responses:
         "204": { description: Deleted. }
+  /renderers:
+    get:
+      operationId: getRenderers
+      tags: [entities]
+      summary: The renderer registry, with script URLs made absolute
+      description: "Which renderer draws each media type and what it can do: modes one, many, preview, and edit; trust page or frame (plans/13). Public, so any client can draw what the product draws."
+      responses:
+        "200":
+          description: The registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [origin, renderers]
+                properties:
+                  origin: { type: string, format: uri, description: The render origin. }
+                  renderers:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [script, modes, trust]
+                      properties:
+                        script: { type: string, format: uri }
+                        style: { type: string, format: uri }
+                        modes: { type: array, items: { type: string, enum: [one, many, preview, edit] } }
+                        trust: { type: string, enum: [page, frame] }
+                        label: { type: string }
+                        make: { type: string }
+                        many: { type: object, properties: { label: { type: string }, icon: { type: string } } }
+                        inline: { type: boolean }
   /me/kinds:
     get:
       operationId: getKinds

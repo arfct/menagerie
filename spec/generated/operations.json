@@ -115,6 +115,26 @@
     ]
   },
   {
+    "operationId": "getRenderers",
+    "method": "GET",
+    "path": "/renderers",
+    "mount": "api",
+    "summary": "The renderer registry, with script URLs made absolute",
+    "description": "Which renderer draws each media type and what it can do: modes one, many, preview, and edit; trust page or frame (plans/13). Public, so any client can draw what the product draws.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "getKinds",
     "method": "GET",
     "path": "/me/kinds",
