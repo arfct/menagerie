@@ -73,6 +73,13 @@ const HEX_V = HEX_U * (Math.sqrt(3) / 2);
 const HEX_YAW = 0.45;
 // How many seats fit across the view.
 const HEX_ACROSS = 6;
+// While the field moves, the camera leans the way it's dragged, by up to
+// TILT_MAX radians in proportion to speed, then eases back to the true
+// isometric angle: the projection is the same at rest, and the lean shows
+// the miniatures are solid.
+const TILT_MAX = 0.16;
+const TILT_PER_SPEED = 0.006; // radians per world unit per second
+const TILT_RATE = 7; // per second, toward the target lean
 // How far one unit along V moves on screen, from the isometric angle.
 const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
 
@@ -311,6 +318,11 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // field's period in each direction.
   const entries: Entry[] = [];
   const scroll = { u: 0, v: 0 };
+  const tilt = { yaw: 0, pitch: 0 };
+  const cameraTarget = new THREE.Vector3(0, 0.3, 0);
+  const cameraRest = camera.position.clone().sub(cameraTarget);
+  const yawQ = new THREE.Quaternion();
+  const pitchQ = new THREE.Quaternion();
   const scrollTarget = { u: 0, v: 0 };
   const period = { u: 0, v: 0 };
   const reachOf = (e: Entry) => {
@@ -626,10 +638,18 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     // Infinite field: ease toward the scroll target, and wrap each seat back
     // into the field's period along U and V so it never runs out.
     const wrap = (x: number, p: number) => ((((x + p / 2) % p) + p) % p) - p / 2;
+    let speedU = 0;
+    let speedV = 0;
     if (layout === "infinite" && period.u > 0 && (Math.abs(scrollTarget.u - scroll.u) > 1e-4 || Math.abs(scrollTarget.v - scroll.v) > 1e-4)) {
       const k = 1 - Math.exp(-dt * 12);
-      scroll.u += (scrollTarget.u - scroll.u) * k;
-      scroll.v += (scrollTarget.v - scroll.v) * k;
+      const du = (scrollTarget.u - scroll.u) * k;
+      const dv = (scrollTarget.v - scroll.v) * k;
+      scroll.u += du;
+      scroll.v += dv;
+      if (dt > 0) {
+        speedU = du / dt;
+        speedV = dv / dt;
+      }
       for (const e of entries) {
         if (!e.slot) continue;
         const p = ROW_U.clone().multiplyScalar(wrap(e.slot.u - scroll.u, period.u)).addScaledVector(ROW_V, wrap(e.slot.v - scroll.v, period.v));
@@ -639,6 +659,21 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         e.reflection.position.z = p.z;
       }
       renderer.shadowMap.needsUpdate = true;
+    }
+
+    // Lean the camera toward the drag: dragging right moves the content right
+    // (scroll along U falls), so the camera swings right around the vertical;
+    // dragging down tips it lower. Both ease back to zero as the field settles.
+    if (layout === "infinite") {
+      const clamp = (x: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
+      const toward = 1 - Math.exp(-dt * TILT_RATE);
+      tilt.yaw += (clamp(-speedU * TILT_PER_SPEED) - tilt.yaw) * toward;
+      tilt.pitch += (clamp(-speedV * TILT_PER_SPEED) - tilt.pitch) * toward;
+      if (Math.abs(tilt.yaw) < 1e-5 && Math.abs(tilt.pitch) < 1e-5) tilt.yaw = tilt.pitch = 0;
+      yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tilt.yaw);
+      pitchQ.setFromAxisAngle(ROW_U, tilt.pitch);
+      camera.position.copy(cameraRest).applyQuaternion(pitchQ).applyQuaternion(yawQ).add(cameraTarget);
+      camera.lookAt(cameraTarget);
     }
 
     for (const e of entries) {
