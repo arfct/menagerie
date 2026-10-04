@@ -3,12 +3,16 @@
   // The product Worker: API, web UI, and MCP server in one deployment
   // (plans/02-technical.md). Bindings are created per step as the plan
   // reaches them; every name here is referenced from workers/env.ts.
+  // The Worker keeps its first name, like the database and the buckets: a
+  // renamed Worker is a new one, and secrets do not move with it. The
+  // product is Menagerie at menagerie.fyi.
   "name": "collections",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
   "observability": { "enabled": true },
-  "routes": [{ "pattern": "collections.fyi", "custom_domain": true }],
+  // collections.fyi was the first domain; it redirects (workers/app.ts).
+  "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   "d1_databases": [
@@ -27,8 +31,8 @@
   // PUBLIC_ORIGIN is the canonical origin; RENDER_ORIGIN is the separate
   // registrable domain renderers run on (a workers.dev subdomain for now).
   "vars": {
-    "PUBLIC_ORIGIN": "https://collections.fyi",
-    "RENDER_ORIGIN": "https://collections-render.arfct.workers.dev",
+    "PUBLIC_ORIGIN": "https://menagerie.fyi",
+    "RENDER_ORIGIN": "https://menagerie-render.arfct.workers.dev",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "1",
     "WEBHOOK_DRY_RUN": "0"

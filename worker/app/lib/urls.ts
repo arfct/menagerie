@@ -1,0 +1,34 @@
+import type { CollectionSummary } from "./types";
+
+// Addresses (plans/10, URLs). A collection's readable form is canonical;
+// /c/{id} is the permanent form and redirects; Saved is its own root.
+
+export function collectionPath(c: Pick<CollectionSummary, "kind" | "slug" | "owner" | "id">, viewerIsOwner = true): string {
+  if (c.kind === "saved" && viewerIsOwner) return "/saved";
+  return `/@${c.owner.handle}/${c.slug}`;
+}
+
+export function personPath(handle: string): string {
+  return `/@${handle}`;
+}
+
+export function entityPath(id: string): string {
+  return `/e/${id}`;
+}
+
+/** Strips a trailing child segment (an open item or a mode) from a collection URL. */
+export function collectionBase(pathname: string): string {
+  return pathname.replace(/\/(e\/[0-9A-Z]{26}|select|reorder|add|share)\/?$/, "");
+}
+
+/** The pages that sit at the root of the hierarchy: no back arrow, tabs selected. */
+export function isRootPath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/saved" || pathname === "/following";
+}
+
+export function tabFor(pathname: string): "library" | "saved" | "following" | null {
+  if (pathname === "/" || pathname.startsWith("/@") || pathname.startsWith("/c/")) return "library";
+  if (pathname.startsWith("/saved")) return "saved";
+  if (pathname.startsWith("/following")) return "following";
+  return null;
+}

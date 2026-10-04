@@ -72,7 +72,7 @@ export const productsResolver: Resolver = {
   async resolve(ctx, hint: Hint) {
     const url = hint.url!;
     try {
-      const res = await fetchWithTimeout(ctx.fetcher, url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Collections/0.1; +https://collections.fyi)" } });
+      const res = await fetchWithTimeout(ctx.fetcher, url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
       if (!res.ok) return [productCandidateFromUrl(url)];
       const html = await res.text();
       return [productCandidateFromHtml(html, res.url || url)];

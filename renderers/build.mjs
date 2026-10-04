@@ -50,7 +50,7 @@ writeFileSync(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Collections</title>
+<title>Menagerie</title>
 <style>html,body{margin:0;min-height:100%;background:#fafaf9;color:#1c1917}@media(prefers-color-scheme:dark){html,body{background:#0c0a09;color:#f5f5f4}}</style>
 <body>
 <script type="module" src="/render.js"></script>

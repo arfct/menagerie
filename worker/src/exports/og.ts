@@ -42,7 +42,7 @@ export function cardSvg(input: CardInput): string {
 ${title.map((t, i) => `<text x="80" y="${titleY + i * 72}" font-family="Manrope" font-size="60" font-weight="700" fill="#1c1917">${esc(t)}</text>`).join("\n")}
 ${input.subtitle ? `<text x="80" y="${titleY + title.length * 72 - 12}" font-family="Manrope" font-size="30" fill="#78716c">${esc(input.subtitle)}</text>` : ""}
 ${items.map((l, i) => `<text x="80" y="${itemsY + i * 48}" font-family="Manrope" font-size="32" fill="#1c1917">${esc(l)}</text>`).join("\n")}
-<text x="80" y="580" font-family="Manrope" font-size="26" fill="#78716c">${esc(input.footer ?? "Collections")}</text>
+<text x="80" y="580" font-family="Manrope" font-size="26" fill="#78716c">${esc(input.footer ?? "Menagerie")}</text>
 </svg>`;
 }
 

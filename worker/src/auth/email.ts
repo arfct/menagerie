@@ -53,7 +53,7 @@ export async function consumeLoginToken(env: Env, value: string): Promise<{ emai
 
 export function loginEmail(origin: string, link: string) {
   return {
-    subject: "Sign in to Collections",
+    subject: "Sign in to Menagerie",
     text: `Open this link to sign in. It works once and expires in ${LOGIN_TOKEN_MINUTES} minutes.\n\n${link}\n\nIf you did not ask for it, ignore this message.`,
     html: `<p>Open this link to sign in. It works once and expires in ${LOGIN_TOKEN_MINUTES} minutes.</p><p><a href="${link}">${link}</a></p><p>If you did not ask for it, ignore this message.</p><p style="color:#888">${origin}</p>`,
   };

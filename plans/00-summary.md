@@ -1,4 +1,4 @@
-# Collections: keep things, make lists, share them
+# Menagerie: keep things, make lists, share them
 
 _Plan 00 of 06. 2026-09-22. The summary. Plans [01](01-intent-and-strategy.md) through [06](06-agents-and-mcp.md) hold the decisions._
 
@@ -6,7 +6,7 @@ _Plan 00 of 06. 2026-09-22. The summary. Plans [01](01-intent-and-strategy.md) t
 
 People already keep lists of things they like: coffee shops, recipes, the gear on their desk, a color palette, a hiking route. Each list lives inside the app that produced it. Google Maps holds the places, Letterboxd the films, a notes app the recipe links, a screenshot the desk setup. None of them talk to each other, none of them export cleanly, and sharing one with a friend means sending a link into an app they may not use.
 
-Collections is one place for all of it. A thing is stored once, with its type. A list is an ordered set of things with a note on each. A person owns their lists and decides who sees them. Anything can be exported, and any list can be sent as a link that opens for someone who has never signed in.
+Menagerie is one place for all of it. A thing is stored once, with its type. A list is an ordered set of things with a note on each. A person owns their lists and decides who sees them. Anything can be exported, and any list can be sent as a link that opens for someone who has never signed in.
 
 ## How it works
 
@@ -34,7 +34,7 @@ Not a social network. There is a friends graph because sharing needs one, and no
 
 ## Who and where
 
-A project of the Artifact Creative Foundation, open source, non-commercial, on Cloudflare so it costs little and needs no upkeep. The working name is Collections, at `collections.fyi`.
+A project of Artifact (named only on the legal pages, by the owner's decision of 2026-10-03), open source, non-commercial, on Cloudflare so it costs little and needs no upkeep. The name is Menagerie, at `menagerie.fyi` (renamed 2026-10-03 from Collections).
 
 ## The plans
 

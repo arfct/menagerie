@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import tools from "@collections/spec/tools.json";
+import tools from "@menagerie/spec/tools.json";
 import { api } from "../src/api";
 import { operations, openapiPath } from "../src/api/spec";
 
@@ -33,7 +33,7 @@ describe("spec/openapi.yaml", () => {
 
   it("marks the wide-audience and destructive tools for confirmation", () => {
     const confirm = Object.fromEntries(tools.filter((t) => t.confirm).map((t) => [t.name, t.confirm]));
-    expect(confirm).toEqual({ delete_collection: true, remove_item: "shared", grant: "public", revoke: "all" });
+    expect(confirm).toEqual({ delete_collection: true, remove_item: "shared", remove_items: "shared", grant: "public", revoke: "all" });
   });
 });
 

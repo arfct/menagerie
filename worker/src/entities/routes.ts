@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { schedulePreview } from "./preview";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
@@ -24,7 +25,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
     content_hash: row.content_hash,
     size: row.size,
     title: row.title,
-    preview_url: row.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
+    preview_url: row.preview_key || row.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
     aliases: await getAliases(env, row.id),
     body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
     created_at: row.created_at,
@@ -79,6 +80,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       const { addMembers } = await import("../collections/store");
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
+    if (result.created) schedulePreview(c.env, c.executionCtx, result.entity);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     return c.json(body, result.created ? 201 : 200);
@@ -119,6 +121,21 @@ entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   return c.json(await serializeEntity(c.env, row));
+});
+
+entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const headers = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400", "Cross-Origin-Resource-Policy": "same-origin" };
+  if (row.preview_key) {
+    const obj = await c.env.BYTES.get(row.preview_key);
+    if (obj) return new Response(obj.body, { headers: { ...headers, "Content-Type": obj.httpMetadata?.contentType ?? "image/jpeg", ETag: obj.httpEtag } });
+  }
+  if (row.media_type.startsWith("image/")) {
+    const bytes = await readBytes(c.env, row);
+    if (bytes) return new Response(bytes as BodyInit, { headers: { ...headers, "Content-Type": row.media_type, ETag: `"${row.content_hash}"` } });
+  }
+  return c.json({ error: "not_found" }, 404);
 });
 
 entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
@@ -170,7 +187,7 @@ entities.get("/:id/export", validated("exportEntity"), async (c) => {
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   if (format === "link") {
-    const { encodeLink } = await import("@collections/renderers/link");
+    const { encodeLink } = await import("@menagerie/renderers/link");
     const fragment = await encodeLink({ title: row.title ?? row.id, mediaType: row.media_type, subtype: row.subtype, bytes });
     return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
   }

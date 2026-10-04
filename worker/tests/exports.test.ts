@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { decodeLink, textOf } from "@collections/renderers/link";
+import { decodeLink, textOf } from "@menagerie/renderers/link";
 import { cardSvg } from "../src/exports/og";
 import { deliverActivity, signPayload } from "../src/webhooks";
 import { LD_JSON } from "../src/entities/types";
@@ -19,7 +19,7 @@ async function seed() {
     headers: a.headers,
     body: { items: [
       { entity: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify(sey), title: "Sey Coffee" }, note: "cardamom bun, \"the\" one" },
-      { entity: { media_type: "text/vnd.collections.colors", body: palette, title: "RG" } },
+      { entity: { media_type: "text/vnd.menagerie.colors", body: palette, title: "RG" } },
     ] },
   });
   return { a, c };
@@ -50,7 +50,7 @@ describe("export_collection", () => {
     const lines = csv.text.trim().split("\n");
     expect(lines[0]).toBe("position,title,type,note,latitude,longitude,address,url,entity_id");
     expect(lines[1]).toMatch(/^1,Sey Coffee,Place,"cardamom bun, ""the"" one",40.7052,-73.9339,18 Grattan St,https:\/\/seycoffee.com,/);
-    expect(lines[2]).toMatch(/^2,RG,text\/vnd\.collections\.colors,,,,,http:\/\/localhost:5173\/e\//);
+    expect(lines[2]).toMatch(/^2,RG,text\/vnd\.menagerie\.colors,,,,,http:\/\/localhost:5173\/e\//);
 
     // Cached under the activity seq; a change writes a new key.
     const keys = await env.BYTES.list({ prefix: `export/${c.id}/` });
@@ -62,7 +62,7 @@ describe("export_collection", () => {
     const b = await makePerson("other");
     expect((await call("GET", `/collections/${c.id}/export?format=csv`, { headers: b.headers })).status).toBe(404);
     const acl = await call("GET", `/collections/${c.id}/acl`, { headers: a.headers });
-    const token = new URL(acl.json.link as string).searchParams.get("token")!;
+    const token = new URL(acl.json.link as string).searchParams.get("key")!;
     expect((await call("GET", `/collections/${c.id}/export?format=csv&token=${token}`)).status).toBe(200);
   });
 
@@ -71,7 +71,7 @@ describe("export_collection", () => {
     const res = await call("GET", `/collections/${c.id}/export?format=link`, { headers: a.headers });
     expect(res.status).toBe(200);
     const decoded = await decodeLink(new URL(res.json.url as string).hash);
-    expect(decoded.mediaType).toBe("application/vnd.collections+json");
+    expect(decoded.mediaType).toBe("application/vnd.menagerie+json");
     expect(decoded.subtype).toBe("list");
     expect(decoded.title).toBe("Brooklyn coffee");
     const data = JSON.parse(textOf(decoded.bytes)) as Json;

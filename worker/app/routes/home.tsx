@@ -1,81 +1,111 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { Route } from "./+types/home";
+import { CollectionCard } from "../components/Cards";
+import { Icon } from "../components/Icon";
+import { LegalFooter } from "../components/LegalPage";
 import { apiCall } from "../lib/api.server";
+import type { LabelPlacement } from "../lib/gallery/scene";
 import type { Collection, CollectionSummary } from "../lib/types";
-import { timeAgo } from "../lib/format";
+import { useRoot } from "../root";
+
+// Signed in: the library, a grid of collection cards with mosaic covers
+// (plans/09, Library). Logged out: plan 05's homepage, one line, the type
+// gallery, one sign-in action.
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Collections" }, { name: "description", content: "Keep things, make lists, share them." }];
+  return [{ title: "Menagerie" }, { name: "description", content: "Keep things, make lists, share them." }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall(context, request, "/me");
   if (!me.ok) return { signedIn: false as const };
-  const [mine, followed, saved] = await Promise.all([
+  const [mine, shared, followed, saved] = await Promise.all([
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
+    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?followed=true"),
     apiCall<Collection>(context, request, "/me/saved"),
   ]);
-  return { signedIn: true as const, mine: mine.ok ? mine.data.items : [], followed: followed.ok ? followed.data.items : [], savedCount: saved.ok ? saved.data.item_count : 0 };
-}
-
-function CollectionCard({ c }: { c: CollectionSummary }) {
-  return (
-    <li className="card p-3">
-      <Link to={`/c/${c.id}`} className="font-medium no-underline hover:underline">{c.title}</Link>
-      <div className="mt-1 flex flex-wrap gap-2 text-xs muted">
-        <span>{c.item_count} {c.item_count === 1 ? "item" : "items"}</span>
-        <span>·</span>
-        <span>{c.visibility}</span>
-        {c.kind !== "list" && <><span>·</span><span>{c.kind}</span></>}
-        <span>·</span>
-        <span>updated {timeAgo(c.updated_at)}</span>
-      </div>
-      {c.description && <p className="mt-1 text-sm">{c.description}</p>}
-    </li>
-  );
+  const savedSummary = saved.ok ? ({ ...saved.data, items: undefined } as unknown as CollectionSummary) : null;
+  return { signedIn: true as const, mine: mine.ok ? mine.data.items : [], shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], saved: savedSummary };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  if (!loaderData.signedIn) {
-    return (
-      <main className="mx-auto max-w-2xl px-4 py-12">
-        <h1 className="text-3xl font-semibold">Keep things, make lists, share them.</h1>
-        <p className="mt-3 text-lg muted">
-          Places, recipes, palettes, setups: stored once, collected into lists, shared with the people you choose, and always yours to export.
-          Your assistant can connect too.
-        </p>
-        <p className="mt-6 flex gap-3">
-          <Link to="/login" className="btn btn-primary no-underline">Sign in</Link>
-          <a href="https://github.com/arfct/brooklyn" className="btn no-underline">Source</a>
-        </p>
-        <p className="mt-10 text-sm muted">A project of the Artifact Creative Foundation. No ads, no feed algorithm, no lock-in.</p>
-      </main>
-    );
-  }
+  const root = useRoot();
+  if (!loaderData.signedIn) return <LoggedOut />;
+  const me = root?.me ?? null;
+  const { mine, shared, followed, saved } = loaderData;
+  const own = mine.filter((c) => c.owner.id === me?.id);
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6">
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h1 className="text-xl font-semibold">Your lists</h1>
-          <Link to="/new" className="btn btn-sm no-underline">New list</Link>
-        </div>
-        {loaderData.mine.length === 0 ? (
-          <p className="muted text-sm">No lists yet. <Link to="/new">Make one</Link>, or <Link to="/saved">save something</Link> first.</p>
+    <main className="page mx-auto max-w-[1440px]">
+      <div className="page-header">
+        <h1 className="headline-medium">Library</h1>
+        <Link to="/new" className="btn btn-tonal" viewTransition><Icon name="add" />New list</Link>
+      </div>
+      <section className="mt-6">
+        {own.length === 0 && !saved?.item_count ? (
+          <div className="flex flex-col items-start gap-3 pt-16">
+            <Icon name="bookmarks" className="!h-12 !w-12 muted" />
+            <p className="body-large">No lists yet.</p>
+            <div className="flex gap-2"><Link to="/new" className="btn btn-filled">New list</Link><Link to="/add" className="btn btn-outlined">Save something</Link></div>
+          </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">{loaderData.mine.map((c) => <CollectionCard key={c.id} c={c} />)}</ul>
+          <ul className="grid-cards">
+            {saved && saved.item_count > 0 && <li><CollectionCard c={saved} viewerId={me?.id} /></li>}
+            {own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}
+          </ul>
         )}
       </section>
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Saved</h2>
-        <p className="text-sm muted"><Link to="/saved">{loaderData.savedCount} saved {loaderData.savedCount === 1 ? "thing" : "things"}</Link></p>
-      </section>
-      {loaderData.followed.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Following</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">{loaderData.followed.map((c) => <CollectionCard key={c.id} c={c} />)}</ul>
+      {shared.length > 0 && (
+        <section className="mt-8">
+          <h2 className="title-medium mb-3">Shared with you</h2>
+          <ul className="grid-cards">{shared.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         </section>
       )}
+      {followed.length > 0 && (
+        <section className="mt-8">
+          <h2 className="title-medium mb-3">Following</h2>
+          <ul className="grid-cards">{followed.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+        </section>
+      )}
+    </main>
+  );
+}
+
+function LoggedOut() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [labels, setLabels] = useState<LabelPlacement[]>([]);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let cancelled = false;
+    let handle: { dispose(): void } | undefined;
+    import("../lib/gallery/scene").then(({ createGallery }) => {
+      if (cancelled || !container) return;
+      handle = createGallery(container, setLabels);
+    });
+    return () => {
+      cancelled = true;
+      handle?.dispose();
+    };
+  }, []);
+  return (
+    <main className="page mx-auto max-w-[1440px]">
+      <h1 className="headline-large max-w-2xl pt-8">Keep things, make lists, share them.</h1>
+      <p className="body-large muted mt-3 max-w-xl">Places, recipes, palettes, and setups, stored once as what they are, collected into lists, and shared with the people you choose.</p>
+      <div className="relative mt-8 h-[52vh] min-h-[320px] w-full overflow-hidden" style={{ color: "#23241f" }}>
+        <div ref={containerRef} className="absolute inset-0" />
+        {labels.filter((l) => l.visible && l.hovered).map((l) => (
+          <div key={l.key} className="pointer-events-none absolute whitespace-nowrap" style={{ left: l.x, top: l.y, transform: "translate(-50%, -100%)" }}>
+            <span className="label-medium inline-block rounded-full px-2 py-0.5" style={{ background: "#1c1917", color: "#faf9f5" }}>{l.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-8 flex gap-3">
+        <Link to="/login" className="btn btn-filled">Sign in</Link>
+      </p>
+      <p className="body-medium muted mt-10">Open source and non-commercial. No ads, no feed algorithm, no lock-in.</p>
+      <LegalFooter />
     </main>
   );
 }

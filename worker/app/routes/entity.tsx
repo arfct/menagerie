@@ -1,12 +1,13 @@
-import { Link, redirect } from "react-router";
+import { redirect } from "react-router";
 import type { Route } from "./+types/entity";
-import { AddToList } from "../components/AddToList";
-import { RenderFrame } from "../components/RenderFrame";
-import { StatusButtons } from "../components/StatusButtons";
+import { EntityDetail } from "../components/EntityDetail";
+import { Icon } from "../components/Icon";
 import { apiCall, envOf } from "../lib/api.server";
-import type { Collection, CollectionSummary, Entity, Item, Status } from "../lib/types";
-import { typeLabel } from "../lib/types";
+import { typeMeta, type Collection, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
 import { useRoot } from "../root";
+
+// An entity on its own (plans/10, URLs): the same content as the sheet, with
+// "In your lists" and provenance. Status and add-to-list post here.
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const res = await apiCall<Entity>(context, request, `/entities/${params.id}`);
@@ -16,10 +17,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   let status: Status | null = null;
   let collections: CollectionSummary[] = [];
   if (me.ok) {
-    const [saved, mine] = await Promise.all([
-      apiCall<Collection>(context, request, "/me/saved"),
-      apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
-    ]);
+    const [saved, mine] = await Promise.all([apiCall<Collection>(context, request, "/me/saved"), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
     if (saved.ok) status = saved.data.items.find((i) => i.entity.id === params.id)?.status ?? null;
     if (mine.ok) collections = mine.data.items;
   }
@@ -29,7 +27,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
-  return [{ title: `${data.entity.title ?? typeLabel(data.entity)} · Collections` }, { name: "robots", content: "noindex" }];
+  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Menagerie` }, { name: "robots", content: "noindex" }];
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -43,7 +41,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (intent === "add") {
     let collectionId = String(form.get("collection_id") ?? "");
     if (collectionId === "__new__") {
-      const created = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: { title: "New list", visibility: "link" } });
+      const created = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: { title: "New list", visibility: "private" } });
       if (!created.ok) return { message: "Could not create a list" };
       collectionId = created.data.id;
     }
@@ -58,30 +56,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 export default function EntityPage({ loaderData }: Route.ComponentProps) {
   const { entity: e, status, collections, signedIn } = loaderData;
   const root = useRoot();
+  void root;
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
-      <header>
-        <p className="text-xs muted uppercase tracking-wide">{typeLabel(e)}</p>
-        <h1 className="text-2xl font-semibold">{e.title ?? typeLabel(e)}</h1>
-        {e.aliases && e.aliases.length > 0 && (
-          <p className="mt-1 text-xs muted break-all">{e.aliases.map((a) => (/^https?:/.test(a) ? <a key={a} href={a} rel="noopener noreferrer" target="_blank" className="mr-2">{a}</a> : <span key={a} className="mr-2">{a}</span>))}</p>
-        )}
+    <main className="page mx-auto max-w-3xl">
+      <header className="page-header">
+        <div className="flex items-center gap-3">
+          <Icon name={typeMeta(e).icon} className="muted" />
+          <div>
+            <p className="label-medium muted">{typeMeta(e).label}</p>
+            <h1 className="headline-medium">{e.title ?? typeMeta(e).label}</h1>
+          </div>
+        </div>
       </header>
-      {root?.renderOrigin && <RenderFrame entity={e} height={420} />}
-      <div className="flex flex-wrap items-center gap-3">
-        {signedIn ? (
-          <>
-            <StatusButtons entityId={e.id} status={status} statuses={e.subtype === "Product" || e.subtype === "SoftwareApplication" ? ["own", "want", "recommend"] : ["been", "want", "recommend"]} />
-            <AddToList entityId={e.id} collections={collections} />
-          </>
-        ) : (
-          <Link to={`/login?next=/e/${e.id}`} className="btn btn-sm no-underline">Sign in to save</Link>
-        )}
-        <span className="grow" />
-        <a className="btn btn-sm no-underline" href={`/api/entities/${e.id}/export?format=native`}>Download</a>
-        <a className="btn btn-sm no-underline" href={loaderData.linkExport}>Ephemeral link</a>
+      <div className="mt-6">
+        <EntityDetail entity={e} status={status} inLists={collections} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
       </div>
-      <p className="text-xs muted">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}…</p>
+      <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={loaderData.linkExport}>ephemeral link</a></p>
     </main>
   );
 }

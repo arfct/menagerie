@@ -17,6 +17,7 @@
     "RENDER_ORIGIN": "http://localhost:8788",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "100",
-    "WEBHOOK_DRY_RUN": "1"
+    "WEBHOOK_DRY_RUN": "1",
+    "PREVIEW_FETCH": "0"
   }
 }

@@ -113,7 +113,7 @@ me.get("/tokens", validated("listTokens"), sessionOnly, async (c) => {
 me.post("/tokens", validated("createToken"), sessionOnly, async (c) => {
   if (!isSession(c)) return c.json({ error: "forbidden", message: "Manage tokens from a signed-in browser" }, 403);
   const { name, scopes } = c.var.validated.body as { name: string; scopes: Scope[] };
-  const value = `cfyi_${secret(32)}`;
+  const value = `mfyi_${secret(32)}`;
   const id = await sha256Hex(value);
   const now = nowIso();
   await c.env.DB.prepare("INSERT INTO oauth_token (id, client_id, person_id, scopes, name, created_at) VALUES (?, 'personal', ?, ?, ?, ?)")

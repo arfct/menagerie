@@ -12,7 +12,7 @@ import type { LabelPlacement } from "../lib/gallery/scene";
 // labels are the whole page, no surrounding chrome or caption text.
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Type gallery (lab) · Collections" }, { name: "robots", content: "noindex" }];
+  return [{ title: "Type gallery (lab) · Menagerie" }, { name: "robots", content: "noindex" }];
 }
 
 export default function LabGallery() {

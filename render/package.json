@@ -1,5 +1,5 @@
 {
-  "name": "@collections/render",
+  "name": "@menagerie/render",
   "private": true,
   "type": "module",
   "scripts": {

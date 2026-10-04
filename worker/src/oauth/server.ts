@@ -83,7 +83,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
       code_challenge_methods_supported: ["S256"],
       client_id_metadata_document_supported: true,
       resource_indicators_supported: true,
-      service_documentation: "https://github.com/arfct/brooklyn",
+      service_documentation: "https://github.com/arfct/menagerie",
     });
   });
 
@@ -95,8 +95,8 @@ export function oauthApp(deps: OAuthDeps = {}) {
       authorization_servers: [iss],
       scopes_supported: SCOPE_NAMES,
       bearer_methods_supported: ["header"],
-      resource_name: "Collections",
-      resource_documentation: "https://github.com/arfct/brooklyn",
+      resource_name: "Menagerie",
+      resource_documentation: "https://github.com/arfct/menagerie",
     });
   });
 
@@ -146,7 +146,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
     const clientLine = `${escape(v.client.name)}${v.client.origin ? ` <span class="muted">(${escape(v.client.origin)})</span>` : ""}`;
     return c.html(
       html(
-        "Connect to Collections",
+        "Connect to Menagerie",
         `<div class="card"><h1>Connect ${clientLine}</h1>
 <p class="muted">Signed in as <strong>${escape(person?.display_name ?? "")}</strong> (@${escape(person?.handle ?? "")}). This client will act as you, within these scopes. Everything it changes is labeled with its name, and you can revoke it in Settings.</p>
 <ul>${v.scopes.map((s) => `<li><code>${s}</code><span>${escape(SCOPES.find((x) => x.name === s)!.line)}</span></li>`).join("")}</ul>
@@ -177,8 +177,8 @@ export function oauthApp(deps: OAuthDeps = {}) {
   });
 
   async function issueTokens(env: Env, clientId: string, personId: string, scopes: string) {
-    const access = `cfyi_a_${secret(32)}`;
-    const refresh = `cfyi_r_${secret(32)}`;
+    const access = `mfyi_a_${secret(32)}`;
+    const refresh = `mfyi_r_${secret(32)}`;
     const accessId = await sha256Hex(access);
     const now = Date.now();
     const accessExp = new Date(now + ACCESS_TOKEN_HOURS * 3600_000).toISOString();
