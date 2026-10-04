@@ -186,6 +186,23 @@
   --breakpoint-xl: 1600px;
 }
 
+/*
+  Squircle corners: corner-shape draws a superellipse, which reads about half
+  as round as a circular corner of the same radius, so the radius doubles
+  where it is supported. Elsewhere it falls back to the plain radius.
+  squircle-md uses --radius-md, as do collection covers.
+*/
+@utility squircle-* {
+  --squircle-radius: --value(--radius-*, [length], [percentage], [*]);
+
+  border-radius: var(--squircle-radius);
+
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+    border-radius: calc(var(--squircle-radius) * 2);
+  }
+}
+
 @layer components {
 /* Base */
 html, body { background: var(--md-surface); color: var(--md-on-surface); }

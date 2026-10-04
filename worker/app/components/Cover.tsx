@@ -29,7 +29,7 @@ export function CoverMosaic({ previews, className = "" }: { previews: Preview[];
   const n = Math.min(previews.length, 4);
   const cls = n === 0 ? "" : n === 1 ? "" : n === 2 ? "mosaic-2" : n === 3 ? "mosaic-3" : "mosaic-4";
   return (
-    <div className={`cover ${cls} ${className}`} aria-hidden>
+    <div className={`cover squircle-md ${cls} ${className}`} aria-hidden>
       {n === 0 && <div className="tile"><Icon name="bookmarks" /></div>}
       {previews.slice(0, 4).map((p) => (p.preview_url ? <img key={p.entity_id} src={p.preview_url} alt="" loading="lazy" /> : <TypeTile key={p.entity_id} entity={p} />))}
     </div>

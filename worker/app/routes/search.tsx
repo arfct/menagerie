@@ -65,7 +65,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
           <h2 className="kind mb-3">{label}</h2>
           <ul className="flex flex-col">
             {items.slice(0, 5).map((e) => (
-              <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-[12px]" /><span className="min-w-0 grow"><span className="title-medium block truncate">{e.title ?? typeMeta(e).label}</span><span className="label-medium muted">{typeMeta(e).label}</span></span></Link></li>
+              <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{e.title ?? typeMeta(e).label}</span><span className="label-medium muted">{typeMeta(e).label}</span></span></Link></li>
             ))}
           </ul>
         </section>

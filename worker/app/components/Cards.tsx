@@ -81,7 +81,7 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
       )}
       {draggable && <Icon name="drag" className="muted mt-4 cursor-grab" />}
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
-      <Thumb entity={e} size={56} rounded="rounded-[12px]" />
+      <Thumb entity={e} size={56} rounded="squircle-md" />
       <div className="min-w-0 grow">
         <div className="kind truncate">{kindLine(item)}</div>
         <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
