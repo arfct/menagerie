@@ -64,14 +64,13 @@ const MARK_WIDTH = 3.2;
 
 // Infinite field: a hex lattice on the floor, laid out along U (across the
 // screen) and V (down it), wrapping both ways so it never runs out. Each
-// seat gets a fixed random nudge and a slight turn, and the kinds are
-// shuffled across seats, so it reads as grown rather than ruled.
+// seat sits exactly on the lattice with a fixed random turn, and the kinds
+// are shuffled across seats, so it reads as grown rather than ruled.
 const ROW_U = new THREE.Vector3(1, 0, -1).normalize();
 const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
 const HEX_U = 2.5;
 const HEX_V = HEX_U * (Math.sqrt(3) / 2);
-const HEX_JITTER = 0.42;
-const HEX_YAW = 0.28;
+const HEX_YAW = 0.45;
 // How many seats fit across the view.
 const HEX_ACROSS = 6;
 // How far one unit along V moves on screen, from the isometric angle.
@@ -424,8 +423,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           const i = order[k]!;
           const model = used.has(i) ? models[i]!.clone(true) : models[i]!;
           used.add(i);
-          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2 + (random() - 0.5) * 2 * HEX_JITTER;
-          const v = r * HEX_V - period.v / 2 + (random() - 0.5) * 2 * HEX_JITTER;
+          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2;
+          const v = r * HEX_V - period.v / 2;
           model.rotation.y = (random() - 0.5) * 2 * HEX_YAW;
           const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
           place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, p.x, p.z, { u, v });
