@@ -138,7 +138,7 @@ function RailSearch() {
   }
   const onChange = (value: string) => {
     setQ(value);
-    if (!window.matchMedia("(min-width: 840px)").matches) return;
+    if (!window.matchMedia("(min-width: 640px)").matches) return;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const to = value.trim() ? `/search?q=${encodeURIComponent(value)}` : "/search";

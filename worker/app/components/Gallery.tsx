@@ -90,7 +90,7 @@ export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCo
     let handle: { dispose(): void } | undefined;
     // The field fills the window; its origin, and the mark, sit at the middle
     // of the content, right of the column and below the band on desktop.
-    const desktop = window.matchMedia("(min-width: 840px)").matches;
+    const desktop = window.matchMedia("(min-width: 640px)").matches;
     const onSelect = (kind: string | null) => setSelected(kind ? { kind, ...pointer.current } : null);
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
@@ -128,7 +128,7 @@ export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCo
   const kindOf = (l: LabelPlacement) => l.key.split("#")[0]!;
   // Labels fade with the field: the same ramps as .field-fade-shell, so a
   // label under the band or the column fogs out with its object.
-  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 840px)").matches;
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
   const ramp = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
   const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 140, 420)) : ramp(y, 120, 250));
 

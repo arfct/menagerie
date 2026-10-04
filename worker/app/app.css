@@ -185,7 +185,7 @@
   --shadow-2: var(--md-shadow-2);
   --shadow-3: var(--md-shadow-3);
   --breakpoint-compact: 600px;
-  --breakpoint-expanded: 840px;
+  --breakpoint-expanded: 640px;
   --breakpoint-large: 1200px;
   --breakpoint-xl: 1600px;
 }
@@ -390,7 +390,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail-reveal .rail-hint { opacity: 0; transition: opacity 150ms var(--ease-standard); }
 .rail-reveal:hover .rail-hint, .rail-reveal[aria-expanded="true"] .rail-hint { opacity: 1; }
 .push-menu, .push-scrim { display: none; }
-@media (max-width: 839px) {
+@media (max-width: 639px) {
   .shell { --band-h: 64px; }
   .band { grid-template-columns: minmax(0, 1fr); padding: 0 16px; }
   .band-name { position: absolute; left: 16px; top: 0; padding: 0; z-index: 1; }
@@ -412,7 +412,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   .push-scrim { display: block; position: absolute; inset: 0; z-index: 60; border: 0; background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); cursor: pointer; }
 }
 .page { padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); }
-@media (min-width: 840px) {
+@media (min-width: 640px) {
   .page { padding: 40px 40px 48px 40px; }
   .shell.with-rail .page { padding-left: 0; }
 }
@@ -439,7 +439,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* On desktop, collections sit on the 240-pixel column rhythm the band and
    the sidebar keep: each cover starts on a column line and leaves a
    gutter to the next. */
-@media (min-width: 840px) {
+@media (min-width: 640px) {
   .grid-columns { grid-template-columns: repeat(auto-fill, 240px); column-gap: 0; row-gap: 36px; }
   .grid-columns > li { padding-right: 40px; }
 }
@@ -459,7 +459,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    chrome floats over it. */
 .field-layer { position: fixed; inset: 0; z-index: 0; }
 .field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); mask-composite: intersect; }
-@media (max-width: 839px) {
+@media (max-width: 639px) {
   .field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); }
 }
 /* The band turns transparent over the field where the page doesn't scroll:
@@ -468,7 +468,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    column's sizes, and the field fogs under it and the band as on the
    Gallery. On a phone the text comes first and the field follows as a strip. */
 .about-aside { position: relative; z-index: 10; padding-bottom: 24px; }
-@media (min-width: 840px) {
+@media (min-width: 640px) {
   /* The column scrolls with the page, band and all; when the window is tall
      enough it fills it, steps and action at its foot. */
   .about-page { padding: 0; }
@@ -478,17 +478,17 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* The column here holds text, so the field stays fogged across all of it
    and comes in past it. No fade at the top: the field runs under the band. */
 .field-fade-about { -webkit-mask-image: linear-gradient(to right, transparent 0, transparent 260px, #000 640px); mask-image: linear-gradient(to right, transparent 0, transparent 260px, #000 640px); }
-@media (max-width: 839px) {
+@media (max-width: 639px) {
   .field-fade-about { position: relative; inset: auto; height: 50vh; min-height: 300px; margin: 16px -16px 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); }
 }
 .shell.over-field .band { background: transparent; }
-@media (min-width: 840px) { .shell.over-field-wide .band { background: transparent; } }
+@media (min-width: 640px) { .shell.over-field-wide .band { background: transparent; } }
 .shell .rail { z-index: 10; }
 .band-caption { flex: 1 1 0; min-width: 0; margin-left: 16px; font-size: 12.5px; line-height: 16px; text-wrap: balance; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* The view's title holds a 240-pixel column, like the sidebar, so a caption
    starts on the next column line (the extra 0.22em offsets the title's
    negative margin). */
-@media (min-width: 840px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); } .band-caption { margin-left: 0; } }
+@media (min-width: 640px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); } .band-caption { margin-left: 0; } }
 .band-caption:empty { display: none; }
 /* A page's own title replaces the view's; it keeps its case. The back
    button hangs left of it, in the column's gutter, so the title holds the
@@ -502,7 +502,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-back { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; margin-right: 2px; background: none; border: 0; border-radius: 999px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 150ms var(--ease-standard); }
 .band-back .icon { width: 28px; height: 28px; }
 .band-back:hover { color: var(--md-primary); }
-@media (max-width: 839px) {
+@media (max-width: 639px) {
   .band-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 128px); }
   .band-title .view-title { position: static; transform: none; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .band-back-slot { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); width: 40px; }
@@ -515,7 +515,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-action:hover { color: var(--md-primary); }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
-@media (max-width: 839px) { .band-caption { display: none; } .band-actions { display: none; } }
+@media (max-width: 639px) { .band-caption { display: none; } .band-actions { display: none; } }
 .kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
 
 /* The Add composer (plans/11): a large field with icons for the less
