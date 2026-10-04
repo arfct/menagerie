@@ -68,11 +68,13 @@ const MARK_WIDTH = 3.2;
 // are shuffled across seats, so it reads as grown rather than ruled.
 const ROW_U = new THREE.Vector3(1, 0, -1).normalize();
 const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
-const HEX_U = 2.5;
-const HEX_V = HEX_U * (Math.sqrt(3) / 2);
+// The lattice is hexagonal as seen, not on the floor: the isometric view
+// shortens V to V_ON_SCREEN of its length, so rows sit that much farther
+// apart on the floor for each seat's six neighbors to look equidistant.
+const HEX_U = 2.15;
 const HEX_YAW = 0.45;
 // How many seats fit across the view.
-const HEX_ACROSS = 6;
+const HEX_ACROSS = 7;
 // While the field moves, the camera leans the way it's dragged, by up to
 // TILT_MAX radians in proportion to speed, then eases back to the true
 // isometric angle: the projection is the same at rest, and the lean shows
@@ -82,6 +84,7 @@ const TILT_PER_SPEED = 0.006; // radians per world unit per second
 const TILT_RATE = 7; // per second, toward the target lean
 // How far one unit along V moves on screen, from the isometric angle.
 const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
+const HEX_V = (HEX_U * (Math.sqrt(3) / 2)) / V_ON_SCREEN;
 
 const REFLECTION_ALPHA = 0.1;
 const BLUR_TEXELS = 0; // spread of the 9-tap kernel, in blur-target texels; 0 composites the sharp reflection
