@@ -191,19 +191,25 @@
 }
 
 /*
-  Squircle corners: corner-shape draws a superellipse, which reads about half
-  as round as a circular corner of the same radius, so the radius doubles
-  where it is supported. Elsewhere it falls back to the plain radius.
-  squircle-md uses --radius-md, as do collection covers.
+  Continuous corners, after github.com/arfct/squircle. A superellipse corner
+  is confined to a radius-sized box, while a continuous corner runs about
+  1.53 radii along each edge, so the radius grows by 1.24418 and the corner
+  takes superellipse(1.39); together they hold the outline within 0.33% of
+  the authored radius from 10% to 40% rounds. Where corner-shape is
+  unsupported, the plain radius stands in. rounded-squircle-md uses
+  --radius-md, as do collection covers.
 */
-@utility squircle-* {
-  --squircle-radius: --value(--radius-*, [length], [percentage], [*]);
+@theme {
+  --squircle-scale: 1.24418;
+  --squircle-shape: superellipse(1.39);
+}
 
-  border-radius: var(--squircle-radius);
-
-  @supports (corner-shape: squircle) {
-    corner-shape: squircle;
-    border-radius: calc(var(--squircle-radius) * 2);
+@utility rounded-squircle-* {
+  --squircle-r: --value(--radius-*, [percentage], [length]);
+  border-radius: var(--squircle-r);
+  @supports (corner-shape: superellipse(1)) {
+    border-radius: calc(var(--squircle-r) * var(--squircle-scale));
+    corner-shape: var(--squircle-shape);
   }
 }
 
