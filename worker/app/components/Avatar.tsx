@@ -1,7 +1,7 @@
 import type { Person } from "../lib/types";
 
 export function Avatar({ person, size = 32, className = "" }: { person: Pick<Person, "display_name" | "avatar" | "handle">; size?: number; className?: string }) {
-  const initial = (person.display_name || person.handle || "?").trim().charAt(0).toUpperCase();
+  const initial = (person.display_name || person.handle || "?").trim().charAt(0).toLowerCase();
   return person.avatar ? (
     <img src={person.avatar} alt="" width={size} height={size} className={`rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
   ) : (

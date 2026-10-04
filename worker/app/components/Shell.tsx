@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Form, Link, useFetcher, useLocation } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
@@ -28,7 +28,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
   const menuOpen = openAt === here;
   const setMenuOpen = (open: boolean | ((was: boolean) => boolean)) => setOpenAt((typeof open === "function" ? open(menuOpen) : open) ? here : null);
   const signedIn = Boolean(me);
-  const title = viewTitle(pathname);
+  const title = viewTitle(pathname, search);
   const withRail = signedIn && !bare;
 
   useEffect(() => {
@@ -93,11 +93,7 @@ function Rail({ pathname }: { pathname: string }) {
   const tab = tabFor(pathname);
   return (
     <>
-      <Form method="get" action="/search" role="search" className="rail-row rail-search">
-        <Icon name="search" />
-        <input name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" />
-      </Form>
-      <div className="rail-gap" />
+      <RailSearch />
       {DESTINATIONS.map((d) => (
         <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key ? "page" : undefined} viewTransition>
           <Icon name={d.icon} />
@@ -107,6 +103,42 @@ function Rail({ pathname }: { pathname: string }) {
       <div className="rail-gap" />
       <Link to="/new" className="rail-row rail-new" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>
     </>
+  );
+}
+
+/**
+ * Search, first in the column. On desktop it searches as you type: the first
+ * keystroke opens the search page, later ones replace its query, and the
+ * band's title becomes the query. In the phone menu it searches on Enter,
+ * because opening the page closes the menu.
+ */
+function RailSearch() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const onSearch = pathname === "/search";
+  const urlQ = onSearch ? new URLSearchParams(search).get("q") ?? "" : "";
+  const [q, setQ] = useState(urlQ);
+  const [seenPath, setSeenPath] = useState(pathname);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Leaving the search page clears the field; arriving takes the query from the address.
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    setQ(urlQ);
+  }
+  const onChange = (value: string) => {
+    setQ(value);
+    if (!window.matchMedia("(min-width: 840px)").matches) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const to = value.trim() ? `/search?q=${encodeURIComponent(value)}` : "/search";
+      navigate(to, { replace: pathname === "/search", preventScrollReset: true });
+    }, 160);
+  };
+  return (
+    <Form method="get" action="/search" role="search" className="rail-row rail-search">
+      <Icon name="search" />
+      <input name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" value={q} onChange={(e) => onChange(e.target.value)} />
+    </Form>
   );
 }
 

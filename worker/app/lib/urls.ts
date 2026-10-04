@@ -40,7 +40,12 @@ export function tabFor(pathname: string): Destination | null {
  * The view's title for the top band (plans/11): lowercase, and a link to the
  * root of the section, so inside a collection it is the way out.
  */
-export function viewTitle(pathname: string): { label: string; to: string } | null {
+export function viewTitle(pathname: string, search = ""): { label: string; to: string } | null {
+  // Searching, the title is what was typed, as typed.
+  if (pathname === "/search") {
+    const q = new URLSearchParams(search).get("q")?.trim();
+    return { label: q || "search", to: `/search${search}` };
+  }
   const tab = tabFor(pathname);
   if (tab === "gallery") return { label: "gallery", to: "/" };
   if (tab === "saved") return { label: "saved", to: "/saved" };
@@ -48,6 +53,6 @@ export function viewTitle(pathname: string): { label: string; to: string } | nul
   if (pathname.startsWith("/@") && !pathname.slice(2).includes("/")) return { label: pathname.slice(1).toLowerCase(), to: pathname };
   if (tab === "collections") return { label: "collections", to: "/collections" };
   const first = pathname.split("/")[1] ?? "";
-  const named: Record<string, string> = { search: "search", settings: "settings", add: "add", new: "new collection", import: "import", terms: "terms", privacy: "privacy", support: "support", e: "thing" };
+  const named: Record<string, string> = { settings: "settings", add: "add", new: "new collection", import: "import", terms: "terms", privacy: "privacy", support: "support", e: "thing" };
   return named[first] ? { label: named[first]!, to: pathname } : null;
 }
