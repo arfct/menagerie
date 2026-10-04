@@ -73,8 +73,8 @@ const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
 // apart on the floor for each seat's six neighbors to look equidistant.
 const HEX_U = 2.15;
 const HEX_YAW = 0.45;
-// How many seats fit across the view.
-const HEX_ACROSS = 7;
+// How many seats fit across the view by default: about one per 200 pixels.
+const HEX_SEAT_PX = 200;
 // The mark's width on the floor when it takes the field's origin seat.
 const HEX_MARK_WIDTH = 2.2;
 // While the field moves, the camera leans the way it's dragged, by up to
@@ -114,6 +114,12 @@ export interface GalleryOptions {
    * without end (wheel or drag).
    */
   layout?: "grid" | "phyllotaxis" | "infinite";
+  /** Infinite field: how many seats fit across the view. Defaults to one per HEX_SEAT_PX pixels, at least three. */
+  across?: number;
+  /** Infinite field: where the origin seat (and the mark) sits, in pixels from the view's center. */
+  originOffset?: { x: number; y: number };
+  /** The mark's ink and accent colors. Default to the light theme's. */
+  markColors?: { ink: string; accent: string };
   /** The floor and background color, to sit on the page's own surface. Defaults to the light surface. */
   background?: number;
   /** Called with a kind's key when it is clicked or tapped (not dragged), or null for the floor. */
@@ -201,15 +207,21 @@ function makeFullscreenQuad(material: THREE.Material) {
   return { scene, camera, quad };
 }
 
-/** The mark lying on the floor, turned to read across the screen, on the floor layer. */
+/**
+ * The mark standing on the floor, turned to face the isometric camera so it
+ * reads flat while the miniatures around it read in depth. It sits on the
+ * floor layer, so the reflection pass leaves it out.
+ */
 function floorMark(map: THREE.Texture, width: number): THREE.Group {
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  plane.rotation.x = -Math.PI / 2;
+  const height = width / 2;
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
   plane.layers.set(LAYER_FLOOR);
+  // The texture's baseline sits about two thirds of the way down; lift the
+  // plane so the letters stand on the floor.
+  plane.position.y = height * 0.16;
   const mark = new THREE.Group();
-  mark.rotation.y = Math.PI / 4;
-  mark.position.y = 0.002;
   mark.add(plane);
+  mark.lookAt(ISO_DIR);
   return mark;
 }
 
@@ -255,6 +267,9 @@ async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTex
 
 export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void, options: GalleryOptions = {}): GalleryHandle {
   const layout = options.layout ?? "grid";
+  const across = options.across ?? Math.max(3, Math.round(container.clientWidth / HEX_SEAT_PX));
+  const markInk = options.markColors?.ink ?? "#23241f";
+  const markAccent = options.markColors?.accent ?? "#1f5a3f";
   const scene = new THREE.Scene();
   const floorColor = options.background ?? BG;
   const bgColor = new THREE.Color(floorColor);
@@ -363,7 +378,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     }
     if (fieldMark) {
       const p = ROW_U.clone().multiplyScalar(-scroll.u).addScaledVector(ROW_V, -scroll.v);
-      fieldMark.position.set(p.x, 0.002, p.z);
+      fieldMark.position.set(p.x, 0, p.z);
     }
   }
   const tilt = { yaw: 0, pitch: 0 };
@@ -389,8 +404,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // view at any aspect ratio instead of floating in an oversized floor.
   function fit() {
     if (layout === "infinite") {
-      // Width governs: HEX_ACROSS seats fill the view across.
-      frustumHalfW = (HEX_ACROSS * HEX_U) / 2;
+      // Width governs: `across` seats fill the view.
+      frustumHalfW = (across * HEX_U) / 2;
       frustumHalfH = 0;
       return;
     }
@@ -464,8 +479,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       // Enough seats to cover the view with room to wrap: an even number of
       // rows, so the hex offset of odd rows survives the wrap.
       const tall = Math.max(0.5, container.clientHeight / Math.max(1, container.clientWidth));
-      const cols = HEX_ACROSS + 4;
-      const visibleRows = (HEX_ACROSS * HEX_U * tall) / V_ON_SCREEN / HEX_V;
+      const cols = across + 4;
+      const visibleRows = (across * HEX_U * tall) / V_ON_SCREEN / HEX_V;
       const rowCount = Math.ceil((visibleRows + 4) / 2) * 2;
       period.u = cols * HEX_U;
       period.v = rowCount * HEX_V;
@@ -497,7 +512,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           if (r === r0 && c === c0) originSeat = entries[entries.length - 1]!;
         }
       }
-      markTexture("#23241f", "#1f5a3f").then((map) => {
+      markTexture(markInk, markAccent).then((map) => {
         if (disposed) return map.dispose();
         fieldMark = floorMark(map, HEX_MARK_WIDTH);
         scene.add(fieldMark);
@@ -515,7 +530,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, r * Math.cos(a), r * Math.sin(a));
       }
       // The mark lies on the floor in the open middle, turned to read across the screen.
-      markTexture("#23241f", "#1f5a3f").then((map) => {
+      markTexture(markInk, markAccent).then((map) => {
         if (disposed) return map.dispose();
         scene.add(floorMark(map, MARK_WIDTH));
       });
@@ -529,6 +544,13 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     fit();
     fitSun();
     resize();
+    // Start with the origin where the page wants it, then place the field.
+    if (layout === "infinite" && options.originOffset) {
+      scroll.u = scrollTarget.u = -options.originOffset.x * perPixelU();
+      scroll.v = scrollTarget.v = -options.originOffset.y * perPixelV();
+      positionField();
+      renderer.shadowMap.needsUpdate = true;
+    }
   });
 
   // Interaction stays available, but nothing moves on its own: the camera

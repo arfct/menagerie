@@ -5,7 +5,8 @@ export function Avatar({ person, size = 32, className = "" }: { person: Pick<Per
   return person.avatar ? (
     <img src={person.avatar} alt="" width={size} height={size} className={`rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
   ) : (
-    <span className={`inline-grid place-items-center rounded-full bg-tertiary-container text-on-tertiary-container font-medium ${className}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden>
+    // Without a photo: the brand green, full, with the initial in white in the name's italic (plans/11).
+    <span className={`avatar-initial inline-grid place-items-center rounded-full ${className}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }} aria-hidden>
       {initial}
     </span>
   );

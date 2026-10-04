@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
 import type { LabelPlacement } from "../lib/gallery/scene";
@@ -7,9 +8,11 @@ import { plural } from "../lib/format";
 import { surfaceColor } from "../lib/theme";
 import { typeMeta } from "../lib/types";
 
-// The Gallery (plans/11): the twenty kinds as miniatures, the kinds a person
-// saves lit and labeled with a count, the rest dimmed. Any kind opens a card:
-// a lit one says how many and where; a dimmed one says what it holds.
+// The Gallery (plans/11): an endless hex field of the twenty kinds behind
+// the page, fading under the band and the column, with the mark at its
+// origin. The kinds a person saves are lit and carry their counts, the rest
+// faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit kind
+// says how many and where; a faded one says what it holds.
 
 export interface KindCount {
   media_type: string;
@@ -60,22 +63,44 @@ export function galleryCounts(kinds: KindCount[]): { counts: Map<string, number>
   return { counts, other, total };
 }
 
+const noSubscribe = () => () => {};
+
+/** The page's colors, read once, for the scene's floor and the mark. */
+function pageColors() {
+  const css = getComputedStyle(document.documentElement);
+  return { ink: css.getPropertyValue("--md-on-surface").trim() || "#23241f", accent: css.getPropertyValue("--md-primary").trim() || "#1f5a3f" };
+}
+
 export function Gallery({ kinds }: { kinds: KindCount[] }) {
   const { counts, total } = useMemo(() => galleryCounts(kinds), [kinds]);
   const lit = useMemo(() => new Set(counts.keys()), [counts]);
   const litKey = [...lit].sort().join(",");
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ kind: string; x: number; y: number } | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+  // The summary goes beside the view's title in the band, once it exists.
+  const captionSlot = useSyncExternalStore(noSubscribe, () => document.getElementById("band-caption"), () => null);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     let cancelled = false;
     let handle: { dispose(): void } | undefined;
+    // The field fills the window; its origin, and the mark, sit at the middle
+    // of the content, right of the column and below the band on desktop.
+    const desktop = window.matchMedia("(min-width: 840px)").matches;
+    const onSelect = (kind: string | null) => setSelected(kind ? { kind, ...pointer.current } : null);
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
-      handle = createGallery(container, setLabels, { lit: new Set(litKey ? litKey.split(",") : []), onSelect: setSelected, background: surfaceColor() });
+      handle = createGallery(container, setLabels, {
+        layout: "infinite",
+        lit: new Set(litKey ? litKey.split(",") : []),
+        onSelect,
+        background: surfaceColor(),
+        markColors: pageColors(),
+        originOffset: desktop ? { x: 120, y: 40 } : { x: 0, y: 32 },
+      });
     });
     return () => {
       cancelled = true;
@@ -93,42 +118,41 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
   const summary =
     lit.size === 0
       ? "Nothing saved yet. Open any kind to see what it holds."
-      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. The dimmed ones are kinds you haven't saved yet; open one to see what it holds.`;
-  const at = labels.find((l) => l.key === selected);
-  const ordered = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. The faded ones are kinds you haven't saved yet; open one to see what it holds.`;
+  const hovered = labels.find((l) => l.hovered && l.visible);
+  const hoveredKind = hovered?.key.split("#")[0] ?? "";
+  const kindOf = (l: LabelPlacement) => l.key.split("#")[0]!;
+  // Labels fade with the field: the same ramps as .field-fade-shell, so a
+  // label under the band or the column fogs out with its object.
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 840px)").matches;
+  const ramp = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
+  const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 150, 340)) : ramp(y, 120, 250));
 
   return (
-    <div>
-      <p className="body-medium muted">{summary}</p>
-      <div className="relative mt-4 h-[62vh] min-h-[360px] w-full overflow-hidden expanded:h-[calc(100vh-var(--band-h)-96px)] expanded:min-h-[480px]">
-        <div ref={containerRef} className="absolute inset-0" />
-        {labels.filter((l) => l.visible).map((l) => {
-          const n = counts.get(l.key);
-          const name = KINDS[l.key]?.plural ?? l.label;
-          return n ? (
-            <div key={l.key} className="pointer-events-none absolute flex flex-col items-start" style={{ left: l.x + 14, top: l.y, transform: "translateY(-100%)" }}>
-              <span className="kind accent">{name}</span>
-              <span className="title-serif text-[26px] leading-none">{n}</span>
-            </div>
-          ) : (
-            <span key={l.key} className={`pointer-events-none absolute hidden whitespace-nowrap text-[12px] muted compact:block ${l.hovered ? "!text-on-surface" : ""}`} style={{ left: l.x, top: l.y, transform: "translate(-50%, -100%)" }}>
-              {name}
-            </span>
-          );
-        })}
-        {selected && at && <KindCard kind={selected} count={counts.get(selected) ?? 0} x={at.x} y={at.y} onClose={() => setSelected(null)} />}
-      </div>
-      {ordered.length > 0 && (
-        <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 expanded:hidden">
-          {ordered.map(([k, n]) => (
-            <li key={k} className="flex flex-col gap-1">
-              <span className="kind accent">{KINDS[k]?.plural ?? k}</span>
-              <span className="title-serif text-[26px] leading-none">{n}</span>
-            </li>
-          ))}
-        </ul>
+    <>
+      <h1 className="sr-only">Gallery</h1>
+      {captionSlot && createPortal(summary, captionSlot)}
+      {/* On a phone the band has no room; the summary heads the page instead. */}
+      <p className="pointer-events-none relative z-10 body-medium muted expanded:hidden">{summary}</p>
+      <div
+        ref={containerRef}
+        className="field-layer field-fade-shell"
+        onPointerDown={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
+      />
+      {/* Every lit object carries its kind and count, as a label set in type above it. */}
+      {labels.filter((l) => l.visible && counts.has(kindOf(l))).map((l) => (
+        <div key={l.key} className="field-label pointer-events-none fixed z-10 flex flex-col items-start" style={{ left: l.x + 12, top: l.y, transform: "translateY(-100%)", opacity: fade(l.x, l.y) }}>
+          <span className="kind accent">{KINDS[kindOf(l)]?.plural ?? l.label}</span>
+          <span className="title-serif text-[24px] leading-none">{counts.get(kindOf(l))}</span>
+        </div>
+      ))}
+      {hovered && !counts.has(hoveredKind) && (
+        <div className="pointer-events-none fixed z-20 whitespace-nowrap" style={{ left: hovered.x, top: hovered.y, transform: "translate(-50%, -100%)" }}>
+          <span className="kind-tag">{KINDS[hoveredKind]?.plural ?? hovered.label}<span className="muted"> · not saved yet</span></span>
+        </div>
       )}
-    </div>
+      {selected && <KindCard kind={selected.kind} count={counts.get(selected.kind) ?? 0} x={selected.x} y={selected.y} onClose={() => setSelected(null)} />}
+    </>
   );
 }
 
@@ -136,7 +160,7 @@ function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number;
   const info = KINDS[kind];
   const name = info?.plural ?? kind;
   return (
-    <div className="kind-card absolute z-10 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100% - min(288px, 82vw)))`, top: Math.max(8, y + 8) }} role="dialog" aria-label={name}>
+    <div className="kind-card fixed z-30 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100vw - min(288px, 82vw)))`, top: `min(${y + 16}px, calc(100vh - 220px))` }} role="dialog" aria-label={name}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 grow">
           <p className="kind">{count ? `${plural(count, "thing")} saved` : "Not saved yet"}</p>

@@ -8,7 +8,7 @@ import { apiCall } from "../lib/api.server";
 import { surfaceColor } from "../lib/theme";
 
 // Signed in: the Gallery, the landing page (plans/11). Signed out: the
-// homepage, "collect anything," with the gallery as Sheet No. 1.
+// homepage, "collect anything," over the same endless field of kinds.
 
 export function meta(_: Route.MetaArgs) {
   return [{ title: "Menagerie" }, { name: "description", content: "Collect anything. Curate it together, with friends and agents." }];
@@ -24,7 +24,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   if (!loaderData.signedIn) return <LoggedOut />;
   return (
     <main className="page">
-      <h1 className="sr-only">Gallery</h1>
       <Gallery kinds={loaderData.kinds} />
     </main>
   );
@@ -44,9 +43,19 @@ function LoggedOut() {
     if (!container) return;
     let cancelled = false;
     let handle: { dispose(): void } | undefined;
+    // On desktop the field fills the window behind the page, its origin and
+    // the mark centered in the space right of the text; on a phone it is a
+    // strip below the text.
+    const desktop = window.matchMedia("(min-width: 840px)").matches;
+    const css = getComputedStyle(document.documentElement);
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
-      handle = createGallery(container, () => {}, { background: surfaceColor() });
+      handle = createGallery(container, () => {}, {
+        layout: "infinite",
+        background: surfaceColor(),
+        markColors: { ink: css.getPropertyValue("--md-on-surface").trim() || "#23241f", accent: css.getPropertyValue("--md-primary").trim() || "#1f5a3f" },
+        originOffset: desktop ? { x: Math.min(300, window.innerWidth * 0.2), y: 40 } : { x: 0, y: 0 },
+      });
     });
     return () => {
       cancelled = true;
@@ -54,9 +63,9 @@ function LoggedOut() {
     };
   }, []);
   return (
-    <main className="page">
-      <div className="grid gap-10 expanded:grid-cols-[minmax(0,440px)_minmax(0,1fr)] expanded:gap-14 large:grid-cols-[480px_minmax(0,1fr)]">
-        <div className="flex flex-col expanded:pt-12">
+    <main className="page relative">
+      <div className="grid gap-8 expanded:min-h-[calc(100vh-var(--band-h)-56px)] expanded:grid-cols-[minmax(0,440px)_minmax(0,1fr)] expanded:gap-14 large:grid-cols-[480px_minmax(0,1fr)]">
+        <div className="relative z-10 flex flex-col expanded:pt-12">
           <h1 className="title-serif text-[46px] leading-[1.04] tracking-[-0.01em] compact:text-[64px] large:text-[76px]">collect anything<span className="text-primary">.</span></h1>
           <p className="mt-4 text-[18px] leading-[26px] font-medium compact:text-[22px] compact:leading-[30px]">curate it together, with friends and agents.</p>
           <dl className="mt-7">
@@ -72,21 +81,25 @@ function LoggedOut() {
             <p className="body-medium muted">Priya, Kate, Sam, and Priya’s agent</p>
           </div>
           <p className="mt-8"><Link to="/login" className="btn btn-filled !h-12 !px-7 text-[16px]">Start collecting</Link></p>
+          <div className="hidden grow expanded:block" />
+          <div className="hidden expanded:block"><LegalFooter /></div>
         </div>
-        {/* The gallery as Sheet No. 1 on the open page: the specimens, two signed notes in the margin, and a label set as type. */}
-        <div className="relative h-[60vh] min-h-[440px] overflow-hidden expanded:h-[calc(100vh-var(--band-h)-72px)]">
-          <div ref={containerRef} className="absolute inset-x-0 bottom-0 top-16" />
-          <p className="kind pointer-events-none absolute left-0 top-6">Sheet No. 1</p>
-          <Note className="right-0 top-6 hidden w-[250px] compact:block" who="Kate" face={<Face letter="K" tone="warm" size={22} />}>The ramen place on Olive, not the one on Pike.</Note>
-          <Note className="bottom-6 left-0 hidden w-[280px] large:block" who="Priya’s agent" face={<AgentFace size={22} />}>Found the bake times and a version in grams.</Note>
-          <div className="pointer-events-none absolute bottom-6 right-0 flex flex-col items-end gap-1 text-right">
+        {/* The specimens' margin: two signed notes and a label set as type, over the field on the open page. */}
+        <div className="pointer-events-none relative z-10 hidden expanded:block">
+          <Note className="right-0 top-2 w-[250px]" who="Kate" face={<Face letter="K" tone="warm" size={22} />}>The ramen place on Olive, not the one on Pike.</Note>
+          <Note className="bottom-2 left-6 hidden w-[280px] large:block" who="Priya’s agent" face={<AgentFace size={22} />}>Found the bake times and a version in grams.</Note>
+          <div className="absolute bottom-2 right-0 flex flex-col items-end gap-1 text-right">
             <p className="kind accent">Twenty kinds of thing</p>
-            <p className="title-serif text-[22px] leading-tight compact:text-[26px]">Four ready today</p>
+            <p className="title-serif text-[26px] leading-tight">Four ready today</p>
             <p className="body-medium muted">Place · recipe · palette · product</p>
           </div>
         </div>
       </div>
-      <LegalFooter />
+      <div ref={containerRef} className="field-layer field-fade-home" />
+      <div className="expanded:hidden">
+        <Note className="!relative mt-2" who="Kate" face={<Face letter="K" tone="warm" size={22} />}>The ramen place on Olive, not the one on Pike.</Note>
+        <LegalFooter />
+      </div>
     </main>
   );
 }
