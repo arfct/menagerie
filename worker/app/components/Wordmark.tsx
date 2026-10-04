@@ -4,7 +4,8 @@
 
 export function Wordmark({ size = 22, className = "" }: { size?: number; className?: string }) {
   return (
-    <span className={`wordmark ${className}`} style={{ fontSize: size }}>menagerie<span className="stop">.</span></span>
+    // The i is dotless (U+0131), so the green full stop is the name's only dot.
+    <span className={`wordmark ${className}`} style={{ fontSize: size }} role="img" aria-label="menagerie">menager&#x131;e<span className="stop">.</span></span>
   );
 }
 

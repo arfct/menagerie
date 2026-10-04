@@ -41,7 +41,7 @@ export function cardSvg(input: CardInput): string {
 ${title.map((t, i) => `<text x="80" y="${titleY + i * 72}" font-family="Manrope" font-size="60" font-weight="600" fill="#23241f">${esc(t)}</text>`).join("\n")}
 ${input.subtitle ? `<text x="80" y="${titleY + title.length * 72 - 12}" font-family="Manrope" font-size="30" fill="#565a4f">${esc(input.subtitle)}</text>` : ""}
 ${items.map((l, i) => `<text x="80" y="${itemsY + i * 48}" font-family="Manrope" font-size="32" fill="#23241f">${esc(l)}</text>`).join("\n")}
-${input.footer ? `<text x="80" y="580" font-family="Manrope" font-size="26" fill="#565a4f">${esc(input.footer)}</text>` : `<text x="80" y="580" font-family="Libre Baskerville, Georgia, serif" font-style="italic" font-size="34" fill="#23241f">menagerie<tspan fill="#1f5a3f">.</tspan></text>`}
+${input.footer ? `<text x="80" y="580" font-family="Manrope" font-size="26" fill="#565a4f">${esc(input.footer)}</text>` : `<text x="80" y="580" font-family="Libre Baskerville, Georgia, serif" font-style="italic" font-size="34" fill="#23241f">menager&#x131;e<tspan fill="#1f5a3f">.</tspan></text>`}
 </svg>`;
 }
 
