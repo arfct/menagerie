@@ -7,7 +7,7 @@ import { apiCall } from "../lib/api.server";
 // about page, which /about also shows.
 
 export function meta(_: Route.MetaArgs) {
-  return [{ title: "Menagerie" }, { name: "description", content: "Collect anything. Curate it together, with friends and agents." }];
+  return [{ title: "Menagerie" }, { name: "description", content: "Collect anything. Curate together, with friends and agents." }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

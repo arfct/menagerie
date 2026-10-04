@@ -9,8 +9,8 @@ import { Gallery } from "./Gallery";
 // follows as a strip.
 
 const STEPS: [string, string][] = [
-  ["Collect", "Anything, from anywhere. Your agent fills in the details."],
-  ["Curate", "Arrange it and say why it matters."],
+  ["Collect", "Anything, from anywhere. Your agent can fill in the details."],
+  ["Curate", "Arrange it and say why it matters to you."],
   ["Share", "With anyone, privately or by link."],
   ["Save", "Open source. Export everything, anytime."],
 ];
@@ -20,7 +20,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
     <main className="page about-page">
       <aside className="about-aside">
         <h1 className="title-serif text-[44px] leading-[1.02] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any&nbsp;thing.</h1>
-        <p className="mt-3 text-[16px] leading-[22px] font-medium">curate it together, with friends and agents.</p>
+        <p className="mt-3 text-[16px] leading-[22px] font-medium">curate together, with friends and agents.</p>
         <dl className="mt-6 flex flex-col gap-4">
           {STEPS.map(([k, v]) => (
             <div key={k}>
