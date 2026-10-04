@@ -59,7 +59,7 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/me/kinds": {
+    "/me/types": {
         parameters: {
             query?: never;
             header?: never;
@@ -68,9 +68,9 @@ export type paths = {
         };
         /**
          * How many distinct things the viewer keeps, by media type and subtype, across the collections they own
-         * @description Feeds the Gallery, which lights the kinds a person keeps (plans/11).
+         * @description Feeds the Gallery, which lights the types a person keeps (plans/11, plans/13).
          */
-        get: operations["getKinds"];
+        get: operations["getTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1900,7 +1900,7 @@ export interface operations {
             };
         };
     };
-    getKinds: {
+    getTypes: {
         parameters: {
             query?: never;
             header?: never;
@@ -1916,7 +1916,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        kinds: {
+                        types: {
                             media_type: string;
                             subtype: string | null;
                             count: number;

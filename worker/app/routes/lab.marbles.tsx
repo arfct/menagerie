@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "./+types/lab.marbles";
 import { marbleParams, type MarbleSpec, type MarbleStyle } from "../lib/marble/params";
 
-// A lab page for the marble kind: one marble up close, drawn from a color
+// A lab page for the marble type: one marble up close, drawn from a color
 // and a seed, and a tray of its siblings (the same color, the next seeds).
 // Pick one from the tray to bring it up close. The spec under the controls
 // is all a saved marble would store.

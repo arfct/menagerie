@@ -154,6 +154,16 @@ Where "kind" means something else, it stays: `Collection.kind`, `CollectionKind`
 
 `app/lib/marble/params.ts` is the one module both sides share: the server validates with it, the renderer draws with it. It moves to `shared/marble.ts`, with no DOM or Worker imports, and both bundles import it.
 
+## What was built
+
+Built 2026-10-04 on the `editors-and-renderers` branch, in the order below. Three things differ from the design above:
+
+- **Every first-party renderer is page-trusted.** Text, JSON, cards, palettes, the map, and marbles run in the page. Only the HTML site renderer and the ephemeral-link list renderer stay in the frame, since they run content, and the vendored recipe renderer stays there until it takes the module shape. `renderers/src/README.md` is the contract as it stands.
+- **The shared marble code stays under `worker/app/lib/marble/`.** The Worker's composite TypeScript project can't reach a `shared/` folder outside its root, so the renderer imports the generator and the scene from the product's tree instead of the other way round. The product bundle gets them only through the renderer's lazy chunk.
+- **MapLibre's worker always comes from the render origin.** A bundler's pre-bundled copy of MapLibre loses the path to its own worker file, so the renderer starts the classic worker that `renderers/build.mjs` bundles, in the page as in the frame.
+
+Not yet built: `more` paging for many mode (collections load whole), `reorder` and `inline` edits, and `readonly` is passed but no renderer reads it. Previews draw only for things whose bytes travel with them (`Entity.body`, small JSON today), so a palette or a note shows its type's tile in a grid until the API carries small text bodies too.
+
 ## Build order
 
 1. **Registry and API.** Add `modes`, `trust`, `label`, `make`, `many`, and `inline` to `renderers.json`; add `GET /renderers`; make the preview route read the registry. Tests for the lookup chain with the new fields.

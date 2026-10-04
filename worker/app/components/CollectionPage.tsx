@@ -264,7 +264,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             <div>
               <label className="field-label" htmlFor="edit-view">Opens as</label>
               <select id="edit-view" className="field" name="default_view" defaultValue={asView(c.default_view) ?? ""}>
-                <option value="">Follow the kind</option>
+                <option value="">Follow the layout</option>
                 <option value="list">List</option>
                 <option value="grid">Grid</option>
                 {many && <option value="many">{many.many?.label ?? "All"}</option>}

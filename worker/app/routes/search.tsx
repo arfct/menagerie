@@ -56,13 +56,13 @@ export default function Search({ loaderData }: Route.ComponentProps) {
       {empty && <p className="body-large muted mt-2 expanded:mt-0">Nothing matched.</p>}
       {lists.length > 0 && (
         <section className="mt-6 expanded:mt-2">
-          <h2 className="kind mb-3">Collections</h2>
+          <h2 className="type-label mb-3">Collections</h2>
           <ul className="grid-cards">{lists.slice(0, 5).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={root?.me?.id} /></li>)}</ul>
         </section>
       )}
       {[...byType.entries()].map(([label, items]) => (
         <section key={label} className="mt-8">
-          <h2 className="kind mb-3">{label}</h2>
+          <h2 className="type-label mb-3">{label}</h2>
           <ul className="flex flex-col">
             {items.slice(0, 5).map((e) => (
               <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{e.title ?? typeMeta(e).label}</span><span className="label-medium muted">{typeMeta(e).label}</span></span></Link></li>
@@ -72,7 +72,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
       ))}
       {people.length > 0 && (
         <section className="mt-8">
-          <h2 className="kind mb-3">People</h2>
+          <h2 className="type-label mb-3">People</h2>
           <ul className="flex flex-col">
             {people.slice(0, 5).map((p) => (
               <li key={p.id}><Link to={personPath(p.handle)} className="row-item specimen !items-center"><Avatar person={p} size={40} /><span className="min-w-0 grow"><span className="title-medium block truncate">{p.display_name}</span><span className="label-medium muted">@{p.handle}</span></span></Link></li>

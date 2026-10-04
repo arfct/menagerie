@@ -40,7 +40,7 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 });
 
 /** Distinct things across the collections the viewer owns, counted by kind, for the Gallery (plans/11). */
-me.get("/kinds", validated("getKinds"), requireScope("read"), async (c) => {
+me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT e.media_type, e.subtype, count(DISTINCT e.id) AS count
        FROM relation r
@@ -52,7 +52,7 @@ me.get("/kinds", validated("getKinds"), requireScope("read"), async (c) => {
   )
     .bind(c.var.viewer!.personId, LIST_MEDIA_TYPE)
     .all<{ media_type: string; subtype: string | null; count: number }>();
-  return c.json({ kinds: rows.results });
+  return c.json({ types: rows.results });
 });
 
 me.get("/friends", validated("listFriends"), requireScope("read"), async (c) => {

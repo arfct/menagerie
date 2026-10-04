@@ -48,7 +48,7 @@ async function fileCandidate(f: File): Promise<Candidate> {
     const media_type = TEXT_TYPES.has(type) ? type : "text/plain";
     return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body: await f.text(), title } };
   }
-  throw new Error(`${f.name}: Menagerie can't save this kind of file yet.`);
+  throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
 }
 
 type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "list"; candidates: Candidate[] } | { kind: "saving" };

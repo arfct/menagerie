@@ -16,7 +16,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
       <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
       <div className="mt-2.5 flex items-start gap-2">
         <div className="min-w-0 grow">
-          <div className="kind truncate">{label}</div>
+          <div className="type-label truncate">{label}</div>
           <div className="title-serif mt-0.5 truncate text-[19px] leading-tight">{c.title}</div>
         </div>
         {!own && <Avatar person={c.owner} size={24} />}
@@ -40,7 +40,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting }: { item: It
         )}
       </div>
       <div className="mt-2">
-        <div className="kind truncate">{kindLine(item)}</div>
+        <div className="type-label truncate">{typeLine(item)}</div>
         <div className="title-medium line-clamp-2">{e.title ?? typeLabel(e)}</div>
         {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
@@ -60,14 +60,14 @@ export function ItemCard({ item, to, selected, onSelect, selecting }: { item: It
   );
 }
 
-/** The label line above an item's title, set as type: kind, status, score. */
-function kindLine(item: Item): string {
+/** The label line above an item's title, set as type: type, status, score. */
+function typeLine(item: Item): string {
   return [typeLabel(item.entity), item.status ? STATUS_LABEL[item.status] : null, typeof item.score === "number" ? item.score.toFixed(1) : null].filter(Boolean).join(" · ");
 }
 
 /**
  * An item as a list row, laid out like a herbarium sheet's label (brand round
- * 3): the kind in tracked capitals, the name, then the person's note in the
+ * 3): the type in tracked capitals, the name, then the person's note in the
  * margin voice, indented under the record. No boxes.
  */
 export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting, trailing, draggable, position }: {
@@ -86,7 +86,7 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
       <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
       <div className="min-w-0 grow">
-        <div className="kind truncate">{kindLine(item)}</div>
+        <div className="type-label truncate">{typeLine(item)}</div>
         <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
         {showAdder && (

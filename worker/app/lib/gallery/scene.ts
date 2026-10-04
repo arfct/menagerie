@@ -16,7 +16,7 @@ import { GALLERY_TYPES } from "./types";
 // infinite distance, so a model that lifts on hover keeps its shading and
 // its shadow slides away across the floor without changing shape.
 //
-// On the signed-in Gallery (plans/11) the kinds a person saves render at
+// On the signed-in Gallery (plans/11) the types a person saves render at
 // full color and the rest are dimmed: faded toward the floor, with no
 // shadow and no reflection. Without a `lit` set, every icon is full color,
 // as on the signed-out homepage.
@@ -58,13 +58,13 @@ const LAYER_REFLECTION = 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const PHYLLO_C = 1.12;
 const PHYLLO_SKIP = 4;
-// Each kind appears this many times, so the spiral's pattern shows.
+// Each type appears this many times, so the spiral's pattern shows.
 const PHYLLO_REPEAT = 5;
 const MARK_WIDTH = 3.2;
 
 // Infinite field: a hex lattice on the floor, laid out along U (across the
 // screen) and V (down it), wrapping both ways so it never runs out. Each
-// seat sits exactly on the lattice with a fixed random turn, and the kinds
+// seat sits exactly on the lattice with a fixed random turn, and the types
 // are shuffled across seats, so it reads as grown rather than ruled.
 const ROW_U = new THREE.Vector3(1, 0, -1).normalize();
 const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
@@ -106,12 +106,12 @@ export interface GalleryHandle {
 }
 
 export interface GalleryOptions {
-  /** Keys of the kinds to show at full color; the rest are dimmed. Omit for all. */
+  /** Keys of the types to show at full color; the rest are dimmed. Omit for all. */
   lit?: ReadonlySet<string>;
   /**
-   * How the kinds are placed. "grid" is the five-wide case; "phyllotaxis"
+   * How the types are placed. "grid" is the five-wide case; "phyllotaxis"
    * sets them on a golden-angle spiral with its middle left open for the
-   * mark; "infinite" repeats every kind in screen-aligned rows that scroll
+   * mark; "infinite" repeats every type in screen-aligned rows that scroll
    * without end (wheel or drag).
    */
   layout?: "grid" | "phyllotaxis" | "infinite";
@@ -129,15 +129,15 @@ export interface GalleryOptions {
   markColors?: { ink: string; accent: string };
   /** The floor and background color, to sit on the page's own surface. Defaults to the light surface. */
   background?: number;
-  /** Called with a kind's key when it is clicked or tapped (not dragged), or null for the floor. */
+  /** Called with a type's key when it is clicked or tapped (not dragged), or null for the floor. */
   onSelect?: (key: string | null) => void;
 }
 
-// How far a dimmed kind fades toward the floor color, in the encoded output.
+// How far a dimmed type fades toward the floor color, in the encoded output.
 const DIM_FADE = 0.74;
 
 /**
- * Fades a dimmed kind toward the floor: each fragment is mixed with the
+ * Fades a dimmed type toward the floor: each fragment is mixed with the
  * floor color after encoding, so the model stays solid (no see-through
  * insides, as opacity would give) and casts no shadow.
  */
@@ -351,8 +351,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
 
   // One per placed model: its reflection, its current lift, and the space
   // it occupies at rest and lifted (reachOf), which keeps it hovered while
-  // it rises out from under the pointer. In the infinite layout each kind appears many times, so an entry is an
-  // instance: `key` is unique (the kind's key, then #n), `type` is the kind.
+  // it rises out from under the pointer. In the infinite layout each type appears many times, so an entry is an
+  // instance: `key` is unique (the type's key, then #n), `type` is the type.
   // `local` is the model's box with its base at the origin, so the anchor and
   // reach follow the model wherever it moves. `slot` places an infinite row
   // instance before scrolling.
@@ -496,7 +496,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       period.u = cols * hexU;
       period.v = rowCount * hexV;
       const random = seeded(7);
-      // Every kind equally often, in a shuffled order.
+      // Every type equally often, in a shuffled order.
       const order = Array.from({ length: cols * rowCount }, (_, k) => k % GALLERY_TYPES.length);
       for (let k = order.length - 1; k > 0; k--) {
         const j = Math.floor(random() * (k + 1));
@@ -531,7 +531,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       });
       positionField();
     } else if (layout === "phyllotaxis") {
-      // Seeds cycle through the kinds in rank order, PHYLLO_REPEAT times over.
+      // Seeds cycle through the types in rank order, PHYLLO_REPEAT times over.
       for (let k = 0; k < GALLERY_TYPES.length * PHYLLO_REPEAT; k++) {
         const i = k % GALLERY_TYPES.length;
         const n = PHYLLO_SKIP + k;

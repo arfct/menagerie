@@ -247,12 +247,12 @@ button { font: inherit; color: inherit; }
 /* Titles in the name's italic: collection titles, card titles, headlines (plans/11). */
 .avatar-initial { background: #1f5a3f; color: #ffffff; font-family: var(--font-name); font-style: italic; font-weight: 400; line-height: 1; }
 .title-serif { font-family: var(--font-name); font-style: italic; font-weight: 400; letter-spacing: -0.005em; }
-.kind-card { padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgba(35, 36, 31, 0.1), 0 12px 32px rgba(35, 36, 31, 0.12); }
+.type-card { padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgba(35, 36, 31, 0.1), 0 12px 32px rgba(35, 36, 31, 0.12); }
 /* A herbarium label set as type: tracked capitals for kind, no box. */
-.kind { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
-.kind.accent { color: var(--md-primary); }
-.kind-filter { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); padding: 6px 0; transition: color 150ms var(--ease-standard); }
-.kind-filter:hover, .kind-filter[aria-current="true"] { color: var(--md-primary); }
+.type-label { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
+.type-label.accent { color: var(--md-primary); }
+.type-filter { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); padding: 6px 0; transition: color 150ms var(--ease-standard); }
+.type-filter:hover, .type-filter[aria-current="true"] { color: var(--md-primary); }
 /* What a person wrote: their note, a list's description. */
 /* A sheet that stays light in both themes, under the gallery's light scene. */
 .paper { --md-primary: #1f5a3f; --md-on-surface: #23241f; --md-on-surface-variant: #434a42; background: #eceee4; color: #23241f; }
@@ -516,7 +516,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
 @media (max-width: 639px) { .band-caption { display: none; } .band-actions { display: none; } }
-.kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
+.type-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
 
 /* The Add composer (plans/11): a large field with icons for the less
    frequent ways to add, on a surface a shade lighter than the page. A drag
@@ -582,7 +582,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @supports (corner-shape: superellipse(1)) {
   :focus-visible, .field, .snackbar { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xs) * var(--squircle-scale)); }
   .chip, .menu-large .menu-item:focus-visible::after { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-sm) * var(--squircle-scale)); }
-  .kind-card, .card, .row-item, .menu, .cover, .many-pane, .renderer { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-md) * var(--squircle-scale)); }
+  .type-card, .card, .row-item, .menu, .cover, .many-pane, .renderer { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-md) * var(--squircle-scale)); }
   .sheet { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)); }
   .sheet-modal { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)) 0 0 calc(var(--radius-lg) * var(--squircle-scale)); }
   dialog.dialog { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xl) * var(--squircle-scale)); }
