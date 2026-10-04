@@ -20,7 +20,9 @@ export type IconName =
   | "search" | "add" | "back" | "close" | "more" | "share" | "check" | "check-circle" | "circle" | "drag" | "grid" | "list" | "map" | "ranked"
   | "prev" | "next" | "open" | "edit" | "delete" | "bookmark" | "bookmarks" | "person" | "people" | "settings" | "logout" | "sun" | "moon" | "auto"
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
-  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info";
+  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
+  | "agent" | "down" | "gavel" | "policy" | "tune" | "help"
+  | "camera" | "paste" | "note" | "takeout" | "attach";
 
 /** Type vocabulary: a label and an icon per media type or schema.org subtype (plans/04 order). */
 export interface TypeMeta { key: string; label: string; plural: string; icon: IconName }
@@ -43,7 +45,7 @@ const BY_MEDIA: Record<string, TypeMeta> = {
   "text/uri-list": { key: "link", label: "Link", plural: "Links", icon: "link" },
   "application/gpx+xml": { key: "trail", label: "Route", plural: "Routes", icon: "map" },
   "application/geo+json": { key: "place", label: "Map", plural: "Maps", icon: "map" },
-  "application/vnd.menagerie+json": { key: "list", label: "List", plural: "Lists", icon: "bookmarks" },
+  "application/vnd.menagerie+json": { key: "list", label: "Collection", plural: "Collections", icon: "collections" },
   "application/json": { key: "json", label: "Data", plural: "Data", icon: "code" },
   "application/ld+json": { key: "json", label: "Data", plural: "Data", icon: "code" },
 };

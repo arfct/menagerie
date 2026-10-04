@@ -6,6 +6,7 @@ import { requireScope, type Scope } from "../auth/viewer";
 import { nowIso, secret, sha256Hex } from "../db/ids";
 import { deleteAccount } from "./delete";
 import { clearSessionCookie } from "../auth/session";
+import { LIST_MEDIA_TYPE } from "../entities/types";
 
 // /api/me: the signed-in person, their profile, and their tokens. Saved,
 // feed, notifications, and friends mount here in later steps.
@@ -36,6 +37,22 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
   }
   if (sets.length) await c.env.DB.prepare(`UPDATE person SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, personId).run();
   return c.json(serializePerson((await getPerson(c.env, personId))!));
+});
+
+/** Distinct things across the collections the viewer owns, counted by kind, for the Gallery (plans/11). */
+me.get("/kinds", validated("getKinds"), requireScope("read"), async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT e.media_type, e.subtype, count(DISTINCT e.id) AS count
+       FROM relation r
+       JOIN entity col ON col.id = r.from_id
+       JOIN entity e ON e.id = r.to_id
+      WHERE r.kind = 'member' AND col.owner_id = ? AND col.media_type = ? AND col.deleted_at IS NULL AND e.deleted_at IS NULL
+      GROUP BY e.media_type, e.subtype
+      ORDER BY count DESC`,
+  )
+    .bind(c.var.viewer!.personId, LIST_MEDIA_TYPE)
+    .all<{ media_type: string; subtype: string | null; count: number }>();
+  return c.json({ kinds: rows.results });
 });
 
 me.get("/friends", validated("listFriends"), requireScope("read"), async (c) => {

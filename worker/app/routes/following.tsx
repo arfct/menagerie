@@ -23,12 +23,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function Following({ loaderData }: Route.ComponentProps) {
   return (
-    <main className="page mx-auto max-w-3xl">
-      <div className="page-header"><h1 className="headline-medium">Following</h1></div>
+    <main className="page max-w-3xl">
+      <h1 className="sr-only">Following</h1>
       {loaderData.items.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-16">
           <Icon name="rss" className="!h-12 !w-12 muted" />
-          <p className="body-large">Nothing yet. Follow a list or a person and their changes show here.</p>
+          <p className="body-large">Nothing yet. Follow a collection or a person and their changes show here.</p>
         </div>
       ) : (
         <ul className="mt-4 flex flex-col">

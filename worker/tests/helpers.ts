@@ -43,7 +43,8 @@ export async function call(method: string, path: string, opts: { headers?: Recor
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil(p: Promise<unknown>) { pending.push(p.catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
   const res = await api.request(`http://localhost/api${path}`, init, opts.env ?? env, ctx);
-  const text = await res.text();
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const text = new TextDecoder().decode(bytes);
   await Promise.all(pending);
   let json: unknown = null;
   try {
@@ -51,5 +52,5 @@ export async function call(method: string, path: string, opts: { headers?: Recor
   } catch {
     json = null;
   }
-  return { status: res.status, headers: res.headers, text, json: json as Json };
+  return { status: res.status, headers: res.headers, text, bytes, json: json as Json };
 }

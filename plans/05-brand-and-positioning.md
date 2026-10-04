@@ -1,10 +1,10 @@
 # Brand, domain, and positioning
 
-_Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md)): homepage shape, visual rules, and "a wiki of things" as a candidate line. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [06](06-agents-and-mcp.md)._
+_Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md)): homepage shape, visual rules, and "a wiki of things" as a candidate line. Amended 2026-10-04 by [11](11-brand-and-shell.md): the identity, the three typefaces, open canvas, and the "collect anything" homepage. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
-The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun. It is a project of the Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
+The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun. It is a project of Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 
