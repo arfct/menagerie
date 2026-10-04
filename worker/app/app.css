@@ -453,17 +453,26 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 
 /* The gallery field (plans/11): the endless hex field of kinds fills the
    window behind the page and fogs out under the band and the column, so the
-   chrome floats over it. On the homepage it fogs behind the text instead;
-   on a phone the homepage shows it as a strip below the text. */
+   chrome floats over it. */
 .field-layer { position: fixed; inset: 0; z-index: 0; }
 .field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); mask-composite: intersect; }
-.field-fade-home { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 46%, #000 62%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 46%, #000 62%); mask-composite: intersect; }
 @media (max-width: 839px) {
   .field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); }
-  .field-fade-home { position: relative; inset: auto; height: 46vh; min-height: 280px; margin: 8px -16px 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%); }
 }
 /* The band turns transparent over the field where the page doesn't scroll:
-   the signed-in Gallery, and the homepage from expanded up. */
+   the signed-in Gallery, and the about page from expanded up. */
+/* The about page: its pitch sits in a fixed 280-pixel column at the
+   column's sizes, and the field fogs under it and the band as on the
+   Gallery. On a phone the text comes first and the field follows as a strip. */
+.about-aside { position: relative; z-index: 10; padding-bottom: 24px; }
+@media (min-width: 840px) {
+  .about-aside { position: fixed; left: 0; top: var(--band-h); bottom: 0; width: 280px; padding: 40px 24px 24px 40px; overflow: auto; display: flex; flex-direction: column; }
+}
+/* The column here holds text, so the field stays fogged across all of it and comes in past it. */
+.field-fade-about { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 280px, #000 480px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 280px, #000 480px); mask-composite: intersect; }
+@media (max-width: 839px) {
+  .field-fade-about { position: relative; inset: auto; height: 50vh; min-height: 300px; margin: 16px -16px 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); }
+}
 .shell.over-field .band { background: transparent; }
 @media (min-width: 840px) { .shell.over-field-wide .band { background: transparent; } }
 .shell .rail { z-index: 10; }

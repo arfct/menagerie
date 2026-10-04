@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
@@ -69,7 +69,12 @@ function pageColors() {
   return { ink: css.getPropertyValue("--md-on-surface").trim() || "#23241f", accent: css.getPropertyValue("--md-primary").trim() || "#1f5a3f" };
 }
 
-export function Gallery({ kinds }: { kinds: KindCount[] }) {
+/**
+ * `caption` replaces the summary in the band (the about page uses it), and
+ * `variant` "about" puts the field in a strip under the page's text on a
+ * phone instead of behind it.
+ */
+export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCount[]; caption?: ReactNode; variant?: "gallery" | "about" }) {
   const { counts, total } = useMemo(() => galleryCounts(kinds), [kinds]);
   const lit = useMemo(() => new Set(counts.keys()), [counts]);
   const litKey = [...lit].sort().join(",");
@@ -129,11 +134,11 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
 
   return (
     <>
-      <h1 className="sr-only">Gallery</h1>
-      <PageHeader caption={summary} />
+      {variant === "gallery" && <h1 className="sr-only">Gallery</h1>}
+      <PageHeader caption={caption ?? summary} />
       <div
         ref={containerRef}
-        className="field-layer field-fade-shell"
+        className={`field-layer ${variant === "about" ? "field-fade-about" : "field-fade-shell"}`}
         onPointerDown={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
       />
       {/* Every lit object carries its kind and count, as a label set in type above it. */}

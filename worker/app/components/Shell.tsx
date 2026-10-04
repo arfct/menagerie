@@ -29,7 +29,8 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
   const setMenuOpen = (open: boolean | ((was: boolean) => boolean)) => setOpenAt((typeof open === "function" ? open(menuOpen) : open) ? here : null);
   const signedIn = Boolean(me);
   const title = viewTitle(pathname, search);
-  const withRail = signedIn && !bare;
+  const about = pathname === "/about" || (pathname === "/" && !signedIn);
+  const withRail = signedIn && !bare && !about;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -39,7 +40,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
   }, [menuOpen]);
 
   return (
-    <div className={`shell ${withRail ? "with-rail" : ""} ${pathname === "/" ? (signedIn ? "over-field" : "over-field-wide") : ""}`} data-menu={menuOpen ? "open" : undefined}>
+    <div className={`shell ${withRail ? "with-rail" : ""} ${pathname === "/" && signedIn ? "over-field" : about ? "over-field-wide" : ""}`} data-menu={menuOpen ? "open" : undefined}>
       {withRail && (
         <aside className="push-menu" aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
           <div className="push-menu-head"><Link to="/" aria-label="Menagerie, gallery"><Wordmark size={26} /></Link></div>
@@ -65,7 +66,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
             {/* A page can name itself here (a collection's title, with a back button); otherwise the view's title shows. */}
             <div id="band-back" className="band-back-slot" />
             <div id="band-title" className="band-title" />
-            {title && !bare && (signedIn || pathname !== "/") && <Link to={title.to} className="view-title view-default" viewTransition>{title.label}</Link>}
+            {title && !bare && !about && <Link to={title.to} className="view-title view-default" viewTransition>{title.label}</Link>}
             {/* A page can put a one-line caption beside its title (the Gallery's summary). */}
             <div id="band-caption" className="band-caption" />
             <span className="grow" />
