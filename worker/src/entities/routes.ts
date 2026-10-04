@@ -4,9 +4,9 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, InvalidEntity, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
-import { isJsonMediaType, typeFor } from "./types";
+import { DRAWN_COVERS, isJsonMediaType, typeFor } from "./types";
 import { record } from "../activity/log";
 import { savedFor, setPrivateNote, setStatus, visibleThroughCollection, type Status } from "../collections/store";
 
@@ -86,6 +86,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     return c.json(body, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
+    if (err instanceof InvalidEntity) return c.json({ error: "invalid", message: err.message }, 400);
     throw err;
   }
 });
@@ -136,6 +137,32 @@ entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
     if (bytes) return new Response(bytes as BodyInit, { headers: { ...headers, "Content-Type": row.media_type, ETag: `"${row.content_hash}"` } });
   }
   return c.json({ error: "not_found" }, 404);
+});
+
+const MAX_DRAWN_COVER_BYTES = 1024 * 1024;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+// A drawn cover (plans/12): for types no server can draw, such as a marble,
+// the owner's browser renders a still and stores it here. Replacing it is
+// allowed, so a better renderer can redraw old covers.
+entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:collections"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (row.owner_id !== c.var.viewer!.personId) return c.json({ error: "forbidden", message: "Only the owner draws the cover" }, 403);
+  if (!DRAWN_COVERS.has(row.media_type)) return c.json({ error: "invalid", message: "This type's preview comes from its bytes" }, 400);
+  const { png_base64 } = c.var.validated.body as { png_base64: string };
+  let png: Uint8Array;
+  try {
+    png = decodeBase64(png_base64);
+  } catch {
+    return c.json({ error: "invalid", message: "png_base64 is not base64" }, 400);
+  }
+  if (png.byteLength > MAX_DRAWN_COVER_BYTES) return c.json({ error: "too_large", message: `The cover is ${png.byteLength} bytes; the limit is ${MAX_DRAWN_COVER_BYTES}` }, 413);
+  if (!PNG_SIGNATURE.every((b, i) => png[i] === b)) return c.json({ error: "invalid", message: "The cover must be a PNG" }, 400);
+  const key = `preview/${row.id}/card`;
+  await c.env.BYTES.put(key, png as BufferSource, { httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=86400" } });
+  await c.env.DB.prepare("UPDATE entity SET preview_key = ? WHERE id = ?").bind(key, row.id).run();
+  return c.body(null, 204);
 });
 
 entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {

@@ -740,7 +740,7 @@
     "path": "/entities",
     "mount": "api",
     "summary": "Store typed bytes, idempotent on (media type, content hash)",
-    "description": "",
+    "description": "A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {\"color\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"style\" (swirl, catseye, or ribbon), \"swirls\" (1 or 2), and \"second\" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as \"Blue swirl\".",
     "tags": [
       "entities"
     ],
@@ -914,6 +914,58 @@
     "responses": [
       "200",
       "404"
+    ]
+  },
+  {
+    "operationId": "setEntityPreview",
+    "method": "PUT",
+    "path": "/entities/{id}/preview",
+    "mount": "api",
+    "summary": "Store a drawn cover for a type no server can draw",
+    "description": "Owner only, and only for types whose cover the browser draws (marbles, plans/12). The body is a PNG of at most 1 MB, stored under preview/{id}; a second call replaces it.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "png_base64"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "png_base64": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "maxLength": 1500000
+          }
+        }
+      }
+    },
+    "responses": [
+      "204",
+      "400",
+      "403",
+      "404",
+      "413"
     ]
   },
   {

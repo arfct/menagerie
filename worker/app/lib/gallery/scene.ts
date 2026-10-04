@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GALLERY_TYPES } from "./types";
 
-// A small isometric display case: twenty miniatures, one per entity type,
+// A small isometric display case: a miniature per entity type,
 // standing on a floor with a soft reflection. The models come from
 // models/<key>.glb (see models/STYLE.md), each with its lighting baked in
 // by Cycles: soft sun shadows, ambient occlusion, and bounce light. They

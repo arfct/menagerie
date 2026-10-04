@@ -525,6 +525,17 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .add-composer.dragging { box-shadow: inset 0 0 0 2px var(--md-primary); }
 .add-field { flex: 1; min-width: 0; padding: 8px 0; background: transparent; border: 0; outline: 0; font-size: 22px; line-height: 30px; color: var(--md-on-surface); }
 .add-field::placeholder { color: var(--md-on-surface-variant); }
+/* The marble maker (plans/12): the marble turning on the left, its controls on the right; stacked on a phone. */
+.marble-maker { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; }
+.marble-view { width: 220px; aspect-ratio: 1; cursor: grab; }
+.marble-swatch { position: relative; width: 40px; height: 40px; border-radius: 9999px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); cursor: pointer; }
+.marble-swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.marble-dot { width: 24px; height: 24px; border-radius: 9999px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.marble-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--menu-surface), 0 0 0 4px var(--md-primary); }
+@media (max-width: 639px) {
+  .marble-maker { grid-template-columns: 1fr; justify-items: center; }
+  .marble-maker > :last-child { width: 100%; }
+}
 .add-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: -4px; }
 .add-actions > * { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 4px; background: none; border: 0; color: var(--md-on-surface-variant); font-size: 14px; font-weight: 500; cursor: pointer; transition: color 150ms var(--ease-standard); }
 .add-actions > *:hover, .add-actions > [aria-pressed="true"] { color: var(--md-primary); }

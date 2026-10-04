@@ -8,7 +8,7 @@ import { plural } from "../lib/format";
 import { surfaceColor } from "../lib/theme";
 import { typeMeta } from "../lib/types";
 
-// The Gallery (plans/11): an endless hex field of the twenty kinds behind
+// The Gallery (plans/11): an endless hex field of the kinds behind
 // the page, fading under the band and the column, with the mark at its
 // origin. The kinds a person saves are lit and carry their counts, the rest
 // faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit kind
@@ -41,6 +41,7 @@ const KINDS: Record<string, { plural: string; about: string }> = {
   gmail: { plural: "Mail filters", about: "Mail filters, ready to import." },
   workout: { plural: "Workouts", about: "Workouts, with the sets and the reps." },
   search: { plural: "Searches", about: "Custom search engines for the browser." },
+  marble: { plural: "Marbles", about: "Glass marbles drawn from a color and a seed: swirls, cat's eyes, and ribbon cores. Make one, then shuffle until it's yours." },
 };
 
 const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
@@ -174,6 +175,8 @@ function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number;
       <p className="mt-3 label-large">
         {count ? (
           <Link to="/collections" className="text-primary">Your collections</Link>
+        ) : kind === "marble" ? (
+          <Link to="/add?make=marble" className="text-primary">Make your first</Link>
         ) : SUPPORTED.has(kind) ? (
           <Link to="/add" className="text-primary">Save your first</Link>
         ) : (

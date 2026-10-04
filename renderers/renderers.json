@@ -18,6 +18,9 @@
       "script": "/r/card.js",
       "style": "/r/generic.css"
     },
+    "application/vnd.menagerie.marble+json": {
+      "script": "/r/marble.js"
+    },
     "text/vnd.menagerie.colors": {
       "script": "/r/colors.js",
       "style": "/r/colors.css"

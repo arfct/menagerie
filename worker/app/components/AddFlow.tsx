@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { Icon } from "./Icon";
+import { MarbleMaker } from "./MarbleMaker";
+import { marbleSpecOf, storeMarbleCover } from "./MarbleCover";
 import { useSnackbar } from "./Snackbar";
-import { typeLabel, type Candidate, type CollectionSummary } from "../lib/types";
+import { MARBLE_MEDIA_TYPE, type MarbleSpec } from "../lib/marble/params";
+import { typeLabel, type Candidate, type CollectionSummary, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11): one field for
@@ -10,7 +13,7 @@ import { collectionPath } from "../lib/urls";
 // resolver's candidates; a picker when there are several; a collection step
 // unless the flow started inside one; a snackbar. The "composer" variant is
 // the Add page: a large field with icons for the less frequent actions
-// (upload, photo, paste, note, import), and drops anywhere on the page. The
+// (upload, photo, paste, note, marble, import), and drops anywhere on the page. The
 // "inline" variant sits on a collection page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -48,7 +51,7 @@ type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candida
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
-export function AddFlow({ collections, inCollection, initial = "", onDone, variant = "inline" }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; onDone?: () => void; variant?: "composer" | "inline" }) {
+export function AddFlow({ collections, inCollection, initial = "", onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; onDone?: () => void; variant?: "composer" | "inline"; make?: "marble" | null }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -60,9 +63,10 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
   const filePicker = useRef<HTMLInputElement>(null);
   const cameraPicker = useRef<HTMLInputElement>(null);
   const [noteMode, setNoteMode] = useState(false);
+  const [marbleMode, setMarbleMode] = useState(make === "marble");
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
-    if (variant === "composer") field.current?.focus();
+    if (variant === "composer" && !marbleMode) field.current?.focus();
     if (initial) void resolve(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -186,6 +190,12 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
     next([{ media_type: "text/markdown", confidence: 1, title, subtitle: "Note", entity_input: { media_type: "text/markdown", body: trimmed, title } }]);
   }
 
+  /** A marble saves as its record; the title names it by color and style. */
+  function saveMarble(spec: MarbleSpec, title: string) {
+    const body = JSON.stringify(spec);
+    next([{ media_type: MARBLE_MEDIA_TYPE, confidence: 1, title, subtitle: "Marble", entity_input: { media_type: MARBLE_MEDIA_TYPE, body, title } }]);
+  }
+
   const busy = phase.kind === "resolving" || phase.kind === "saving";
   const submit = () => (noteMode ? saveNote(text) : void resolve(text));
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,7 +223,9 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
       setError(`Could not save (${res.status})`);
       return;
     }
-    const data = (await res.json()) as { added: unknown[]; skipped: string[] };
+    const data = (await res.json()) as { added: Item[]; skipped: string[] };
+    // A new marble's cover is drawn here and stored, so mosaics and share cards have it.
+    for (const it of data.added) if (!it.entity.preview_url && marbleSpecOf(it.entity)) void storeMarbleCover(it.entity).then((ok) => { if (ok) void revalidator.revalidate(); }).catch(() => undefined);
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
     const name = list?.title ?? "your collection";
     const n = data.added.length;
@@ -221,6 +233,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
     revalidator.revalidate();
     setText("");
     setNoteMode(false);
+    setMarbleMode(false);
     setPhase({ kind: "field" });
     onDone?.();
   }
@@ -230,6 +243,10 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
       {pickers}
       {variant === "composer" ? (
         <div className={`add-composer rounded-squircle-xl ${dragging ? "dragging" : ""}`}>
+          {marbleMode ? (
+            <MarbleMaker onSave={saveMarble} onCancel={() => setMarbleMode(false)} busy={busy} />
+          ) : (
+          <>
           <form className="flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
             {noteMode ? (
               <textarea ref={field} className="add-field min-h-[120px] resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a note. The first line is its title." aria-label="Note" disabled={busy} autoFocus />
@@ -243,9 +260,12 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
             <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy}><Icon name="camera" />Photo</button>
             <button type="button" onClick={() => void pasteClipboard()} disabled={busy}><Icon name="paste" />Paste</button>
             <button type="button" onClick={() => { setNoteMode((v) => !v); setText(""); }} aria-pressed={noteMode} disabled={busy}><Icon name="note" />Note</button>
+            <button type="button" onClick={() => { setMarbleMode(true); setNoteMode(false); }} disabled={busy}><Icon name="marble" />Marble</button>
             <Link to="/import"><Icon name="takeout" />Import</Link>
           </div>
           <p className="add-hint">Or drop files anywhere on this page: photos, notes, routes, and map data.</p>
+          </>
+          )}
         </div>
       ) : (
         <form

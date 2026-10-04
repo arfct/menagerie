@@ -33,7 +33,7 @@ TW = {
     "teal-500": 0x14B8A6, "cyan-500": 0x06B6D4, "sky-100": 0xE0F2FE, "sky-400": 0x38BDF8,
     "sky-500": 0x0EA5E9, "blue-500": 0x3B82F6, "blue-700": 0x1D4ED8, "indigo-500": 0x6366F1,
     "violet-500": 0x8B5CF6, "purple-500": 0xA855F7, "fuchsia-500": 0xD946EF, "pink-500": 0xEC4899,
-    "rose-500": 0xF43F5E, "rose-800": 0x9F1239,
+    "rose-500": 0xF43F5E, "rose-800": 0x9F1239, "sky-700": 0x0369A1,
 }
 
 
@@ -503,11 +503,42 @@ def m_search():
     cyl(0.032, 0.07, "stone-800", tuple(c + d * 0.27), rot=along(d), r=0.01)
     cyl(0.042, 0.28, "blue-500", tuple(c + d * 0.44), rot=along(d), r=0.03)
 
+def _marble(c, r, base, band, axis, phase, width=0.11):
+    """A glass marble with two bands wound from one cut line to the other, painted onto the sphere's faces."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=48, radius=r)
+    a = Vector(axis).normalized()
+    u = a.orthogonal().normalized()
+    v = a.cross(u)
+    for f in bm.faces:
+        n = f.calc_center_median().normalized()
+        z = n.dot(a)
+        th = math.atan2(n.dot(v), n.dot(u))
+        s = ((th - phase) / TAU - 0.85 * (z + 1) / 2) % 0.5
+        f.material_index = 1 if s < width else 0
+    ob = from_bm(bm, base, mat(base, rough=0.25))
+    ob.data.materials.append(mat(band, rough=0.25))
+    return place(bake(ob, sharp=180), tuple(c))
+
+
+def m_marble():
+    lathe([(0, 0), (0.3, 0), (0.345, 0.018), (0.365, 0.07), (0.345, 0.078), (0.31, 0.04), (0, 0.032)], "stone-300", rough=0.6)
+    r, floor = 0.112, 0.032
+    seats = [(-0.115, -0.07), (0.115, -0.07), (0, 0.13)]
+    for (x, y), axis, ph in zip(seats, ((0.3, 0.2, 1), (1, 0.4, 0.3), (0.2, 1, 0.5)), (0.3, 1.9, 4.0)):
+        _marble(Vector((x, y, floor + r)), r, "stone-50", "sky-700", axis, ph)
+    # The fourth rests in the hollow the three leave, so the stack stands taller than the dish;
+    # it reverses the colors, the way a collector's dish mixes them.
+    top = Vector((0, -0.003, floor + r + math.sqrt((2 * r) ** 2 - 0.133 ** 2)))
+    _marble(top, r, "sky-700", "stone-50", (0.7, -0.5, 0.6), 2.6, width=0.13)
+
+
 MODELS = {
     "place": m_place, "film": m_film, "music": m_music, "palette": m_palette, "recipe": m_recipe,
     "book": m_book, "trail": m_trail, "prompt": m_prompt, "product": m_product, "app": m_app,
     "wine": m_wine, "bookmark": m_bookmark, "site": m_site, "terminal": m_terminal, "contact": m_contact,
     "font": m_font, "keyboard": m_keyboard, "gmail": m_gmail, "workout": m_workout, "search": m_search,
+    "marble": m_marble,
 }
 
 
