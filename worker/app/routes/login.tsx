@@ -41,7 +41,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
     <main className="page">
       <div className="flex w-full max-w-sm flex-col gap-5 pt-8">
         <Link to="/" aria-label="Menagerie"><Wordmark size={34} /></Link>
-        <p className="body-large">Collect anything. Curate together, with friends and agents.</p>
+        <p className="body-large">Collect anything. Curate together, with your friends and agents.</p>
         <div className="flex flex-col gap-2">
           {loaderData.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}
           {loaderData.apple && <a className="btn btn-outlined" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Continue with Apple</a>}
