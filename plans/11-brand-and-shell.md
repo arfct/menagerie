@@ -1,0 +1,154 @@
+# Brand and shell: the herbarium set in type, a column, and the gallery as home
+
+_Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-layout-structure.md). Amends [05](05-brand-and-positioning.md) (visual rules, the homepage), [09](09-interface.md) (type, the shell, the pages), and [10](10-urls-layout-structure.md) (the one top bar). Designed in five rounds on the brand canvas, a private Claude Design artifact at https://claude.ai/artifact/RZhLhXghs4VCWgP47NEsJB; each round is a page there. Round 3 shipped on 2026-10-04. Rounds 4 and 5 are designed and not built. Items marked **owner** wait on a decision._
+
+## Summary
+
+The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville Italic sets the name and every title, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, and the library is renamed Collections. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
+
+## The thesis: the record and the note are two hands
+
+A herbarium sheet holds three things: the specimen, a printed label (name, place, date, catalog number), and the collector's handwriting about where and why. The label is canonical and anyone could have written it. The note is personal and only the collector could have. Menagerie stores exactly that split: an entity that is the same for everyone, and a membership that carries one person's note. The brand makes the split visible everywhere it appears, so a reader can always tell what a thing is from what someone thinks of it.
+
+## Vocabulary
+
+- **Collection**, not list, in every surface and in copy. "New collection", "Delete collection", and "Collection · 6 places" on a page. Decided 2026-10-04. The API and code already say collection; the Worker, database, and buckets keep the collections name.
+- **Collections**, not Library, for the page of a person's collections.
+- **Gallery** for the new landing page ([Gallery](#gallery-the-landing-page)).
+- **Saved** is being renamed. **Owner**: the proposal is **Finds**, the field collector's word for what you come back with before it belongs anywhere. Also considered: Gathered, Loose, Pocket. The round 5 boards use Finds.
+- "List" survives only as the name of a layout, the List view beside Grid and Map.
+- "Things" stays the plain word for items in copy ("8 things").
+
+## Identity
+
+**Name.** "menagerie." in lowercase Libre Baskerville Italic with a green full stop. The full stop is the only color in the name. It nods to the `me.nager.ie` reading of the domain.
+
+**Two sizes of the name.** The large form is the word alone, without the mark. It heads the desktop column and the open menu on a phone. The small form is the mark alone: an italic "m" and the green full stop, set as type. It stands in for the name where width is short: the phone's top bar, the favicon, the app icon. A drawn join from the m into the full stop is the owner's to make later; until then the mark is typeset, and `public/favicon.svg` carries it as outlines from the font.
+
+**Color.** Green anchors the brand because of what a menagerie is: living things, kept with care. The seed is `#1f5a3f` on the gallery's floor `#eceee4`, with ink `#23241f` and dark-theme green `#8fd2a8`. These are plan 09's Material 3 tokens, unchanged. Other colors belong to kinds of thing (a place's red, a recipe's orange), never to the chrome.
+
+## Type: three voices
+
+| Voice | Face | Used for |
+| --- | --- | --- |
+| The name and titles | Libre Baskerville Italic | the wordmark; the view's title in the top band; collection titles on a page and on cards; homepage headlines |
+| The record | Instrument Sans, variable 400 to 700 | the interface, item names, labels, metadata, buttons, body copy |
+| The margin | Lora Italic | a person's note on an item, a collection's description, anything signed by a person or an agent |
+
+Rules:
+
+1. The view's title in the top band is green and lowercase ("gallery", "collections"), with no chevron after it. Every other title is ink and keeps its case.
+2. Item names stay in Instrument Sans. An item's name is part of the record, not a title someone chose.
+3. The three faces are self-hosted under the SIL Open Font License (`worker/public/fonts`), Latin and Latin Extended only.
+
+## Labels, notes, and icons
+
+**Labels set as type, never boxed.** Above an item's name sits a label in tracked capitals: the kind, then whatever the record knows ("No. 1 · Place · Capitol Hill"). Collection pages open with the same kind of label in green ("Collection · 6 places"). Cards drop the redundant word and show the count ("6 places", "Ranked · 10 places"). Status and score join the label line instead of sitting in chips.
+
+**Notes in the margin.** An item's note sits under its name, indented to the text column, in Lora Italic. Notes by someone other than the viewer, or by an agent, are signed with a small avatar and a name.
+
+**Icons.** Material Symbols Outlined at weight 100, the thinnest the family draws (`worker/scripts/material-symbols.mjs`). Sidebar icons are 32 pixels, actions 28, inline icons 20 to 24.
+
+## Open canvas
+
+Round 5 replaces surfaces with type hierarchy:
+
+1. No vertical rule between the column and the content; alignment does the dividing.
+2. Where you are is shown by color, never by a fill. The current destination's icon and label turn green. View switches are icons whose current one is green.
+3. Actions on a page are green icon-and-label links, not tonal buttons. The primary action on a signed-out page is the one filled pill.
+4. Thumbnails and collection covers are square. A cover is a two-by-two mosaic of squares, which divides more evenly than the 4:3 cover plan 09 described.
+5. Activity on a collection is hidden by default behind "Show activity · 12 changes."
+
+## The shell
+
+This replaces plan 09's top bar and bottom bar, and plan 10's one-top-bar layout. Plan 10's addressing (routes, modes as routes, the item as a child route) is unchanged.
+
+**Desktop, from expanded up.** A 240-pixel column at the left and the content to its right, under an 80-pixel band that spans both. Everything in the band is centered vertically, whichever column it sits in: the large name over the column, the view's title at the start of the content, and the account avatar at the far right. Below the name, the column stacks:
+
+1. Search, first, as a row with its icon that becomes a field in place.
+2. Gallery, Collections, Finds (name pending), Following, as rows with 32-pixel icons; the current one green.
+3. A plus on a line of its own, for a new collection.
+
+Support, Terms, and Privacy leave the column and live in the account menu.
+
+**Account menu.** Name and handle; Profile, Settings; Support, Terms, Privacy; Sign out. Theme leaves the menu and follows the system; a choice can return to Settings if anyone asks.
+
+**Phone.** A top bar of 64 pixels: the small mark at the left, which opens the menu; the view's title centered in green lowercase italic; the avatar at the right. The menu opens from the left at about 290 pixels and pushes the page over rather than covering it. It holds the large name, the same stack as the desktop column, and the person's collections by title. The bottom tab bar and the floating Add button go away. Back is unchanged from plan 09: the browser's back and a swipe from the left edge.
+
+## Pages
+
+### Gallery, the landing page
+
+Signed in, a person lands on the Gallery (decided 2026-10-04). It is the isometric scene of the twenty kinds from plan 04's rubric, adapted to the person:
+
+- Kinds they keep are lit, each labeled in type with the kind and a count ("Places 41").
+- Kinds they don't keep yet are dimmed and named in small muted type. Each one opens a short card about that kind: what a record of it holds, what the note is for, and a link to learn more. As a kind gains a resolver, its card gains a way to start keeping it.
+- On a phone the scene opens cropped to the lit kinds, can be dragged, and lists the counts below.
+- A new account sees every kind dimmed; the cards are how a first save starts. Not drawn yet.
+
+### Collections
+
+The view's title is "collections". A count and a sort at the top, then a grid of square covers, five across at 1440, with the label line and the title in italic under each. Collections shared with the person follow under a "Shared with you" label, each with the owner's avatar.
+
+### A collection
+
+The view's title stays "collections", the way out. The page opens with the green label line, the title in Libre Baskerville Italic, the description in Lora, and one line of who keeps it and when it changed. Then Share and Add as green links, a menu, and the view icons. Item rows follow as labels with notes ([Labels, notes, and icons](#labels-notes-and-icons)).
+
+When a collection has places, the list takes the left and the map takes the right as a square that stays in place while the list scrolls. Pins are numbered to match the "No." on each row. The square expands to fill the content column, where a small key lists the places and the selected place shows its label and note. On a phone the map sits above the list as a wide strip with the same expand control.
+
+### Homepage, signed out
+
+Copy, decided 2026-10-04:
+
+> **collect anything.**
+> curate it together, with friends and agents.
+>
+> **Collect:** Save anything from anywhere. Your agent can fill in the details.
+> **Curate:** Arrange it and say why it matters. Friends can add notes.
+> **Share:** Share with anyone, privately or with a link.
+> **Keep:** Open source and non-commercial. Export everything, whenever you like.
+
+The headline is in the name's italic with the green full stop, and the four lines are labeled rows under it. A row of faces shows who takes part: people and an agent, named. The one action is "Start collecting." The right half is the gallery as Sheet No. 1, with two signed notes in the margin (a friend's and an agent's) and a label reading "Twenty kinds of thing / Four ready today / Place · recipe · palette · product." The copy avoids the word "list," and there is no "no ads, no feed" line; the owner found it contrived.
+
+## Agents as curators
+
+In a herbarium, the curator writes the label and the collector writes the note. Menagerie gives agents the curator's work:
+
+1. **The label is theirs to fill and check:** the kind, the name, the place, the hours, the edition. This is resolver work today and agent work through MCP ([06](06-agents-and-mcp.md)).
+2. **The note is the person's.** An agent writes in the margin only when it signs the note ("Found the bake times and a version in grams. · Priya's agent").
+3. **Signed, never silent.** Anything an agent adds or changes carries its name. Items already record who added them and through what (`added_by`, `via`).
+4. **Suggestions, not edits, for arrangement.** An agent proposes ("Split this into dinners and coffee?", "Two of these have closed") and a person accepts or dismisses. This matches the confirm step the MCP tools already use for removals.
+5. **Care, not taste.** Agents label, check, and suggest; people choose. Agent work must never read as a recommendation feed.
+
+In practice people, friends, and agents each collect, curate, and share. The copy names everyone once ("together, with friends and agents") and gives the likely helper per verb without claiming they are the only one.
+
+## What shipped, and what is designed
+
+**Shipped 2026-10-04 (round 3).** The three typefaces, labels set as type, notes in Lora, the round 3 homepage ("collect things, make lists, share them."), Material Symbols at weight 100, the typeset favicon, and share cards in the brand's paper and ink. Deployed to `menagerie.fyi` from the local branch `brand-round-3`, which is not yet merged to `main`. A deploy from `main` before the merge rolls the site back.
+
+**Designed, not built (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy.
+
+## Build order
+
+1. Vocabulary: collection everywhere, Collections for the library, the Saved name once the owner picks it. Copy only; routes stay as plan 10 set them, with `/saved` renamed only if the new name warrants it.
+2. The shell: the 80-pixel band, the 240-pixel column, the phone top bar and push menu. Remove the bottom bar and the floating Add button. Move Support and the legal pages into the account menu, and remove Theme.
+3. Titles: the view's title in green lowercase italic; collection titles and card titles in italic.
+4. Open canvas: drop selected-state fills, make actions green links, make covers square, hide activity by default.
+5. The collection map: the list beside a sticky square map, and the expanded map.
+6. The Gallery as landing page: lit and dimmed kinds from the person's counts, the per-kind cards, the phone crop. This needs a count of items by kind, which the API can derive from the person's collections.
+7. The homepage copy and layout.
+
+## Steelman: keep the top bar
+
+A top bar leaves the full width to content, is what plan 09 and 10 built, and works at every size with one component. Against it: the product's navigation is a short, stable list (search, four destinations, new) that reads better stacked, and a column gives the name and the type hierarchy a fixed place to stand. The phone keeps a top bar anyway. The column wins on desktop because the canvas is open and the hierarchy is typographic; a top bar with tabs pulls back toward chrome.
+
+## Calibration
+
+Gray: whether the dimmed gallery reads as "not yet" rather than "disabled"; whether green lowercase titles beside a black name read as one header; whether the push menu feels slow on small phones; whether five square covers across at 1440 are too small for a mosaic. Not verified: any of round 4 or 5 in a browser with real data; dark mode for rounds 4 and 5, which were drawn light only. Certain: every surface described reads or writes data the API already exposes, except the per-kind counts the Gallery needs, which are derivable.
+
+## Reopens when
+
+- The owner picks the name for Saved, or rejects Finds.
+- The owner draws the m-and-full-stop join; the favicon and the small mark switch to it.
+- A kind gains a resolver; its Gallery card gains a way to start keeping it.
+- Agent suggestions ship; the curator rules above become an interface.

@@ -48,3 +48,4 @@ A project of Artifact (named only on the legal pages, by the owner's decision of
 8. [Design notes review](08-design-notes-review.md): the owner's September design notes read against plans 00 to 07; what to keep, add, and reconsider, and the order of the second wave.
 9. [Interface](09-interface.md): the shell, the pages, light and dark from one Material 3 token system, and the build order for the web UI.
 10. [URLs, layout, and structure](10-urls-layout-structure.md): what the signed-in look at the reference changes in addressing, layout, and structure; readable collection URLs, modes as routes, Saved as a collection, the Add picker, bulk select.
+11. [Brand and shell](11-brand-and-shell.md): the herbarium set in type, three typefaces, collection instead of list, a 240-pixel column under an 80-pixel band, the Gallery as the landing page, agents as curators, and the "collect anything" homepage.

@@ -1,6 +1,6 @@
 # URLs, layout, and structure: what the reference check changes
 
-_Plan 10 of 10. 2026-10-03. Siblings: [00](00-summary.md) through [09](09-interface.md). Plan 09 describes the shell and pages and was corrected on this date from a signed-in look at the reference; this plan takes the next step and says what that look should change in the product's addressing, its layout, and its structure. The reference is an old product and this plan does not copy it; it borrows the parts that are structural and declines the parts that are habits of a single-type image product. Items marked **owner** wait on a decision; everything else is applied to the sibling plans today._
+_Plan 10 of 10. 2026-10-03. Siblings: [00](00-summary.md) through [09](09-interface.md). Plan 09 describes the shell and pages and was corrected on this date from a signed-in look at the reference; this plan takes the next step and says what that look should change in the product's addressing, its layout, and its structure. The reference is an old product and this plan does not copy it; it borrows the parts that are structural and declines the parts that are habits of a single-type image product. Items marked **owner** wait on a decision; everything else is applied to the sibling plans today. Plan [11](11-brand-and-shell.md) (2026-10-04) replaces this plan's one top bar with a column shell; the addressing here is unchanged._
 
 ## Summary
 
