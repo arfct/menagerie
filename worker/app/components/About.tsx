@@ -19,9 +19,10 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="page about-page">
       <aside className="about-aside">
-        <h1 className="title-serif text-[44px] leading-[1.02] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any<br />th&#x131;ng.</h1>
-        <p className="mt-3 text-[16px] leading-[22px] font-medium">curate together, with friends and agents.</p>
-        <dl className="mt-6 flex flex-col gap-4">
+        <h1 className="title-serif text-[44px] leading-[0.94] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any<br />th&#x131;ng.</h1>
+        <p className="mt-4 text-[16px] leading-[22px] font-medium">curate together,<br />with friends and agents.</p>
+        {/* The steps and the action sit together at the foot of the column on desktop. */}
+        <dl className="mt-6 flex flex-col gap-4 expanded:mt-auto">
           {STEPS.map(([k, v]) => (
             <div key={k}>
               <dt className="kind accent">{k}</dt>
@@ -29,8 +30,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
             </div>
           ))}
         </dl>
-        {/* The one action, at the foot of the column on desktop. */}
-        <p className="mt-8 expanded:mt-auto expanded:pt-6">
+        <p className="mt-8">
           {signedIn ? (
             <Link to="/" className="btn btn-filled">Go to your gallery</Link>
           ) : (
