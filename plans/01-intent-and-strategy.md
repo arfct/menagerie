@@ -4,7 +4,7 @@ _Plan 01 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation stora
 
 ## Summary
 
-A store of typed things that people collect into ordered lists, annotate, rank, and share under an access-control list. Four primitives: Entity, Collection, Annotation, Person. An entity is typed bytes with an identity; its type selects a renderer from a registry, and any entity can be exported on demand as a self-contained link that renders with no server. v1 ships four types: places, recipes, colors, setups. Agents over MCP are clients from day one. Open source, non-commercial, under the Artifact Creative Foundation, on Cloudflare.
+A store of typed things that people collect into ordered lists, annotate, rank, and share under an access-control list. Four primitives: Entity, Collection, Annotation, Person. An entity is typed bytes with an identity; its type selects a renderer from a registry, and any entity can be exported on demand as a self-contained link that renders with no server. v1 ships four types: places, recipes, colors, setups. Agents over MCP are clients from day one. Open source, non-commercial, under Artifact, on Cloudflare.
 
 ## The product is the model, not the first type
 

@@ -7,7 +7,7 @@ export function meta() {
 export default function Privacy() {
   return (
     <LegalPage title="Privacy" updated="3 October 2026">
-      <p>Menagerie is run by Artifact. This page says what is stored, why, and who can see it.</p>
+      <p>Menagerie is run by Artifact Creative Foundation. This page says what is stored, why, and who can see it.</p>
       <h2 className="title-medium mt-4">What is stored</h2>
       <p>Your account: a handle, a display name, an optional bio and avatar, and the sign-in identity you used (Google, Apple, or an email address). Your things: the lists you make, the items in them, your notes and statuses, and the order. Activity: who changed what and when, shown to the people who may see that list. Nothing else is collected about you.</p>
       <h2 className="title-medium mt-4">Who sees it</h2>
@@ -15,7 +15,7 @@ export default function Privacy() {
       <h2 className="title-medium mt-4">Cookies</h2>
       <p>A session cookie keeps you signed in. When you open a list shared by link, a cookie scoped to that one list remembers the key so the link works on later visits. Your theme choice is kept in your browser. There are no third-party cookies.</p>
       <h2 className="title-medium mt-4">Fetching the web</h2>
-      <p>When you add a URL, the server fetches that page once to find out what it is and to copy its preview image. The fetch comes from Artifact's servers, not your device, so the site you save does not learn your address.</p>
+      <p>When you add a URL, the server fetches that page once to find out what it is and to copy its preview image. The fetch comes from Artifact Creative Foundation's servers, not your device, so the site you save does not learn your address.</p>
       <h2 className="title-medium mt-4">Assistants</h2>
       <p>An assistant you connect receives a token that sees what you can see, within the scopes you choose. Every change it makes is labeled with its name. Revoking the token ends its access at once.</p>
       <h2 className="title-medium mt-4">Where it lives, and leaving</h2>

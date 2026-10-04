@@ -4,7 +4,7 @@ _Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md))
 
 ## Summary
 
-The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
+The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 

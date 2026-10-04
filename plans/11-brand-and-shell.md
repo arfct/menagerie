@@ -4,7 +4,7 @@ _Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-l
 
 ## Summary
 
-The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville Italic sets the name and every title, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, and the library is renamed Collections. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
+The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville Italic sets the name and every title, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, the library is renamed Collections, and Saved is renamed Favorites. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
 
 ## The thesis: the record and the note are two hands
 
@@ -15,7 +15,7 @@ A herbarium sheet holds three things: the specimen, a printed label (name, place
 - **Collection**, not list, in every surface and in copy. "New collection", "Delete collection", and "Collection · 6 places" on a page. Decided 2026-10-04. The API and code already say collection; the Worker, database, and buckets keep the collections name.
 - **Collections**, not Library, for the page of a person's collections.
 - **Gallery** for the new landing page ([Gallery](#gallery-the-landing-page)).
-- **Saved** is being renamed. **Owner**: the proposal is **Finds**, the field collector's word for what you come back with before it belongs anywhere. Also considered: Gathered, Loose, Pocket. The round 5 boards use Finds.
+- **Favorites**, not Saved, for the things a person keeps before they belong to a collection. Decided 2026-10-04. Also considered: Finds, Gathered, Loose, Pocket.
 - "List" survives only as the name of a layout, the List view beside Grid and Map.
 - "Things" stays the plain word for items in copy ("8 things").
 
@@ -66,7 +66,7 @@ This replaces plan 09's top bar and bottom bar, and plan 10's one-top-bar layout
 **Desktop, from expanded up.** A 240-pixel column at the left and the content to its right, under an 80-pixel band that spans both. Everything in the band is centered vertically, whichever column it sits in: the large name over the column, the view's title at the start of the content, and the account avatar at the far right. Below the name, the column stacks:
 
 1. Search, first, as a row with its icon that becomes a field in place.
-2. Gallery, Collections, Finds (name pending), Following, as rows with 32-pixel icons; the current one green.
+2. Gallery, Collections, Favorites, Following, as rows with 32-pixel icons; the current one green.
 3. A plus on a line of its own, for a new collection.
 
 Support, Terms, and Privacy leave the column and live in the account menu.
@@ -130,7 +130,7 @@ In practice people, friends, and agents each collect, curate, and share. The cop
 
 ## Build order
 
-1. Vocabulary: collection everywhere, Collections for the library, the Saved name once the owner picks it. Copy only; routes stay as plan 10 set them, with `/saved` renamed only if the new name warrants it.
+1. Vocabulary: collection everywhere, Collections for the library, Favorites for Saved. The `/saved` route moves to `/favorites` with a redirect from the old path; the rest of plan 10's routes stay.
 2. The shell: the 80-pixel band, the 240-pixel column, the phone top bar and push menu. Remove the bottom bar and the floating Add button. Move Support and the legal pages into the account menu, and remove Theme.
 3. Titles: the view's title in green lowercase italic; collection titles and card titles in italic.
 4. Open canvas: drop selected-state fills, make actions green links, make covers square, hide activity by default.
@@ -148,7 +148,6 @@ Gray: whether the dimmed gallery reads as "not yet" rather than "disabled"; whet
 
 ## Reopens when
 
-- The owner picks the name for Saved, or rejects Finds.
 - The owner draws the m-and-full-stop join; the favicon and the small mark switch to it.
 - A kind gains a resolver; its Gallery card gains a way to start keeping it.
 - Agent suggestions ship; the curator rules above become an interface.
