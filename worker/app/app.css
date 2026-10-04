@@ -413,6 +413,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 840px) { .shell.over-field-wide .band { background: transparent; } }
 .shell .rail { z-index: 10; }
 .band-caption { flex: 1 1 0; min-width: 0; margin-left: 16px; font-size: 12.5px; line-height: 16px; text-wrap: balance; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* The view's title holds a 240-pixel column, like the sidebar, so a caption
+   starts on the next column line (the extra 0.22em offsets the title's
+   negative margin). */
+@media (min-width: 840px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); } .band-caption { margin-left: 0; } }
 .band-caption:empty { display: none; }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
