@@ -44,7 +44,7 @@ const BY_MEDIA: Record<string, TypeMeta> = {
   "text/uri-list": { key: "link", label: "Link", plural: "Links", icon: "link" },
   "application/gpx+xml": { key: "trail", label: "Route", plural: "Routes", icon: "map" },
   "application/geo+json": { key: "place", label: "Map", plural: "Maps", icon: "map" },
-  "application/vnd.menagerie+json": { key: "list", label: "List", plural: "Lists", icon: "bookmarks" },
+  "application/vnd.menagerie+json": { key: "list", label: "Collection", plural: "Collections", icon: "collections" },
   "application/json": { key: "json", label: "Data", plural: "Data", icon: "code" },
   "application/ld+json": { key: "json", label: "Data", plural: "Data", icon: "code" },
 };

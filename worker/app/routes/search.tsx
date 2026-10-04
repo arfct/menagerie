@@ -29,7 +29,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     q,
     lists: mine.ok ? mine.data.items.filter((c) => c.title.toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)) : [],
-    entities: entities.ok ? entities.data.items : [],
+    // Collections have their own section above; leave them out of the things.
+    entities: entities.ok ? entities.data.items.filter((e) => e.media_type !== "application/vnd.menagerie+json") : [],
     people: people.ok ? people.data.items : [],
   };
 }

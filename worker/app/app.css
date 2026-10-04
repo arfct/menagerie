@@ -397,7 +397,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .shell.over-field .band { background: transparent; }
 @media (min-width: 840px) { .shell.over-field-wide .band { background: transparent; } }
 .shell .rail { z-index: 10; }
-.band-caption { flex: 1 1 0; min-width: 0; margin-left: 16px; font-size: 14px; line-height: 20px; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.band-caption { flex: 1 1 0; min-width: 0; margin-left: 16px; font-size: 12.5px; line-height: 16px; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .band-caption:empty { display: none; }
 @media (max-width: 839px) { .band-caption { display: none; } }
 .kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
