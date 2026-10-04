@@ -293,7 +293,7 @@ select.field { appearance: auto; }
 .counter { font-size: 12px; color: var(--md-on-surface-variant); text-align: right; margin-top: 4px; }
 
 /* Chips (filter and assist) */
-.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--md-outline-variant); background: transparent; color: var(--md-on-surface-variant); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--md-outline-variant); background: transparent; color: var(--md-on-surface-variant); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .chip .icon { width: 18px; height: 18px; margin-left: -4px; }
 .chip[aria-pressed="true"], .chip.selected { color: var(--md-primary); box-shadow: inset 0 0 0 1px var(--md-primary); font-weight: 600; }
 .chip-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -322,7 +322,7 @@ select.field { appearance: auto; }
 .row-item.selected { background: var(--md-secondary-container); }
 
 /* Menus and dialogs */
-.menu { min-width: 200px; padding: 8px 0; background: var(--menu-surface); border-radius: var(--radius-xs); box-shadow: var(--md-shadow-2); }
+.menu { min-width: 200px; padding: 8px 0; background: var(--menu-surface); border-radius: var(--radius-md); box-shadow: var(--md-shadow-2); }
 .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: pointer; color: var(--md-on-surface); }
 .menu-item:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
 .menu-item .icon { width: 20px; height: 20px; color: var(--md-on-surface-variant); }
@@ -353,7 +353,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-name { display: flex; align-items: center; height: 100%; }
 .band-wordmark { display: flex; align-items: center; align-self: stretch; width: 100%; padding: 0 24px 0 40px; }
 .band-mark, .band-mark-plain { display: none; align-items: center; height: 44px; padding: 0 8px; margin-left: -8px; background: none; border: 0; cursor: pointer; }
-.band-view { position: relative; display: flex; align-items: center; gap: 12px; height: 100%; min-width: 0; padding-right: 48px; }
+.band-view { position: relative; display: flex; align-items: center; gap: 12px; height: 100%; min-width: 0; padding-right: 40px; }
 .view-title { flex: none; padding: 0.12em 0.22em 0.18em; margin-left: -0.22em; font-family: var(--font-name); font-style: italic; font-size: 28px; line-height: 1.2; color: var(--md-primary); white-space: nowrap; }
 .shell.with-rail .shell-columns { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
 .shell-main { min-width: 0; }
@@ -410,7 +410,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 }
 .page { padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); }
 @media (min-width: 840px) {
-  .page { padding: 40px 48px 48px 40px; }
+  .page { padding: 40px 40px 48px 40px; }
   .shell.with-rail .page { padding-left: 0; }
 }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 8px; }
@@ -520,17 +520,23 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    list scrolls, and expands to fill the content (plans/11). On a phone the map
    sits above the list. */
 .map-split { display: grid; gap: 16px; }
-.map-pane { position: relative; order: -1; height: 240px; border-radius: var(--radius-md); overflow: hidden; }
+.map-side { order: -1; min-width: 0; }
+.map-pane { position: relative; height: 240px; border-radius: var(--radius-md); overflow: hidden; }
 .map-pane .frame { height: 100%; }
 .map-toggle { position: absolute; right: 12px; top: 12px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: var(--md-shadow-1); }
 .map-toggle:hover { background: var(--md-surface-container-lowest); }
 .map-split.expanded .map-pane { height: 70vh; }
 .map-split.stacked .map-pane { height: 360px; }
-@media (min-width: 1100px) {
-  .map-split:not(.stacked) { grid-template-columns: minmax(320px, 540px) minmax(0, 1fr); column-gap: 48px; align-items: start; }
-  .map-split:not(.stacked) .map-pane { order: 1; position: sticky; top: calc(var(--band-h) + 8px); height: auto; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--band-h) - 24px); }
+/* From 768 up the map keeps a second column: the list can narrow to 240
+   pixels, and the map (with the add field under it) stays in place as a
+   square while the list scrolls. */
+@media (min-width: 768px) {
+  .map-split:not(.stacked) { grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .map-split:not(.stacked) .map-side { order: 1; position: sticky; top: calc(var(--band-h) + 8px); }
+  .map-split:not(.stacked) .map-pane { height: auto; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--band-h) - 120px); }
   .map-split.expanded:not(.stacked) { grid-template-columns: minmax(0, 1fr); }
-  .map-split.expanded:not(.stacked) .map-pane { order: -1; position: relative; top: auto; aspect-ratio: auto; height: calc(100vh - var(--band-h) - 120px); max-height: none; }
+  .map-split.expanded:not(.stacked) .map-side { order: -1; position: relative; top: auto; }
+  .map-split.expanded:not(.stacked) .map-pane { aspect-ratio: auto; height: calc(100vh - var(--band-h) - 160px); max-height: none; }
 }
 
 /* Renderer frame */
@@ -547,4 +553,16 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 .swiping { transition: none !important; }
+
+/* Every rounded corner is a squircle where corner-shape is supported: each
+   takes the shape and grows its radius by the same scale as
+   rounded-squircle-*. Circles (avatars) and pill buttons keep round ends. */
+@supports (corner-shape: superellipse(1)) {
+  :focus-visible, .field, .snackbar { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xs) * var(--squircle-scale)); }
+  .chip, .menu-large .menu-item:focus-visible::after { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-sm) * var(--squircle-scale)); }
+  .kind-card, .card, .row-item, .menu, .cover, .map-pane, .frame { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-md) * var(--squircle-scale)); }
+  .sheet { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)); }
+  .sheet-modal { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)) 0 0 calc(var(--radius-lg) * var(--squircle-scale)); }
+  dialog.dialog { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xl) * var(--squircle-scale)); }
+}
 }

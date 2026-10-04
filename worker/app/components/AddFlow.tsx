@@ -249,7 +249,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
         </div>
       ) : (
         <form
-          className={`flex gap-2 ${dragging ? "rounded-md outline-2 outline-dashed outline-primary" : ""}`}
+          className={`flex gap-2 ${dragging ? "rounded-squircle-md outline-2 outline-dashed outline-primary" : ""}`}
           onSubmit={(e) => { e.preventDefault(); void resolve(text); }}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
           onDragLeave={() => setDragging(false)}

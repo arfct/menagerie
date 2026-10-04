@@ -10,7 +10,7 @@ export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "med
   );
 }
 
-export function Thumb({ entity, size = 56, rounded = "rounded-sm" }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title">; size?: number; rounded?: string }) {
+export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm" }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title">; size?: number; rounded?: string }) {
   return entity.preview_url ? (
     <img src={entity.preview_url} alt="" width={size} height={size} className={`${rounded} object-cover flex-none`} style={{ width: size, height: size }} loading="lazy" />
   ) : (

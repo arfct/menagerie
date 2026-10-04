@@ -105,6 +105,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
+  const showsMap = view === "map" && items.length > 0 && !reordering;
 
   return (
     <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
@@ -113,7 +114,6 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
 
       {/* The band keeps the view's title with a way back; beside it the counts and details; at its end the actions. */}
       <PageHeader
-        back={savedMode ? undefined : "/collections"}
         caption={
           <>
             {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
@@ -154,18 +154,19 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       {!selecting && !reordering && (
         <>
           {/* The owner's words about the collection lead the page. */}
-          {c.description && <p className="p-summary margin-note large measure mb-5">{c.description}</p>}
-          {actionData?.error && <p className="body-medium text-error mb-3">{actionData.error}</p>}
-          <div className="flex flex-wrap items-center gap-3">
-            {canEdit && <div className="min-w-0 max-w-2xl grow basis-80"><AddFlow collections={collections} inCollection={c} /></div>}
-            <span className="grow" />
-            <div className="-mr-2 flex items-center" role="group" aria-label="View">
+          {/* The description, with the view switches at its right end. */}
+          <div className="flex items-start gap-4">
+            <p className="p-summary margin-note large measure grow">{c.description}</p>
+            <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
               <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
               {hasMap && <button type="button" className="btn btn-icon" aria-label="Map" title="Map" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" /></button>}
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
             </div>
           </div>
+          {actionData?.error && <p className="body-medium text-error mt-3">{actionData.error}</p>}
+          {/* With a map, the add field heads the list column instead. */}
+          {canEdit && !showsMap && <div className="mt-4 max-w-2xl"><AddFlow collections={collections} inCollection={c} /></div>}
         </>
       )}
 
@@ -185,13 +186,18 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             </ul>
           ) : view === "map" ? (
             <div className={`map-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
-              <div className="map-pane">
-                <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height="100%" className="h-full" />
-                <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+              <div className="map-side">
+                <div className="map-pane">
+                  <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height="100%" className="h-full" />
+                  <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+                </div>
               </div>
-              <ol className="map-list flex flex-col">
+              <div className="map-list min-w-0">
+                {canEdit && !selecting && <div className="mb-2"><AddFlow collections={collections} inCollection={c} /></div>}
+                <ol className="flex flex-col">
                 {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
               </ol>
+              </div>
             </div>
           ) : (
             <ol className="flex flex-col">
