@@ -75,6 +75,8 @@ const HEX_U = 2.15;
 const HEX_YAW = 0.45;
 // How many seats fit across the view.
 const HEX_ACROSS = 7;
+// The mark's width on the floor when it takes the field's origin seat.
+const HEX_MARK_WIDTH = 2.2;
 // While the field moves, the camera leans the way it's dragged, by up to
 // TILT_MAX radians in proportion to speed, then eases back to the true
 // isometric angle: the projection is the same at rest, and the lean shows
@@ -199,6 +201,18 @@ function makeFullscreenQuad(material: THREE.Material) {
   return { scene, camera, quad };
 }
 
+/** The mark lying on the floor, turned to read across the screen, on the floor layer. */
+function floorMark(map: THREE.Texture, width: number): THREE.Group {
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, width / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  plane.rotation.x = -Math.PI / 2;
+  plane.layers.set(LAYER_FLOOR);
+  const mark = new THREE.Group();
+  mark.rotation.y = Math.PI / 4;
+  mark.position.y = 0.002;
+  mark.add(plane);
+  return mark;
+}
+
 /** A small seeded random source (mulberry32), so the field looks the same on every visit. */
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -321,6 +335,37 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // field's period in each direction.
   const entries: Entry[] = [];
   const scroll = { u: 0, v: 0 };
+  // The infinite field's origin seat, which the mark takes, and the mark.
+  let originSeat: Entry | null = null;
+  let fieldMark: THREE.Group | null = null;
+  const wrap = (x: number, p: number) => ((((x + p / 2) % p) + p) % p) - p / 2;
+  /**
+   * Places every seat at its slot less the scroll, wrapped into the field's
+   * period. The mark sits at the unwrapped origin, so it appears once; the
+   * origin seat's model hides only while the seat is at that same spot, and
+   * stands in for it everywhere the field repeats.
+   */
+  function positionField() {
+    for (const e of entries) {
+      if (!e.slot) continue;
+      const u = wrap(e.slot.u - scroll.u, period.u);
+      const v = wrap(e.slot.v - scroll.v, period.v);
+      const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
+      e.model.position.x = p.x;
+      e.model.position.z = p.z;
+      e.reflection.position.x = p.x;
+      e.reflection.position.z = p.z;
+      if (e === originSeat) {
+        const atOrigin = Math.abs(u + scroll.u) < 1e-6 && Math.abs(v + scroll.v) < 1e-6;
+        e.model.visible = !atOrigin || !fieldMark;
+        e.reflection.visible = e.model.visible;
+      }
+    }
+    if (fieldMark) {
+      const p = ROW_U.clone().multiplyScalar(-scroll.u).addScaledVector(ROW_V, -scroll.v);
+      fieldMark.position.set(p.x, 0.002, p.z);
+    }
+  }
   const tilt = { yaw: 0, pitch: 0 };
   const cameraTarget = new THREE.Vector3(0, 0.3, 0);
   const cameraRest = camera.position.clone().sub(cameraTarget);
@@ -431,6 +476,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         const j = Math.floor(random() * (k + 1));
         [order[k], order[j]] = [order[j]!, order[k]!];
       }
+      // Shift the lattice so the middle seat sits exactly at the origin; the
+      // mark takes that seat.
+      const r0 = rowCount / 2;
+      const c0 = Math.floor(cols / 2);
+      const u0 = (c0 + (r0 % 2 ? 0.5 : 0)) * HEX_U - period.u / 2;
+      const v0 = r0 * HEX_V - period.v / 2;
       const used = new Set<number>();
       for (let r = 0; r < rowCount; r++) {
         for (let c = 0; c < cols; c++) {
@@ -438,13 +489,21 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           const i = order[k]!;
           const model = used.has(i) ? models[i]!.clone(true) : models[i]!;
           used.add(i);
-          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2;
-          const v = r * HEX_V - period.v / 2;
+          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2 - u0;
+          const v = r * HEX_V - period.v / 2 - v0;
           model.rotation.y = (random() - 0.5) * 2 * HEX_YAW;
           const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
           place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, p.x, p.z, { u, v });
+          if (r === r0 && c === c0) originSeat = entries[entries.length - 1]!;
         }
       }
+      markTexture("#23241f", "#1f5a3f").then((map) => {
+        if (disposed) return map.dispose();
+        fieldMark = floorMark(map, HEX_MARK_WIDTH);
+        scene.add(fieldMark);
+        positionField();
+      });
+      positionField();
     } else if (layout === "phyllotaxis") {
       // Seeds cycle through the kinds in rank order, PHYLLO_REPEAT times over.
       for (let k = 0; k < GALLERY_TYPES.length * PHYLLO_REPEAT; k++) {
@@ -458,14 +517,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       // The mark lies on the floor in the open middle, turned to read across the screen.
       markTexture("#23241f", "#1f5a3f").then((map) => {
         if (disposed) return map.dispose();
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(MARK_WIDTH, MARK_WIDTH / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-        plane.rotation.x = -Math.PI / 2;
-        plane.layers.set(LAYER_FLOOR);
-        const mark = new THREE.Group();
-        mark.rotation.y = Math.PI / 4;
-        mark.position.y = 0.002;
-        mark.add(plane);
-        scene.add(mark);
+        scene.add(floorMark(map, MARK_WIDTH));
       });
     } else {
       models.forEach((model, i) => {
@@ -504,11 +556,10 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   function iconKeyAt(pointerX: number, pointerY: number): string | null {
     pointerNDC.set(pointerX, pointerY);
     raycaster.setFromCamera(pointerNDC, camera);
-    const hit = raycaster.intersectObjects(rig.children, true)[0];
-    if (hit) {
+    for (const hit of raycaster.intersectObjects(rig.children, true)) {
       let o: THREE.Object3D | null = hit.object;
       while (o && o.parent !== rig) o = o.parent;
-      if (o) return o.name;
+      if (o?.visible) return o.name;
     }
     // A lifted model stays hovered while the pointer is over the space it
     // rose from or into, so it doesn't drop the moment it clears the pointer.
@@ -640,7 +691,6 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
 
     // Infinite field: ease toward the scroll target, and wrap each seat back
     // into the field's period along U and V so it never runs out.
-    const wrap = (x: number, p: number) => ((((x + p / 2) % p) + p) % p) - p / 2;
     let speedU = 0;
     let speedV = 0;
     if (layout === "infinite" && period.u > 0 && (Math.abs(scrollTarget.u - scroll.u) > 1e-4 || Math.abs(scrollTarget.v - scroll.v) > 1e-4)) {
@@ -653,14 +703,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         speedU = du / dt;
         speedV = dv / dt;
       }
-      for (const e of entries) {
-        if (!e.slot) continue;
-        const p = ROW_U.clone().multiplyScalar(wrap(e.slot.u - scroll.u, period.u)).addScaledVector(ROW_V, wrap(e.slot.v - scroll.v, period.v));
-        e.model.position.x = p.x;
-        e.model.position.z = p.z;
-        e.reflection.position.x = p.x;
-        e.reflection.position.z = p.z;
-      }
+      positionField();
       renderer.shadowMap.needsUpdate = true;
     }
 
