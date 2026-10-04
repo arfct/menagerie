@@ -93,7 +93,8 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
         layout: "infinite",
         // Desktop packs the seats a quarter closer; objects keep their size.
         spacing: desktop ? 0.75 : 1,
-        lit: new Set(litKey ? litKey.split(",") : []),
+        // With nothing saved yet, every kind shows at full color; dimming starts with the first save.
+        lit: litKey ? new Set(litKey.split(",")) : undefined,
         onSelect,
         background: surfaceColor(),
         markColors: pageColors(),
