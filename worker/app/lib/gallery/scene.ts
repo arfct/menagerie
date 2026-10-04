@@ -58,6 +58,8 @@ const LAYER_REFLECTION = 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const PHYLLO_C = 1.12;
 const PHYLLO_SKIP = 4;
+// Each kind appears this many times, so the spiral's pattern shows.
+const PHYLLO_REPEAT = 5;
 const MARK_WIDTH = 3.2;
 
 // Infinite rows: screen-aligned, so the floor's U axis runs across the
@@ -403,12 +405,15 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         }
       }
     } else if (layout === "phyllotaxis") {
-      models.forEach((model, i) => {
-        const n = PHYLLO_SKIP + i;
+      // Seeds cycle through the kinds in rank order, PHYLLO_REPEAT times over.
+      for (let k = 0; k < GALLERY_TYPES.length * PHYLLO_REPEAT; k++) {
+        const i = k % GALLERY_TYPES.length;
+        const n = PHYLLO_SKIP + k;
         const a = n * GOLDEN_ANGLE;
         const r = PHYLLO_C * Math.sqrt(n);
-        place(GALLERY_TYPES[i]!, model, GALLERY_TYPES[i]!.key, r * Math.cos(a), r * Math.sin(a));
-      });
+        const model = k < GALLERY_TYPES.length ? models[i]! : models[i]!.clone(true);
+        place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, r * Math.cos(a), r * Math.sin(a));
+      }
       // The mark lies on the floor in the open middle, turned to read across the screen.
       markTexture("#23241f", "#1f5a3f").then((map) => {
         if (disposed) return map.dispose();
