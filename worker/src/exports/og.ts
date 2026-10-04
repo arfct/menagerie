@@ -30,19 +30,18 @@ function wrap(text: string, max: number, maxLines: number): string[] {
   return lines;
 }
 
-/** A 1200×630 card: title, subtitle, up to five item lines, footer. Text only; fonts are og-svg's. */
+/** A 1200×630 card in the brand's paper and ink: title, subtitle, up to five item lines, then the footer or the wordmark. Text only; fonts are og-svg's. */
 export function cardSvg(input: CardInput): string {
   const title = wrap(input.title, 34, 2);
   const items = (input.lines ?? []).slice(0, 5).map((l) => wrap(l, 60, 1)[0] ?? "");
   const titleY = 150;
   const itemsY = titleY + title.length * 72 + (input.subtitle ? 60 : 24);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#fafaf9"/>
-<rect x="0" y="0" width="16" height="630" fill="#0f766e"/>
-${title.map((t, i) => `<text x="80" y="${titleY + i * 72}" font-family="Manrope" font-size="60" font-weight="700" fill="#1c1917">${esc(t)}</text>`).join("\n")}
-${input.subtitle ? `<text x="80" y="${titleY + title.length * 72 - 12}" font-family="Manrope" font-size="30" fill="#78716c">${esc(input.subtitle)}</text>` : ""}
-${items.map((l, i) => `<text x="80" y="${itemsY + i * 48}" font-family="Manrope" font-size="32" fill="#1c1917">${esc(l)}</text>`).join("\n")}
-<text x="80" y="580" font-family="Manrope" font-size="26" fill="#78716c">${esc(input.footer ?? "Menagerie")}</text>
+<rect width="1200" height="630" fill="#f6f7f0"/>
+${title.map((t, i) => `<text x="80" y="${titleY + i * 72}" font-family="Manrope" font-size="60" font-weight="600" fill="#23241f">${esc(t)}</text>`).join("\n")}
+${input.subtitle ? `<text x="80" y="${titleY + title.length * 72 - 12}" font-family="Manrope" font-size="30" fill="#565a4f">${esc(input.subtitle)}</text>` : ""}
+${items.map((l, i) => `<text x="80" y="${itemsY + i * 48}" font-family="Manrope" font-size="32" fill="#23241f">${esc(l)}</text>`).join("\n")}
+${input.footer ? `<text x="80" y="580" font-family="Manrope" font-size="26" fill="#565a4f">${esc(input.footer)}</text>` : `<text x="80" y="580" font-family="Libre Baskerville, Georgia, serif" font-style="italic" font-size="34" fill="#23241f">menagerie<tspan fill="#1f5a3f">.</tspan></text>`}
 </svg>`;
 }
 

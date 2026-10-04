@@ -46,14 +46,14 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
             <noteFetcher.Form method="post" action={collectionActionPath} className="flex flex-col gap-2" onSubmit={() => setEditingNote(false)}>
               <input type="hidden" name="intent" value="note" />
               <input type="hidden" name="item_id" value={item?.id} />
-              <textarea className="field" name="note" defaultValue={note ?? ""} rows={3} maxLength={5000} placeholder="A note on this item" autoFocus />
+              <textarea className="field margin-note !text-[19px]" name="note" defaultValue={note ?? ""} rows={3} maxLength={5000} placeholder="A note on this item" autoFocus />
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn btn-text" onClick={() => setEditingNote(false)}>Cancel</button>
                 <button type="submit" className="btn btn-filled btn-sm">Save</button>
               </div>
             </noteFetcher.Form>
           ) : note ? (
-            <p className="body-large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
+            <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
           ) : (
             <button type="button" className="btn btn-outlined btn-sm" onClick={() => setEditingNote(true)}><Icon name="edit" />Add a note</button>
           )}

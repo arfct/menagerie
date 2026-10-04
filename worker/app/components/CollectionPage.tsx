@@ -109,9 +109,10 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
 
       {!selecting && !reordering && (
         <header className="flex max-w-3xl flex-col gap-2 pt-4 sm:pt-8">
-          <h1 className="p-name headline-medium">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
-          {c.description && <p className="p-summary body-medium muted measure">{c.description}</p>}
-          {!own && <p className="label-medium muted">Shared by <Link to={`/@${c.owner.handle}`} className="p-author h-card">@{c.owner.handle}</Link></p>}
+          <p className="kind accent">{KIND_LABEL[c.kind] ?? "List"} · {plural(items.length, "item")}</p>
+          <h1 className="p-name headline-large">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
+          {c.description && <p className="p-summary margin-note medium measure mt-1">{c.description}</p>}
+          {!own && <p className="body-medium muted">Kept by <Link to={`/@${c.owner.handle}`} className="p-author h-card">{c.owner.display_name || `@${c.owner.handle}`}</Link></p>}
           {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
         </header>
       )}
@@ -119,7 +120,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       {!selecting && !reordering && (
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <p className="label-large tabular muted">
-            {plural(items.length, "item")} · <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time>
+            Updated <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time>
             {!savedMode && c.visibility !== "private" && <> · <span className="capitalize">{c.visibility}</span></>}
           </p>
           <span className="grow" />
@@ -250,6 +251,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
     </main>
   );
 }
+
+const KIND_LABEL: Record<string, string> = { list: "List", ranked: "Ranked list", saved: "Saved" };
 
 function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string) {
   const next = new Set(selected);

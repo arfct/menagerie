@@ -3,6 +3,7 @@ import { Form, Link, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
+import { Mark, Wordmark } from "./Wordmark";
 import { applyTheme, readTheme, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
 import type { Person } from "../lib/types";
 import { isRootPath, personPath, tabFor } from "../lib/urls";
@@ -44,7 +45,10 @@ export function TopBar({ me, reduced = false }: { me: Person | null; reduced?: b
         {!atRoot && (
           <button type="button" className="btn btn-icon sm:hidden" aria-label="Back" onClick={back}><Icon name="back" /></button>
         )}
-        <Link to="/" className={`title-large px-2 ${!atRoot ? "hidden sm:inline" : ""}`} viewTransition>Menagerie</Link>
+        <Link to="/" className={`items-center gap-2 px-2 ${!atRoot ? "hidden sm:inline-flex" : "inline-flex"}`} aria-label="Menagerie, library" viewTransition>
+          <Mark size={26} />
+          <Wordmark size={21} className="hidden min-[400px]:inline" />
+        </Link>
         {me && !reduced && (
           <nav className="hidden items-center sm:flex" aria-label="Sections">
             {TABS.map((t) => (

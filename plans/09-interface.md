@@ -45,7 +45,7 @@ Light and dark are the two palettes Material derives from the same seed. Dark `s
 
 ### Type
 
-Material's scale, five families of sizes: display, headline, title, body, label, each in large, medium, small. Used here: `headline-medium` for a page title, `title-large` for a collection title in its header, `title-medium` for a card title, `body-large` for a note, `body-medium` for descriptions, `label-large` for buttons and chips, `label-medium` for metadata. Figures are tabular in counts and scores. The family is a variable sans with a wide weight range, self-hosted; the default proposal is Inter, with Roboto Flex as the alternative if the owner wants the reference's voice. No serif, no display face.
+Material's scale, five families of sizes: display, headline, title, body, label, each in large, medium, small. Used here: `headline-medium` for a page title, `title-large` for a collection title in its header, `title-medium` for a card title, `body-large` for a note, `body-medium` for descriptions, `label-large` for buttons and chips, `label-medium` for metadata. Figures are tabular in counts and scores. Three faces, self-hosted (amended 2026-10-03, brand round 3): Instrument Sans, variable, for the interface and the record; Lora Italic for anything a person wrote, a note or a list's description; Libre Baskerville Italic for the name `menagerie.` and the `m.` mark only. Labels are set as type, a kind in tracked capitals over the name, with no boxes. Icons are Material Symbols Outlined at weight 100.
 
 ### Shape and elevation
 
@@ -196,7 +196,7 @@ A Material 3 React library would supply every component with accessibility and t
 
 ## Calibration
 
-Gray: whether Inter or Roboto Flex is the better voice; whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether disabling the back swipe over frames leaves a map-only view with no swipe at all, which the arrow covers; whether the side sheet at 400 is wide enough for the recipe renderer. Not verified: the reference on a narrow window; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
+Gray: whether tinted dark surfaces read well behind the colored renderers (a palette on a teal-tinted near-black); whether the map split holds at medium; whether disabling the back swipe over frames leaves a map-only view with no swipe at all, which the arrow covers; whether the side sheet at 400 is wide enough for the recipe renderer. Not verified: the reference on a narrow window; Material Symbols subsetting in this toolchain. Certain: every page listed is a read or write the API already exposes, so no step adds a route to the spec.
 
 ## Reopens when
 
