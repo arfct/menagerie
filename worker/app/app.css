@@ -330,11 +330,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .rail-account { margin-top: auto; padding-top: 16px; }
 .rail-account .rail-row { background: none; border: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
-/* Names that show on hover: the plus says Add, the avatar says who. Touch screens show them always. */
-@media (hover: hover) {
-  .rail-reveal .rail-hint { opacity: 0; transition: opacity 150ms var(--ease-standard); }
-  .rail-reveal:hover .rail-hint, .rail-reveal:focus-visible .rail-hint, .rail-reveal[aria-expanded="true"] .rail-hint { opacity: 1; }
-}
+/* Names that show only on hover: the plus says Add, the avatar says who
+   (and stays named while its menu is open). */
+.rail-reveal .rail-hint { opacity: 0; transition: opacity 150ms var(--ease-standard); }
+.rail-reveal:hover .rail-hint, .rail-reveal[aria-expanded="true"] .rail-hint { opacity: 1; }
 .push-menu, .push-scrim { display: none; }
 @media (max-width: 839px) {
   .shell { --band-h: 64px; }

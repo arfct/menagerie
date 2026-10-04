@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
@@ -124,6 +124,7 @@ function RailSearch() {
   const [q, setQ] = useState(urlQ);
   const [seenPath, setSeenPath] = useState(pathname);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const id = useId();
   // Leaving the search page clears the field; arriving takes the query from the address.
   if (pathname !== seenPath) {
     setSeenPath(pathname);
@@ -140,8 +141,9 @@ function RailSearch() {
   };
   return (
     <Form method="get" action="/search" role="search" className="rail-row rail-search">
-      <Icon name="search" />
-      <input name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" value={q} onChange={(e) => onChange(e.target.value)} />
+      {/* The icon is the field's label, so clicking it focuses the field. */}
+      <label htmlFor={id} className="flex cursor-text" aria-hidden><Icon name="search" /></label>
+      <input id={id} name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" value={q} onChange={(e) => onChange(e.target.value)} />
     </Form>
   );
 }
