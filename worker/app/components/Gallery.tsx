@@ -12,7 +12,7 @@ import { typeMeta } from "../lib/types";
 // the page, fading under the band and the column, with the mark at its
 // origin. The kinds a person saves are lit and carry their counts, the rest
 // faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit kind
-// says how many and where; a faded one says what it holds.
+// says how many and where; a faded one describes the kind.
 
 export interface KindCount {
   media_type: string;
@@ -115,8 +115,8 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
 
   const summary =
     lit.size === 0
-      ? "Nothing saved yet. Open any kind to see what it holds."
-      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. The faded ones are kinds you haven't saved yet; open one to see what it holds.`;
+      ? "Nothing saved yet. Click any kind to read about it."
+      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. Faded kinds are ones you haven't saved yet. Click any kind to read about it.`;
   const hovered = labels.find((l) => l.hovered && l.visible);
   const hoveredKind = hovered?.key.split("#")[0] ?? "";
   const kindOf = (l: LabelPlacement) => l.key.split("#")[0]!;

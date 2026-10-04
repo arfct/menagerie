@@ -356,6 +356,17 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); overflow: visible; }
 .rail-row { display: flex; align-items: center; gap: 14px; height: 48px; width: 100%; padding: 0 24px 0 36px; font-size: 16px; font-weight: 500; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
 .rail-row .icon { width: 32px; height: 32px; }
+/* Focus in the column: no outline around the full-width row; a ring drawn
+   inside it, inset 18 pixels from the column's edges (half the row inset,
+   like the account menu), with the covers' corner. */
+.rail-row, .menu-rail .menu-item, .band-wordmark { position: relative; }
+.rail-row:focus-visible, .menu-rail .menu-item:focus-visible, .band-wordmark:focus-visible, .rail-search:focus-within input:focus-visible { outline: none; }
+.rail-row:focus-visible::after, .band-wordmark:focus-visible::after { content: ""; position: absolute; inset: 4px 18px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 2px var(--md-primary); pointer-events: none; }
+.menu-rail .menu-item:focus-visible::after { content: ""; position: absolute; inset: 4px 6px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 2px var(--md-primary); pointer-events: none; }
+.push-menu .rail-row:focus-visible::after { inset: 4px 14px; }
+@supports (corner-shape: superellipse(1)) {
+  .rail-row:focus-visible::after, .band-wordmark:focus-visible::after { border-radius: calc(var(--radius-md) * var(--squircle-scale)); corner-shape: var(--squircle-shape); }
+}
 .rail-row:hover { color: var(--md-primary); }
 .rail-row[aria-current="page"] { color: var(--md-primary); font-weight: 600; }
 .rail-search { color: var(--md-on-surface-variant); }
