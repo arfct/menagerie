@@ -118,7 +118,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           <>
             {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
             <br />
-            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, `Updated ${timeAgo(c.updated_at)}`, !savedMode && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).join(" · ")}
+            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, `Updated ${timeAgo(c.updated_at)}`, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).join(" · ")}
           </>
         }
         actions={

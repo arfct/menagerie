@@ -98,17 +98,21 @@ When a collection has places, the list takes the left and the map takes the righ
 
 ### Homepage, signed out
 
-Copy, decided 2026-10-04:
+Copy, as built 2026-10-04 (`/about` always shows this page; `/` shows it signed out):
 
-> **collect anything.**
-> curate it together, with friends and agents.
+> **collect / any / thıng.**
+> curate together, / with your friends / and agents.
 >
-> **Collect:** Save anything from anywhere. Your agent can fill in the details.
-> **Curate:** Arrange it and say why it matters. Friends can add notes.
-> **Share:** Share with anyone, privately or with a link.
-> **Save:** Open source and non-commercial. Export everything, whenever you like.
+> **Collect:** Anything, from anywhere. Your agent can fill in the details.
+> **Curate:** Show why it matters to you.
+> **Share:** With anyone, privately or by link.
+> **Save:** Open source. Export everything, anytime.
 
-The headline is in the name's italic with the green full stop, and the four lines are labeled rows under it. A row of faces shows who takes part: people and an agent, named. The one action is "Start collecting." The right half is the gallery as Sheet No. 1, set on the open page with no sheet edge or shadow, with two signed notes in the margin (a friend's and an agent's) and a label reading "Twenty kinds of thing / Four ready today / Place · recipe · palette · product." The copy avoids the word "list," and there is no "no ads, no feed" line; the owner found it contrived.
+The page takes the Gallery's form: the copy sits in the 280-pixel column and the hex field runs behind it at full color, fading under the column. The headline is three lines in the green italic at a line height of 0.94, with a dotless ı in "thıng" so the descender of the y above stands in for its dot. The steps sit at the foot of the column, and the one button fits its label: "Start collecting" signed out, "Go to your gallery" signed in. The column scrolls as one piece. Below 640 pixels the headline and subline sit side by side, the steps in two columns, with the full wordmark in the bar. The facepile, the margin notes, and the band caption were tried and dropped. The copy avoids the word "list," and there is no "no ads, no feed" line; the owner found it contrived.
+
+### Share previews and icons
+
+The homepage and `/about` share `public/og.png`, a 1200-by-630 card that sets the about page's headline beside the gallery. A collection's card is drawn per request and returned as a PNG: the Worker renders its SVG with resvg (WebAssembly) and the brand's own TTFs, bundled from `src/exports/fonts/`. `scripts/brand-images.mjs` draws the static images with the same renderer: the preview card, `favicon.ico` (16 and 32), `apple-touch-icon.png` (full bleed), the rounded 192 and 512 icons, and a maskable 512 for `manifest.webmanifest`. Pages carry canonical links, OpenGraph and Twitter tags, and a `theme-color` per scheme.
 
 ## Agents as curators
 
@@ -126,7 +130,7 @@ In practice people, friends, and agents each collect, curate, and share. The cop
 
 **Shipped 2026-10-04 (round 3).** The three typefaces, labels set as type, notes in Lora, the round 3 homepage ("collect things, make lists, share them."), Material Symbols at weight 100, the typeset favicon, and share cards in the brand's paper and ink. Deployed to `menagerie.fyi` from the local branch `brand-round-3`, which is not yet merged to `main`. A deploy from `main` before the merge rolls the site back.
 
-**Built 2026-10-04, not yet deployed (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page with `GET /me/kinds`, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy. Collections moved from `/` to `/collections`. Not built: numbered pins on the map (the map renderer draws plain pins), the key and selected-place label on the expanded map, and a first-day view of the Gallery beyond its empty-state line.
+**Built 2026-10-04, not yet deployed (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page with `GET /me/kinds`, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy. Collections moved from `/` to `/collections`. Later the same day: the 280-pixel column (40 of inset, 240 of rhythm), the band's title, caption, and action slots, the hex field as the Gallery, live search, the composer for Add, squircle corners (from arfct/squircle), the about page, and PNG share cards. Not built: numbered pins on the map (the map renderer draws plain pins), the key and selected-place label on the expanded map, and a first-day view of the Gallery beyond its empty-state line.
 
 ## Build order
 

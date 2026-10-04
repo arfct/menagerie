@@ -386,8 +386,8 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   }
   const owner = await getPerson(c.env, r.row.owner_id);
   const count = await memberCount(c.env, r.row.id);
-  const svg = cardSvg({ title: body.title, subtitle: `${count} ${count === 1 ? "item" : "items"}${owner ? ` · @${owner.handle}` : ""}`, lines: titles, footer: new URL(c.env.PUBLIC_ORIGIN).host });
-  const out = await rasterize(c.env, svg);
+  const svg = cardSvg({ title: body.title, subtitle: `${count} ${count === 1 ? "thing" : "things"}${owner ? ` · @${owner.handle}` : ""}`, lines: titles, footer: new URL(c.env.PUBLIC_ORIGIN).host });
+  const out = await rasterize(svg);
   return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 });
 

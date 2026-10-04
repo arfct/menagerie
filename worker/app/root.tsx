@@ -12,7 +12,7 @@ import "./app.css";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall<Person>(context, request, "/me");
   const env = envOf(context);
-  return { me: me.ok ? me.data : null, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, origin: env.PUBLIC_ORIGIN, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
 }
 
 export function useRoot() {
@@ -20,7 +20,11 @@ export function useRoot() {
 }
 
 export const links: Route.LinksFunction = () => [
+  // Icons from scripts/brand-images.mjs: the SVG for browsers that take it, the ICO for the rest.
+  { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  { rel: "manifest", href: "/manifest.webmanifest" },
   { rel: "preload", href: "/fonts/InstrumentSans.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
   { rel: "preload", href: "/fonts/LibreBaskerville-Italic.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
 ];
@@ -32,6 +36,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceee4" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121511" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <Meta />
         <Links />

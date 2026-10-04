@@ -23,8 +23,6 @@ export interface Env {
   WEBHOOK_DRY_RUN?: string;
   /** "0" skips preview image fetches; tests only. */
   PREVIEW_FETCH?: string;
-  /** og-svg deployment for OpenGraph PNGs; unset serves SVG. */
-  OG_SVG_URL?: string;
   /** Multiplies every rate limit; tests set it high. */
   RATE_LIMIT_SCALE?: string;
   /** "1" enables POST /api/auth/dev on a localhost origin. */

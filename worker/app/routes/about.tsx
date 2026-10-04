@@ -1,11 +1,12 @@
 import type { Route } from "./+types/about";
 import { About } from "../components/About";
+import { originOf, siteMeta } from "../lib/meta";
 import { useRoot } from "../root";
 
 // /about: the page signed-out visitors see at /, shown to anyone.
 
-export function meta(_: Route.MetaArgs) {
-  return [{ title: "About · Menagerie" }, { name: "description", content: "Collect anything. Curate together, with your friends and agents." }];
+export function meta({ matches }: Route.MetaArgs) {
+  return siteMeta(originOf(matches), "/about", "About · Menagerie");
 }
 
 export default function AboutRoute() {

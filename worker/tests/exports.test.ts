@@ -78,17 +78,19 @@ describe("export_collection", () => {
     expect((data.itemListElement as Json[]).length).toBe(2);
   });
 
-  it("serves an OpenGraph card, SVG without og-svg configured, and the page points at it", async () => {
+  it("serves an OpenGraph card as a PNG, drawn from the collection", async () => {
     const { a, c } = await seed();
-    const og = await call("GET", `/collections/${c.id}/og.png`, { headers: a.headers });
-    expect(og.status).toBe(200);
-    expect(og.headers.get("content-type")).toMatch(/image\/svg\+xml/);
-    expect(og.text).toContain("Brooklyn coffee");
-    expect(og.text).toContain("Sey Coffee");
-    expect(og.text).toContain("2 items");
-    const svg = cardSvg({ title: "A very long title that should wrap onto a second line and then be cut off because it keeps going", lines: ["one", "two"], footer: "x" });
-    expect(svg).toContain("…");
-    expect((svg.match(/<text/g) ?? []).length).toBe(5);
+    const res = await call("GET", `/collections/${c.id}/og.png`, { headers: a.headers });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect([...res.bytes.slice(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const svg = cardSvg({ title: "Brooklyn coffee", subtitle: "2 items · @ada", lines: ["Sey Coffee"], footer: "x" });
+    expect(svg).toContain("Brooklyn coffee");
+    expect(svg).toContain("2 ITEMS");
+    const long = cardSvg({ title: "A very long title that should wrap onto a second line and then be cut off because it keeps going", lines: ["one", "two"], footer: "x" });
+    expect(long).toContain("…");
+    // The name, two title lines, two things, and the footer.
+    expect((long.match(/<text/g) ?? []).length).toBe(6);
   });
 });
 

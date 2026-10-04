@@ -1,9 +1,8 @@
-import type { Env } from "../../workers/env";
+import { svgToPng } from "./png";
 
-// OpenGraph images (decision, plans/07): a stored image when the record has
-// one, otherwise a card composed here as SVG and rasterized by og-svg
-// (https://github.com/arfct/og-svg) when OG_SVG_URL is set. Without it the
-// SVG itself is served; most unfurlers want PNG, so the owner sets the URL.
+// OpenGraph images (decision, plans/07; plans/11): a stored image when the
+// record has one, otherwise a card composed here as SVG in the site's own
+// type and rasterized to PNG inside the Worker (./png.ts).
 
 export interface CardInput {
   title: string;
@@ -30,30 +29,31 @@ function wrap(text: string, max: number, maxLines: number): string[] {
   return lines;
 }
 
-/** A 1200×630 card in the brand's paper and ink: title, subtitle, up to five item lines, then the footer or the wordmark. Text only; fonts are og-svg's. */
+const INK = "#23241f";
+const GREEN = "#1f5a3f";
+const MUTED = "#565a4f";
+
+/**
+ * A 1200×630 card on the paper: the name at the top, the subtitle as a green
+ * label in small capitals, the title in the name's italic, then up to four
+ * of the things in it, and the footer at the foot.
+ */
 export function cardSvg(input: CardInput): string {
-  const title = wrap(input.title, 34, 2);
-  const items = (input.lines ?? []).slice(0, 5).map((l) => wrap(l, 60, 1)[0] ?? "");
-  const titleY = 150;
-  const itemsY = titleY + title.length * 72 + (input.subtitle ? 60 : 24);
+  const title = wrap(input.title, 26, 2);
+  const titleTop = 250;
+  const lines = (input.lines ?? []).slice(0, 4).map((l) => wrap(l, 52, 1)[0] ?? "");
+  const linesTop = titleTop + (title.length - 1) * 84 + 82;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#f6f7f0"/>
-${title.map((t, i) => `<text x="80" y="${titleY + i * 72}" font-family="Manrope" font-size="60" font-weight="600" fill="#23241f">${esc(t)}</text>`).join("\n")}
-${input.subtitle ? `<text x="80" y="${titleY + title.length * 72 - 12}" font-family="Manrope" font-size="30" fill="#565a4f">${esc(input.subtitle)}</text>` : ""}
-${items.map((l, i) => `<text x="80" y="${itemsY + i * 48}" font-family="Manrope" font-size="32" fill="#23241f">${esc(l)}</text>`).join("\n")}
-${input.footer ? `<text x="80" y="580" font-family="Manrope" font-size="26" fill="#565a4f">${esc(input.footer)}</text>` : `<text x="80" y="580" font-family="Libre Baskerville, Georgia, serif" font-style="italic" font-size="34" fill="#23241f">menagerie<tspan fill="#1f5a3f">.</tspan></text>`}
+<rect width="1200" height="630" fill="#eceee4"/>
+<text x="80" y="104" font-family="Libre Baskerville" font-style="italic" font-size="38" fill="${INK}">menagerie<tspan fill="${GREEN}">.</tspan></text>
+${input.subtitle ? `<text x="82" y="${titleTop - 82}" font-family="Instrument Sans" font-weight="600" font-size="22" letter-spacing="2.4" fill="${GREEN}">${esc(input.subtitle.toUpperCase())}</text>` : ""}
+${title.map((t, i) => `<text x="80" y="${titleTop + i * 84}" font-family="Libre Baskerville" font-style="italic" font-size="72" fill="${INK}">${esc(t)}</text>`).join("\n")}
+${lines.map((l, i) => `<text x="82" y="${linesTop + i * 44}" font-family="Instrument Sans" font-size="30" fill="${INK}">${esc(l)}</text>`).join("\n")}
+${input.footer ? `<text x="1120" y="566" text-anchor="end" font-family="Instrument Sans" font-size="24" fill="${MUTED}">${esc(input.footer)}</text>` : ""}
 </svg>`;
 }
 
-/** PNG through og-svg when configured; otherwise the SVG. */
-export async function rasterize(env: Env, svg: string, fetcher: typeof fetch = fetch): Promise<{ body: BodyInit; contentType: string }> {
-  if (env.OG_SVG_URL) {
-    try {
-      const res = await fetcher(`${env.OG_SVG_URL.replace(/\/$/, "")}/png`, { method: "POST", headers: { "content-type": "image/svg+xml" }, body: svg });
-      if (res.ok) return { body: await res.arrayBuffer(), contentType: "image/png" };
-    } catch {
-      /* fall through to SVG */
-    }
-  }
-  return { body: svg, contentType: "image/svg+xml; charset=utf-8" };
+/** The card as a PNG. */
+export async function rasterize(svg: string): Promise<{ body: Uint8Array<ArrayBuffer>; contentType: string }> {
+  return { body: new Uint8Array(await svgToPng(svg)), contentType: "image/png" };
 }
