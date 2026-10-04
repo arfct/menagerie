@@ -390,7 +390,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    gutter to the next. */
 @media (min-width: 840px) {
   .grid-columns { grid-template-columns: repeat(auto-fill, 240px); column-gap: 0; row-gap: 36px; }
-  .grid-columns > li { padding-right: 24px; }
+  .grid-columns > li { padding-right: 40px; }
 }
 .with-sheet > .grid-cards, .with-sheet .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1200px) { .with-sheet .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
