@@ -223,9 +223,10 @@ function floorMark(map: THREE.Texture, width: number): THREE.Group {
   const height = width / 2;
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
   plane.layers.set(LAYER_FLOOR);
-  // The texture's baseline sits about two thirds of the way down; lift the
-  // plane so the letters stand on the floor.
-  plane.position.y = height * 0.16;
+  // The texture's baseline sits about two thirds of the way down. The plane
+  // leans back to face the camera, so lift it enough that the letters'
+  // feet clear the floor instead of being hidden under it.
+  plane.position.y = height * 0.24;
   const mark = new THREE.Group();
   mark.add(plane);
   mark.lookAt(ISO_DIR);
