@@ -10,7 +10,7 @@ import { Gallery } from "./Gallery";
 
 const STEPS: [string, string][] = [
   ["Collect", "Anything, from anywhere. Your agent can fill in the details."],
-  ["Curate", "Say why it matters to you."],
+  ["Curate", "Show why it matters to you."],
   ["Share", "With anyone, privately or by link."],
   ["Save", "Open source. Export everything, anytime."],
 ];
