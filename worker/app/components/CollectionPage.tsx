@@ -105,7 +105,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
 
   return (
-    <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
+    <main className={`page page-top h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <Outlet context={ctx} />}
 

@@ -82,7 +82,8 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
         <div className="shell-columns">
           {withRail && (
             <nav className="rail" aria-label="Sections">
-              <Rail pathname={pathname} />
+              {/* The destinations sit centered in the column; the account stays at its foot. */}
+              <div className="rail-group"><Rail pathname={pathname} /></div>
               {me && <RailAccount me={me} />}
             </nav>
           )}

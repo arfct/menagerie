@@ -363,7 +363,9 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; font-size: 16px; color: var(--md-on-surface); }
 .rail-search input::placeholder { color: var(--md-on-surface-variant); }
 .rail-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.rail-account { margin-top: auto; padding-top: 16px; }
+.rail-group { display: flex; flex-direction: column; margin: auto 0; }
+.rail-account { padding-top: 16px; }
+.push-menu .rail-account { margin-top: auto; }
 .rail-account .rail-row { background: none; border: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
 /* Names that show only on hover: the plus says Add, the avatar says who
    (and stays named while its menu is open). */
@@ -393,6 +395,12 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 840px) {
   .page { padding: 8px 48px 48px 36px; }
   .shell.with-rail .page { padding-left: 0; }
+  /* A page shorter than the window sits centered in it, like the column's
+     destinations. Pages that change height as you use them (search, the
+     Gallery, a collection) opt out with .page-top, so they don't jump. */
+  .shell-main { display: flex; flex-direction: column; min-height: calc(100vh - var(--band-h)); }
+  .shell-main > .page { margin-block: auto; }
+  .shell-main > .page.page-top { margin-block: 0 auto; }
 }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 8px; }
 
