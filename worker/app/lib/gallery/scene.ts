@@ -84,6 +84,7 @@ const HEX_MARK_WIDTH = 2.2;
 const TILT_MAX = 0.16;
 const TILT_PER_SPEED = 0.006; // radians per world unit per second
 const TILT_RATE = 7; // per second, toward the target lean
+const TILT_PITCH = 0.5; // the vertical lean, as a share of the horizontal
 // How far one unit along V moves on screen, from the isometric angle.
 const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
 const HEX_V = (HEX_U * (Math.sqrt(3) / 2)) / V_ON_SCREEN;
@@ -736,7 +737,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       const clamp = (x: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
       const toward = 1 - Math.exp(-dt * TILT_RATE);
       tilt.yaw += (clamp(-speedU * TILT_PER_SPEED) - tilt.yaw) * toward;
-      tilt.pitch += (clamp(-speedV * TILT_PER_SPEED) - tilt.pitch) * toward;
+      tilt.pitch += (clamp(-speedV * TILT_PER_SPEED) * TILT_PITCH - tilt.pitch) * toward;
       if (Math.abs(tilt.yaw) < 1e-5 && Math.abs(tilt.pitch) < 1e-5) tilt.yaw = tilt.pitch = 0;
       yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tilt.yaw);
       pitchQ.setFromAxisAngle(ROW_U, tilt.pitch);
