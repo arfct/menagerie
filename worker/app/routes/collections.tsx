@@ -38,7 +38,7 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
     <main className="page">
       <h1 className="sr-only">Collections</h1>
       <PageHeader
-        caption={[plural(own.length, "collection"), `${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(" · ")}
+        caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
         actions={<Link to="/new" className="band-action" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>}
       />
       {own.length === 0 ? (
