@@ -311,14 +311,15 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    on a phone, a 64-pixel bar and a menu that pushes the page over. */
 .shell { --band-h: 80px; min-height: 100vh; overflow-x: clip; }
 .band { position: sticky; top: 0; z-index: 40; height: var(--band-h); display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: center; background: var(--md-surface); }
-.band-name { display: flex; align-items: center; height: 100%; padding: 0 24px 0 36px; }
+.band-name { display: flex; align-items: center; height: 100%; }
+.band-wordmark { display: flex; align-items: center; align-self: stretch; width: 100%; padding: 0 24px 0 36px; }
 .band-mark, .band-mark-plain { display: none; align-items: center; height: 44px; padding: 0 8px; margin-left: -8px; background: none; border: 0; cursor: pointer; }
 .band-view { position: relative; display: flex; align-items: center; gap: 12px; height: 100%; min-width: 0; padding-right: 48px; }
 .view-title { flex: none; padding: 0.12em 0.22em 0.18em; margin-left: -0.22em; font-family: var(--font-name); font-style: italic; font-size: 28px; line-height: 1.2; color: var(--md-primary); white-space: nowrap; }
 .shell.with-rail .shell-columns { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
 .shell-main { min-width: 0; }
-.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); overflow: visible; padding: 8px 24px 24px 36px; }
-.rail-row { display: flex; align-items: center; gap: 14px; height: 48px; font-size: 16px; font-weight: 500; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
+.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); overflow: visible; padding: 8px 0 16px; }
+.rail-row { display: flex; align-items: center; gap: 14px; height: 48px; width: 100%; padding: 0 24px 0 36px; font-size: 16px; font-weight: 500; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
 .rail-row .icon { width: 32px; height: 32px; }
 .rail-row:hover { color: var(--md-primary); }
 .rail-row[aria-current="page"] { color: var(--md-primary); font-weight: 600; }
@@ -327,23 +328,29 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail-search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: 0; font-size: 16px; color: var(--md-on-surface); }
 .rail-search input::placeholder { color: var(--md-on-surface-variant); }
 .rail-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.rail-gap { height: 10px; flex: none; }
 .rail-account { margin-top: auto; padding-top: 16px; }
-.rail-account .rail-row { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
-.push-menu .rail-account { margin-top: auto; }
+.rail-account .rail-row { background: none; border: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
+/* Names that show on hover: the plus says Add, the avatar says who. Touch screens show them always. */
+@media (hover: hover) {
+  .rail-reveal .rail-hint { opacity: 0; transition: opacity 150ms var(--ease-standard); }
+  .rail-reveal:hover .rail-hint, .rail-reveal:focus-visible .rail-hint, .rail-reveal[aria-expanded="true"] .rail-hint { opacity: 1; }
+}
 .push-menu, .push-scrim { display: none; }
 @media (max-width: 839px) {
   .shell { --band-h: 64px; }
   .band { grid-template-columns: minmax(0, 1fr); padding: 0 16px; }
   .band-name { position: absolute; left: 16px; top: 0; padding: 0; z-index: 1; }
   .band-wordmark { display: none; }
-  .band-mark, .band-mark-plain { display: inline-flex; }
+  .band-wordmark { display: flex; align-items: center; align-self: stretch; width: 100%; padding: 0 24px 0 36px; }
+.band-mark, .band-mark-plain { display: inline-flex; }
   .band-view { padding-right: 0; justify-content: flex-end; }
   .view-title { position: absolute; left: 50%; transform: translateX(-50%); margin-left: 0; font-size: 22px; }
   .shell.with-rail .shell-columns { display: block; }
   .rail { display: none; }
-  .push-menu { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 288px; padding: 0 24px 28px 28px; overflow: auto; background: var(--md-surface); z-index: 0; }
-  .push-menu-head { display: flex; align-items: center; height: 64px; flex: none; }
+  .push-menu { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 288px; padding: 0 0 16px; overflow: auto; background: var(--md-surface); z-index: 0; }
+  .push-menu-head { display: flex; align-items: center; height: 64px; flex: none; padding-left: 28px; }
+  .push-menu .rail-row { padding-left: 28px; }
+  .push-menu .rail-section { padding: 0 24px 0 28px; }
   .shell-body { position: relative; z-index: 1; min-height: 100vh; background: var(--md-surface); transition: transform 280ms var(--ease-emphasized), box-shadow 280ms var(--ease-emphasized); }
   .shell[data-menu="open"] .shell-body { transform: translateX(288px); box-shadow: -12px 0 30px rgba(0, 0, 0, 0.12); }
   .push-scrim { display: block; position: absolute; inset: 0; z-index: 60; border: 0; background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); cursor: pointer; }

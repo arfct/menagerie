@@ -93,7 +93,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
   );
 }
 
-/** Search first, then the destinations, then a plus on a line of its own. */
+/** Search first, then the destinations, then a plus for Add, all on the same rhythm. */
 function Rail({ pathname }: { pathname: string }) {
   const tab = tabFor(pathname);
   return (
@@ -105,8 +105,7 @@ function Rail({ pathname }: { pathname: string }) {
           {d.label}
         </Link>
       ))}
-      <div className="rail-gap" />
-      <Link to="/new" className="rail-row rail-new" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>
+      <Link to="/add" className="rail-row rail-reveal" aria-label="Add" viewTransition><Icon name="add" /><span className="rail-hint">Add</span></Link>
     </>
   );
 }
@@ -156,7 +155,7 @@ function MenuCollections({ open }: { open: boolean }) {
   const own = fetcher.data?.own ?? [];
   if (own.length === 0) return null;
   return (
-    <div className="mt-7">
+    <div className="rail-section mt-7">
       <p className="kind mb-2">Your collections</p>
       <ul className="flex flex-col">
         {own.slice(0, 12).map((c) => (
@@ -171,7 +170,7 @@ function MenuCollections({ open }: { open: boolean }) {
 function RailAccount({ me }: { me: Person }) {
   return (
     <div className="rail-account">
-      <Menu trigger={<><Avatar person={me} size={32} />{me.display_name || `@${me.handle}`}</>} label="Account" side="top" align="start" triggerClassName="rail-row w-full text-left">
+      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left">
         <AccountMenu me={me} />
       </Menu>
     </div>
