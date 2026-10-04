@@ -6,7 +6,7 @@ A marble is a kind of thing a person can collect, drawn live from a color and a 
 
 ## Why marbles
 
-Marbles are one of the oldest collecting hobbies, and collectors still sort them by maker, style, and condition. The vocabulary is rich: aggies, cat's eyes, onionskins, corkscrews, sulphides, and shooters. The Marble Collectors Society of America has run since 1975, and the National Marbles Tournament has run in Wildwood, New Jersey, since 1922. For Menagerie, a marble is also the first kind that exists only here: it has no source page, so it shows what a native record looks like.
+Marbles are one of the oldest collecting hobbies, and collectors still sort them by maker, style, and condition. The vocabulary is rich: aggies, cat's eyes, onionskins, corkscrews, sulphides, and shooters. The Marble Collectors Society of America has run since 1975, and the National Marbles Tournament for children has run since 1923, for most of that time on the beach at Wildwood, New Jersey. For Menagerie, a marble is also the first kind that exists only here: it has no source page, so it shows what a native record looks like.
 
 ## How marbles are made
 
