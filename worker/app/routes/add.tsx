@@ -26,8 +26,8 @@ export default function Add({ loaderData }: Route.ComponentProps) {
   return (
     <main className="page max-w-2xl">
       <h1 className="sr-only">Add</h1>
-      <PageHeader caption="Paste a link or some text, or type the name of a place." />
-      <div className="mt-4 expanded:mt-2"><AddFlow collections={loaderData.collections} initial={loaderData.prefill} /></div>
+      <PageHeader caption="Links, places, photos, notes, and files. Menagerie saves each as the kind of thing it is." />
+      <div className="mt-4 expanded:mt-2"><AddFlow variant="composer" collections={loaderData.collections} initial={loaderData.prefill} /></div>
     </main>
   );
 }

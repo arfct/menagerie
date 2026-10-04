@@ -23,7 +23,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export default function Home({ loaderData }: Route.ComponentProps) {
   if (!loaderData.signedIn) return <LoggedOut />;
   return (
-    <main className="page page-top">
+    <main className="page">
       <Gallery kinds={loaderData.kinds} />
     </main>
   );

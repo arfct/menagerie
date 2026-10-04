@@ -47,7 +47,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const live = (value: string) => navigate(value.trim() ? `/search?q=${encodeURIComponent(value)}` : "/search", { replace: true, preventScrollReset: true });
   return (
-    <main className="page page-top">
+    <main className="page">
       <h1 className="sr-only">{q ? `Results for ${q}` : "Search"}</h1>
       {/* On desktop the column's field searches as you type; on a phone this one does. */}
       <Form method="get" className="max-w-2xl expanded:hidden" role="search">

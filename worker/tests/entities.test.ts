@@ -48,6 +48,18 @@ describe("entity store", () => {
     expect((await env.BYTES.head(large.entity.r2_key!))?.size).toBe(big.length);
   });
 
+  it("keeps small binary bytes exact by storing them in R2, not the text column", async () => {
+    const a = await makePerson("ada");
+    // A PNG signature and a few bytes that are not valid UTF-8.
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80]);
+    const r = await call("POST", "/entities", { headers: a.headers, body: { media_type: "image/png", bytes_base64: btoa(String.fromCharCode(...png)), title: "tiny" } });
+    expect(r.status).toBe(201);
+    const row = (await getEntity(env, r.json.id as string))!;
+    expect(row.body).toBeNull();
+    expect(row.r2_key).not.toBeNull();
+    expect([...(await readBytes(env, row))!]).toEqual([...png]);
+  });
+
   it("resolves an alias and reports one that names another entity", async () => {
     const a = await makePerson("ada");
     const one = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: enc('{"name":"One"}'), ownerId: a.id, aliases: ["google-place:AAA", "https://example.com/one?utm_source=x#frag"] });
