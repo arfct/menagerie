@@ -22,7 +22,7 @@ export type IconName =
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
   | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
   | "agent" | "down" | "gavel" | "policy" | "tune" | "help"
-  | "camera" | "paste" | "note" | "takeout" | "attach";
+  | "camera" | "paste" | "note" | "takeout" | "attach" | "marble" | "shuffle";
 
 /** Type vocabulary: a label and an icon per media type or schema.org subtype (plans/04 order). */
 export interface TypeMeta { key: string; label: string; plural: string; icon: IconName }
@@ -39,6 +39,7 @@ const BY_SUBTYPE: Record<string, TypeMeta> = {
 };
 const BY_MEDIA: Record<string, TypeMeta> = {
   "text/vnd.menagerie.colors": { key: "palette", label: "Palette", plural: "Palettes", icon: "palette" },
+  "application/vnd.menagerie.marble+json": { key: "marble", label: "Marble", plural: "Marbles", icon: "marble" },
   "text/html": { key: "site", label: "Site", plural: "Sites", icon: "code" },
   "text/plain": { key: "text", label: "Text", plural: "Texts", icon: "text" },
   "text/markdown": { key: "text", label: "Note", plural: "Notes", icon: "text" },
@@ -70,7 +71,7 @@ export function typeKey(e: Pick<Entity, "media_type" | "subtype">): string {
 
 export function statusesFor(e: Pick<Entity, "media_type" | "subtype">): Status[] {
   const k = typeMeta(e).key;
-  if (k === "product" || k === "app" || k === "palette" || k === "book" || k === "film") return ["own", "want", "recommend"];
+  if (k === "product" || k === "app" || k === "palette" || k === "book" || k === "film" || k === "marble") return ["own", "want", "recommend"];
   if (k === "recipe") return ["been", "want", "recommend"];
   return ["been", "want", "recommend"];
 }

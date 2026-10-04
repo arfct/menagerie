@@ -15,7 +15,12 @@
 //            a colored ribbon core and often a cage of white threads
 //            (latticinio), twisted and cut off with marble scissors.
 
-export type MarbleStyle = "swirl" | "catseye" | "ribbon";
+export const MARBLE_MEDIA_TYPE = "application/vnd.menagerie.marble+json";
+/** The generator's version. A record without `v` is version 1; a change to how seeds draw needs a new one. */
+export const MARBLE_VERSION = 1;
+export const MARBLE_STYLES = ["swirl", "catseye", "ribbon"] as const;
+
+export type MarbleStyle = (typeof MARBLE_STYLES)[number];
 export type RGB = [number, number, number];
 
 export interface MarbleSpec {
@@ -27,6 +32,64 @@ export interface MarbleSpec {
   swirls?: 1 | 2;
   /** The second color; the seed picks a partner for the main one when unset. */
   second?: string;
+  v?: number;
+}
+
+const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const KEYS = new Set(["color", "seed", "style", "swirls", "second", "v"]);
+
+function normalHex(value: unknown): string | null {
+  if (typeof value !== "string" || !HEX.test(value.trim())) return null;
+  let h = value.trim().replace(/^#/, "").toLowerCase();
+  if (h.length === 3) h = h.replace(/./g, (c) => c + c);
+  return `#${h}`;
+}
+
+/**
+ * Checks a parsed record and returns it in normal form (lowercase six-digit
+ * colors, the version filled in), or the reason it is not a marble.
+ */
+export function parseMarble(value: unknown): { spec: MarbleSpec } | { error: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "A marble is a JSON object." };
+  const o = value as Record<string, unknown>;
+  const extra = Object.keys(o).filter((k) => !KEYS.has(k));
+  if (extra.length) return { error: `Unknown fields: ${extra.join(", ")}. A marble has color, seed, style, swirls, second, and v.` };
+  const color = normalHex(o.color);
+  if (!color) return { error: "color must be a hex color such as #2563eb." };
+  if (typeof o.seed !== "number" || !Number.isInteger(o.seed) || o.seed < 0 || o.seed > 0xffffffff) return { error: "seed must be a whole number from 0 to 4294967295." };
+  const spec: MarbleSpec = { color, seed: o.seed, v: MARBLE_VERSION };
+  if (o.style !== undefined) {
+    if (!(MARBLE_STYLES as readonly unknown[]).includes(o.style)) return { error: "style must be swirl, catseye, or ribbon." };
+    spec.style = o.style as MarbleStyle;
+  }
+  if (o.swirls !== undefined) {
+    if (o.swirls !== 1 && o.swirls !== 2) return { error: "swirls must be 1 or 2." };
+    spec.swirls = o.swirls;
+  }
+  if (o.second !== undefined) {
+    const second = normalHex(o.second);
+    if (!second) return { error: "second must be a hex color." };
+    spec.second = second;
+  }
+  if (o.v !== undefined && o.v !== MARBLE_VERSION) return { error: `v must be ${MARBLE_VERSION}.` };
+  return { spec };
+}
+
+const STYLE_NAMES: Record<MarbleStyle, string> = { swirl: "swirl", catseye: "cat's eye", ribbon: "ribbon core" };
+
+/** A plain name for the main color, by hue. */
+export function colorName(hex: string): string {
+  const [h, s, l] = toHsl(hexToRgb(hex));
+  if (s < 0.15 || l > 0.94 || l < 0.08) return l > 0.8 ? "White" : l < 0.2 ? "Black" : "Gray";
+  const deg = h * 360;
+  if ((deg < 45 || deg >= 345) && l < 0.3) return deg < 20 || deg >= 345 ? "Oxblood" : "Brown";
+  const names: [number, string][] = [[15, "Red"], [40, "Orange"], [52, "Amber"], [66, "Yellow"], [90, "Lime"], [150, "Green"], [175, "Teal"], [195, "Cyan"], [240, "Blue"], [260, "Indigo"], [290, "Violet"], [330, "Pink"], [345, "Rose"], [360, "Red"]];
+  return names.find(([max]) => deg < max)![1];
+}
+
+/** The name a marble gets when nobody names it: its color and its style, such as "Blue swirl". */
+export function marbleName(spec: MarbleSpec): string {
+  return `${colorName(spec.color)} ${STYLE_NAMES[marbleParams(spec).style]}`;
 }
 
 export interface MarbleParams {

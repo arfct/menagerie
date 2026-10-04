@@ -2,7 +2,7 @@
 
 ## Summary
 
-A marble is a kind of thing a person can collect, drawn live from a color and a seed. The record is a few bytes of JSON; the renderer turns it into a glass sphere with swirls, vanes, or a ribbon core. The lab page at `/lab/marbles` draws them today. This plan covers what the type stores, how the renderer works, and what wiring remains.
+A marble is a kind of thing a person can collect, drawn live from a color and a seed. The record is a few bytes of JSON; the renderer turns it into a glass sphere with swirls, vanes, or a ribbon core. Built 2026-10-04 on the `marbles` branch: the type, the Add composer's marble maker, drawn covers, the renderer on the render origin, and the Gallery's twenty-first kind. The lab page at `/lab/marbles` shows a tray of them.
 
 ## Why marbles
 
@@ -28,7 +28,7 @@ Media type `application/vnd.menagerie.marble+json`, identity mode `personal` (ea
 { "color": "#2563eb", "seed": 7 }
 ```
 
-Optional fields: `style` (`swirl`, `catseye`, or `ribbon`), `swirls` (1 or 2), and `second` (a hex color). The record stores only what a person chose. Everything else comes from the seed: the base glass, a partner color picked the way makers paired them (white, complement, analogous, a deep shade, or oxblood), the twist, the band widths, the vane count, the faint tint of the glass, and the axis. The same record always draws the same marble, so changing the generator changes every marble; the generator therefore needs a version once marbles ship (`"v": 1`, read as 1 when missing).
+Optional fields: `style` (`swirl`, `catseye`, or `ribbon`), `swirls` (1 or 2), and `second` (a hex color). The server checks the record and stores it in normal form (`src/entities/store.ts`, using `parseMarble`): lowercase six-digit colors and `"v": 1`. A record that isn't a marble is refused with the reason. The record stores only what a person chose. Everything else comes from the seed: the base glass, a partner color picked the way makers paired them (white, complement, analogous, a deep shade, or oxblood), the twist, the band widths, the vane count, the faint tint of the glass, and the axis. The same record always draws the same marble, so a change to how seeds draw needs a new `v`, with the old generator kept for version 1.
 
 ## The renderer
 
@@ -38,15 +38,20 @@ Optional fields: `style` (`swirl`, `catseye`, or `ribbon`), `swirls` (1 or 2), a
 
 1. The view ray reflects off the glass (Fresnel, index 1.5) and refracts in.
 2. Inside, it marches through a density field. An opaque core takes the swirl on its skin. Clear glass carries ribbons, threads, and a little absorption from its tint.
-3. Cat's eye vanes are found exactly: the march watches the signed distance to each vane's plane and halves in on each crossing, so thin vanes stay crisp.
+3. Thin things are found exactly rather than sampled. For cat's eye vanes and ribbon cores, the march watches the signed distance to each vane's plane and halves in on each crossing. For the thread cage, it watches for the crossing of the cage's sphere. Both stay crisp at any size.
 4. What leaves the back samples the same studio as the reflection, so clear marbles show the room upside down.
 5. A shadow multiplies into the floor, and a clear marble focuses a little colored light inside it.
 
+## What was built
+
+1. **Type:** `application/vnd.menagerie.marble+json` in `src/entities/types.ts`, personal mode. Without a title, the server names it by color and style ("Blue swirl"). The `create_entity` tool's description tells agents the format.
+2. **Adding:** a Marble action in the Add composer opens the marble maker: the marble turning live, a color picker with starter colors, Shuffle for a new seed, and an optional style. `/add?make=marble` opens it directly, and the Gallery's marble card links there.
+3. **Covers:** no server can draw a marble, so the owner's browser draws a 512-pixel still on a clear background and stores it with `PUT /entities/{id}/preview` (owner only, PNG, at most 1 MB, only for types in `DRAWN_COVERS`). The Add flow stores it after saving; a grid that shows the owner's marble without a cover draws one in place and stores it, which covers marbles agents make.
+4. **Renderer:** `renderers/src/marble.js`, bundled with three.js by `renderers/build.mjs` into `/r/marble.js` (about 140 KB gzipped). It shares the product's generator and shader.
+5. **Gallery:** a baked miniature, four marbles stacked in a shallow dish, built by `npm run gallery:models -- marble`. Every accent hue was taken, so it uses sky-700, a clear step below the prompt's sky-400.
+
 ## What remains
 
-1. **Type:** add the media type to `worker/src/entities/types.ts`, `typeMeta` (label Marble, icon to pick), the spec's examples, and `statusesFor` (own, want).
-2. **Adding:** a "Marble" entry in the Add composer: a color picker, a shuffle for the seed, and an optional style. Agents create them through MCP with a color and a seed.
-3. **Renderer:** a `renderers/scripts/marble.js` entry in `renderers/renderers.json`, with three.js vendored onto the render origin the way MapLibre is.
-4. **Covers:** a still image per marble for grids and share cards, drawn in the browser on first view and saved as the entity's preview, or drawn by the renderer.
-5. **Gallery:** a marble miniature for the hex field and an entry in `GALLERY_TYPES`, which makes it the twenty-first kind.
-6. **Polish:** onionskins and micas as later styles, bubbles, and seams at the cut lines.
+1. **Share cards:** a collection whose chosen cover is a marble serves that cover as its share image, and the cover's background is clear. Social sites fill clear pixels with black or white, so the share route should lay it on the card's paper first.
+2. **Styles:** onionskins and micas, bubbles, and seams at the cut lines.
+3. **Edit:** changing a saved marble's color or seed makes a new record, since records are content-addressed. An edit flow could swap the item to the new marble.

@@ -10,7 +10,7 @@ import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import { bytesFromInput } from "../entities/routes";
 import { schedulePreview } from "../entities/preview";
-import { getEntity, putEntity } from "../entities/store";
+import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
 import { rankedMembers, scoreFor } from "../ranking";
@@ -193,9 +193,15 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (input.entity) {
     const bytes = bytesFromInput(input.entity);
     if (!bytes) return { candidates: [] };
-    const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
-    if (result.created) schedulePreview(env, ctx, result.entity);
-    return { entityId: result.entity.id };
+    try {
+      const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
+      if (result.created) schedulePreview(env, ctx, result.entity);
+      return { entityId: result.entity.id };
+    } catch (err) {
+      // Bytes that don't fit their type come back unresolved, like a hint nothing matched.
+      if (err instanceof InvalidEntity) return { candidates: [] };
+      throw err;
+    }
   }
   const { type, subtype, hint } = input.resolve!;
   const candidates = await resolveHint(env, viewer, { type, subtype: subtype ?? null, hint }, { memberCheck: (v, id) => visibleThroughCollection(env, v, id), limit: 5 });

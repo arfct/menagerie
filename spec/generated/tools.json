@@ -257,7 +257,7 @@
   {
     "name": "create_entity",
     "operationId": "createEntity",
-    "description": "Store typed bytes, idempotent on (media type, content hash)",
+    "description": "Store typed bytes, idempotent on (media type, content hash)\n\nA marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {\"color\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"style\" (swirl, catseye, or ribbon), \"swirls\" (1 or 2), and \"second\" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as \"Blue swirl\".",
     "inputSchema": {
       "type": "object",
       "properties": {

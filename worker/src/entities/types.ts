@@ -1,3 +1,5 @@
+import { MARBLE_MEDIA_TYPE } from "../../app/lib/marble/params";
+
 // The type registry: which media types the project knows, how each is
 // identified, and its registry mode (plans/04). Anything not listed is
 // stored in personal mode, identified by content hash.
@@ -20,6 +22,7 @@ export interface EntityType {
 export const LIST_MEDIA_TYPE = "application/vnd.menagerie+json";
 export const LD_JSON = "application/ld+json";
 export const COLORS_MEDIA_TYPE = "text/vnd.menagerie.colors";
+export { MARBLE_MEDIA_TYPE };
 
 export const TYPES: EntityType[] = [
   { key: "list", mediaType: LIST_MEDIA_TYPE, mode: "unique", publicRecord: false, aliasSchemes: [] },
@@ -38,7 +41,12 @@ export const TYPES: EntityType[] = [
   { key: "gpx", mediaType: "application/gpx+xml", mode: "global", publicRecord: false, aliasSchemes: ["osm"] },
   { key: "bookmark", mediaType: "text/uri-list", mode: "global_override", publicRecord: false, aliasSchemes: ["https", "http"] },
   { key: "contact", mediaType: "text/vcard", mode: "personal", publicRecord: false, aliasSchemes: [] },
+  // A marble is drawn from its record, a color and a seed (plans/12); each is someone's own.
+  { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false, aliasSchemes: [] },
 ];
+
+/** Types whose cover the owner's browser draws and uploads, because no server can draw them. */
+export const DRAWN_COVERS = new Set([MARBLE_MEDIA_TYPE]);
 
 const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false, aliasSchemes: [] };
 

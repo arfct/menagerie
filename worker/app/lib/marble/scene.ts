@@ -22,7 +22,7 @@ uniform mat3 uToWorld;
 uniform vec3 uLight;
 uniform vec3 uBase, uC1, uC2, uTint, uEnvTop, uEnvLow, uAxis;
 uniform float uCore, uShell, uTwist, uWarp, uBands, uW1, uW2, uHasC2, uNoise;
-uniform float uVanes, uVaneR, uVaneW, uLattice, uSheets;
+uniform float uVanes, uVaneR, uVaneW, uLattice, uSteps;
 varying vec3 vPos;
 
 vec3 fx, fy;
@@ -54,82 +54,66 @@ vec4 swirl(vec3 q) {
   return vec4(c, max(m1, m2));
 }
 
-// Vanes through the middle: petals that start thin at the axis, swell, and round off short of the glass.
-// Seen face on, each is the eye shape the style is named for; edge on, a thin line.
-vec4 vanes(vec3 q) {
-  float r = length(q.xy);
-  float th = atan(q.y, q.x);
-  // Lens-shaped in their plane: widest at the equator, pointed at the cut lines.
-  float zr = max(0.0, 1.0 - q.z * q.z);
-  float ph = uNoise + uTwist * 3.14159 * q.z + uWarp * (fbm(q * 2.0 + uNoise) - 0.5) * 6.28;
-  vec4 best = vec4(0.0);
-  for (int j = 0; j < 4; j++) {
-    if (float(j) >= uVanes) break;
-    float a = th - ph - float(j) * 6.2831853 / uVanes;
-    float ca = cos(a);
-    if (ca <= 0.0) continue;
-    float extent = uVaneR * zr;
-    float s = r * ca;
-    if (s > extent) continue;
-    float t = s / max(extent, 1e-3);
-    float thick = uVaneW * 0.5 * sin(3.14159 * pow(t, 0.7)) + 0.006;
-    float m = 1.0 - smoothstep(thick * 0.6, thick, abs(r * sin(a)));
-    if (m > best.a) best = vec4(mod(float(j), 2.0) < 0.5 ? uC1 : uC2, m);
-  }
-  return best;
+// The same bands floating in clear glass: only their own colors, since the
+// base there is the glass itself, and its tint would whiten their edges.
+vec4 ribbons(vec3 q) {
+  float th = atan(q.y, q.x) / 6.2831853;
+  float w = fbm(q * 1.8 + uNoise) - 0.5;
+  float u = (th + uTwist * q.z * 0.5 + uWarp * w) * uBands;
+  float st = fbm(vec3(u * 7.0, q.z * 3.0, uNoise));
+  float m1 = band(u, 0.0, uW1, 0.01 + 0.07 * st * st);
+  float m2 = uHasC2 * band(u, 0.5 + 0.2 * w, uW2, 0.01 + 0.05 * st);
+  vec3 c = m1 >= m2 ? uC1 * (0.8 + 0.4 * st) : uC2;
+  return vec4(c, max(m1, m2));
 }
 
 float vanePhase(vec3 q) { return uNoise + uTwist * 3.14159 * q.z + uWarp * (fbm(q * 2.0 + uNoise) - 0.5) * 6.28; }
 
-// Cat's eye vanes as sheets with crisp edges. The march watches each
-// point's signed distance from each vane's plane (which turns with the
-// twist); where it changes sign, the ray has crossed the plane, a few
-// halvings find the crossing, and the vane counts if the crossing lands on
-// its half of the plane and inside its lens. Crossings arrive front to back.
-// A sheet seen edge on is a longer path through colored glass, so it reads denser.
+// Vanes as sheets with crisp edges: cat's eye petals, or the flat twisted
+// ribbon of a handmade core. Each step checks every vane's plane (which
+// turns with the twist) for a change of sign in the point's distance from
+// it; a crossing is found exactly with a few halvings, and it counts if it
+// lands on the vane's half of the plane and inside its lens, which is widest
+// at the equator and pointed at the cut lines. A sheet seen edge on is a
+// longer path through colored glass, so it reads denser.
 float planeDist(vec3 q, float off) { float ph = vanePhase(q) + off; return dot(q.xy, vec2(-sin(ph), cos(ph))); }
 
-void sheets(vec3 o, vec3 d, float tExit, inout vec3 acc, inout vec3 T) {
-  const int M = 32;
-  float dt = tExit / float(M);
-  float prev[4];
-  for (int j = 0; j < 4; j++) prev[j] = 0.0;
-  for (int i = 0; i <= M; i++) {
-    float t = float(i) * dt;
-    vec3 q = o + d * t;
-    for (int j = 0; j < 4; j++) {
-      if (float(j) >= uVanes) break;
-      float off = float(j) * 6.2831853 / uVanes;
-      float g = planeDist(q, off);
-      if (i > 0 && sign(g) != sign(prev[j])) {
-        float lo = t - dt, hi = t, glo = prev[j];
-        for (int k = 0; k < 6; k++) {
-          float mid = 0.5 * (lo + hi);
-          float gm = planeDist(o + d * mid, off);
-          if (sign(gm) == sign(glo)) { lo = mid; glo = gm; } else hi = mid;
-        }
-        vec3 qc = o + d * (0.5 * (lo + hi));
-        float ph = vanePhase(qc) + off;
-        float along = dot(qc.xy, vec2(cos(ph), sin(ph)));
-        float extent = uVaneR * max(0.0, 1.0 - qc.z * qc.z);
-        if (along > 0.0 && along < extent) {
-          float dn = abs(dot(d, vec3(-sin(ph), cos(ph), 0.0)));
-          float m = 1.0 - smoothstep(0.75, 1.0, along / extent);
-          float al = 1.0 - exp(-uVaneW * 32.0 * m / max(dn, 0.2));
-          acc += T * al * (mod(float(j), 2.0) < 0.5 ? uC1 : uC2);
-          T *= 1.0 - al;
-        }
+void crossVanes(vec3 o, vec3 d, float t0, float t1, inout float prev[4], inout vec3 acc, inout vec3 T) {
+  vec3 q1 = o + d * t1;
+  for (int j = 0; j < 4; j++) {
+    if (float(j) >= uVanes) break;
+    float off = float(j) * 6.2831853 / uVanes;
+    float g = planeDist(q1, off);
+    if (t0 >= 0.0 && sign(g) != sign(prev[j])) {
+      float lo = t0, hi = t1, glo = prev[j];
+      for (int k = 0; k < 6; k++) {
+        float mid = 0.5 * (lo + hi);
+        float gm = planeDist(o + d * mid, off);
+        if (sign(gm) == sign(glo)) { lo = mid; glo = gm; } else hi = mid;
       }
-      prev[j] = g;
+      vec3 qc = o + d * (0.5 * (lo + hi));
+      float ph = vanePhase(qc) + off;
+      float along = dot(qc.xy, vec2(cos(ph), sin(ph)));
+      float extent = uVaneR * max(0.0, 1.0 - qc.z * qc.z);
+      if (along > 0.0 && along < extent) {
+        float dn = abs(dot(d, vec3(-sin(ph), cos(ph), 0.0)));
+        float m = 1.0 - smoothstep(0.75, 1.0, along / extent);
+        float al = 1.0 - exp(-uVaneW * 32.0 * m / max(dn, 0.2));
+        acc += T * al * (mod(float(j), 2.0) < 0.5 ? uC1 : uC2) * (0.85 + 0.2 * dn);
+        T *= 1.0 - al;
+      }
     }
+    prev[j] = g;
   }
 }
 
-// A cage of white threads around a handmade core.
-float lattice(vec3 q, float R) {
-  float shell = 1.0 - smoothstep(0.018, 0.034, abs(R - 0.64));
+// A cage of white threads around a handmade core: a pattern on a sphere of
+// radius 0.64, thinner than a march step, so the march finds where it
+// crosses that sphere and paints the threads there.
+const float CAGE = 0.64;
+float threads(vec3 q) {
   float th = atan(q.y, q.x) / 6.2831853;
-  return shell * band((th - uTwist * 0.6 * q.z) * uLattice, 0.0, 0.14, 0.03);
+  return band((th - uTwist * 0.6 * q.z) * uLattice, 0.0, 0.14, 0.03);
 }
 
 // The studio: a pale sky over the floor, a darker horizon, a softbox up and to the left, a rim light behind.
@@ -159,17 +143,22 @@ void main() {
   vec3 rt = refract(rd, p, 1.0 / 1.5);
   float tExit = -2.0 * dot(p, rt);
 
-  const int N = 56;
-  float dt = tExit / float(N);
-  float jitter = hash(vec3(gl_FragCoord.xy, uNoise));
+  // More steps for a marble shown large; interleaved gradient noise staggers
+  // where each pixel's steps fall, which reads as fine film grain, not sand.
+  const int N = 128;
+  float dt = tExit / uSteps;
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 acc = vec3(0.0);
   vec3 T = vec3(1.0);
   vec3 absorb = (1.0 - uTint) * 1.4;
   bool core = false;
-  if (uSheets > 0.5) {
-    sheets(local(p), local(rt), tExit, acc, T);
-    T *= exp(-absorb * tExit);
-  } else for (int i = 0; i < N; i++) {
+  float prevR = 1.0;
+  float prevG[4];
+  for (int j = 0; j < 4; j++) prevG[j] = 0.0;
+  vec3 lo = local(p);
+  vec3 ld = local(rt);
+  for (int i = 0; i < N; i++) {
+    if (float(i) >= uSteps) break;
     vec3 q = p + rt * (float(i) + jitter) * dt;
     float R = length(q);
     vec3 lq = local(q);
@@ -181,9 +170,17 @@ void main() {
       break;
     }
     vec4 s = vec4(0.0);
-    if (uShell > 0.0 && R > 0.7) { s = swirl(lq / R); s.a *= uShell * smoothstep(0.7, 0.8, R); }
-    if (uVanes > 0.0) { vec4 v = vanes(lq); if (v.a > s.a) s = v; }
-    if (uLattice > 0.0) { float l = lattice(lq, R); if (l > s.a) s = vec4(0.95, 0.93, 0.88, l); }
+    if (uShell > 0.0 && R > 0.7) { s = ribbons(lq / R); s.a *= uShell * smoothstep(0.7, 0.8, R); }
+    if (uVanes > 0.0) crossVanes(lo, ld, i > 0 ? (float(i) - 1.0 + jitter) * dt : -1.0, (float(i) + jitter) * dt, prevG, acc, T);
+    if (uLattice > 0.0 && i > 0 && (prevR - CAGE) * (R - CAGE) < 0.0) {
+      float f = (prevR - CAGE) / (prevR - R);
+      vec3 qc = p + rt * (float(i) - 1.0 + jitter + f) * dt;
+      float facing = abs(dot(rt, normalize(qc)));
+      float al = 1.0 - exp(-1.6 * threads(local(qc)) / max(facing, 0.2));
+      acc += T * al * vec3(0.95, 0.93, 0.88) * (0.85 + 0.25 * dot(normalize(qc), uLight));
+      T *= 1.0 - al;
+    }
+    prevR = R;
     float a = 1.0 - exp(-s.a * 40.0 * dt);
     acc += T * a * s.rgb * (0.78 + 0.32 * dot(q / max(R, 1e-3), uLight));
     T *= (1.0 - a) * exp(-absorb * dt);
@@ -214,6 +211,8 @@ void main() {
   float d = clamp(fall * 0.32 + contact * 0.35, 0.0, 0.7);
   gl_FragColor = vec4(vec3(1.0 - d), 1.0);
 }`;
+// On a transparent canvas there is no floor to multiply into, so the shadow is black with its own alpha.
+const SHADOW_ALPHA_FRAG = SHADOW_FRAG.replace("gl_FragColor = vec4(vec3(1.0 - d), 1.0);", "gl_FragColor = vec4(0.0, 0.0, 0.0, d);");
 const CAUSTIC_FRAG = /* glsl */ `
 varying vec2 vUv;
 uniform vec2 uOff;
@@ -259,7 +258,7 @@ function uniformsFor(p: MarbleParams, floor: THREE.Color) {
     uVaneR: { value: p.vaneRadius },
     uVaneW: { value: p.vaneWidth },
     uLattice: { value: p.lattice },
-    uSheets: { value: p.style === "catseye" ? 1 : 0 },
+    uSteps: { value: 56 },
   };
 }
 
@@ -268,25 +267,52 @@ export interface MarbleViewOptions {
   columns?: number;
   /** Center to center, in marble radii. */
   spacing?: number;
-  /** The floor and background, as a hex number. */
+  /** The floor the marbles reflect, and the background unless `transparent`, as a hex number. */
   floor?: number;
+  /** A clear background, with the shadow drawn in black and alpha. */
+  transparent?: boolean;
+  /** How much of the frame the tray may fill, from 0 to 1. */
+  margin?: number;
+  /** Draws one frame and stops: no animation and no pointer handling. */
+  still?: boolean;
   /** Lets a pointer drag turn the marbles. */
   drag?: boolean;
   onSelect?: (index: number) => void;
 }
 
+const LIGHT_INV = new THREE.Matrix4();
+
+/** A marble as a mesh whose shader learns the camera, the light, and its own turn just before each draw. */
+function marbleMesh(spec: MarbleSpec, floor: THREE.Color, sphere: THREE.SphereGeometry) {
+  const params = marbleParams(spec);
+  const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniformsFor(params, floor) });
+  const mesh = new THREE.Mesh(sphere, material);
+  const inv = new THREE.Matrix4();
+  const rot = new THREE.Matrix4();
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    const u = material.uniforms;
+    inv.copy(mesh.matrixWorld).invert();
+    u.uCam!.value.copy(camera.position).applyMatrix4(inv);
+    rot.extractRotation(mesh.matrixWorld);
+    u.uToWorld!.value.setFromMatrix4(rot);
+    u.uLight!.value.copy(LIGHT).applyMatrix4(LIGHT_INV.copy(rot).transpose());
+  };
+  return { mesh, material, params };
+}
+
 export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: MarbleViewOptions = {}) {
   const floor = new THREE.Color(opts.floor ?? 0xeceee4);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: Boolean(opts.transparent), premultipliedAlpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  if (opts.transparent) renderer.setClearColor(0x000000, 0);
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = opts.drag ? "none" : "auto";
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = floor;
+  if (!opts.transparent) scene.background = floor;
   const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
 
   const cols = opts.columns ?? Math.ceil(Math.sqrt(specs.length));
@@ -294,12 +320,16 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
   const gap = opts.spacing ?? 2.7;
   const sphere = new THREE.SphereGeometry(1, 96, 64);
   const plane = new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2);
-  const shadowMat = new THREE.ShaderMaterial({ vertexShader: DECAL_VERT, fragmentShader: SHADOW_FRAG, uniforms: { uOff: { value: SHADOW_OFF } }, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false });
+  const shadowMat = opts.transparent
+    ? new THREE.ShaderMaterial({ vertexShader: DECAL_VERT, fragmentShader: SHADOW_ALPHA_FRAG, uniforms: { uOff: { value: SHADOW_OFF } }, transparent: true, depthWrite: false, toneMapped: false })
+    : new THREE.ShaderMaterial({ vertexShader: DECAL_VERT, fragmentShader: SHADOW_FRAG, uniforms: { uOff: { value: SHADOW_OFF } }, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false });
+  const disposables: { dispose(): void }[] = [sphere, plane, shadowMat];
 
   const marbles = specs.map((spec, i) => {
-    const params = marbleParams(spec);
-    const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniformsFor(params, floor) });
-    const mesh = new THREE.Mesh(sphere, material);
+    const { mesh, material, params } = marbleMesh(spec, floor, sphere);
+    // One marble fills the view, so it gets twice the steps a tray does.
+    material.uniforms.uSteps!.value = specs.length === 1 ? 112 : 56;
+    disposables.push(material);
     const x = (i % cols - (cols - 1) / 2) * gap;
     const z = (Math.floor(i / cols) - (rows - 1) / 2) * gap;
     mesh.position.set(x, 1, z);
@@ -309,30 +339,32 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
     const shadow = new THREE.Mesh(plane, shadowMat);
     shadow.position.set(x, 0.001, z);
     shadow.renderOrder = -2;
-    const clear = params.baseKind === "clear";
-    const caustic = new THREE.Mesh(
-      plane,
-      new THREE.ShaderMaterial({
+    scene.add(shadow, mesh);
+    // A clear marble focuses light into its shadow; on a transparent canvas there is no floor to light.
+    if (!opts.transparent) {
+      const causticMat = new THREE.ShaderMaterial({
         vertexShader: DECAL_VERT,
         fragmentShader: CAUSTIC_FRAG,
-        uniforms: { uOff: { value: SHADOW_OFF }, uColor: { value: color(params.c1).lerp(new THREE.Color(1, 1, 1), 0.5) }, uAmount: { value: clear ? 0.55 : 0.08 } },
+        uniforms: { uOff: { value: SHADOW_OFF }, uColor: { value: color(params.c1).lerp(new THREE.Color(1, 1, 1), 0.5) }, uAmount: { value: params.baseKind === "clear" ? 0.55 : 0.08 } },
         blending: THREE.AdditiveBlending,
         transparent: true,
         depthWrite: false,
         toneMapped: false,
-      }),
-    );
-    caustic.position.set(x, 0.002, z);
-    caustic.renderOrder = -1;
-    scene.add(shadow, caustic, mesh);
-    return { mesh, material, caustic };
+      });
+      disposables.push(causticMat);
+      const caustic = new THREE.Mesh(plane, causticMat);
+      caustic.position.set(x, 0.002, z);
+      caustic.renderOrder = -1;
+      scene.add(caustic);
+    }
+    return mesh;
   });
 
   // Fit the tray: the camera looks down at about fifty-five degrees and backs
-  // off until every marble's box sits inside the frame.
+  // off until every marble's outline sits inside the frame.
   const dir = new THREE.Vector3(0, 1.45, 1).normalize();
   const target = new THREE.Vector3(0, 0.8, 0);
-  const margin = specs.length === 1 ? 0.78 : 0.88;
+  const margin = opts.margin ?? (specs.length === 1 ? 0.78 : 0.88);
   const halfX = ((cols - 1) * gap) / 2;
   const halfZ = ((rows - 1) * gap) / 2;
   // The outline of each corner marble: its center pushed one radius along the screen's axes.
@@ -370,8 +402,24 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
     fits(hi);
   };
   fit();
+
+  const teardown: (() => void)[] = [];
+  const dispose = () => {
+    for (const t of teardown) t();
+    for (const d of disposables) d.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+  };
+
+  if (opts.still) {
+    renderer.render(scene, camera);
+    return { canvas: renderer.domElement, dispose };
+  }
+
   const resize = new ResizeObserver(fit);
   resize.observe(container);
+  teardown.push(() => resize.disconnect());
 
   // Drag turns every marble about the axis across the drag, and lets go with a little spin left over.
   const pending = new THREE.Vector2();
@@ -379,11 +427,12 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
   let dragging = false;
   let last = { x: 0, y: 0 };
   let moved = 0;
+  const el = renderer.domElement;
   const onDown = (e: PointerEvent) => {
     dragging = true;
     moved = 0;
     last = { x: e.clientX, y: e.clientY };
-    if (opts.drag) renderer.domElement.setPointerCapture(e.pointerId);
+    if (opts.drag) el.setPointerCapture(e.pointerId);
   };
   const onMove = (e: PointerEvent) => {
     if (!dragging) return;
@@ -397,22 +446,24 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
   const onUp = (e: PointerEvent) => {
     dragging = false;
     if (moved > 6 || !opts.onSelect) return;
-    const rect = renderer.domElement.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
     raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
-    const hit = raycaster.intersectObjects(marbles.map((m) => m.mesh))[0];
+    const hit = raycaster.intersectObjects(marbles)[0];
     if (hit) opts.onSelect(hit.object.userData.index as number);
   };
-  const el = renderer.domElement;
   el.addEventListener("pointerdown", onDown);
   el.addEventListener("pointermove", onMove);
   el.addEventListener("pointerup", onUp);
   el.style.cursor = opts.onSelect ? "pointer" : opts.drag ? "grab" : "default";
+  teardown.push(() => {
+    el.removeEventListener("pointerdown", onDown);
+    el.removeEventListener("pointermove", onMove);
+    el.removeEventListener("pointerup", onUp);
+  });
 
-  const inv = new THREE.Matrix4();
   const camRight = new THREE.Vector3();
   const qx = new THREE.Quaternion();
   const qy = new THREE.Quaternion();
-  const rot = new THREE.Matrix4();
   let frame = 0;
   let prev = performance.now();
   const tick = (now: number) => {
@@ -421,41 +472,42 @@ export function mountMarbles(container: HTMLElement, specs: MarbleSpec[], opts: 
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
     if (dragging) spin.copy(pending);
     pending.set(0, 0);
-    for (const { mesh, material } of marbles) {
-      // Idle: a slow turn about the vertical. Dragged: about the screen's axes.
-      qy.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, spin.x + 0.12 * dt);
-      qx.setFromAxisAngle(camRight, spin.y);
-      mesh.quaternion.premultiply(qy).premultiply(qx);
-      mesh.updateMatrixWorld();
-      inv.copy(mesh.matrixWorld).invert();
-      const u = material.uniforms;
-      u.uCam!.value.copy(camera.position).applyMatrix4(inv);
-      rot.extractRotation(mesh.matrixWorld);
-      u.uToWorld!.value.setFromMatrix4(rot);
-      u.uLight!.value.copy(LIGHT).applyMatrix4(rot.clone().transpose());
-    }
+    // Idle: a slow turn about the vertical. Dragged: about the screen's axes.
+    qy.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, spin.x + 0.12 * dt);
+    qx.setFromAxisAngle(camRight, spin.y);
+    for (const mesh of marbles) mesh.quaternion.premultiply(qy).premultiply(qx);
     if (!dragging) spin.multiplyScalar(Math.pow(0.04, dt));
     renderer.render(scene, camera);
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
+  teardown.push(() => cancelAnimationFrame(frame));
 
-  return {
-    dispose() {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      el.removeEventListener("pointerdown", onDown);
-      el.removeEventListener("pointermove", onMove);
-      el.removeEventListener("pointerup", onUp);
-      for (const m of marbles) {
-        m.material.dispose();
-        (m.caustic.material as THREE.Material).dispose();
-      }
-      sphere.dispose();
-      plane.dispose();
-      shadowMat.dispose();
-      renderer.dispose();
-      el.remove();
-    },
-  };
+  return { canvas: el, dispose };
+}
+
+// Stills are drawn one at a time, each on a canvas of its own that is torn
+// down after, so a grid of marbles never holds more than one WebGL context.
+let queue: Promise<unknown> = Promise.resolve();
+
+/** A marble as a square PNG on a clear background, with its shadow: the cover a saved marble carries. */
+export function drawMarbleStill(spec: MarbleSpec, size = 512): Promise<Blob> {
+  const job = queue.then(
+    () =>
+      new Promise<Blob>((resolve, reject) => {
+        const box = document.createElement("div");
+        Object.assign(box.style, { position: "fixed", left: "-10000px", top: "0", width: `${size}px`, height: `${size}px` });
+        document.body.appendChild(box);
+        const view = mountMarbles(box, [spec], { still: true, transparent: true, margin: 0.86 });
+        // The canvas is sized in CSS pixels times the device ratio; the cover is `size` either way.
+        const out = document.createElement("canvas");
+        out.width = out.height = size;
+        out.getContext("2d")!.drawImage(view.canvas, 0, 0, size, size);
+        view.dispose();
+        box.remove();
+        out.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png");
+      }),
+  );
+  queue = job.catch(() => undefined);
+  return job;
 }

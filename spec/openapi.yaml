@@ -398,6 +398,7 @@ paths:
       x-scope: write:collections
       tags: [entities]
       summary: Store typed bytes, idempotent on (media type, content hash)
+      description: 'A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".'
       requestBody:
         required: true
         content:
@@ -445,6 +446,28 @@ paths:
           content:
             "image/*": { schema: { type: string, format: binary } }
         "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setEntityPreview
+      x-scope: write:collections
+      tags: [entities]
+      summary: Store a drawn cover for a type no server can draw
+      description: "Owner only, and only for types whose cover the browser draws (marbles, plans/12). The body is a PNG of at most 1 MB, stored under preview/{id}; a second call replaces it."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [png_base64]
+              additionalProperties: false
+              properties:
+                png_base64: { type: string, contentEncoding: base64, maxLength: 1500000 }
+      responses:
+        "204": { description: Stored. }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
   /entities/{id}/bytes:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

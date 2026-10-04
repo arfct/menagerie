@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { CoverMosaic, Thumb, TypeTile } from "./Cover";
+import { CoverMosaic, EntityImage, Thumb } from "./Cover";
+import { useRoot } from "../root";
 import { Icon } from "./Icon";
 import { plural, timeAgo } from "../lib/format";
 import { STATUS_LABEL, typeLabel, type CollectionSummary, type Item } from "../lib/types";
@@ -27,10 +28,11 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 /** An item as a card, for the Grid view. */
 export function ItemCard({ item, to, selected, onSelect, selecting }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean }) {
   const e = item.entity;
+  const me = useRoot()?.me;
   const body = (
     <>
       <div className="cover relative">
-        {e.preview_url ? <img src={e.preview_url} alt="" loading="lazy" /> : <TypeTile entity={e} />}
+        <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
         {selecting && (
           <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full ${selected ? "bg-primary text-on-primary" : "bg-surface-lowest/80 text-on-surface-variant"}`}>
             <Icon name={selected ? "check" : "circle"} className="!h-5 !w-5" />
