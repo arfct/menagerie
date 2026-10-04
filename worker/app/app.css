@@ -385,6 +385,13 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 600px) { .grid-cards { gap: 32px 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .grid-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1360px) { .grid-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* On desktop, collections sit on the 240-pixel column rhythm the band and
+   the sidebar keep: each cover starts on a column line and leaves a
+   gutter to the next. */
+@media (min-width: 840px) {
+  .grid-columns { grid-template-columns: repeat(auto-fill, 240px); column-gap: 0; row-gap: 36px; }
+  .grid-columns > li { padding-right: 24px; }
+}
 .with-sheet > .grid-cards, .with-sheet .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1200px) { .with-sheet .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cover { aspect-ratio: 1 / 1; width: 100%; background: var(--md-surface-container-high); border-radius: var(--radius-md); overflow: hidden; display: grid; gap: 2px; }

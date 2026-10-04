@@ -47,18 +47,18 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
           <div className="flex gap-2"><Link to="/new" className="btn btn-filled">New collection</Link><Link to="/add" className="btn btn-outlined">Save something</Link></div>
         </div>
       ) : (
-        <ul className="grid-cards">{own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+        <ul className="grid-cards grid-columns">{own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
       )}
       {shared.length > 0 && (
         <section className="mt-12">
           <h2 className="kind mb-4">Shared with you</h2>
-          <ul className="grid-cards">{shared.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+          <ul className="grid-cards grid-columns">{shared.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         </section>
       )}
       {followed.length > 0 && (
         <section className="mt-12">
           <h2 className="kind mb-4">Following</h2>
-          <ul className="grid-cards">{followed.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+          <ul className="grid-cards grid-columns">{followed.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         </section>
       )}
     </main>
