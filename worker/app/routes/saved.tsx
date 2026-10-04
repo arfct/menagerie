@@ -1,7 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/saved";
 import { CollectionPage } from "../components/CollectionPage";
-import { Icon } from "../components/Icon";
 import { apiCall } from "../lib/api.server";
 import { collectionAction, loadSaved } from "../lib/collection.server";
 import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
@@ -31,15 +30,16 @@ export default function Saved({ loaderData, actionData }: Route.ComponentProps) 
   const counts = new Map<string, number>();
   for (const i of loaderData.collection.items) counts.set(typeKey(i.entity), (counts.get(typeKey(i.entity)) ?? 0) + 1);
   const types = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  // The kinds saved, as a filter set in type: the selected one in green.
   const chips = types.length > 1 ? (
-    <div className="chip-row mt-4" role="group" aria-label="Type">
-      <Link to="/saved" className="chip" aria-pressed={!type}>All</Link>
+    <nav className="mt-5 flex flex-wrap gap-x-6 gap-y-2" aria-label="Kind">
+      <Link to="/saved" className="kind-filter" aria-current={!type ? "true" : undefined}>All</Link>
       {types.map(([k, n]) => {
         const [media_type, subtype] = k.split(";");
         const m = typeMeta({ media_type: media_type!, subtype: subtype ?? null });
-        return <Link key={k} to={`/saved?type=${encodeURIComponent(k)}`} className="chip" aria-pressed={type === k}><Icon name={m.icon} />{m.plural} <span className="muted">{n}</span></Link>;
+        return <Link key={k} to={`/saved?type=${encodeURIComponent(k)}`} className="kind-filter" aria-current={type === k ? "true" : undefined}>{m.plural} {n}</Link>;
       })}
-    </div>
+    </nav>
   ) : null;
   return <CollectionPage data={loaderData} actionData={actionData} collections={loaderData.collections} typeFilter={type} chips={chips} />;
 }

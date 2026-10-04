@@ -62,7 +62,9 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
             {!withRail && <Link to="/" className="band-mark-plain" aria-label="Menagerie"><Mark size={28} /></Link>}
           </div>
           <div className="band-view">
-            {title && !bare && (signedIn || pathname !== "/") && <Link to={title.to} className="view-title" viewTransition>{title.label}</Link>}
+            {/* A page can name itself here (a collection's title, with a back button); otherwise the view's title shows. */}
+            <div id="band-title" className="band-title" />
+            {title && !bare && (signedIn || pathname !== "/") && <Link to={title.to} className="view-title view-default" viewTransition>{title.label}</Link>}
             {/* A page can put a one-line caption beside its title (the Gallery's summary). */}
             <div id="band-caption" className="band-caption" />
             <span className="grow" />

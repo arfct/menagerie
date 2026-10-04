@@ -251,6 +251,8 @@ button { font: inherit; color: inherit; }
 /* A herbarium label set as type: tracked capitals for kind, no box. */
 .kind { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
 .kind.accent { color: var(--md-primary); }
+.kind-filter { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); padding: 6px 0; transition: color 150ms var(--ease-standard); }
+.kind-filter:hover, .kind-filter[aria-current="true"] { color: var(--md-primary); }
 /* What a person wrote: their note, a list's description. */
 /* A sheet that stays light in both themes, under the gallery's light scene. */
 .paper { --md-primary: #1f5a3f; --md-on-surface: #23241f; --md-on-surface-variant: #434a42; background: #eceee4; color: #23241f; }
@@ -391,7 +393,6 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   .band { grid-template-columns: minmax(0, 1fr); padding: 0 16px; }
   .band-name { position: absolute; left: 16px; top: 0; padding: 0; z-index: 1; }
   .band-wordmark { display: none; }
-  .band-wordmark { display: flex; align-items: center; align-self: stretch; width: 100%; padding: 0 24px 0 40px; }
 .band-mark, .band-mark-plain { display: inline-flex; }
   .band-view { padding-right: 0; justify-content: flex-end; }
   .view-title { position: absolute; left: 50%; transform: translateX(-50%); margin-left: 0; font-size: 22px; }
@@ -470,6 +471,21 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    negative margin). */
 @media (min-width: 840px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); } .band-caption { margin-left: 0; } }
 .band-caption:empty { display: none; }
+/* A page's own title replaces the view's; it keeps its case. The back
+   button hangs left of it, in the column's gutter, so the title holds the
+   column line. */
+.band-title { position: relative; display: flex; align-items: center; flex: none; }
+.band-title:empty { display: none; }
+.band-title:not(:empty) ~ .view-default { display: none; }
+.page-title { margin: 0; font-weight: 400; }
+.band-back { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; margin-right: 2px; background: none; border: 0; border-radius: 999px; color: var(--md-on-surface-variant); cursor: pointer; transition: color 150ms var(--ease-standard); }
+.band-back .icon { width: 28px; height: 28px; }
+.band-back:hover { color: var(--md-primary); }
+@media (max-width: 839px) {
+  .band-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 128px); }
+  .band-title .view-title { position: static; transform: none; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .band-back { position: static; transform: none; margin-right: 0; flex: none; }
+}
 .band-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .band-actions:empty { display: none; }
 .band-action { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; border-radius: 999px; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
@@ -477,7 +493,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-action:hover { color: var(--md-primary); }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
-@media (max-width: 839px) { .band-caption { display: none; } }
+@media (max-width: 839px) { .band-caption { display: none; } .band-actions { display: none; } }
 .kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
 
 /* The Add composer (plans/11): a large field with icons for the less
