@@ -104,7 +104,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     setState("loading");
     (async () => {
       try {
-        const text = needsBody(mode) && mode !== "edit" ? (body ?? (await fetchBody(entity.id))) : (body ?? undefined);
+        // Making a new thing has no bytes; everything else gets them from the caller or the API.
+        const text = needsBody(mode) && (body != null || entity.id) ? (body ?? (await fetchBody(entity.id))) : undefined;
         const mod = await load();
         if (cancelled) return;
         handle.current = mod.default(el, paramsOf(text ?? undefined, resolvedTheme()), {

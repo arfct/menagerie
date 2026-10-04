@@ -632,6 +632,29 @@ export type paths = {
         patch: operations["updateItem"];
         trace?: never;
     };
+    "/collections/{id}/items/{item_id}/entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a changed thing in an item's place
+         * @description Editing a thing makes a new entity, since bytes are content-addressed (plans/13, Edit). This stores the new bytes and points the item at them; the note, the status, and the position stay. The old entity stays too, for anyone else who holds it.
+         */
+        put: operations["replaceItemEntity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/reorder": {
         parameters: {
             query?: never;
@@ -1398,8 +1421,11 @@ export type components = {
         Id: string;
         Handle: string;
         Slug: string;
-        /** @enum {string} */
-        View: "list" | "grid" | "map" | "ranked";
+        /**
+         * @description many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.
+         * @enum {string}
+         */
+        View: "list" | "grid" | "map" | "many" | "ranked";
         Preview: {
             entity_id: components["schemas"]["Id"];
             media_type: components["schemas"]["MediaType"];
@@ -2767,6 +2793,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Item"];
                 };
+            };
+        };
+    };
+    replaceItemEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity: components["schemas"]["EntityInput"];
+                };
+            };
+        };
+        responses: {
+            /** @description The item, with its new entity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The collection already holds that thing as another item. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

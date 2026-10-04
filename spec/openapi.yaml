@@ -799,6 +799,35 @@ paths:
       description: Confirmation is required when the collection has grants beyond the owner (plans/06, Share).
       responses:
         "204": { description: Removed. }
+  /collections/{id}/items/{item_id}/entity:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - { name: item_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    put:
+      operationId: replaceItemEntity
+      x-mcp-tool: replace_item_entity
+      x-scope: write:collections
+      tags: [items]
+      summary: Put a changed thing in an item's place
+      description: "Editing a thing makes a new entity, since bytes are content-addressed (plans/13, Edit). This stores the new bytes and points the item at them; the note, the status, and the position stay. The old entity stays too, for anyone else who holds it."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity]
+              properties:
+                entity: { $ref: "#/components/schemas/EntityInput" }
+      responses:
+        "200":
+          description: The item, with its new entity.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Item" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: The collection already holds that thing as another item. }
   /collections/{id}/reorder:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -1727,7 +1756,8 @@ components:
       pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$"
     View:
       type: string
-      enum: [list, grid, map, ranked]
+      description: "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it."
+      enum: [list, grid, map, many, ranked]
     Preview:
       type: object
       required: [entity_id, media_type]

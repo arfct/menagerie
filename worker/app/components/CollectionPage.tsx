@@ -8,12 +8,13 @@ import { ItemCard, ItemListRow } from "./Cards";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
-import { Renderer } from "./Renderer";
+import { entryFor, Renderer } from "./Renderer";
 import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
 import { placeFeatures } from "../lib/geo";
-import { typeKey, typeMeta, type CollectionSummary, type Item } from "../lib/types";
+import { typeKey, typeMeta, type CollectionSummary, type IconName, type Item } from "../lib/types";
+import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../root";
 
 // The collection page as a document (plans/10, Layout): centered title and
@@ -21,7 +22,9 @@ import { useRoot } from "../root";
 // the right, then the view. Modes and the open item are child routes; the
 // parent owns the items and the selection, and hands them down as context.
 
-export type View = "list" | "grid" | "map" | "ranked";
+export type View = "list" | "grid" | "many" | "ranked";
+/** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
+const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "list" || v === "grid" || v === "many" || v === "ranked" ? v : null);
 export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
 
 export interface CollectionContext {
@@ -44,11 +47,21 @@ export function modeOf(matches: ReturnType<typeof useMatches>): Mode {
   return null;
 }
 
-function defaultView(c: CollectionData["collection"], hasMap: boolean): View {
-  if (c.default_view && (c.default_view !== "map" || hasMap)) return c.default_view;
+/** The renderer that shows every item at once, when all the items share a type whose renderer has a many mode. */
+function manyEntryFor(items: Item[]): Entry | null {
+  const withBytes = items.filter((i) => i.entity.body);
+  if (withBytes.length === 0) return null;
+  const first = entryFor(withBytes[0]!.entity);
+  if (!first.modes.includes("many") || first.trust !== "page") return null;
+  return withBytes.every((i) => entryFor(i.entity).script === first.script) ? first : null;
+}
+
+function defaultView(c: CollectionData["collection"], many: Entry | null): View {
+  const stored = asView(c.default_view);
+  if (stored && (stored !== "many" || many)) return stored;
   if (c.kind === "ranked") return "ranked";
-  if (hasMap && c.items.every((i) => typeMeta(i.entity).key === "place")) return "map";
-  if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || typeMeta(i.entity).key === "palette" || typeMeta(i.entity).key === "marble")) return "grid";
+  if (many) return "many";
+  if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || entryFor(i.entity).modes.includes("preview"))) return "grid";
   return "list";
 }
 
@@ -80,8 +93,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
   const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
-  const hasMap = features.length > 0 && Boolean(root?.renderOrigin);
-  const view: View = ((params.get("view") as View | null) ?? defaultView(c, hasMap));
+  const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items) : null), [items, root?.renderOrigin]);
+  const view: View = asView(params.get("view")) ?? defaultView(c, many);
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
   const own = me?.id === c.owner.id;
@@ -98,7 +111,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
   const setView = (v: View) => {
     const next = new URLSearchParams(params);
-    if (v === defaultView(c, hasMap)) next.delete("view");
+    if (v === defaultView(c, many)) next.delete("view");
     else next.set("view", v);
     setParams(next, { replace: true });
   };
@@ -107,7 +120,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
-  const showsMap = view === "map" && items.length > 0 && !reordering;
+  const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
 
   return (
     <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
@@ -162,13 +175,13 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
               <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
-              {hasMap && <button type="button" className="btn btn-icon" aria-label="Map" title="Map" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" /></button>}
+              {many && <button type="button" className="btn btn-icon" aria-label={many.many?.label ?? "All"} title={many.many?.label ?? "All"} aria-pressed={view === "many"} onClick={() => setView("many")}><Icon name={(many.many?.icon ?? "grid") as IconName} /></button>}
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
             </div>
           </div>
           {actionData?.error && <p className="body-medium text-error mt-3">{actionData.error}</p>}
-          {/* With a map, the add field heads the list column instead. */}
-          {canEdit && !showsMap && <div className="mt-4 max-w-2xl"><AddFlow collections={collections} inCollection={c} /></div>}
+          {/* With the type's own view beside the list, the add field heads the list column instead. */}
+          {canEdit && !showsMany && <div className="mt-4 max-w-2xl"><AddFlow collections={collections} inCollection={c} /></div>}
         </>
       )}
 
@@ -186,15 +199,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} /></li>
               ))}
             </ul>
-          ) : view === "map" ? (
-            <div className={`map-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
-              <div className="map-side">
-                <div className="map-pane">
-                  <Renderer entity={{ id: c.id, media_type: "application/ld+json", subtype: "Place", title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
-                  <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+          ) : showsMany ? (
+            <div className={`many-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
+              <div className="many-side">
+                <div className="many-pane">
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
+                  <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Shrink" : "Expand"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
-              <div className="map-list min-w-0">
+              <div className="many-list min-w-0">
                 {canEdit && !selecting && <div className="mb-2"><AddFlow collections={collections} inCollection={c} /></div>}
                 <ol className="flex flex-col">
                 {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
@@ -250,11 +263,11 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             </div>
             <div>
               <label className="field-label" htmlFor="edit-view">Opens as</label>
-              <select id="edit-view" className="field" name="default_view" defaultValue={c.default_view ?? ""}>
+              <select id="edit-view" className="field" name="default_view" defaultValue={asView(c.default_view) ?? ""}>
                 <option value="">Follow the kind</option>
                 <option value="list">List</option>
                 <option value="grid">Grid</option>
-                <option value="map">Map</option>
+                {many && <option value="many">{many.many?.label ?? "All"}</option>}
                 {c.kind === "ranked" && <option value="ranked">Ranked</option>}
               </select>
             </div>

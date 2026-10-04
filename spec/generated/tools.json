@@ -569,10 +569,12 @@
         },
         "default_view": {
           "type": "string",
+          "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
           "enum": [
             "list",
             "grid",
             "map",
+            "many",
             "ranked"
           ]
         },
@@ -694,10 +696,12 @@
           "oneOf": [
             {
               "type": "string",
+              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
               "enum": [
                 "list",
                 "grid",
                 "map",
+                "many",
                 "ranked"
               ]
             },
@@ -1050,6 +1054,78 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "replace_item_entity",
+    "operationId": "replaceItemEntity",
+    "description": "Put a changed thing in an item's place\n\nEditing a thing makes a new entity, since bytes are content-addressed (plans/13, Edit). This stores the new bytes and points the item at them; the note, the status, and the position stay. The old entity stays too, for anyone else who holds it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "entity": {
+          "type": "object",
+          "required": [
+            "media_type"
+          ],
+          "properties": {
+            "media_type": {
+              "type": "string",
+              "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+              "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
+            },
+            "subtype": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "schema.org @type for JSON-LD."
+            },
+            "body": {
+              "type": "string",
+              "description": "The bytes as text. Exactly one of body or bytes_base64."
+            },
+            "bytes_base64": {
+              "type": "string",
+              "contentEncoding": "base64"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "aliases": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                "maxLength": 2048
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "item_id",
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
       "idempotentHint": true
     }
   },

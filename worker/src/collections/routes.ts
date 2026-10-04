@@ -15,10 +15,10 @@ import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
 import { rankedMembers, scoreFor } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
-import { cardSvg, rasterize } from "../exports/og";
+import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  memberById, memberCount, members, moveMember, parseBody, removeMember, removeMembers, savedFor, setFollow, setNote, setSlug, updateCollectionBody,
+  memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setNote, setSlug, updateCollectionBody,
   visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
 } from "./store";
 
@@ -255,6 +255,31 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
 });
 
+collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
+  if (!item) return c.json({ error: "not_found" }, 404);
+  const { entity } = c.var.validated.body as { entity: Parameters<typeof bytesFromInput>[0] };
+  const bytes = bytesFromInput(entity);
+  if (!bytes) return c.json({ error: "invalid", message: "Exactly one of body or bytes_base64" }, 400);
+  const viewer = c.var.viewer!;
+  let stored;
+  try {
+    stored = await putEntity(c.env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
+  } catch (err) {
+    if (err instanceof InvalidEntity) return c.json({ error: "invalid", message: err.message }, 400);
+    throw err;
+  }
+  if (stored.created) schedulePreview(c.env, c.executionCtx, stored.entity);
+  if (stored.entity.id === item.to_id) return c.json((await serializeItems(c.env, viewer, [item]))[0]);
+  const already = await memberOf(c.env, r.row.id, stored.entity.id);
+  if (already) return c.json({ error: "conflict", message: "This collection already holds that thing" }, 409);
+  const updated = await replaceEntity(c.env, item, stored.entity.id);
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", targetKind: "entity", targetId: stored.entity.id, attrs: { was: item.to_id } });
+  return c.json((await serializeItems(c.env, viewer, [updated]))[0]);
+});
+
 collections.post("/:id/items/move", validated("moveItems"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
@@ -381,6 +406,12 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
     const cover = await getEntity(c.env, body.cover_entity_id);
     if (cover?.preview_key) {
       const obj = await c.env.BYTES.get(cover.preview_key);
+      // A drawn cover (plans/13) has a clear background, which social sites
+      // would fill with black; it goes on the card's paper. Fetched images are served as they are.
+      if (obj && obj.httpMetadata?.contentType === "image/png") {
+        const out = await rasterize(coverSvg(await obj.arrayBuffer()));
+        return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=86400" } });
+      }
       if (obj) return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "public, max-age=86400" } });
     }
   }
