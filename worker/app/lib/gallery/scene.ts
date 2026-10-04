@@ -62,14 +62,18 @@ const PHYLLO_SKIP = 4;
 const PHYLLO_REPEAT = 5;
 const MARK_WIDTH = 3.2;
 
-// Infinite rows: screen-aligned, so the floor's U axis runs across the
-// screen and V runs down it. A row pattern repeats every 20 / COLUMNS rows,
-// so a pool whose row count is a multiple of that wraps without changing
-// which kind sits in a slot.
+// Infinite field: a hex lattice on the floor, laid out along U (across the
+// screen) and V (down it), wrapping both ways so it never runs out. Each
+// seat gets a fixed random nudge and a slight turn, and the kinds are
+// shuffled across seats, so it reads as grown rather than ruled.
 const ROW_U = new THREE.Vector3(1, 0, -1).normalize();
 const ROW_V = new THREE.Vector3(1, 0, 1).normalize();
-const ROW_SPACING_U = 1.9;
-const ROW_SPACING_V = 2.2;
+const HEX_U = 2.5;
+const HEX_V = HEX_U * (Math.sqrt(3) / 2);
+const HEX_JITTER = 0.42;
+const HEX_YAW = 0.28;
+// How many seats fit across the view.
+const HEX_ACROSS = 6;
 // How far one unit along V moves on screen, from the isometric angle.
 const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
 
@@ -186,6 +190,18 @@ function makeFullscreenQuad(material: THREE.Material) {
   return { scene, camera, quad };
 }
 
+/** A small seeded random source (mulberry32), so the field looks the same on every visit. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** The mark, "m." in the name's italic, as a texture to lie on the floor. */
 async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTexture> {
   const font = 'italic 400 360px "Libre Baskerville", Baskerville, Georgia, serif';
@@ -292,10 +308,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // reach follow the model wherever it moves. `slot` places an infinite row
   // instance before scrolling.
   type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number } };
+  // Scroll offsets along U and V, the targets they ease toward, and the
+  // field's period in each direction.
   const entries: Entry[] = [];
-  let scroll = 0;
-  let scrollTarget = 0;
-  let poolLength = 0;
+  const scroll = { u: 0, v: 0 };
+  const scrollTarget = { u: 0, v: 0 };
+  const period = { u: 0, v: 0 };
   const reachOf = (e: Entry) => {
     const box = e.local.clone().translate(new THREE.Vector3(e.model.position.x, 0, e.model.position.z));
     box.max.y += LIFT;
@@ -312,8 +330,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // view at any aspect ratio instead of floating in an oversized floor.
   function fit() {
     if (layout === "infinite") {
-      // Width governs: one row of COLUMNS fills the view across.
-      frustumHalfW = (((COLUMNS - 1) * ROW_SPACING_U) / 2 + 1) * 1.08;
+      // Width governs: HEX_ACROSS seats fill the view across.
+      frustumHalfW = (HEX_ACROSS * HEX_U) / 2;
       frustumHalfH = 0;
       return;
     }
@@ -384,24 +402,33 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       entries.push({ key, type: t.key, label: t.label, model, reflection, lift: 0, local, slot });
     };
     if (layout === "infinite") {
-      // Enough rows to cover a tall window with room to wrap, rounded up to
-      // a whole repeat of the row pattern.
-      const repeat = GALLERY_TYPES.length / COLUMNS;
-      const tall = Math.max(1, container.clientHeight / Math.max(1, container.clientWidth));
-      const screenH = (2 * ((((COLUMNS - 1) * ROW_SPACING_U) / 2 + 1) * 1.08)) * Math.max(tall, 0.6);
-      const visibleRows = screenH / V_ON_SCREEN / ROW_SPACING_V;
-      const rowCount = Math.ceil((visibleRows + 4) / repeat) * repeat;
-      poolLength = rowCount * ROW_SPACING_V;
+      // Enough seats to cover the view with room to wrap: an even number of
+      // rows, so the hex offset of odd rows survives the wrap.
+      const tall = Math.max(0.5, container.clientHeight / Math.max(1, container.clientWidth));
+      const cols = HEX_ACROSS + 4;
+      const visibleRows = (HEX_ACROSS * HEX_U * tall) / V_ON_SCREEN / HEX_V;
+      const rowCount = Math.ceil((visibleRows + 4) / 2) * 2;
+      period.u = cols * HEX_U;
+      period.v = rowCount * HEX_V;
+      const random = seeded(7);
+      // Every kind equally often, in a shuffled order.
+      const order = Array.from({ length: cols * rowCount }, (_, k) => k % GALLERY_TYPES.length);
+      for (let k = order.length - 1; k > 0; k--) {
+        const j = Math.floor(random() * (k + 1));
+        [order[k], order[j]] = [order[j]!, order[k]!];
+      }
       const used = new Set<number>();
       for (let r = 0; r < rowCount; r++) {
-        for (let c = 0; c < COLUMNS; c++) {
-          const i = (r * COLUMNS + c) % GALLERY_TYPES.length;
+        for (let c = 0; c < cols; c++) {
+          const k = r * cols + c;
+          const i = order[k]!;
           const model = used.has(i) ? models[i]!.clone(true) : models[i]!;
           used.add(i);
-          const u = (c - (COLUMNS - 1) / 2) * ROW_SPACING_U;
-          const v = r * ROW_SPACING_V - poolLength / 2;
+          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2 + (random() - 0.5) * 2 * HEX_JITTER;
+          const v = r * HEX_V - period.v / 2 + (random() - 0.5) * 2 * HEX_JITTER;
+          model.rotation.y = (random() - 0.5) * 2 * HEX_YAW;
           const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
-          place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${r * COLUMNS + c}`, p.x, p.z, { u, v });
+          place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, p.x, p.z, { u, v });
         }
       }
     } else if (layout === "phyllotaxis") {
@@ -503,25 +530,30 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   renderer.domElement.addEventListener("pointerdown", onPointerDown);
   renderer.domElement.addEventListener("pointerup", onPointerUp);
 
-  // Infinite rows scroll instead of orbiting: the wheel and a drag move along
-  // the screen's vertical, in world units along V.
-  const worldPerPixel = () => (camera.top - camera.bottom) / camera.zoom / Math.max(1, container.clientHeight) / V_ON_SCREEN;
-  let dragY: number | null = null;
+  // The infinite field scrolls instead of orbiting: the wheel (or a
+  // trackpad's two axes) and a drag move across U and down V, in world units.
+  const perPixelU = () => (camera.right - camera.left) / camera.zoom / Math.max(1, container.clientWidth);
+  const perPixelV = () => (camera.top - camera.bottom) / camera.zoom / Math.max(1, container.clientHeight) / V_ON_SCREEN;
+  let dragFrom: { x: number; y: number } | null = null;
   function onWheel(e: WheelEvent) {
     e.preventDefault();
-    scrollTarget += e.deltaY * worldPerPixel();
+    const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+    const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
+    scrollTarget.u += dx * perPixelU();
+    scrollTarget.v += dy * perPixelV();
   }
   function onDragStart(e: PointerEvent) {
-    dragY = e.clientY;
+    dragFrom = { x: e.clientX, y: e.clientY };
     renderer.domElement.setPointerCapture(e.pointerId);
   }
   function onDragMove(e: PointerEvent) {
-    if (dragY === null) return;
-    scrollTarget -= (e.clientY - dragY) * worldPerPixel();
-    dragY = e.clientY;
+    if (!dragFrom) return;
+    scrollTarget.u -= (e.clientX - dragFrom.x) * perPixelU();
+    scrollTarget.v -= (e.clientY - dragFrom.y) * perPixelV();
+    dragFrom = { x: e.clientX, y: e.clientY };
   }
   function onDragEnd() {
-    dragY = null;
+    dragFrom = null;
   }
   if (layout === "infinite") {
     renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
@@ -592,14 +624,16 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     const dt = Math.min(timer.getDelta(), 0.1);
     const ease = 1 - Math.exp(-dt * LIFT_RATE);
 
-    // Infinite rows: ease toward the scroll target, and wrap each slot back
-    // into the pool's span along V so the rows never run out.
-    if (layout === "infinite" && poolLength > 0 && Math.abs(scrollTarget - scroll) > 1e-4) {
-      scroll += (scrollTarget - scroll) * (1 - Math.exp(-dt * 12));
+    // Infinite field: ease toward the scroll target, and wrap each seat back
+    // into the field's period along U and V so it never runs out.
+    const wrap = (x: number, p: number) => ((((x + p / 2) % p) + p) % p) - p / 2;
+    if (layout === "infinite" && period.u > 0 && (Math.abs(scrollTarget.u - scroll.u) > 1e-4 || Math.abs(scrollTarget.v - scroll.v) > 1e-4)) {
+      const k = 1 - Math.exp(-dt * 12);
+      scroll.u += (scrollTarget.u - scroll.u) * k;
+      scroll.v += (scrollTarget.v - scroll.v) * k;
       for (const e of entries) {
         if (!e.slot) continue;
-        const v = ((((e.slot.v - scroll + poolLength / 2) % poolLength) + poolLength) % poolLength) - poolLength / 2;
-        const p = ROW_U.clone().multiplyScalar(e.slot.u).addScaledVector(ROW_V, v);
+        const p = ROW_U.clone().multiplyScalar(wrap(e.slot.u - scroll.u, period.u)).addScaledVector(ROW_V, wrap(e.slot.v - scroll.v, period.v));
         e.model.position.x = p.x;
         e.model.position.z = p.z;
         e.reflection.position.x = p.x;
