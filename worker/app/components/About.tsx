@@ -19,7 +19,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="page about-page">
       <aside className="about-aside">
-        <h1 className="title-serif text-[40px] leading-[1.02] tracking-[-0.01em]">collect anything<span className="text-primary">.</span></h1>
+        <h1 className="title-serif text-[44px] leading-[1.02] tracking-[-0.01em]" aria-label="collect anything.">collect<br />any<br />thing<span className="text-primary">.</span></h1>
         <p className="mt-3 text-[16px] leading-[22px] font-medium">curate it together, with friends and agents.</p>
         <dl className="mt-6 flex flex-col gap-4">
           {STEPS.map(([k, v]) => (
@@ -32,9 +32,9 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
         {/* The one action, at the foot of the column on desktop. */}
         <p className="mt-8 expanded:mt-auto expanded:pt-6">
           {signedIn ? (
-            <Link to="/" className="btn btn-filled w-full">Go to your gallery</Link>
+            <Link to="/" className="btn btn-filled">Go to your gallery</Link>
           ) : (
-            <Link to="/login" className="btn btn-filled w-full">Start collecting</Link>
+            <Link to="/login" className="btn btn-filled">Start collecting</Link>
           )}
         </p>
       </aside>

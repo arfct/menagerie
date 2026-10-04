@@ -468,8 +468,9 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 840px) {
   .about-aside { position: fixed; left: 0; top: var(--band-h); bottom: 0; width: 280px; padding: 40px 24px 24px 40px; overflow: auto; display: flex; flex-direction: column; }
 }
-/* The column here holds text, so the field stays fogged across all of it and comes in past it. */
-.field-fade-about { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 280px, #000 480px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 280px, #000 480px); mask-composite: intersect; }
+/* The column here holds text, so the field stays fogged across all of it
+   and comes in past it. No fade at the top: the field runs under the band. */
+.field-fade-about { -webkit-mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 480px); mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 480px); }
 @media (max-width: 839px) {
   .field-fade-about { position: relative; inset: auto; height: 50vh; min-height: 300px; margin: 16px -16px 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); }
 }
