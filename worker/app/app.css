@@ -470,7 +470,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 }
 /* The column here holds text, so the field stays fogged across all of it
    and comes in past it. No fade at the top: the field runs under the band. */
-.field-fade-about { -webkit-mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 480px); mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 480px); }
+.field-fade-about { -webkit-mask-image: linear-gradient(to right, transparent 0, transparent 260px, #000 640px); mask-image: linear-gradient(to right, transparent 0, transparent 260px, #000 640px); }
 @media (max-width: 839px) {
   .field-fade-about { position: relative; inset: auto; height: 50vh; min-height: 300px; margin: 16px -16px 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18%, #000 82%, transparent 100%); }
 }

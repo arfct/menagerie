@@ -19,7 +19,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="page about-page">
       <aside className="about-aside">
-        <h1 className="title-serif text-[44px] leading-[1.02] tracking-[-0.01em]" aria-label="collect anything.">collect<br />any<br />thing<span className="text-primary">.</span></h1>
+        <h1 className="title-serif text-[44px] leading-[1.02] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any&nbsp;thing.</h1>
         <p className="mt-3 text-[16px] leading-[22px] font-medium">curate it together, with friends and agents.</p>
         <dl className="mt-6 flex flex-col gap-4">
           {STEPS.map(([k, v]) => (
