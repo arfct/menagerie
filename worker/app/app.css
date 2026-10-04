@@ -456,7 +456,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    chrome floats over it. On the homepage it fogs behind the text instead;
    on a phone the homepage shows it as a strip below the text. */
 .field-layer { position: fixed; inset: 0; z-index: 0; }
-.field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 190px, #000 380px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 190px, #000 380px); mask-composite: intersect; }
+.field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 140px, #000 420px); mask-composite: intersect; }
 .field-fade-home { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 46%, #000 62%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, transparent 0, transparent 44px, #000 150px), linear-gradient(to right, transparent 0, transparent 46%, #000 62%); mask-composite: intersect; }
 @media (max-width: 839px) {
   .field-fade-shell { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); mask-image: linear-gradient(to bottom, transparent 0, transparent 120px, #000 250px); }

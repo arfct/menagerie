@@ -125,7 +125,7 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
   // label under the band or the column fogs out with its object.
   const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 840px)").matches;
   const ramp = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
-  const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 190, 380)) : ramp(y, 120, 250));
+  const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 140, 420)) : ramp(y, 120, 250));
 
   return (
     <>
