@@ -1,6 +1,6 @@
 # Brand and shell: the herbarium set in type, a column, and the gallery as home
 
-_Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-layout-structure.md). Amends [05](05-brand-and-positioning.md) (visual rules, the homepage), [09](09-interface.md) (type, the shell, the pages), and [10](10-urls-layout-structure.md) (the one top bar). Designed in five rounds on the brand canvas, a private Claude Design artifact at https://claude.ai/artifact/RZhLhXghs4VCWgP47NEsJB; each round is a page there. Round 3 shipped on 2026-10-04. Rounds 4 and 5 are designed and not built. Items marked **owner** wait on a decision._
+_Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-layout-structure.md). Amends [05](05-brand-and-positioning.md) (visual rules, the homepage), [09](09-interface.md) (type, the shell, the pages), and [10](10-urls-layout-structure.md) (the one top bar). Designed in five rounds on the brand canvas, a private Claude Design artifact at https://claude.ai/artifact/RZhLhXghs4VCWgP47NEsJB; each round is a page there. Round 3 shipped on 2026-10-04. Rounds 4 and 5 were built the same day on the `brand-round-3` branch and are not yet deployed._
 
 ## Summary
 
@@ -79,10 +79,10 @@ Support, Terms, and Privacy leave the column and live in the account menu.
 
 ### Gallery, the landing page
 
-Signed in, a person lands on the Gallery (decided 2026-10-04). It is the isometric scene of the twenty kinds from plan 04's rubric, adapted to the person:
+Signed in, a person lands on the Gallery (decided 2026-10-04). It is the isometric scene of the twenty kinds from plan 04's rubric, set on the open page with no border, its floor painted the page's own surface color so it works in dark mode, and adapted to the person:
 
-- Kinds they keep are lit, each labeled in type with the kind and a count ("Places 41").
-- Kinds they don't keep yet are dimmed and named in small muted type. Each one opens a short card about that kind: what a record of it holds, what the note is for, and a link to learn more. As a kind gains a resolver, its card gains a way to start keeping it.
+- Kinds they save are lit, each labeled in type with the kind and a count ("Places 41"). Counts come from `GET /me/kinds`, distinct things across the collections the person owns.
+- Kinds they haven't saved yet are faded toward the floor color and named in small muted type. Each one opens a short card about that kind: what a record of it holds, what the note is for, and a link to learn more. As a kind gains a resolver, its card gains a way to start keeping it.
 - On a phone the scene opens cropped to the lit kinds, can be dragged, and lists the counts below.
 - A new account sees every kind dimmed; the cards are how a first save starts. Not drawn yet.
 
@@ -92,7 +92,7 @@ The view's title is "collections". A count and a sort at the top, then a grid of
 
 ### A collection
 
-The view's title stays "collections", the way out. The page opens with the green label line, the title in Libre Baskerville Italic, the description in Lora, and one line of who keeps it and when it changed. Then Share and Add as green links, a menu, and the view icons. Item rows follow as labels with notes ([Labels, notes, and icons](#labels-notes-and-icons)).
+The view's title stays "collections", the way out. The page opens with the green label line, the title in Libre Baskerville Italic, the description in Lora, and one line saying who shared it (when it isn't the viewer's) and when it changed. Then Share and Add as green links, a menu, and the view icons. Item rows follow as labels with notes ([Labels, notes, and icons](#labels-notes-and-icons)).
 
 When a collection has places, the list takes the left and the map takes the right as a square that stays in place while the list scrolls. Pins are numbered to match the "No." on each row. The square expands to fill the content column, where a small key lists the places and the selected place shows its label and note. On a phone the map sits above the list as a wide strip with the same expand control.
 
@@ -106,9 +106,9 @@ Copy, decided 2026-10-04:
 > **Collect:** Save anything from anywhere. Your agent can fill in the details.
 > **Curate:** Arrange it and say why it matters. Friends can add notes.
 > **Share:** Share with anyone, privately or with a link.
-> **Keep:** Open source and non-commercial. Export everything, whenever you like.
+> **Save:** Open source and non-commercial. Export everything, whenever you like.
 
-The headline is in the name's italic with the green full stop, and the four lines are labeled rows under it. A row of faces shows who takes part: people and an agent, named. The one action is "Start collecting." The right half is the gallery as Sheet No. 1, with two signed notes in the margin (a friend's and an agent's) and a label reading "Twenty kinds of thing / Four ready today / Place · recipe · palette · product." The copy avoids the word "list," and there is no "no ads, no feed" line; the owner found it contrived.
+The headline is in the name's italic with the green full stop, and the four lines are labeled rows under it. A row of faces shows who takes part: people and an agent, named. The one action is "Start collecting." The right half is the gallery as Sheet No. 1, set on the open page with no sheet edge or shadow, with two signed notes in the margin (a friend's and an agent's) and a label reading "Twenty kinds of thing / Four ready today / Place · recipe · palette · product." The copy avoids the word "list," and there is no "no ads, no feed" line; the owner found it contrived.
 
 ## Agents as curators
 
@@ -126,7 +126,7 @@ In practice people, friends, and agents each collect, curate, and share. The cop
 
 **Shipped 2026-10-04 (round 3).** The three typefaces, labels set as type, notes in Lora, the round 3 homepage ("collect things, make lists, share them."), Material Symbols at weight 100, the typeset favicon, and share cards in the brand's paper and ink. Deployed to `menagerie.fyi` from the local branch `brand-round-3`, which is not yet merged to `main`. A deploy from `main` before the merge rolls the site back.
 
-**Designed, not built (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy.
+**Built 2026-10-04, not yet deployed (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page with `GET /me/kinds`, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy. Collections moved from `/` to `/collections`. Not built: numbered pins on the map (the map renderer draws plain pins), the key and selected-place label on the expanded map, and a first-day view of the Gallery beyond its empty-state line.
 
 ## Build order
 
@@ -144,7 +144,7 @@ A top bar leaves the full width to content, is what plan 09 and 10 built, and wo
 
 ## Calibration
 
-Gray: whether the dimmed gallery reads as "not yet" rather than "disabled"; whether green lowercase titles beside a black name read as one header; whether the push menu feels slow on small phones; whether five square covers across at 1440 are too small for a mosaic. Not verified: any of round 4 or 5 in a browser with real data; dark mode for rounds 4 and 5, which were drawn light only. Certain: every surface described reads or writes data the API already exposes, except the per-kind counts the Gallery needs, which are derivable.
+Gray: whether the dimmed gallery reads as "not yet" rather than "disabled"; whether green lowercase titles beside a black name read as one header; whether the push menu feels slow on small phones; whether five square covers across at 1440 are too small for a mosaic. Not verified: rounds 4 and 5 with a large real library, and the map renderer inside the new layout, because the built-in browser blocks the render origin in frames. Checked in a browser on 2026-10-04: desktop and phone, light and dark, signed in and out. Certain: every surface described reads or writes data the API already exposes, except the per-kind counts the Gallery needs, which are derivable.
 
 ## Reopens when
 

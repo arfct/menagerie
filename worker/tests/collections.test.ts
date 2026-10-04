@@ -222,4 +222,25 @@ describe("collections", () => {
     const itemId = (added.json.added as Json[])[0]!.id;
     expect((await call("POST", `/collections/${r.id}/reorder`, { headers: a.headers, body: { item_id: itemId, after: null } })).status).toBe(400);
   });
+
+  it("counts the things a person keeps by kind, once each, only in collections they own", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const one = await list(a.headers, "Coffee");
+    const two = await list(a.headers, "Dinner");
+    const p1 = await place(a.headers, "Devoción");
+    const p2 = await place(a.headers, "Sey");
+    const note = await upload(a.headers, "grind finer", "note");
+    await call("POST", `/collections/${one.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p1 }, { entity_id: p2 }, { entity_id: note }] } });
+    await call("POST", `/collections/${two.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p1 }] } });
+    const theirs = await list(b.headers, "Bob's");
+    await call("POST", `/collections/${theirs.id}/items`, { headers: b.headers, body: { items: [{ entity_id: await place(b.headers, "Elsewhere") }] } });
+    const r = await call("GET", "/me/kinds", { headers: a.headers });
+    expect(r.status).toBe(200);
+    expect(r.json.kinds).toEqual([
+      { media_type: LD_JSON, subtype: "Place", count: 2 },
+      { media_type: "text/plain", subtype: null, count: 1 },
+    ]);
+    expect((await call("GET", "/me/kinds")).status).toBe(401);
+  });
 });

@@ -13,10 +13,10 @@ interface Acl { grants: Grant[]; link: string | null }
 type Preset = "private" | "link" | "friends" | "public";
 
 const PRESETS: { key: Preset; label: string; icon: "lock" | "link" | "group" | "globe"; line: string }[] = [
-  { key: "private", label: "Private", icon: "lock", line: "Only you and the people you name can see this list." },
-  { key: "link", label: "Link", icon: "link", line: "Anyone with the link can see this list. It is not listed anywhere." },
-  { key: "friends", label: "Friends", icon: "group", line: "Your friends can see this list." },
-  { key: "public", label: "Public", icon: "globe", line: "Anyone can see this list, and search engines may index it." },
+  { key: "private", label: "Private", icon: "lock", line: "Only you and the people you name can see this collection." },
+  { key: "link", label: "Link", icon: "link", line: "Anyone with the link can see this collection. It is not listed anywhere." },
+  { key: "friends", label: "Friends", icon: "group", line: "Your friends can see this collection." },
+  { key: "public", label: "Public", icon: "globe", line: "Anyone can see this collection, and search engines may index it." },
 ];
 
 export function ShareDialog({ collection, acl, action, onClose }: { collection: Collection; acl: Acl; action: string; onClose: () => void }) {
@@ -30,7 +30,7 @@ export function ShareDialog({ collection, acl, action, onClose }: { collection: 
 
   const choose = (preset: Preset) => {
     if (preset === current) return;
-    if (preset === "public") return setConfirm({ preset, text: "Anyone will be able to see this list, and search engines may index it. Public is the change that cannot be unseen." });
+    if (preset === "public") return setConfirm({ preset, text: "Anyone will be able to see this collection, and search engines may index it. Public is the change that cannot be unseen." });
     fetcher.submit({ intent: "preset", preset, current }, { method: "post", action });
   };
   const setLinkRole = (role: string) => {

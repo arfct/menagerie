@@ -15,6 +15,8 @@ const ICONS = {
   download: "download", copy: "content_copy", filter: "filter_list", image: "image", place: "location_on", recipe: "restaurant",
   palette: "palette", text: "article", code: "code", home: "home", rss: "rss_feed", move: "drive_file_move", select: "checklist",
   reorder: "swap_vert", import: "upload", star: "star", tag: "sell", info: "info",
+  gallery: "deployed_code", collections: "collections_bookmark", history: "history", expand: "open_in_full", collapse: "close_fullscreen",
+  agent: "smart_toy", down: "expand_more", gavel: "gavel", policy: "policy",
 };
 
 const WEIGHT = 100;

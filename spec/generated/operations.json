@@ -115,6 +115,26 @@
     ]
   },
   {
+    "operationId": "getKinds",
+    "method": "GET",
+    "path": "/me/kinds",
+    "mount": "api",
+    "summary": "How many distinct things the viewer keeps, by media type and subtype, across the collections they own",
+    "description": "Feeds the Gallery, which lights the kinds a person keeps (plans/11).",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "getSaved",
     "method": "GET",
     "path": "/me/saved",

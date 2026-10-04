@@ -43,3 +43,11 @@ export function resolvedTheme(): "light" | "dark" {
   if (set === "light" || set === "dark") return set;
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
+
+/** The page's surface color as a number, for scenes that paint their own floor. */
+export function surfaceColor(): number | undefined {
+  if (typeof document === "undefined") return undefined;
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--md-surface").trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(v);
+  return m ? parseInt(m[1]!, 16) : undefined;
+}

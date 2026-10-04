@@ -58,7 +58,7 @@ export default function Import({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <main className="page mx-auto flex max-w-2xl flex-col gap-8">
+    <main className="page flex max-w-2xl flex-col gap-8">
       <TakeoutImport signedIn={loaderData.signedIn} collections={loaderData.collections} />
       <section className="flex flex-col gap-4">
       <h1 className="headline-small">Import a link</h1>
@@ -108,7 +108,7 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
     let collectionId = target;
     if (target === "__new__") {
       const res = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: title || "Imported places", visibility: "private" }) });
-      if (!res.ok) return setProgress((p) => ({ ...p, phase: "error", error: "Could not create the list" }));
+      if (!res.ok) return setProgress((p) => ({ ...p, phase: "error", error: "Could not create the collection" }));
       collectionId = ((await res.json()) as { id: string }).id;
     }
     const items = takeoutItems(rows);
@@ -139,13 +139,13 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
             <div>
               <label className="text-sm" htmlFor="takeout-target">Add to</label>
               <select id="takeout-target" className="field" value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="__new__">A new list</option>
+                <option value="__new__">A new collection</option>
                 {collections.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
             </div>
             {target === "__new__" && (
               <div>
-                <label className="text-sm" htmlFor="takeout-title">New list title</label>
+                <label className="text-sm" htmlFor="takeout-title">New collection title</label>
                 <input id="takeout-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)} />
               </div>
             )}
@@ -158,7 +158,7 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
           {progress.phase !== "idle" && (
             <p className="text-sm">
               {progress.added} added, {progress.skipped} already present, {progress.unresolved.length} unresolved.
-              {progress.collectionId && <> <Link to={`/c/${progress.collectionId}`}>Open the list</Link>.</>}
+              {progress.collectionId && <> <Link to={`/c/${progress.collectionId}`}>Open the collection</Link>.</>}
               {progress.error && <span className="text-error"> {progress.error}</span>}
             </p>
           )}

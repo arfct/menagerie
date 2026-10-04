@@ -3,7 +3,6 @@ import type { Route } from "./+types/search";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
 import { Thumb } from "../components/Cover";
-import { Icon } from "../components/Icon";
 import { apiCall } from "../lib/api.server";
 import { typeMeta, type CollectionSummary, type Entity, type Person } from "../lib/types";
 import { personPath } from "../lib/urls";
@@ -45,16 +44,15 @@ export default function Search({ loaderData }: Route.ComponentProps) {
   }
   const empty = q && lists.length === 0 && entities.length === 0 && people.length === 0;
   return (
-    <main className="page mx-auto max-w-[1440px]">
-      <Form method="get" className="search-bar max-w-2xl sm:hidden" role="search">
-        <Icon name="search" />
-        <input name="q" type="search" defaultValue={q} placeholder="Search your things and lists" aria-label="Search" autoFocus />
+    <main className="page">
+      <Form method="get" className="max-w-2xl" role="search">
+        <input className="field" name="q" type="search" defaultValue={q} placeholder="Search your things and collections" aria-label="Search" autoFocus={!q} />
       </Form>
-      {q && <h1 className="headline-small mt-6">Results for “{q}”</h1>}
+      {q && <h1 className="title-serif mt-6 text-[28px]">Results for “{q}”</h1>}
       {empty && <p className="body-large muted mt-8">Nothing matched.</p>}
       {lists.length > 0 && (
         <section className="mt-6">
-          <h2 className="title-medium mb-3">Lists</h2>
+          <h2 className="title-medium mb-3">Collections</h2>
           <ul className="grid-cards">{lists.slice(0, 5).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={root?.me?.id} /></li>)}</ul>
         </section>
       )}
@@ -78,7 +76,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
           </ul>
         </section>
       )}
-      {!q && lists.length === 0 && <p className="body-large muted mt-16">Search your lists, the things in them, and people.</p>}
+      {!q && lists.length === 0 && <p className="body-large muted mt-16">Search your collections, the things in them, and people.</p>}
     </main>
   );
 }

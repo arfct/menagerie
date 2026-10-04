@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
-import { AvatarGroup } from "./Avatar";
+import { Avatar, AvatarGroup } from "./Avatar";
 import { AddFlow } from "./AddFlow";
 import { ItemCard, ItemListRow } from "./Cards";
 import { Dialog } from "./Dialog";
@@ -71,6 +71,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
 
   const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
   const features = useMemo(() => placeFeatures(items), [items]);
@@ -103,32 +105,35 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
 
   return (
-    <main className={`page mx-auto max-w-[1440px] h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
+    <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <Outlet context={ctx} />}
 
       {!selecting && !reordering && (
-        <header className="flex max-w-3xl flex-col gap-2 pt-4 sm:pt-8">
-          <p className="kind accent">{KIND_LABEL[c.kind] ?? "List"} · {plural(items.length, "item")}</p>
-          <h1 className="p-name headline-large">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
-          {c.description && <p className="p-summary margin-note medium measure mt-1">{c.description}</p>}
-          {!own && <p className="body-medium muted">Kept by <Link to={`/@${c.owner.handle}`} className="p-author h-card">{c.owner.display_name || `@${c.owner.handle}`}</Link></p>}
-          {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
+        <header className="flex max-w-3xl flex-col">
+          <p className="kind accent">{savedMode ? "Saved" : KIND_LABEL[c.kind] ?? "Collection"} · {plural(items.length, "thing")}</p>
+          <h1 className={`p-name title-serif mt-2 text-[32px] leading-[1.12] compact:text-[44px] ${savedMode ? "sr-only" : ""}`}>{c.kind === "saved" && own ? "Saved" : c.title}</h1>
+          {c.description && <p className="p-summary margin-note medium measure mt-2 muted">{c.description}</p>}
+          <p className="body-medium muted mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {!own && (
+              <>
+                <Link to={`/@${c.owner.handle}`} className="p-author h-card inline-flex items-center gap-2"><Avatar person={c.owner} size={24} />Shared by {c.owner.display_name || `@${c.owner.handle}`}</Link>
+                <span aria-hidden>·</span>
+              </>
+            )}
+            <span>Updated <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time></span>
+            {!savedMode && c.visibility !== "private" && <><span aria-hidden>·</span><span className="capitalize">{c.visibility}</span></>}
+          </p>
+          {actionData?.error && <p className="body-medium text-error mt-2">{actionData.error}</p>}
         </header>
       )}
 
       {!selecting && !reordering && (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <p className="label-large tabular muted">
-            Updated <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time>
-            {!savedMode && c.visibility !== "private" && <> · <span className="capitalize">{c.visibility}</span></>}
-          </p>
-          <span className="grow" />
-          {collaborators.length > 0 && <AvatarGroup people={collaborators} size={28} />}
-          {admin && !savedMode && <Link to={`${basePath}/share${search}`} className="btn btn-tonal" viewTransition><Icon name="share" />Share</Link>}
-          {canEdit && <Link to={`${basePath}/add${search}`} className="btn btn-tonal" viewTransition><Icon name="add" />Add</Link>}
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+          {admin && !savedMode && <Link to={`${basePath}/share${search}`} className="btn btn-link" viewTransition><Icon name="share" />Share</Link>}
+          {canEdit && <Link to={`${basePath}/add${search}`} className="btn btn-link" viewTransition><Icon name="add" />Add</Link>}
           {signedIn && !own && !savedMode && (
-            <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><button className="btn btn-outlined" type="submit">Follow</button></fetcher.Form>
+            <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><button className="btn btn-link" type="submit"><Icon name="rss" />Follow</button></fetcher.Form>
           )}
           {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled">Sign in to save</Link>}
           <Menu>
@@ -138,27 +143,24 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
             {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
-            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete list</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
           </Menu>
+          <span className="grow" />
+          {collaborators.length > 0 && <AvatarGroup people={collaborators} size={28} />}
+          <div className="flex items-center" role="group" aria-label="View">
+            <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
+            <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
+            {hasMap && <button type="button" className="btn btn-icon" aria-label="Map" title="Map" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" /></button>}
+            {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
+          </div>
         </div>
       )}
 
       {chips}
 
-      {!selecting && !reordering && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {canEdit && (
-            <div className="min-w-0 grow basis-80">
-              <AddFlow collections={collections} inCollection={c} />
-            </div>
-          )}
-          <span className="grow" />
-          <div className="segmented" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" />List</button>
-            <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" />Grid</button>
-            {hasMap && <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" />Map</button>}
-            {c.kind === "ranked" && <button type="button" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" />Ranked</button>}
-          </div>
+      {!selecting && !reordering && canEdit && (
+        <div className="mt-4 max-w-2xl">
+          <AddFlow collections={collections} inCollection={c} />
         </div>
       )}
 
@@ -175,9 +177,12 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
               ))}
             </ul>
           ) : view === "map" ? (
-            <div className="flex flex-col gap-4">
-              <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height={withSheet ? 360 : 440} />
-              <ol className="flex flex-col">
+            <div className={`map-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
+              <div className="map-pane">
+                <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height="100%" className="h-full" />
+                <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+              </div>
+              <ol className="map-list flex flex-col">
                 {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
               </ol>
             </div>
@@ -190,16 +195,20 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           )}
 
           {data.activity.length > 0 && !selecting && !reordering && !savedMode && (
-            <section className="mt-8">
-              <h2 className="title-medium mb-3">Activity</h2>
-              <ul className="flex flex-col gap-1 body-medium muted">
-                {data.activity.map((a) => (
-                  <li key={a.seq}>
-                    {a.actor ? <Link to={`/@${a.actor.handle}`}>@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
-                    {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
-                  </li>
-                ))}
-              </ul>
+            <section className="mt-6">
+              <button type="button" className="btn btn-text !px-0 muted" aria-expanded={showActivity} onClick={() => setShowActivity((v) => !v)}>
+                <Icon name="history" />{showActivity ? "Hide activity" : "Show activity"} · {plural(data.activity.length, "change")}<Icon name="down" className={showActivity ? "rotate-180" : ""} />
+              </button>
+              {showActivity && (
+                <ul className="mt-2 flex flex-col gap-1 body-medium muted">
+                  {data.activity.map((a) => (
+                    <li key={a.seq}>
+                      {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
+                      {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
         </div>
@@ -207,7 +216,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       </div>
 
       {editing && (
-        <Dialog title="Edit list" onClose={() => setEditing(false)}>
+        <Dialog title="Edit collection" onClose={() => setEditing(false)}>
           <fetcher.Form method="post" className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
@@ -239,20 +248,20 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
         </Dialog>
       )}
       {confirmDelete && (
-        <Dialog title="Delete this list?" onClose={() => setConfirmDelete(false)} actions={
+        <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
           <>
             <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
             <fetcher.Form method="post"><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></fetcher.Form>
           </>
         }>
-          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other lists.</p>
+          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other collections.</p>
         </Dialog>
       )}
     </main>
   );
 }
 
-const KIND_LABEL: Record<string, string> = { list: "List", ranked: "Ranked list", saved: "Saved" };
+const KIND_LABEL: Record<string, string> = { list: "Collection", ranked: "Ranked collection", saved: "Saved" };
 
 function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string) {
   const next = new Set(selected);
@@ -265,7 +274,7 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
   return (
     <div className="flex flex-col items-start gap-3 pt-16">
       <Icon name={savedMode ? "bookmark" : "bookmarks"} className="!h-12 !w-12 muted" />
-      <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this list yet."}</p>
+      <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this collection yet."}</p>
       {canEdit && (
         <div className="flex gap-2">
           <Link to={`${basePath}/add`} className="btn btn-filled"><Icon name="add" />Add</Link>

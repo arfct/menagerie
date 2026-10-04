@@ -1,9 +1,8 @@
 import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
 import { BackSwipe } from "./components/BackSwipe";
-import { Icon } from "./components/Icon";
+import { Shell } from "./components/Shell";
 import { SnackbarProvider } from "./components/Snackbar";
-import { NavigationBar, TopBar } from "./components/TopBar";
 import { apiCall, envOf } from "./lib/api.server";
 import { THEME_SCRIPT } from "./lib/theme";
 import type { Person } from "./lib/types";
@@ -46,27 +45,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Pages that carry the reduced bar: the mark and Sign in only (plans/09).
+// Pages that carry the reduced band: the name only (plans/11).
 const BARE = new Set(["/login"]);
 
 export default function App({ loaderData }: Route.ComponentProps) {
-  const me = loaderData.me;
   const { pathname } = useLocation();
-  const bare = BARE.has(pathname);
-  const signedIn = Boolean(me);
   return (
     <SnackbarProvider>
-      {!bare && <TopBar me={me} />}
-      <div id="app-main">
+      <Shell me={loaderData.me} bare={BARE.has(pathname)}>
         <Outlet />
-      </div>
-      {signedIn && !bare && <NavigationBar />}
-      {signedIn && !bare && !isRootPath(pathname) && (
-        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
-      )}
-      {signedIn && !bare && isRootPath(pathname) && (
-        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
-      )}
+      </Shell>
       <BackSwipe enabled={!isRootPath(pathname)} />
     </SnackbarProvider>
   );
@@ -82,10 +70,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     details = error.message;
   }
   return (
-    <main className="page mx-auto max-w-2xl">
+    <main className="page max-w-2xl">
       <h1 className="headline-medium">{message}</h1>
       <p className="body-large muted mt-2">{details}</p>
-      <p className="mt-6"><Link to="/" className="btn btn-tonal">Library</Link></p>
+      <p className="mt-6"><Link to="/collections" className="btn btn-tonal">Collections</Link></p>
     </main>
   );
 }

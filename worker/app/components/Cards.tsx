@@ -6,17 +6,17 @@ import { STATUS_LABEL, typeLabel, type CollectionSummary, type Item } from "../l
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 
-/** A collection in the library grid: cover, title, one metadata line (plans/09, Whitespace rule 3). */
+/** A collection in a grid: a square cover, its count as a label, its title in italic (plans/11). */
 export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId?: string | null }) {
   const own = viewerId === c.owner.id;
-  const meta = [plural(c.item_count, "item"), c.visibility === "private" ? null : c.visibility, c.kind !== "list" && c.kind !== "saved" ? c.kind : null].filter(Boolean).join(" · ");
+  const label = [c.kind === "ranked" ? "Ranked" : null, plural(c.item_count, "thing"), c.visibility === "private" || c.kind === "saved" ? null : c.visibility].filter(Boolean).join(" · ");
   return (
     <Link to={collectionPath(c, own)} className="group block" viewTransition>
       <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
-      <div className="mt-2 flex items-start gap-2">
+      <div className="mt-2.5 flex items-start gap-2">
         <div className="min-w-0 grow">
-          <div className="title-medium truncate">{c.title}</div>
-          <div className="label-medium muted truncate">{meta}</div>
+          <div className="kind truncate">{label}</div>
+          <div className="title-serif mt-0.5 truncate text-[19px] leading-tight">{c.title}</div>
         </div>
         {!own && <Avatar person={c.owner} size={24} />}
       </div>

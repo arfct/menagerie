@@ -16,11 +16,10 @@ import { GALLERY_TYPES } from "./types";
 // infinite distance, so a model that lifts on hover keeps its shading and
 // its shadow slides away across the floor without changing shape.
 //
-// Every icon renders at full color for now — no dimming by type support.
-// That distinction is shelved, not deleted: GALLERY_TYPES.supported is
-// still there in types.ts, plans/04-entity-types.md still orders the
-// twenty, and re-enabling it later is a small diff against this file's
-// git history rather than a redesign.
+// On the signed-in Gallery (plans/11) the kinds a person saves render at
+// full color and the rest are dimmed: faded toward the floor, with no
+// shadow and no reflection. Without a `lit` set, every icon is full color,
+// as on the signed-out homepage.
 //
 // Reflections are a true, full-height flipped clone of each icon, not
 // squashed. Left alone, an unsquashed reflection at this steep, fixed
@@ -67,6 +66,39 @@ export interface LabelPlacement {
 
 export interface GalleryHandle {
   dispose(): void;
+}
+
+export interface GalleryOptions {
+  /** Keys of the kinds to show at full color; the rest are dimmed. Omit for all. */
+  lit?: ReadonlySet<string>;
+  /** The floor and background color, to sit on the page's own surface. Defaults to the light surface. */
+  background?: number;
+  /** Called with a kind's key when it is clicked or tapped (not dragged), or null for the floor. */
+  onSelect?: (key: string | null) => void;
+}
+
+// How far a dimmed kind fades toward the floor color, in the encoded output.
+const DIM_FADE = 0.74;
+
+/**
+ * Fades a dimmed kind toward the floor: each fragment is mixed with the
+ * floor color after encoding, so the model stays solid (no see-through
+ * insides, as opacity would give) and casts no shadow.
+ */
+function dim(model: THREE.Group, floorColor: number) {
+  // The floor in encoded sRGB, the space gl_FragColor is in at this point.
+  const channel = (shift: number) => (((floorColor >> shift) & 255) / 255).toFixed(4);
+  const rgb = `vec3(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = o.material as THREE.MeshBasicMaterial;
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <dithering_fragment>", `gl_FragColor.rgb = mix(gl_FragColor.rgb, ${rgb}, ${DIM_FADE});\n#include <dithering_fragment>`);
+    };
+    m.customProgramCacheKey = () => "dimmed";
+    m.needsUpdate = true;
+    o.castShadow = false;
+  });
 }
 
 const MODEL_URLS = import.meta.glob<string>("./models/*.glb", { query: "?url", import: "default", eager: true });
@@ -126,9 +158,10 @@ function makeFullscreenQuad(material: THREE.Material) {
   return { scene, camera, quad };
 }
 
-export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void): GalleryHandle {
+export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void, options: GalleryOptions = {}): GalleryHandle {
   const scene = new THREE.Scene();
-  const bgColor = new THREE.Color(BG);
+  const floorColor = options.background ?? BG;
+  const bgColor = new THREE.Color(floorColor);
   scene.background = bgColor;
 
   const rows = Math.ceil(GALLERY_TYPES.length / COLUMNS);
@@ -163,7 +196,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     new THREE.PlaneGeometry(floorSize, floorSize),
     // The same color the models' floor baked to, so objects and their
     // shadows sit on it without a seam.
-    new THREE.MeshBasicMaterial({ color: BG }),
+    new THREE.MeshBasicMaterial({ color: floorColor }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.layers.set(LAYER_FLOOR);
@@ -268,6 +301,10 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       // model's own base on the floor, not at the world origin.
       const reflection = reflect(model);
       reflections.add(reflection);
+      if (options.lit && !options.lit.has(t.key)) {
+        dim(model, floorColor);
+        reflection.visible = false;
+      }
       const rest = new THREE.Box3().setFromObject(model);
       const reach = rest.clone();
       reach.max.y += LIFT;
@@ -324,8 +361,23 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     hoveredKey = null;
     renderer.domElement.style.cursor = "";
   }
+  // A click is a press and release that barely moved; a drag orbits instead.
+  let downAt: { x: number; y: number } | null = null;
+  function onPointerDown(e: PointerEvent) {
+    downAt = { x: e.clientX, y: e.clientY };
+  }
+  function onPointerUp(e: PointerEvent) {
+    if (!downAt || !options.onSelect) return;
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    downAt = null;
+    if (moved > 6) return;
+    onPointerMove(e);
+    options.onSelect(hoveredKey);
+  }
   renderer.domElement.addEventListener("pointermove", onPointerMove);
   renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+  renderer.domElement.addEventListener("pointerdown", onPointerDown);
+  renderer.domElement.addEventListener("pointerup", onPointerUp);
 
   // Reflection pipeline: one full-resolution target the reflection clones
   // render into (depth-seeded first, see tick() below), and two smaller
@@ -462,6 +514,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     ro.disconnect();
     renderer.domElement.removeEventListener("pointermove", onPointerMove);
     renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+    renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+    renderer.domElement.removeEventListener("pointerup", onPointerUp);
     controls.dispose();
     sun.dispose();
     reflectionTarget.dispose();

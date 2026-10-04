@@ -16,6 +16,7 @@ export default [
   index("routes/home.tsx"),
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),
+  route("collections", "routes/collections.tsx"),
   route("new", "routes/new.tsx"),
   route("add", "routes/add.tsx"),
   route("search", "routes/search.tsx"),

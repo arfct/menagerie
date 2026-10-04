@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Icon } from "./Icon";
 import type { IconName } from "../lib/types";
 
@@ -41,5 +42,14 @@ export function MenuItem({ icon, children, onClick, danger, type = "button", dis
       {icon && <Icon name={icon} />}
       {children}
     </button>
+  );
+}
+
+export function MenuLink({ icon, children, to }: { icon?: IconName; children: ReactNode; to: string }) {
+  return (
+    <Link to={to} role="menuitem" className="menu-item">
+      {icon && <Icon name={icon} />}
+      {children}
+    </Link>
   );
 }

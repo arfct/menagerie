@@ -1,0 +1,149 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Form, Link, useFetcher, useLocation } from "react-router";
+import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
+import { Menu, MenuItem, MenuLink } from "./Menu";
+import { Mark, Wordmark } from "./Wordmark";
+import type { CollectionSummary, IconName, Person } from "../lib/types";
+import { collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
+
+// The shell (plans/11, The shell). Desktop: an 80-pixel band over a
+// 240-pixel column and the content, everything in the band centered
+// vertically. The column holds search, the four destinations, and a plus for
+// a new collection. Phone: a top bar with the mark, which opens a menu that
+// pushes the page over, and the view's title centered.
+
+const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconName }[] = [
+  { key: "gallery", to: "/", label: "Gallery", icon: "gallery" },
+  { key: "collections", to: "/collections", label: "Collections", icon: "collections" },
+  { key: "saved", to: "/saved", label: "Saved", icon: "bookmark" },
+  { key: "following", to: "/following", label: "Following", icon: "rss" },
+];
+
+export function Shell({ me, bare, children }: { me: Person | null; bare: boolean; children: ReactNode }) {
+  const { pathname, search } = useLocation();
+  // The menu is open for the address it was opened at, so any navigation closes it.
+  const here = pathname + search;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const menuOpen = openAt === here;
+  const setMenuOpen = (open: boolean | ((was: boolean) => boolean)) => setOpenAt((typeof open === "function" ? open(menuOpen) : open) ? here : null);
+  const signedIn = Boolean(me);
+  const title = viewTitle(pathname);
+  const withRail = signedIn && !bare;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenAt(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  return (
+    <div className={`shell ${withRail ? "with-rail" : ""}`} data-menu={menuOpen ? "open" : undefined}>
+      {withRail && (
+        <aside className="push-menu" aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
+          <div className="push-menu-head"><Link to="/" aria-label="Menagerie, gallery"><Wordmark size={26} /></Link></div>
+          <Rail pathname={pathname} />
+          <MenuCollections open={menuOpen} />
+        </aside>
+      )}
+      <div className="shell-body">
+        <header className="band">
+          <div className="band-name">
+            {withRail && (
+              <button type="button" className="band-mark" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+                <Mark size={28} />
+              </button>
+            )}
+            <Link to="/" className={`band-wordmark ${withRail ? "" : "always"}`} aria-label="Menagerie">
+              <Wordmark size={28} />
+            </Link>
+            {!withRail && <Link to="/" className="band-mark-plain" aria-label="Menagerie"><Mark size={28} /></Link>}
+          </div>
+          <div className="band-view">
+            {title && !bare && (signedIn || pathname !== "/") && <Link to={title.to} className="view-title" viewTransition>{title.label}</Link>}
+            <span className="grow" />
+            {me ? (
+              <Menu trigger={<Avatar person={me} size={32} />} label="Account">
+                <AccountMenu me={me} />
+              </Menu>
+            ) : (
+              !bare && <Link to={`/login?next=${encodeURIComponent(pathname)}`} className="btn btn-filled">Sign in</Link>
+            )}
+          </div>
+        </header>
+        <div className="shell-columns">
+          {withRail && (
+            <nav className="rail" aria-label="Sections">
+              <Rail pathname={pathname} />
+            </nav>
+          )}
+          <div id="app-main" className="shell-main">{children}</div>
+        </div>
+        {menuOpen && <button type="button" className="push-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+      </div>
+    </div>
+  );
+}
+
+/** Search first, then the destinations, then a plus on a line of its own. */
+function Rail({ pathname }: { pathname: string }) {
+  const tab = tabFor(pathname);
+  return (
+    <>
+      <Form method="get" action="/search" role="search" className="rail-row rail-search">
+        <Icon name="search" />
+        <input name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" />
+      </Form>
+      <div className="rail-gap" />
+      {DESTINATIONS.map((d) => (
+        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key ? "page" : undefined} viewTransition>
+          <Icon name={d.icon} />
+          {d.label}
+        </Link>
+      ))}
+      <div className="rail-gap" />
+      <Link to="/new" className="rail-row rail-new" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>
+    </>
+  );
+}
+
+/** The phone menu lists the person's collections by title, loaded the first time it opens. */
+function MenuCollections({ open }: { open: boolean }) {
+  const fetcher = useFetcher<{ signedIn: boolean; own?: CollectionSummary[] }>();
+  useEffect(() => {
+    if (open && fetcher.state === "idle" && !fetcher.data) fetcher.load("/collections");
+  }, [open, fetcher]);
+  const own = fetcher.data?.own ?? [];
+  if (own.length === 0) return null;
+  return (
+    <div className="mt-7">
+      <p className="kind mb-2">Your collections</p>
+      <ul className="flex flex-col">
+        {own.slice(0, 12).map((c) => (
+          <li key={c.id}><Link to={collectionPath(c)} className="title-serif block truncate py-1.5 text-[17px]">{c.title}</Link></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Profile and settings; support and the legal pages; sign out. The theme follows the system, with a choice in Settings. */
+function AccountMenu({ me }: { me: Person }) {
+  return (
+    <>
+      <div className="px-4 py-2">
+        <div className="title-small">{me.display_name}</div>
+        <div className="body-small muted">@{me.handle}</div>
+      </div>
+      <MenuLink icon="person" to={personPath(me.handle)}>Profile</MenuLink>
+      <MenuLink icon="settings" to="/settings">Settings</MenuLink>
+      <hr className="menu-divider" />
+      <MenuLink icon="info" to="/support">Support</MenuLink>
+      <MenuLink icon="gavel" to="/terms">Terms</MenuLink>
+      <MenuLink icon="policy" to="/privacy">Privacy</MenuLink>
+      <hr className="menu-divider" />
+      <Form method="post" action="/logout"><MenuItem icon="logout" type="submit">Sign out</MenuItem></Form>
+    </>
+  );
+}

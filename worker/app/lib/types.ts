@@ -20,7 +20,8 @@ export type IconName =
   | "search" | "add" | "back" | "close" | "more" | "share" | "check" | "check-circle" | "circle" | "drag" | "grid" | "list" | "map" | "ranked"
   | "prev" | "next" | "open" | "edit" | "delete" | "bookmark" | "bookmarks" | "person" | "people" | "settings" | "logout" | "sun" | "moon" | "auto"
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
-  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info";
+  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
+  | "agent" | "down" | "gavel" | "policy";
 
 /** Type vocabulary: a label and an icon per media type or schema.org subtype (plans/04 order). */
 export interface TypeMeta { key: string; label: string; plural: string; icon: IconName }

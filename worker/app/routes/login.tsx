@@ -38,10 +38,10 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function Login({ loaderData, actionData }: Route.ComponentProps) {
   const { next } = loaderData;
   return (
-    <main className="page mx-auto max-w-[1440px]">
+    <main className="page">
       <div className="flex w-full max-w-sm flex-col gap-5 pt-8">
         <Link to="/" aria-label="Menagerie"><Wordmark size={34} /></Link>
-        <p className="body-large">Keep things, make lists, share them.</p>
+        <p className="body-large">Collect anything. Curate it together, with friends and agents.</p>
         <div className="flex flex-col gap-2">
           {loaderData.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}
           {loaderData.apple && <a className="btn btn-outlined" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Continue with Apple</a>}

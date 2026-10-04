@@ -84,7 +84,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
     }
     const data = (await res.json()) as { added: unknown[]; skipped: string[] };
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
-    const name = list?.title ?? "your list";
+    const name = list?.title ?? "your collection";
     const n = data.added.length;
     snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, list ? { label: "Open", onClick: () => navigate(collectionPath(list)) } : undefined);
     revalidator.revalidate();

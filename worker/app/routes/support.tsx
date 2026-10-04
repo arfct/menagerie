@@ -13,7 +13,7 @@ export default function Support() {
       <h2 className="title-medium mt-4">Your account or your data</h2>
       <p>Write to <a className="link" href="mailto:support@menagerie.fyi">support@menagerie.fyi</a> from the address you sign in with. Export is always available from any list's menu; account deletion arrives with the social step and is available on request until then.</p>
       <h2 className="title-medium mt-4">Content that should not be here</h2>
-      <p>Every item and list has a Report action in its menu. Reports reach a person.</p>
+      <p>Every item and collection has a Report action in its menu. Reports reach a person.</p>
       <h2 className="title-medium mt-4">Connecting an assistant</h2>
       <p>Create a personal token under Settings, or connect over OAuth from a client that supports the Model Context Protocol; the server is at <code>menagerie.fyi/mcp</code>. The scopes you grant are listed on the token, and every change an assistant makes is labeled.</p>
     </LegalPage>
