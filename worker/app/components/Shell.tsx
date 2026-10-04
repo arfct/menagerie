@@ -180,7 +180,7 @@ function RailAccount({ me }: { me: Person }) {
   );
 }
 
-/** Profile and settings; support and the legal pages; sign out. The theme follows the system, with a choice in Settings. */
+/** Profile, settings, and support (which links the legal pages); sign out. The theme follows the system, with a choice in Settings. */
 function AccountMenu({ me }: { me: Person }) {
   return (
     <>
@@ -189,11 +189,8 @@ function AccountMenu({ me }: { me: Person }) {
         <div className="body-small muted">@{me.handle}</div>
       </div>
       <MenuLink icon="person" to={personPath(me.handle)}>Profile</MenuLink>
-      <MenuLink icon="settings" to="/settings">Settings</MenuLink>
-      <hr className="menu-divider" />
-      <MenuLink icon="info" to="/support">Support</MenuLink>
-      <MenuLink icon="gavel" to="/terms">Terms</MenuLink>
-      <MenuLink icon="policy" to="/privacy">Privacy</MenuLink>
+      <MenuLink icon="tune" to="/settings">Settings</MenuLink>
+      <MenuLink icon="help" to="/support">Support</MenuLink>
       <hr className="menu-divider" />
       <Form method="post" action="/logout"><MenuItem icon="logout" type="submit">Sign out</MenuItem></Form>
     </>

@@ -300,9 +300,11 @@ select.field { appearance: auto; }
 .menu-item.error { color: var(--md-error); } .menu-item.error .icon { color: var(--md-error); }
 .menu-head { padding: 8px 16px; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
-.menu-rail { width: 100%; min-width: 240px; padding: 8px 0; }
-.menu-rail .menu-head { padding: 8px 24px 8px 32px; }
-.menu-rail .menu-item { height: 48px; gap: 14px; padding: 0 24px 0 32px; font-size: 16px; font-weight: 500; }
+/* Inset from the column's edges by half its 32-pixel row inset; the items
+   pull in by the same 16 pixels so their icons stay in line with the avatar. */
+.menu-rail { left: 16px !important; right: 16px; width: auto; min-width: 0; padding: 8px 0; }
+.menu-rail .menu-head { padding: 8px 16px 8px 16px; }
+.menu-rail .menu-item { height: 48px; gap: 14px; padding: 0 16px 0 16px; font-size: 16px; font-weight: 500; }
 .menu-rail .menu-item .icon { width: 32px; height: 32px; }
 .menu-divider { height: 1px; margin: 6px 0; border: 0; background: var(--md-outline-variant); }
 dialog.dialog { position: fixed; inset: 0; margin: auto; background: var(--md-surface-container-high); color: var(--md-on-surface); border: 0; border-radius: var(--radius-xl); padding: 24px; max-width: min(92vw, 560px); width: 100%; max-height: calc(100vh - 48px); overflow: auto; box-shadow: var(--md-shadow-3); }
