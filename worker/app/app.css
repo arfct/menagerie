@@ -317,7 +317,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .view-title { flex: none; padding: 0.12em 0.22em 0.18em; margin-left: -0.22em; font-family: var(--font-name); font-style: italic; font-size: 28px; line-height: 1.2; color: var(--md-primary); white-space: nowrap; }
 .shell.with-rail .shell-columns { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
 .shell-main { min-width: 0; }
-.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; max-height: calc(100vh - var(--band-h)); overflow: auto; padding: 8px 24px 28px 36px; }
+.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); overflow: visible; padding: 8px 24px 24px 36px; }
 .rail-row { display: flex; align-items: center; gap: 14px; height: 48px; font-size: 16px; font-weight: 500; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
 .rail-row .icon { width: 32px; height: 32px; }
 .rail-row:hover { color: var(--md-primary); }
@@ -328,6 +328,9 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .rail-search input::placeholder { color: var(--md-on-surface-variant); }
 .rail-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .rail-gap { height: 10px; flex: none; }
+.rail-account { margin-top: auto; padding-top: 16px; }
+.rail-account .rail-row { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
+.push-menu .rail-account { margin-top: auto; }
 .push-menu, .push-scrim { display: none; }
 @media (max-width: 839px) {
   .shell { --band-h: 64px; }

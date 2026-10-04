@@ -45,6 +45,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
           <div className="push-menu-head"><Link to="/" aria-label="Menagerie, gallery"><Wordmark size={26} /></Link></div>
           <Rail pathname={pathname} />
           <MenuCollections open={menuOpen} />
+          {me && <RailAccount me={me} />}
         </aside>
       )}
       <div className="shell-body">
@@ -66,9 +67,12 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
             <div id="band-caption" className="band-caption" />
             <span className="grow" />
             {me ? (
-              <Menu trigger={<Avatar person={me} size={32} />} label="Account">
-                <AccountMenu me={me} />
-              </Menu>
+              // On desktop the account sits at the foot of the column; the phone keeps it here.
+              <div className="expanded:hidden">
+                <Menu trigger={<Avatar person={me} size={32} />} label="Account">
+                  <AccountMenu me={me} />
+                </Menu>
+              </div>
             ) : (
               !bare && <Link to={`/login?next=${encodeURIComponent(pathname)}`} className="btn btn-filled">Sign in</Link>
             )}
@@ -78,6 +82,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
           {withRail && (
             <nav className="rail" aria-label="Sections">
               <Rail pathname={pathname} />
+              {me && <RailAccount me={me} />}
             </nav>
           )}
           <div id="app-main" className="shell-main">{children}</div>
@@ -158,6 +163,17 @@ function MenuCollections({ open }: { open: boolean }) {
           <li key={c.id}><Link to={collectionPath(c)} className="title-serif block truncate py-1.5 text-[17px]">{c.title}</Link></li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The account at the foot of the column, lined up with the icons above it; its menu opens upward. */
+function RailAccount({ me }: { me: Person }) {
+  return (
+    <div className="rail-account">
+      <Menu trigger={<><Avatar person={me} size={32} />{me.display_name || `@${me.handle}`}</>} label="Account" side="top" align="start" triggerClassName="rail-row w-full text-left">
+        <AccountMenu me={me} />
+      </Menu>
     </div>
   );
 }
