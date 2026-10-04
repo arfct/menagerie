@@ -466,7 +466,11 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    Gallery. On a phone the text comes first and the field follows as a strip. */
 .about-aside { position: relative; z-index: 10; padding-bottom: 24px; }
 @media (min-width: 840px) {
-  .about-aside { position: fixed; left: 0; top: var(--band-h); bottom: 0; width: 280px; padding: 40px 24px 24px 40px; overflow: auto; display: flex; flex-direction: column; }
+  /* The column scrolls with the page, band and all; when the window is tall
+     enough it fills it, steps and action at its foot. */
+  .about-page { padding: 0; }
+  .about-aside { width: 280px; min-height: calc(100vh - var(--band-h)); padding: 40px 24px 24px 40px; display: flex; flex-direction: column; }
+  .shell.over-field-wide .band { position: relative; }
 }
 /* The column here holds text, so the field stays fogged across all of it
    and comes in past it. No fade at the top: the field runs under the band. */

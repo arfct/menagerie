@@ -21,8 +21,8 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
       <aside className="about-aside">
         <h1 className="title-serif text-[44px] leading-[0.94] tracking-[-0.01em] text-primary" aria-label="collect anything.">collect<br />any<br />th&#x131;ng.</h1>
         <p className="mt-4 text-[16px] leading-[22px] font-medium">curate together,<br />with friends<br />and agents.</p>
-        {/* The steps and the action sit together at the foot of the column on desktop. */}
-        <dl className="mt-6 flex flex-col gap-4 expanded:mt-auto">
+        {/* The steps and the action sit together at the foot of the column on desktop, at least 40 pixels below the line above. */}
+        <dl className="mt-6 flex flex-col gap-4 expanded:mt-auto expanded:pt-10">
           {STEPS.map(([k, v]) => (
             <div key={k}>
               <dt className="kind accent">{k}</dt>
