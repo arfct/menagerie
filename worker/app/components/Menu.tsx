@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import type { IconName } from "../lib/types";
 
 // A menu anchored to its trigger. Closes on outside click and Escape.
-export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon" }: { trigger?: ReactNode; children: ReactNode; align?: "start" | "end"; side?: "top" | "bottom"; label?: string; triggerClassName?: string }) {
+export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "" }: { trigger?: ReactNode; children: ReactNode; align?: "start" | "end"; side?: "top" | "bottom"; label?: string; triggerClassName?: string; menuClassName?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -28,7 +28,7 @@ export function Menu({ trigger, children, align = "end", side = "bottom", label 
         {trigger ?? <Icon name="more" />}
       </button>
       {open && (
-        <div role="menu" className={`menu absolute z-50 ${side === "top" ? "bottom-full mb-1" : "top-full mt-1"} ${align === "end" ? "right-0" : "left-0"}`} onClick={() => setOpen(false)}>
+        <div role="menu" className={`menu ${menuClassName} absolute z-50 ${side === "top" ? "bottom-full mb-1" : "top-full mt-1"} ${align === "end" ? "right-0" : "left-0"}`} onClick={() => setOpen(false)}>
           {children}
         </div>
       )}

@@ -172,7 +172,7 @@ function MenuCollections({ open }: { open: boolean }) {
 function RailAccount({ me }: { me: Person }) {
   return (
     <div className="rail-account">
-      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left">
+      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-rail">
         <AccountMenu me={me} />
       </Menu>
     </div>
@@ -183,7 +183,7 @@ function RailAccount({ me }: { me: Person }) {
 function AccountMenu({ me }: { me: Person }) {
   return (
     <>
-      <div className="px-4 py-2">
+      <div className="menu-head">
         <div className="title-small">{me.display_name}</div>
         <div className="body-small muted">@{me.handle}</div>
       </div>
