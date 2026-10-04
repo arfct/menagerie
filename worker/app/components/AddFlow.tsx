@@ -1,19 +1,54 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useRevalidator } from "react-router";
+import { Link, useNavigate, useRevalidator } from "react-router";
 import { Icon } from "./Icon";
 import { useSnackbar } from "./Snackbar";
 import { typeLabel, type Candidate, type CollectionSummary } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
-// The Add flow (plans/09, Add; plans/10, Structure): one field for a URL, a
-// name, or pasted text; the resolver's candidates; a picker when there are
-// several; a list step unless the flow started inside a list; a snackbar.
+// The Add flow (plans/09, Add; plans/10, Structure; plans/11): one field for
+// a link, a place, or text, plus files by upload, drop, or paste; the
+// resolver's candidates; a picker when there are several; a collection step
+// unless the flow started inside one; a snackbar. The "composer" variant is
+// the Add page: a large field with icons for the less frequent actions
+// (upload, photo, paste, note, import), and drops anywhere on the page. The
+// "inline" variant sits on a collection page.
+
+const MAX_BYTES = 25 * 1024 * 1024;
+const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
+const TEXT_TYPES = new Set(Object.values(BY_EXT));
+
+function toBase64(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** A file as a candidate: photos as their bytes, notes, routes, and map data as text. */
+async function fileCandidate(f: File): Promise<Candidate> {
+  const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
+  const type = BY_EXT[ext] ?? f.type;
+  if (f.size > MAX_BYTES) throw new Error(`${f.name} is over 25 MB.`);
+  const named = f.name.replace(/\.[^.]+$/, "");
+  const title = !named || /^image$/i.test(named) ? "Pasted image" : named;
+  const size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`;
+  if (type.startsWith("image/") && type !== "image/svg+xml") {
+    return { media_type: type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
+  }
+  if (TEXT_TYPES.has(type) || type.startsWith("text/")) {
+    const media_type = TEXT_TYPES.has(type) ? type : "text/plain";
+    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body: await f.text(), title } };
+  }
+  throw new Error(`${f.name}: Menagerie can't save this kind of file yet.`);
+}
 
 type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "list"; candidates: Candidate[] } | { kind: "saving" };
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
-export function AddFlow({ collections, inCollection, initial = "", onDone }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; onDone?: () => void }) {
+export function AddFlow({ collections, inCollection, initial = "", onDone, variant = "inline" }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; onDone?: () => void; variant?: "composer" | "inline" }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -21,12 +56,53 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
   const snackbar = useSnackbar();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const cameraPicker = useRef<HTMLInputElement>(null);
+  const [noteMode, setNoteMode] = useState(false);
+  const [dragging, setDragging] = useState(false);
   useEffect(() => {
-    field.current?.focus();
+    if (variant === "composer") field.current?.focus();
     if (initial) void resolve(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The composer takes files dropped or pasted anywhere on the page.
+  const addFilesRef = useRef<(files: File[]) => void>(() => {});
+  useEffect(() => {
+    if (variant !== "composer") return;
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const onEnter = (e: DragEvent) => { if (!hasFiles(e)) return; depth++; setDragging(true); };
+    const onOver = (e: DragEvent) => { if (hasFiles(e)) e.preventDefault(); };
+    const onLeave = (e: DragEvent) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDragging(false); };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      addFilesRef.current(Array.from(e.dataTransfer?.files ?? []));
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.length) {
+        e.preventDefault();
+        addFilesRef.current(files);
+      }
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [variant]);
 
   const editable = collections.filter((c) => c.role === "admin" || c.role === "edit");
 
@@ -56,7 +132,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
       }
       if (candidates.length === 0) {
         setPhase({ kind: "field" });
-        setError("Nothing matched. Try a URL, or paste the page's JSON-LD.");
+        setError("Nothing matched. Try pasting a link instead.");
         return;
       }
       const clear = candidates.length === 1 || (candidates[0]!.confidence >= 0.9 && (candidates[1]?.confidence ?? 0) < candidates[0]!.confidence - 0.1);
@@ -67,6 +143,61 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
       setError((e as Error).message);
     }
   }
+
+  async function addFiles(files: File[]) {
+    if (files.length === 0) return;
+    setError(null);
+    setPhase({ kind: "resolving" });
+    const results = await Promise.allSettled(files.map(fileCandidate));
+    const candidates = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = results.flatMap((r) => (r.status === "rejected" ? [(r.reason as Error).message] : []));
+    if (failed.length) setError(failed.join(" "));
+    if (candidates.length === 0) return setPhase({ kind: "field" });
+    next(candidates);
+  }
+  useEffect(() => {
+    addFilesRef.current = (files) => void addFiles(files);
+  });
+
+  /** Paste from the clipboard by button: images first, then text. */
+  async function pasteClipboard() {
+    try {
+      const files: File[] = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) files.push(new File([await item.getType(type)], `image.${type.split("/")[1]}`, { type }));
+      }
+      if (files.length) return void addFiles(files);
+      const pasted = await navigator.clipboard.readText();
+      if (pasted.trim()) {
+        setText(pasted);
+        void resolve(pasted);
+      }
+    } catch {
+      setError("The browser didn't allow reading the clipboard. Paste with the keyboard instead.");
+    }
+  }
+
+  /** A note saves as Markdown, titled by its first line. */
+  function saveNote(body: string) {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    const title = trimmed.split("\n")[0]!.replace(/^#+\s*/, "").slice(0, 80);
+    next([{ media_type: "text/markdown", confidence: 1, title, subtitle: "Note", entity_input: { media_type: "text/markdown", body: trimmed, title } }]);
+  }
+
+  const busy = phase.kind === "resolving" || phase.kind === "saving";
+  const submit = () => (noteMode ? saveNote(text) : void resolve(text));
+  const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    void addFiles(Array.from(e.target.files ?? []));
+    e.target.value = "";
+  };
+  const pickers = (
+    <>
+      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept="image/*,.md,.markdown,.txt,.json,.geojson,.gpx,.html,.htm,text/*" />
+      <input ref={cameraPicker} type="file" hidden onChange={onFiles} accept="image/*" capture="environment" />
+    </>
+  );
 
   function next(chosen: Candidate[]) {
     if (inCollection) return save(chosen, inCollection.id);
@@ -84,21 +215,52 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
     }
     const data = (await res.json()) as { added: unknown[]; skipped: string[] };
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
-    const name = list?.title ?? "your list";
+    const name = list?.title ?? "your collection";
     const n = data.added.length;
     snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, list ? { label: "Open", onClick: () => navigate(collectionPath(list)) } : undefined);
     revalidator.revalidate();
     setText("");
+    setNoteMode(false);
     setPhase({ kind: "field" });
     onDone?.();
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void resolve(text); }}>
-        <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a URL, type a name, or paste text" aria-label="What to add" disabled={phase.kind === "resolving" || phase.kind === "saving"} />
-        <button type="submit" className="btn btn-filled" disabled={phase.kind === "resolving" || phase.kind === "saving" || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
-      </form>
+      {pickers}
+      {variant === "composer" ? (
+        <div className={`add-composer rounded-squircle-xl ${dragging ? "dragging" : ""}`}>
+          <form className="flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+            {noteMode ? (
+              <textarea ref={field} className="add-field min-h-[120px] resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a note. The first line is its title." aria-label="Note" disabled={busy} autoFocus />
+            ) : (
+              <input ref={field} className="add-field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a link, drop a photo, or type a place" aria-label="What to add" disabled={busy} />
+            )}
+            <button type="submit" className="btn btn-filled flex-none" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : noteMode ? "Save" : "Add"}</button>
+          </form>
+          <div className="add-actions" role="group" aria-label="Other ways to add">
+            <button type="button" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="import" />Upload</button>
+            <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy}><Icon name="camera" />Photo</button>
+            <button type="button" onClick={() => void pasteClipboard()} disabled={busy}><Icon name="paste" />Paste</button>
+            <button type="button" onClick={() => { setNoteMode((v) => !v); setText(""); }} aria-pressed={noteMode} disabled={busy}><Icon name="note" />Note</button>
+            <Link to="/import"><Icon name="takeout" />Import</Link>
+          </div>
+          <p className="add-hint">Or drop files anywhere on this page: photos, notes, routes, and map data.</p>
+        </div>
+      ) : (
+        <form
+          className={`flex gap-2 ${dragging ? "rounded-squircle-md outline-2 outline-dashed outline-primary" : ""}`}
+          onSubmit={(e) => { e.preventDefault(); void resolve(text); }}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
+        >
+          <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }} placeholder="A link, some text, or a place" aria-label="What to add" disabled={busy} />
+          <button type="button" className="btn btn-icon flex-none" aria-label="Upload a file" title="Upload a file" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="attach" /></button>
+          <button type="submit" className="btn btn-filled" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
+        </form>
+      )}
+      {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
       {error && <p className="body-medium text-error">{error}</p>}
 
       {phase.kind === "pick" && (

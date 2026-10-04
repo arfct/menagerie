@@ -9,7 +9,7 @@ import { resolvedTheme } from "../lib/theme";
 // document (plans/02, Renderers). The resolved theme travels in params and
 // is re-sent when it changes (plans/09, Color).
 
-export function RenderFrame({ entity, body, height = 360, className = "" }: { entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">; body?: string; height?: number; className?: string }) {
+export function RenderFrame({ entity, body, height = 360, className = "" }: { entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">; body?: string; height?: number | string; className?: string }) {
   const root = useRoot();
   const ref = useRef<HTMLIFrameElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");

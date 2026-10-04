@@ -5,7 +5,7 @@ import type { Collection } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 export function meta() {
-  return [{ title: "New list · Menagerie" }];
+  return [{ title: "New collection · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -26,14 +26,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (category) body.category = category;
   }
   const res = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: body });
-  if (!res.ok) return { error: (res.data as unknown as { message?: string })?.message ?? "Could not create the list" };
+  if (!res.ok) return { error: (res.data as unknown as { message?: string })?.message ?? "Could not create the collection" };
   throw redirect(collectionPath(res.data));
 }
 
 export default function New({ actionData }: Route.ComponentProps) {
   return (
-    <main className="page mx-auto max-w-lg">
-      <div className="page-header"><h1 className="headline-medium">New list</h1></div>
+    <main className="page max-w-lg">
+      <h1 className="sr-only">New collection</h1>
       <Form method="post" className="mt-6 flex flex-col gap-5">
         <div>
           <label className="field-label" htmlFor="title">Name</label>
@@ -47,7 +47,7 @@ export default function New({ actionData }: Route.ComponentProps) {
           <div>
             <label className="field-label" htmlFor="kind">Kind</label>
             <select id="kind" className="field" name="kind" defaultValue="list">
-              <option value="list">List, ordered by hand</option>
+              <option value="list">Collection, ordered by hand</option>
               <option value="ranked">Ranked, by comparison</option>
               <option value="setup">Setup</option>
             </select>
@@ -63,7 +63,7 @@ export default function New({ actionData }: Route.ComponentProps) {
           </div>
         </div>
         <div>
-          <label className="field-label" htmlFor="category">Category, for ranked lists (such as coffee)</label>
+          <label className="field-label" htmlFor="category">Category, for ranked collections (such as coffee)</label>
           <input id="category" className="field" name="category" maxLength={100} />
         </div>
         {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}

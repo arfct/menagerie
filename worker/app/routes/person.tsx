@@ -43,7 +43,7 @@ export default function PersonPage({ loaderData }: Route.ComponentProps) {
   const own = me?.id === p.id;
   const r = p.relationship;
   return (
-    <main className="page mx-auto max-w-[1440px]">
+    <main className="page">
       <header className="h-card flex max-w-3xl flex-col items-start gap-3 pt-4 sm:pt-8">
         <Avatar person={p} size={96} className="u-photo" />
         <div>
@@ -65,7 +65,7 @@ export default function PersonPage({ loaderData }: Route.ComponentProps) {
       </header>
       <section className="mt-8">
         {collections.length === 0 ? (
-          <p className="body-large muted pt-16">No lists you can see.</p>
+          <p className="body-large muted pt-16">No collections you can see.</p>
         ) : (
           <ul className="grid-cards">{collections.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         )}

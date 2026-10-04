@@ -85,6 +85,15 @@ export function scopeFor(type: EntityType, ownerId: string, id: string): string 
   }
 }
 
+/** The bytes as text when they are valid UTF-8, else null. */
+function asText(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 export function bodyThreshold(env: Env): number {
   const n = Number(env.BODY_THRESHOLD_BYTES);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 1_000_000) : 65536;
@@ -108,7 +117,11 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     return { entity: existing, created: false, aliasConflicts };
   }
 
-  const inline = bytes.byteLength <= bodyThreshold(env);
+  // Small bytes live in the row's text column only when they are text: a
+  // strict UTF-8 decode (keeping any byte-order mark) round-trips exactly.
+  // Anything else, such as an image, goes to R2 whatever its size.
+  const text = bytes.byteLength <= bodyThreshold(env) ? asText(bytes) : null;
+  const inline = text !== null;
   const r2Key = inline ? null : `bytes/${id}`;
   if (r2Key) await env.BYTES.put(r2Key, bytes as BufferSource, { httpMetadata: { contentType: type.mediaType } });
   const now = nowIso();
@@ -118,7 +131,7 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     subtype: input.subtype ?? type.subtype ?? null,
     content_hash: hash,
     scope,
-    body: inline ? decoder.decode(bytes) : null,
+    body: text,
     r2_key: r2Key,
     size: bytes.byteLength,
     title: input.title ?? null,

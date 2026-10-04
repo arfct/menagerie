@@ -39,6 +39,26 @@ export type paths = {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/me/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many distinct things the viewer keeps, by media type and subtype, across the collections they own
+         * @description Feeds the Gallery, which lights the kinds a person keeps (plans/11).
+         */
+        get: operations["getKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/saved": {
         parameters: {
             query?: never;
@@ -1781,6 +1801,32 @@ export interface operations {
             200: components["responses"]["Person"];
             400: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts, largest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kinds: {
+                            media_type: string;
+                            subtype: string | null;
+                            count: number;
+                        }[];
+                    };
+                };
+            };
         };
     };
     getSaved: {

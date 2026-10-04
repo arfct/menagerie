@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/add";
 import { AddFlow } from "../components/AddFlow";
+import { PageHeader } from "../components/PageHeader";
 import { apiCall } from "../lib/api.server";
 import type { Collection, CollectionSummary } from "../lib/types";
 
@@ -23,10 +24,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 export default function Add({ loaderData }: Route.ComponentProps) {
   return (
-    <main className="page mx-auto max-w-2xl">
-      <div className="page-header"><h1 className="headline-medium">Add</h1></div>
-      <p className="body-medium muted mt-2">A URL becomes the thing it points at. A name finds a place. Pasted JSON-LD stores as is.</p>
-      <div className="mt-6"><AddFlow collections={loaderData.collections} initial={loaderData.prefill} /></div>
+    <main className="page max-w-2xl">
+      <h1 className="sr-only">Add</h1>
+      <PageHeader caption="Links, places, photos, notes, and files. Menagerie saves each as the kind of thing it is." />
+      <div className="mt-4 expanded:mt-2"><AddFlow variant="composer" collections={loaderData.collections} initial={loaderData.prefill} /></div>
     </main>
   );
 }

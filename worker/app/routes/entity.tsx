@@ -41,14 +41,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (intent === "add") {
     let collectionId = String(form.get("collection_id") ?? "");
     if (collectionId === "__new__") {
-      const created = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: { title: "New list", visibility: "private" } });
-      if (!created.ok) return { message: "Could not create a list" };
+      const created = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: { title: "New collection", visibility: "private" } });
+      if (!created.ok) return { message: "Could not create a collection" };
       collectionId = created.data.id;
     }
     const res = await apiCall<{ added: Item[]; skipped: string[] }>(context, request, `/collections/${collectionId}/items`, { method: "POST", json: { items: [{ entity_id: params.id }] } });
     if (!res.ok) return { message: "Could not add" };
     if (collectionId !== form.get("collection_id")) throw redirect(`/c/${collectionId}`);
-    return { message: res.data.added.length ? "Added" : "Already in that list" };
+    return { message: res.data.added.length ? "Added" : "Already in that collection" };
   }
   return { message: "Unknown action" };
 }
@@ -58,7 +58,7 @@ export default function EntityPage({ loaderData }: Route.ComponentProps) {
   const root = useRoot();
   void root;
   return (
-    <main className="page mx-auto max-w-3xl">
+    <main className="page max-w-3xl">
       <header className="page-header">
         <div className="flex items-center gap-3">
           <Icon name={typeMeta(e).icon} className="muted" />

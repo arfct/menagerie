@@ -1,9 +1,8 @@
 import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
 import { BackSwipe } from "./components/BackSwipe";
-import { Icon } from "./components/Icon";
+import { Shell } from "./components/Shell";
 import { SnackbarProvider } from "./components/Snackbar";
-import { NavigationBar, TopBar } from "./components/TopBar";
 import { apiCall, envOf } from "./lib/api.server";
 import { THEME_SCRIPT } from "./lib/theme";
 import type { Person } from "./lib/types";
@@ -13,14 +12,22 @@ import "./app.css";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall<Person>(context, request, "/me");
   const env = envOf(context);
-  return { me: me.ok ? me.data : null, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, origin: env.PUBLIC_ORIGIN, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
 }
 
 export function useRoot() {
   return useRouteLoaderData<typeof loader>("root");
 }
 
-export const links: Route.LinksFunction = () => [];
+export const links: Route.LinksFunction = () => [
+  // Icons from scripts/brand-images.mjs: the SVG for browsers that take it, the ICO for the rest.
+  { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+  { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  { rel: "manifest", href: "/manifest.webmanifest" },
+  { rel: "preload", href: "/fonts/InstrumentSans.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+  { rel: "preload", href: "/fonts/LibreBaskerville-Italic.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -29,6 +36,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eceee4" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121511" />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <Meta />
         <Links />
@@ -42,26 +51,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Pages that carry the reduced bar: the mark and Sign in only (plans/09).
+// Pages that carry the reduced band: the name only (plans/11). Lab pages
+// are full-window experiments and carry no shell at all.
 const BARE = new Set(["/login"]);
 
 export default function App({ loaderData }: Route.ComponentProps) {
-  const me = loaderData.me;
   const { pathname } = useLocation();
-  const bare = BARE.has(pathname);
-  const signedIn = Boolean(me);
   return (
     <SnackbarProvider>
-      {!bare && <TopBar me={me} />}
-      <div id="app-main">
+      {pathname.startsWith("/lab/") ? (
         <Outlet />
-      </div>
-      {signedIn && !bare && <NavigationBar />}
-      {signedIn && !bare && !isRootPath(pathname) && (
-        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
-      )}
-      {signedIn && !bare && isRootPath(pathname) && (
-        <Link to="/add" className="fab sm:hidden" aria-label="Add"><Icon name="add" /></Link>
+      ) : (
+        <Shell me={loaderData.me} bare={BARE.has(pathname)}>
+          <Outlet />
+        </Shell>
       )}
       <BackSwipe enabled={!isRootPath(pathname)} />
     </SnackbarProvider>
@@ -78,10 +81,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     details = error.message;
   }
   return (
-    <main className="page mx-auto max-w-2xl">
+    <main className="page max-w-2xl">
       <h1 className="headline-medium">{message}</h1>
       <p className="body-large muted mt-2">{details}</p>
-      <p className="mt-6"><Link to="/" className="btn btn-tonal">Library</Link></p>
+      <p className="mt-6"><Link to="/collections" className="btn btn-tonal">Collections</Link></p>
     </main>
   );
 }

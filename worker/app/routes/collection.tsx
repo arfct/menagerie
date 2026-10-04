@@ -19,7 +19,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
   const c = data.collection;
-  const description = c.description ?? `${c.item_count} ${c.item_count === 1 ? "item" : "items"} by @${c.owner.handle}`;
+  const description = c.description ?? `${c.item_count} ${c.item_count === 1 ? "thing" : "things"} by @${c.owner.handle}`;
   const tags: Record<string, string>[] = [
     { title: `${c.title} · Menagerie` },
     { name: "description", content: description },

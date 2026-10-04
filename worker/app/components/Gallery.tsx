@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PageHeader } from "./PageHeader";
+import { Link } from "react-router";
+import { Icon } from "./Icon";
+import type { LabelPlacement } from "../lib/gallery/scene";
+import { GALLERY_TYPES } from "../lib/gallery/types";
+import { plural } from "../lib/format";
+import { surfaceColor } from "../lib/theme";
+import { typeMeta } from "../lib/types";
+
+// The Gallery (plans/11): an endless hex field of the twenty kinds behind
+// the page, fading under the band and the column, with the mark at its
+// origin. The kinds a person saves are lit and carry their counts, the rest
+// faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit kind
+// says how many and where; a faded one describes the kind.
+
+export interface KindCount {
+  media_type: string;
+  subtype: string | null;
+  count: number;
+}
+
+const KINDS: Record<string, { plural: string; about: string }> = {
+  place: { plural: "Places", about: "Restaurants, shops, parks, and anywhere else, with the address, the hours, and a map." },
+  film: { plural: "Films", about: "One record per film, with the year, the director, and where to watch it." },
+  music: { plural: "Music", about: "Albums, songs, and playlists, with the artist and a link to listen." },
+  palette: { plural: "Palettes", about: "Colors as swatches, with the values to copy." },
+  recipe: { plural: "Recipes", about: "Ingredients and steps, set out to cook from." },
+  book: { plural: "Books", about: "One record per edition, with the cover, the author, and where you heard of it." },
+  trail: { plural: "Trails", about: "Routes on a map, with the distance and the climb." },
+  prompt: { plural: "Prompts", about: "Prompts and agent configurations, ready to copy." },
+  product: { plural: "Products", about: "Things you own or want, with the maker and a link." },
+  app: { plural: "Apps", about: "Apps, with the platforms they run on and where to get them." },
+  wine: { plural: "Wine", about: "Bottles, with the producer, the vintage, and the grape." },
+  bookmark: { plural: "Bookmarks", about: "Links worth saving, with the page's title and preview." },
+  site: { plural: "Sites", about: "Small HTML sites, saved whole and shown as they are." },
+  terminal: { plural: "Terminal configs", about: "Terminal configurations and dotfiles." },
+  contact: { plural: "Contacts", about: "People and their details, as a card." },
+  font: { plural: "Fonts", about: "Typefaces, with a specimen." },
+  keyboard: { plural: "Keyboard configs", about: "Keyboard layouts and configurations." },
+  gmail: { plural: "Mail filters", about: "Mail filters, ready to import." },
+  workout: { plural: "Workouts", about: "Workouts, with the sets and the reps." },
+  search: { plural: "Searches", about: "Custom search engines for the browser." },
+};
+
+const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
+const SUPPORTED = new Set(GALLERY_TYPES.filter((t) => t.supported).map((t) => t.key as string));
+// The app's type keys that the gallery draws under another name.
+const ALIASES: Record<string, string> = { link: "bookmark" };
+
+/** Counts by gallery kind, plus the things that have no miniature yet. */
+export function galleryCounts(kinds: KindCount[]): { counts: Map<string, number>; other: number; total: number } {
+  const counts = new Map<string, number>();
+  let other = 0;
+  let total = 0;
+  for (const k of kinds) {
+    const key = typeMeta({ media_type: k.media_type, subtype: k.subtype }).key;
+    const g = ALIASES[key] ?? key;
+    total += k.count;
+    if (GALLERY_KEYS.has(g)) counts.set(g, (counts.get(g) ?? 0) + k.count);
+    else other += k.count;
+  }
+  return { counts, other, total };
+}
+
+/** The page's colors, read once, for the scene's floor and the mark. */
+function pageColors() {
+  const css = getComputedStyle(document.documentElement);
+  return { ink: css.getPropertyValue("--md-on-surface").trim() || "#23241f", accent: css.getPropertyValue("--md-primary").trim() || "#1f5a3f" };
+}
+
+/**
+ * `caption` replaces the summary in the band (the about page uses it), and
+ * `variant` "about" puts the field in a strip under the page's text on a
+ * phone instead of behind it.
+ */
+export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCount[]; caption?: ReactNode; variant?: "gallery" | "about" }) {
+  const { counts, total } = useMemo(() => galleryCounts(kinds), [kinds]);
+  const lit = useMemo(() => new Set(counts.keys()), [counts]);
+  const litKey = [...lit].sort().join(",");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [labels, setLabels] = useState<LabelPlacement[]>([]);
+  const [selected, setSelected] = useState<{ kind: string; x: number; y: number } | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let cancelled = false;
+    let handle: { dispose(): void } | undefined;
+    // The field fills the window; its origin, and the mark, sit at the middle
+    // of the content, right of the column and below the band on desktop.
+    const desktop = window.matchMedia("(min-width: 640px)").matches;
+    const onSelect = (kind: string | null) => setSelected(kind ? { kind, ...pointer.current } : null);
+    import("../lib/gallery/scene").then(({ createGallery }) => {
+      if (cancelled || !container) return;
+      handle = createGallery(container, setLabels, {
+        layout: "infinite",
+        // Desktop packs the seats a quarter closer; objects keep their size.
+        spacing: desktop ? 0.75 : 1,
+        // With nothing saved yet, every kind shows at full color; dimming starts with the first save.
+        lit: litKey ? new Set(litKey.split(",")) : undefined,
+        onSelect,
+        background: surfaceColor(),
+        markColors: pageColors(),
+        originOffset: desktop ? { x: 140, y: 40 } : { x: 0, y: 32 },
+      });
+    });
+    return () => {
+      cancelled = true;
+      handle?.dispose();
+    };
+  }, [litKey]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSelected(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected]);
+
+  const summary =
+    lit.size === 0
+      ? "Nothing saved yet. Click any kind to read about it."
+      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. Faded kinds are ones you haven't saved yet. Click any kind to read about it.`;
+  const hovered = labels.find((l) => l.hovered && l.visible);
+  const hoveredKind = hovered?.key.split("#")[0] ?? "";
+  const kindOf = (l: LabelPlacement) => l.key.split("#")[0]!;
+  // Labels fade with the field: the same ramps as .field-fade-shell, so a
+  // label under the band or the column fogs out with its object.
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
+  const ramp = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
+  const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 140, 420)) : ramp(y, 120, 250));
+
+  return (
+    <>
+      {variant === "gallery" && <h1 className="sr-only">Gallery</h1>}
+      <PageHeader caption={caption ?? summary} />
+      <div
+        ref={containerRef}
+        className={`field-layer ${variant === "about" ? "field-fade-about" : "field-fade-shell"}`}
+        onPointerDown={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
+      />
+      {/* Every lit object carries its kind and count, as a label set in type above it. */}
+      {labels.filter((l) => l.visible && counts.has(kindOf(l))).map((l) => (
+        <div key={l.key} className="field-label pointer-events-none fixed z-10 flex flex-col items-start" style={{ left: l.x + 12, top: l.y, transform: "translateY(-100%)", opacity: fade(l.x, l.y) }}>
+          <span className="kind accent">{KINDS[kindOf(l)]?.plural ?? l.label}</span>
+          <span className="title-serif text-[24px] leading-none">{counts.get(kindOf(l))}</span>
+        </div>
+      ))}
+      {hovered && !counts.has(hoveredKind) && (
+        <div className="pointer-events-none fixed z-20 whitespace-nowrap" style={{ left: hovered.x, top: hovered.y, transform: "translate(-50%, -100%)" }}>
+          <span className="kind-tag">{KINDS[hoveredKind]?.plural ?? hovered.label}<span className="muted"> · not saved yet</span></span>
+        </div>
+      )}
+      {selected && <KindCard kind={selected.kind} count={counts.get(selected.kind) ?? 0} x={selected.x} y={selected.y} onClose={() => setSelected(null)} />}
+    </>
+  );
+}
+
+function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number; x: number; y: number; onClose: () => void }) {
+  const info = KINDS[kind];
+  const name = info?.plural ?? kind;
+  return (
+    <div className="kind-card fixed z-30 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100vw - min(288px, 82vw)))`, top: `min(${y + 16}px, calc(100vh - 220px))` }} role="dialog" aria-label={name}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 grow">
+          <p className="kind">{count ? `${plural(count, "thing")} saved` : "Not saved yet"}</p>
+          <p className="title-serif mt-1 text-[22px] leading-tight">{name}</p>
+        </div>
+        <button type="button" className="btn btn-icon -mr-2 -mt-2" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+      </div>
+      <p className="body-medium mt-2">{info?.about}</p>
+      <p className="mt-3 label-large">
+        {count ? (
+          <Link to="/collections" className="text-primary">Your collections</Link>
+        ) : SUPPORTED.has(kind) ? (
+          <Link to="/add" className="text-primary">Save your first</Link>
+        ) : (
+          <span className="muted">Menagerie will learn to save these.</span>
+        )}
+      </p>
+    </div>
+  );
+}

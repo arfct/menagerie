@@ -65,8 +65,8 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
   const secret = actionData && "secret" in actionData ? actionData.secret : null;
 
   return (
-    <main className="page mx-auto max-w-2xl">
-      <div className="page-header"><h1 className="headline-medium">Settings</h1></div>
+    <main className="page max-w-2xl">
+      <h1 className="sr-only">Settings</h1>
 
       <section className="mt-8">
         <h2 className="title-medium mb-3">Account</h2>
@@ -75,7 +75,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <div>
             <label className="field-label" htmlFor="handle">Handle</label>
             <input id="handle" className="field" name="handle" defaultValue={me.handle} pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" required />
-            <p className="body-small muted mt-1">Your lists live at /@{me.handle}/… Old handles keep redirecting to you.</p>
+            <p className="body-small muted mt-1">Your collections live at /@{me.handle}/… Old handles keep redirecting to you.</p>
           </div>
           <div>
             <label className="field-label" htmlFor="display_name">Name</label>
@@ -119,9 +119,9 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
           <fieldset className="flex flex-col gap-1 body-medium">
             <legend className="field-label">Scopes</legend>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="read" defaultChecked /> read: see what you can see</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:collections" defaultChecked /> write:collections: lists, notes, statuses, rankings</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:collections" defaultChecked /> write:collections: collections, notes, statuses, rankings</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:social" /> write:social: follow, friend, group, comment</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="share" /> share: change who can see a list (asks each time)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="share" /> share: change who can see a collection (asks each time)</label>
           </fieldset>
           <button className="btn btn-tonal self-start" type="submit">Create token</button>
         </Form>
@@ -144,7 +144,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
 
       <section className="mt-8">
         <h2 className="title-medium mb-1">Export everything</h2>
-        <p className="body-medium muted">Each list exports from its own menu. One export of everything arrives with the launch step.</p>
+        <p className="body-medium muted">Each collection exports from its own menu. One export of everything arrives with the launch step.</p>
       </section>
 
       <section className="mt-8">
@@ -154,7 +154,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
 
       <section className="mt-8">
         <h2 className="title-medium mb-1 text-error">Delete account</h2>
-        <p className="body-medium muted">Deleting your account removes your lists and notes and anonymizes your comments on others' lists. It arrives with the social step.</p>
+        <p className="body-medium muted">Deleting your account removes your collections and notes and anonymizes your comments on others' collections. It arrives with the social step.</p>
       </section>
     </main>
   );

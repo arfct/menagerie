@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
 import { AddFlow } from "./AddFlow";
+import { PageActions } from "./PageActions";
+import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { Menu, MenuItem } from "./Menu";
+import { MenuItem } from "./Menu";
 import { RenderFrame } from "./RenderFrame";
 import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
@@ -71,6 +73,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false);
 
   const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
   const features = useMemo(() => placeFeatures(items), [items]);
@@ -101,65 +105,72 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
+  const showsMap = view === "map" && items.length > 0 && !reordering;
 
   return (
-    <main className={`page mx-auto max-w-[1440px] h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
+    <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <Outlet context={ctx} />}
 
-      {!selecting && !reordering && (
-        <header className="flex max-w-3xl flex-col gap-2 pt-4 sm:pt-8">
-          <h1 className="p-name headline-medium">{c.kind === "saved" && own ? "Saved" : c.title}</h1>
-          {c.description && <p className="p-summary body-medium muted measure">{c.description}</p>}
-          {!own && <p className="label-medium muted">Shared by <Link to={`/@${c.owner.handle}`} className="p-author h-card">@{c.owner.handle}</Link></p>}
-          {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
-        </header>
-      )}
-
-      {!selecting && !reordering && (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <p className="label-large tabular muted">
-            {plural(items.length, "item")} · <time className="dt-updated" dateTime={c.updated_at}>{timeAgo(c.updated_at)}</time>
-            {!savedMode && c.visibility !== "private" && <> · <span className="capitalize">{c.visibility}</span></>}
-          </p>
-          <span className="grow" />
-          {collaborators.length > 0 && <AvatarGroup people={collaborators} size={28} />}
-          {admin && !savedMode && <Link to={`${basePath}/share${search}`} className="btn btn-tonal" viewTransition><Icon name="share" />Share</Link>}
-          {canEdit && <Link to={`${basePath}/add${search}`} className="btn btn-tonal" viewTransition><Icon name="add" />Add</Link>}
-          {signedIn && !own && !savedMode && (
-            <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><button className="btn btn-outlined" type="submit">Follow</button></fetcher.Form>
-          )}
-          {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled">Sign in to save</Link>}
-          <Menu>
+      {/* The band keeps the view's title with a way back; beside it the counts and details; at its end the actions. */}
+      <PageHeader
+        caption={
+          <>
+            {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
+            <br />
+            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, `Updated ${timeAgo(c.updated_at)}`, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).join(" · ")}
+          </>
+        }
+        actions={
+          <PageActions
+            before={
+              <>
+                {collaborators.length > 0 && <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>}
+                {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
+              </>
+            }
+            addTo={canEdit ? `${basePath}/add${search}` : undefined}
+            shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
+          >
+            {signedIn && !own && !savedMode && (
+              <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></fetcher.Form>
+            )}
             {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
             {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
             {signedIn && <fetcher.Form method="post"><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></fetcher.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
             {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
-            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete list</MenuItem>}
-          </Menu>
-        </div>
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
+          </PageActions>
+        }
+      />
+      {savedMode ? (
+        <h1 className="sr-only">Saved</h1>
+      ) : (
+        !selecting && !reordering && <h1 className="p-name title-serif mb-3 text-[34px] leading-[1.1] compact:text-[48px]">{c.title}</h1>
+      )}
+
+      {!selecting && !reordering && (
+        <>
+          {/* The owner's words about the collection lead the page. */}
+          {/* The description, with the view switches at its right end. */}
+          <div className="flex items-start gap-4">
+            <p className="p-summary margin-note large measure grow">{c.description}</p>
+            <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
+              <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
+              <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
+              {hasMap && <button type="button" className="btn btn-icon" aria-label="Map" title="Map" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" /></button>}
+              {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
+            </div>
+          </div>
+          {actionData?.error && <p className="body-medium text-error mt-3">{actionData.error}</p>}
+          {/* With a map, the add field heads the list column instead. */}
+          {canEdit && !showsMap && <div className="mt-4 max-w-2xl"><AddFlow collections={collections} inCollection={c} /></div>}
+        </>
       )}
 
       {chips}
-
-      {!selecting && !reordering && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {canEdit && (
-            <div className="min-w-0 grow basis-80">
-              <AddFlow collections={collections} inCollection={c} />
-            </div>
-          )}
-          <span className="grow" />
-          <div className="segmented" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" />List</button>
-            <button type="button" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" />Grid</button>
-            {hasMap && <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}><Icon name="map" />Map</button>}
-            {c.kind === "ranked" && <button type="button" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" />Ranked</button>}
-          </div>
-        </div>
-      )}
 
       <div className={`mt-6 ${withSheet ? "with-sheet" : ""}`}>
         <div className="min-w-0 grow">
@@ -174,11 +185,19 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
               ))}
             </ul>
           ) : view === "map" ? (
-            <div className="flex flex-col gap-4">
-              <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height={withSheet ? 360 : 440} />
-              <ol className="flex flex-col">
+            <div className={`map-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
+              <div className="map-side">
+                <div className="map-pane">
+                  <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height="100%" className="h-full" />
+                  <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+                </div>
+              </div>
+              <div className="map-list min-w-0">
+                {canEdit && !selecting && <div className="mb-2"><AddFlow collections={collections} inCollection={c} /></div>}
+                <ol className="flex flex-col">
                 {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
               </ol>
+              </div>
             </div>
           ) : (
             <ol className="flex flex-col">
@@ -189,16 +208,20 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           )}
 
           {data.activity.length > 0 && !selecting && !reordering && !savedMode && (
-            <section className="mt-8">
-              <h2 className="title-medium mb-3">Activity</h2>
-              <ul className="flex flex-col gap-1 body-medium muted">
-                {data.activity.map((a) => (
-                  <li key={a.seq}>
-                    {a.actor ? <Link to={`/@${a.actor.handle}`}>@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
-                    {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
-                  </li>
-                ))}
-              </ul>
+            <section className="mt-6">
+              <button type="button" className="btn btn-text !px-0 muted" aria-expanded={showActivity} onClick={() => setShowActivity((v) => !v)}>
+                <Icon name="history" />{showActivity ? "Hide activity" : "Show activity"} · {plural(data.activity.length, "change")}<Icon name="down" className={showActivity ? "rotate-180" : ""} />
+              </button>
+              {showActivity && (
+                <ul className="mt-2 flex flex-col gap-1 body-medium muted">
+                  {data.activity.map((a) => (
+                    <li key={a.seq}>
+                      {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
+                      {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
         </div>
@@ -206,7 +229,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       </div>
 
       {editing && (
-        <Dialog title="Edit list" onClose={() => setEditing(false)}>
+        <Dialog title="Edit collection" onClose={() => setEditing(false)}>
           <fetcher.Form method="post" className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
@@ -238,18 +261,20 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
         </Dialog>
       )}
       {confirmDelete && (
-        <Dialog title="Delete this list?" onClose={() => setConfirmDelete(false)} actions={
+        <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
           <>
             <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
             <fetcher.Form method="post"><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></fetcher.Form>
           </>
         }>
-          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other lists.</p>
+          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other collections.</p>
         </Dialog>
       )}
     </main>
   );
 }
+
+const KIND_LABEL: Record<string, string> = { list: "Collection", ranked: "Ranked collection", saved: "Saved" };
 
 function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string) {
   const next = new Set(selected);
@@ -262,7 +287,7 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
   return (
     <div className="flex flex-col items-start gap-3 pt-16">
       <Icon name={savedMode ? "bookmark" : "bookmarks"} className="!h-12 !w-12 muted" />
-      <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this list yet."}</p>
+      <p className="body-large">{savedMode ? "Nothing saved here yet." : "Nothing in this collection yet."}</p>
       {canEdit && (
         <div className="flex gap-2">
           <Link to={`${basePath}/add`} className="btn btn-filled"><Icon name="add" />Add</Link>

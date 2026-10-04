@@ -9,7 +9,7 @@ import { collectionPath } from "../lib/urls";
 import { useRoot } from "../root";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
-// renderer first, then the note, the status, "In your lists," provenance,
+// renderer first, then the note, the status, "In your collections," provenance,
 // the source link, and export. Writes go to /e/{id}'s action, or to the
 // collection's action for a note on a membership.
 
@@ -46,14 +46,14 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
             <noteFetcher.Form method="post" action={collectionActionPath} className="flex flex-col gap-2" onSubmit={() => setEditingNote(false)}>
               <input type="hidden" name="intent" value="note" />
               <input type="hidden" name="item_id" value={item?.id} />
-              <textarea className="field" name="note" defaultValue={note ?? ""} rows={3} maxLength={5000} placeholder="A note on this item" autoFocus />
+              <textarea className="field margin-note !text-[19px]" name="note" defaultValue={note ?? ""} rows={3} maxLength={5000} placeholder="A note on this item" autoFocus />
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn btn-text" onClick={() => setEditingNote(false)}>Cancel</button>
                 <button type="submit" className="btn btn-filled btn-sm">Save</button>
               </div>
             </noteFetcher.Form>
           ) : note ? (
-            <p className="body-large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
+            <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
           ) : (
             <button type="button" className="btn btn-outlined btn-sm" onClick={() => setEditingNote(true)}><Icon name="edit" />Add a note</button>
           )}
@@ -79,7 +79,7 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
 
       {inLists.length > 0 && (
         <section>
-          <h3 className="label-medium muted mb-2">In your lists</h3>
+          <h3 className="label-medium muted mb-2">In your collections</h3>
           <div className="chip-row flex-wrap">
             {inLists.map((c) => <Link key={c.id} to={collectionPath(c)} className="chip"><Icon name={c.kind === "saved" ? "bookmark" : "bookmarks"} />{c.title}</Link>)}
           </div>
@@ -102,7 +102,7 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
         <span className="grow" />
         {(onRemove || item) && (
           <Menu>
-            {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this list</MenuItem>}
+            {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
           </Menu>
         )}
       </section>
@@ -114,7 +114,7 @@ function AddToListButton({ entityId, editable }: { entityId: string; editable: C
   const fetcher = useFetcher();
   if (editable.length === 0) return null;
   return (
-    <Menu trigger={<Icon name="add" />} label="Add to a list">
+    <Menu trigger={<Icon name="add" />} label="Add to a collection">
       {editable.map((c) => (
         <fetcher.Form key={c.id} method="post" action={`/e/${entityId}`}>
           <input type="hidden" name="intent" value="add" />

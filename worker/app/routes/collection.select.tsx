@@ -28,12 +28,12 @@ export default function SelectMode() {
       <span className="title-medium grow">{selected.size ? `${selected.size} selected` : "Select items"}</span>
       <button type="button" className="btn btn-text" onClick={() => setSelected(all ? new Set() : new Set(items.map((i) => i.id)))}>{all ? "None" : "All"}</button>
       {targets.length > 0 && (
-        <Menu trigger={<Icon name="add" />} label="Add to a list">
+        <Menu trigger={<Icon name="add" />} label="Add to a collection">
           {targets.map((c) => <MenuItem key={c.id} icon="bookmarks" disabled={!selected.size} onClick={() => submit({ intent: "add_to", to: c.id, entity_id: entityIds })}>{c.title}</MenuItem>)}
         </Menu>
       )}
       {targets.length > 0 && data.collection.kind !== "saved" && (
-        <Menu trigger={<Icon name="move" />} label="Move to a list">
+        <Menu trigger={<Icon name="move" />} label="Move to a collection">
           {targets.map((c) => <MenuItem key={c.id} icon="bookmarks" disabled={!selected.size} onClick={() => submit({ intent: "move_to", to: c.id, item_id: ids })}>{c.title}</MenuItem>)}
         </Menu>
       )}
@@ -45,7 +45,7 @@ export default function SelectMode() {
             <button type="button" className="btn btn-error" onClick={() => { submit({ intent: "remove", item_id: ids }); setConfirmRemove(false); }}>Remove</button>
           </>
         }>
-          <p className="body-large">They leave this list. The things themselves stay wherever else they are.</p>
+          <p className="body-large">They leave this collection. The things themselves stay wherever else they are.</p>
         </Dialog>
       )}
     </div>
