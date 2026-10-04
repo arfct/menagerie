@@ -48,7 +48,7 @@ function defaultView(c: CollectionData["collection"], hasMap: boolean): View {
   if (c.default_view && (c.default_view !== "map" || hasMap)) return c.default_view;
   if (c.kind === "ranked") return "ranked";
   if (hasMap && c.items.every((i) => typeMeta(i.entity).key === "place")) return "map";
-  if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || typeMeta(i.entity).key === "palette")) return "grid";
+  if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || typeMeta(i.entity).key === "palette" || typeMeta(i.entity).key === "marble")) return "grid";
   return "list";
 }
 

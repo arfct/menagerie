@@ -306,7 +306,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Store typed bytes, idempotent on (media type, content hash) */
+        /**
+         * Store typed bytes, idempotent on (media type, content hash)
+         * @description A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".
+         */
         post: operations["createEntity"];
         delete?: never;
         options?: never;
@@ -364,7 +367,11 @@ export type paths = {
          * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.
          */
         get: operations["getEntityPreview"];
-        put?: never;
+        /**
+         * Store a drawn cover for a type no server can draw
+         * @description Owner only, and only for types whose cover the browser draws (marbles, plans/12). The body is a PNG of at most 1 MB, stored under preview/{id}; a second call replaces it.
+         */
+        put: operations["setEntityPreview"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2283,6 +2290,36 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    setEntityPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    png_base64: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
         };
     };
     getEntityBytes: {

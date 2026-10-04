@@ -21,7 +21,7 @@ test("round-trips html as h: and other types as a data URL with subtype", async 
   assert.equal(textOf((await decodeLink(h)).bytes), html);
   const colors = "oklch(70% 0.1 30)\n#ff0000\tred\n";
   const c = await encodeLink({ title: "Warm", mediaType: "text/vnd.menagerie.colors", bytes: enc.encode(colors) });
-  assert.match(c, /^Warm\/data:text\/vnd\.collections\.colors;charset=utf-8;format=gz;base64,/);
+  assert.match(c, /^Warm\/data:text\/vnd\.menagerie\.colors;charset=utf-8;format=gz;base64,/);
   const backC = await decodeLink(c);
   assert.equal(backC.mediaType, "text/vnd.menagerie.colors");
   assert.equal(textOf(backC.bytes), colors);

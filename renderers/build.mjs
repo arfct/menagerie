@@ -32,6 +32,9 @@ for (const f of ["maplibre-gl.mjs", "maplibre-gl-shared.mjs", "maplibre-gl.css"]
 // classic worker from a blob.
 const { buildSync } = require("esbuild");
 buildSync({ entryPoints: [path.join(maplibreDist, "maplibre-gl-worker.mjs")], bundle: true, format: "iife", minify: true, outfile: path.join(out, "vendor", "maplibre-gl-worker.cjs"), logLevel: "warning" });
+// The marble renderer shares the product's generator and shader; it is
+// bundled with three.js into one module so the frame loads nothing else.
+buildSync({ entryPoints: [path.join(here, "src/marble.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "r", "marble.js"), logLevel: "warning" });
 const basemaps = require("@protomaps/basemaps");
 for (const [name, flavor] of [["light", "light"], ["dark", "dark"]]) {
   const style = {

@@ -1,7 +1,8 @@
 import type { Env } from "../../workers/env";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, sha256Hex, ulid } from "../db/ids";
-import { COLORS_MEDIA_TYPE, isJsonMediaType, typeFor, type EntityType } from "./types";
+import { COLORS_MEDIA_TYPE, MARBLE_MEDIA_TYPE, isJsonMediaType, typeFor, type EntityType } from "./types";
+import { marbleName, parseMarble } from "../../app/lib/marble/params";
 import { normalizePalette } from "../resolvers/colors";
 
 // The entity store (plans/02, Storage). PUT is idempotent on
@@ -49,6 +50,9 @@ export class EntityTooLarge extends Error {
   }
 }
 
+/** Bytes that do not fit their type, such as a marble without a seed. */
+export class InvalidEntity extends Error {}
+
 /** D1's row limit is 2,000,000 bytes; R2 objects may be far larger, but v1 caps uploads here. */
 export const MAX_ENTITY_BYTES = 25 * 1024 * 1024;
 
@@ -69,7 +73,17 @@ export function canonicalJson(value: unknown): string {
 export function normalizeBytes(mediaType: string, bytes: Uint8Array): Uint8Array {
   if (mediaType === COLORS_MEDIA_TYPE) return encoder.encode(normalizePalette(decoder.decode(bytes)));
   if (!isJsonMediaType(mediaType)) return bytes;
-  const parsed = JSON.parse(decoder.decode(bytes));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decoder.decode(bytes));
+  } catch {
+    throw new InvalidEntity("Body is not JSON");
+  }
+  if (mediaType === MARBLE_MEDIA_TYPE) {
+    const marble = parseMarble(parsed);
+    if ("error" in marble) throw new InvalidEntity(marble.error);
+    parsed = marble.spec;
+  }
   return encoder.encode(canonicalJson(parsed));
 }
 
@@ -134,7 +148,7 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     body: text,
     r2_key: r2Key,
     size: bytes.byteLength,
-    title: input.title ?? null,
+    title: input.title ?? (type.mediaType === MARBLE_MEDIA_TYPE ? marbleName(JSON.parse(decoder.decode(bytes))) : null),
     preview_key: null,
     owner_id: input.ownerId,
     shard: "main",

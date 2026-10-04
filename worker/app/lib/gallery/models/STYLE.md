@@ -1,6 +1,6 @@
 # Gallery models: style
 
-The type gallery is the homepage's visual tour ([plan 05](../../../../../plans/05-brand-and-positioning.md), "Homepage"). Each entity type gets one object on the floor. This guide keeps the twenty consistent, and keeps any type added later from looking like it came from a different set.
+The type gallery is the homepage's visual tour ([plan 05](../../../../../plans/05-brand-and-positioning.md), "Homepage"). Each entity type gets one object on the floor. This guide keeps the set consistent, and keeps any type added later from looking like it came from a different set.
 
 ## Intent
 
@@ -59,8 +59,9 @@ Don't use pure white or pure black.
 | Gmail filter | Mail sorter with a sealed envelope | purple-500 |
 | Workout | Dumbbell | lime-400 |
 | Chrome search | Magnifying glass in a stand | blue-500 |
+| Marble | Four marbles stacked in a shallow dish | sky-700 |
 
-Every accent differs from the others in hue or by a clear step in value. `GALLERY_TYPES.color` in `../types.ts` should adopt these tokens when the scene loads the models.
+Every accent differs from the others in hue or by a clear step in value. Every hue was taken by the time the marble arrived, so it uses sky-700, a deep step below the prompt's sky-400. `GALLERY_TYPES.color` in `../types.ts` should adopt these tokens when the scene loads the models.
 
 ## Materials
 

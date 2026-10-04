@@ -1,5 +1,6 @@
 // The twenty entity types from plans/04-entity-types.md's rubric, in rubric
-// order (ties broken as the table breaks them). `supported` marks the types
+// order (ties broken as the table breaks them), then the marble (plans/12),
+// the first kind that exists only in Menagerie. `supported` marks the types
 // that ship in v1 with a working resolver (plans/01): place, recipe, color
 // palette, and product (the item type `setup` collections use). Everything
 // else is the rubric's second wave and beyond, rendered dimmed.
@@ -11,7 +12,7 @@
 export type IconKind =
   | "place" | "film" | "music" | "palette" | "recipe" | "book" | "trail"
   | "prompt" | "product" | "app" | "wine" | "bookmark" | "site" | "terminal"
-  | "contact" | "font" | "keyboard" | "gmail" | "workout" | "search";
+  | "contact" | "font" | "keyboard" | "gmail" | "workout" | "search" | "marble";
 
 export interface GalleryType {
   key: IconKind;
@@ -43,4 +44,5 @@ export const GALLERY_TYPES: GalleryType[] = [
   { key: "gmail", label: "Gmail filter", rank: 17, supported: false, color: 0xa855f7 },
   { key: "workout", label: "Workout", rank: 19, supported: false, color: 0xa3e635 },
   { key: "search", label: "Chrome search", rank: 20, supported: false, color: 0x3b82f6 },
+  { key: "marble", label: "Marble", rank: 21, supported: true, color: 0x0369a1 },
 ];
