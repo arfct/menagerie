@@ -13,7 +13,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ["renderers/scripts/**/*.js"],
+    files: ["renderers/scripts/**/*.js", "renderers/src/**/*.js"],
     languageOptions: { globals: { ...globals.browser, el: "readonly" } },
   },
   {
