@@ -32,6 +32,7 @@ export default [
   route("e/:id", "routes/entity.tsx"),
   route("p/:handle", "routes/person-redirect.tsx"),
   route("lab/gallery", "routes/lab.gallery.tsx"),
+  route("lab/marbles", "routes/lab.marbles.tsx"),
   ...prefix(":handleAt", [
     index("routes/person.tsx"),
     route(":slug", "routes/collection.tsx", { id: "collection" }, collectionChildren("collection")),
