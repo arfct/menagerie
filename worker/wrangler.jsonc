@@ -11,7 +11,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
   "observability": { "enabled": true },
-  "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }],
+  // collections.fyi was the first domain; it redirects (workers/app.ts).
+  "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   "d1_databases": [
