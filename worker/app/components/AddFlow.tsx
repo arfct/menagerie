@@ -56,7 +56,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
       }
       if (candidates.length === 0) {
         setPhase({ kind: "field" });
-        setError("Nothing matched. Try a URL, or paste the page's JSON-LD.");
+        setError("Nothing matched. Try pasting a link instead.");
         return;
       }
       const clear = candidates.length === 1 || (candidates[0]!.confidence >= 0.9 && (candidates[1]?.confidence ?? 0) < candidates[0]!.confidence - 0.1);
@@ -96,7 +96,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone }: { c
   return (
     <div className="flex flex-col gap-4">
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void resolve(text); }}>
-        <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a URL, type a name, or paste text" aria-label="What to add" disabled={phase.kind === "resolving" || phase.kind === "saving"} />
+        <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} placeholder="A link, some text, or a place" aria-label="What to add" disabled={phase.kind === "resolving" || phase.kind === "saving"} />
         <button type="submit" className="btn btn-filled" disabled={phase.kind === "resolving" || phase.kind === "saving" || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
       </form>
       {error && <p className="body-medium text-error">{error}</p>}

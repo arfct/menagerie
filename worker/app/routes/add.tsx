@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/add";
 import { AddFlow } from "../components/AddFlow";
+import { PageHeader } from "../components/PageHeader";
 import { apiCall } from "../lib/api.server";
 import type { Collection, CollectionSummary } from "../lib/types";
 
@@ -25,8 +26,8 @@ export default function Add({ loaderData }: Route.ComponentProps) {
   return (
     <main className="page max-w-2xl">
       <h1 className="sr-only">Add</h1>
-      <p className="body-medium muted mt-2">A URL becomes the thing it points at. A name finds a place. Pasted JSON-LD stores as is.</p>
-      <div className="mt-6"><AddFlow collections={loaderData.collections} initial={loaderData.prefill} /></div>
+      <PageHeader caption="Paste a link or some text, or type the name of a place." />
+      <div className="mt-4 expanded:mt-2"><AddFlow collections={loaderData.collections} initial={loaderData.prefill} /></div>
     </main>
   );
 }
