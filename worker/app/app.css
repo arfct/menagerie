@@ -414,6 +414,8 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .shell .rail { z-index: 10; }
 .band-caption { flex: 1 1 0; min-width: 0; margin-left: 16px; font-size: 12.5px; line-height: 16px; color: var(--md-on-surface-variant); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .band-caption:empty { display: none; }
+/* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
+.band-caption:not(:empty) ~ .grow { display: none; }
 @media (max-width: 839px) { .band-caption { display: none; } }
 .kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
 
