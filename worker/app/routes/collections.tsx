@@ -1,6 +1,8 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/collections";
 import { CollectionCard } from "../components/Cards";
+import { Icon } from "../components/Icon";
+import { PageHeader } from "../components/PageHeader";
 import { apiCall } from "../lib/api.server";
 import { plural } from "../lib/format";
 import type { CollectionSummary } from "../lib/types";
@@ -31,19 +33,21 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
   const root = useRoot();
   const me = root?.me ?? null;
   const { own, shared, followed } = loaderData;
+  const things = own.reduce((n, c) => n + c.item_count, 0);
   return (
     <main className="page">
       <h1 className="sr-only">Collections</h1>
+      <PageHeader
+        caption={[plural(own.length, "collection"), `${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(" · ")}
+        actions={<Link to="/new" className="band-action" aria-label="New collection" title="New collection" viewTransition><Icon name="add" /></Link>}
+      />
       {own.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-12">
           <p className="body-large">No collections yet.</p>
           <div className="flex gap-2"><Link to="/new" className="btn btn-filled">New collection</Link><Link to="/add" className="btn btn-outlined">Save something</Link></div>
         </div>
       ) : (
-        <>
-          <p className="body-medium muted">{plural(own.length, "collection")}</p>
-          <ul className="grid-cards mt-4">{own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
-        </>
+        <ul className="grid-cards">{own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
       )}
       {shared.length > 0 && (
         <section className="mt-12">

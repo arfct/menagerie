@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "./PageHeader";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
 import type { LabelPlacement } from "../lib/gallery/scene";
@@ -63,8 +63,6 @@ export function galleryCounts(kinds: KindCount[]): { counts: Map<string, number>
   return { counts, other, total };
 }
 
-const noSubscribe = () => () => {};
-
 /** The page's colors, read once, for the scene's floor and the mark. */
 function pageColors() {
   const css = getComputedStyle(document.documentElement);
@@ -79,8 +77,6 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [selected, setSelected] = useState<{ kind: string; x: number; y: number } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
-  // The summary goes beside the view's title in the band, once it exists.
-  const captionSlot = useSyncExternalStore(noSubscribe, () => document.getElementById("band-caption"), () => null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -133,9 +129,7 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
   return (
     <>
       <h1 className="sr-only">Gallery</h1>
-      {captionSlot && createPortal(summary, captionSlot)}
-      {/* On a phone the band has no room; the summary heads the page instead. */}
-      <p className="pointer-events-none relative z-10 body-medium muted expanded:hidden">{summary}</p>
+      <PageHeader caption={summary} />
       <div
         ref={containerRef}
         className="field-layer field-fade-shell"

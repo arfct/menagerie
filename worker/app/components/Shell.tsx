@@ -66,6 +66,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
             {/* A page can put a one-line caption beside its title (the Gallery's summary). */}
             <div id="band-caption" className="band-caption" />
             <span className="grow" />
+            <div id="band-actions" className="band-actions" />
             {me ? (
               // On desktop the account sits at the foot of the column; the phone keeps it here.
               <div className="expanded:hidden">
