@@ -7,6 +7,13 @@ import { GALLERY_TYPES } from "../lib/gallery/types";
 import { plural } from "../lib/format";
 import { surfaceColor } from "../lib/theme";
 import { typeMeta } from "../lib/types";
+import registry from "@menagerie/renderers/renderers.json";
+import { makers } from "@menagerie/renderers/registry";
+
+/** The media type to make for a gallery kind, when its renderer has an edit mode. */
+function makerFor(kind: string): string | null {
+  return makers(registry).find((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key === kind)?.media_type ?? null;
+}
 
 // The Gallery (plans/11): an endless hex field of the kinds behind
 // the page, fading under the band and the column, with the mark at its
@@ -175,8 +182,8 @@ function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number;
       <p className="mt-3 label-large">
         {count ? (
           <Link to="/collections" className="text-primary">Your collections</Link>
-        ) : kind === "marble" ? (
-          <Link to="/add?make=marble" className="text-primary">Make your first</Link>
+        ) : makerFor(kind) ? (
+          <Link to={`/add?make=${encodeURIComponent(makerFor(kind)!)}`} className="text-primary">Make your first</Link>
         ) : SUPPORTED.has(kind) ? (
           <Link to="/add" className="text-primary">Save your first</Link>
         ) : (

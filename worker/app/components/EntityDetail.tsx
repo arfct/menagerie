@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
-import { RenderFrame } from "./RenderFrame";
+import { Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
 import { collectionPath } from "../lib/urls";
@@ -38,7 +38,7 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
 
   return (
     <div className="flex flex-col gap-5">
-      {root?.renderOrigin && <RenderFrame entity={e} height={frameHeight} />}
+      {root?.renderOrigin && <Renderer entity={e} body={e.body} height={frameHeight} />}
 
       {(note || canEditNote) && (
         <section>

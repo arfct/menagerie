@@ -8,11 +8,11 @@ import { ItemCard, ItemListRow } from "./Cards";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
-import { RenderFrame } from "./RenderFrame";
+import { Renderer } from "./Renderer";
 import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
-import { featureCollection, placeFeatures } from "../lib/geo";
+import { placeFeatures } from "../lib/geo";
 import { typeKey, typeMeta, type CollectionSummary, type Item } from "../lib/types";
 import { useRoot } from "../root";
 
@@ -78,6 +78,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
 
   const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
   const features = useMemo(() => placeFeatures(items), [items]);
+  // What a many-mode renderer gets: every item with its bytes, in order.
+  const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
   const hasMap = features.length > 0 && Boolean(root?.renderOrigin);
   const view: View = ((params.get("view") as View | null) ?? defaultView(c, hasMap));
   const canEdit = c.role === "edit" || c.role === "admin";
@@ -188,7 +190,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             <div className={`map-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
               <div className="map-side">
                 <div className="map-pane">
-                  <RenderFrame entity={{ id: c.id, media_type: "application/geo+json", subtype: null, title: c.title }} body={featureCollection(features)} height="100%" className="h-full" />
+                  <Renderer entity={{ id: c.id, media_type: "application/ld+json", subtype: "Place", title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
                   <button type="button" className="btn btn-icon map-toggle" aria-label={mapExpanded ? "Shrink the map" : "Expand the map"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>

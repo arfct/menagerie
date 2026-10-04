@@ -1,6 +1,30 @@
 import { Icon } from "./Icon";
-import { MarbleCover, marbleSpecOf } from "./MarbleCover";
+import { canRender, Renderer } from "./Renderer";
 import { typeMeta, type Entity, type Preview } from "../lib/types";
+
+// A drawn cover (plans/13, Preview): the first time the owner sees a thing
+// whose renderer draws previews but has no stored picture, the preview is
+// asked for its PNG and stored, so crawlers, share cards, and other clients
+// get one too. Once per thing per visit.
+const stored = new Set<string>();
+async function storeCover(id: string, png: Blob) {
+  if (stored.has(id)) return;
+  stored.add(id);
+  const bytes = new Uint8Array(await png.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  await fetch(`/api/entities/${id}/preview`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ png_base64: btoa(bin) }) }).catch(() => undefined);
+}
+
+type Drawable = Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body">;
+
+/** The renderer's preview of a thing, when its type draws one and the bytes are at hand. */
+function DrawnPreview({ entity, mine, className = "" }: { entity: Drawable; mine?: boolean; className?: string }) {
+  const ask = Boolean(mine) && !stored.has(entity.id);
+  return <Renderer entity={{ ...entity, title: null }} body={entity.body} mode="preview" className={`bare ${className}`} image={ask} onMessage={(m) => { if (m.image && ask) void storeCover(entity.id, m.image); }} />;
+}
+
+const drawable = (e: Pick<Entity, "media_type" | "subtype" | "body">) => Boolean(e.body) && canRender(e, "preview");
 
 /** A tile for an item with no image: the type's icon on a tonal surface (plans/05, rule 4). */
 export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "media_type" | "subtype">; className?: string }) {
@@ -11,18 +35,18 @@ export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "med
   );
 }
 
-/** An item's picture in a card: its stored preview, a marble drawn in place, or its type's tile. */
-export function EntityImage({ entity, mine }: { entity: Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body">; mine?: boolean }) {
+/** An item's picture in a card: its stored preview, its renderer's preview drawn in place, or its type's tile. */
+export function EntityImage({ entity, mine }: { entity: Drawable; mine?: boolean }) {
   if (entity.preview_url) return <img src={entity.preview_url} alt="" loading="lazy" />;
-  if (marbleSpecOf(entity)) return <MarbleCover entity={entity} mine={mine} className="h-full w-full" />;
+  if (drawable(entity)) return <DrawnPreview entity={entity} mine={mine} className="h-full w-full" />;
   return <TypeTile entity={entity} />;
 }
 
-export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm" }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title"> & Partial<Pick<Entity, "id" | "body">>; size?: number; rounded?: string }) {
+export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title"> & Partial<Pick<Entity, "id" | "body">>; size?: number; rounded?: string; mine?: boolean }) {
   return entity.preview_url ? (
     <img src={entity.preview_url} alt="" width={size} height={size} className={`${rounded} object-cover flex-none`} style={{ width: size, height: size }} loading="lazy" />
-  ) : entity.id && marbleSpecOf({ media_type: entity.media_type, body: entity.body ?? null }) ? (
-    <MarbleCover entity={{ id: entity.id, media_type: entity.media_type, body: entity.body ?? null }} className="flex-none" style={{ width: size, height: size }} />
+  ) : entity.id && drawable({ media_type: entity.media_type, subtype: entity.subtype, body: entity.body ?? null }) ? (
+    <div className={`${rounded} flex-none overflow-hidden`} style={{ width: size, height: size }}><DrawnPreview entity={{ id: entity.id, media_type: entity.media_type, subtype: entity.subtype, preview_url: entity.preview_url, body: entity.body ?? null }} mine={mine} className="h-full w-full" /></div>
   ) : (
     <div className={`tile ${rounded} flex-none`} style={{ width: size, height: size }} aria-hidden>
       <Icon name={typeMeta(entity).icon} className="!w-[40%] !h-[40%]" />

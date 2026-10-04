@@ -74,6 +74,7 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
   item: Item; to: string; showAdder?: boolean; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number;
 }) {
   const e = item.entity;
+  const me = useRoot()?.me;
   const content = (
     <>
       {selecting && (
@@ -83,7 +84,7 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
       )}
       {draggable && <Icon name="drag" className="muted mt-4 cursor-grab" />}
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
-      <Thumb entity={e} size={56} rounded="rounded-squircle-md" />
+      <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
       <div className="min-w-0 grow">
         <div className="kind truncate">{kindLine(item)}</div>
         <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
