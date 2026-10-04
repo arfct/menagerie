@@ -115,8 +115,14 @@ export interface GalleryOptions {
    * without end (wheel or drag).
    */
   layout?: "grid" | "phyllotaxis" | "infinite";
-  /** Infinite field: how many seats fit across the view. Defaults to one per HEX_SEAT_PX pixels, at least three. */
+  /** Infinite field: how many seats fit across the view. Defaults to one per HEX_SEAT_PX × spacing pixels, at least three. */
   across?: number;
+  /**
+   * Infinite field: seat spacing as a share of the default. Below 1 packs the
+   * seats closer while each object keeps its size on screen, because the
+   * pixels per seat shrink by the same share.
+   */
+  spacing?: number;
   /** Infinite field: where the origin seat (and the mark) sits, in pixels from the view's center. */
   originOffset?: { x: number; y: number };
   /** The mark's ink and accent colors. Default to the light theme's. */
@@ -268,7 +274,10 @@ async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTex
 
 export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void, options: GalleryOptions = {}): GalleryHandle {
   const layout = options.layout ?? "grid";
-  const across = options.across ?? Math.max(3, Math.round(container.clientWidth / HEX_SEAT_PX));
+  const spacing = options.spacing ?? 1;
+  const hexU = HEX_U * spacing;
+  const hexV = HEX_V * spacing;
+  const across = options.across ?? Math.max(3, Math.round(container.clientWidth / (HEX_SEAT_PX * spacing)));
   const markInk = options.markColors?.ink ?? "#23241f";
   const markAccent = options.markColors?.accent ?? "#1f5a3f";
   const scene = new THREE.Scene();
@@ -406,7 +415,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   function fit() {
     if (layout === "infinite") {
       // Width governs: `across` seats fill the view.
-      frustumHalfW = (across * HEX_U) / 2;
+      frustumHalfW = (across * hexU) / 2;
       frustumHalfH = 0;
       return;
     }
@@ -481,10 +490,10 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       // rows, so the hex offset of odd rows survives the wrap.
       const tall = Math.max(0.5, container.clientHeight / Math.max(1, container.clientWidth));
       const cols = across + 4;
-      const visibleRows = (across * HEX_U * tall) / V_ON_SCREEN / HEX_V;
+      const visibleRows = (across * hexU * tall) / V_ON_SCREEN / hexV;
       const rowCount = Math.ceil((visibleRows + 4) / 2) * 2;
-      period.u = cols * HEX_U;
-      period.v = rowCount * HEX_V;
+      period.u = cols * hexU;
+      period.v = rowCount * hexV;
       const random = seeded(7);
       // Every kind equally often, in a shuffled order.
       const order = Array.from({ length: cols * rowCount }, (_, k) => k % GALLERY_TYPES.length);
@@ -496,8 +505,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       // mark takes that seat.
       const r0 = rowCount / 2;
       const c0 = Math.floor(cols / 2);
-      const u0 = (c0 + (r0 % 2 ? 0.5 : 0)) * HEX_U - period.u / 2;
-      const v0 = r0 * HEX_V - period.v / 2;
+      const u0 = (c0 + (r0 % 2 ? 0.5 : 0)) * hexU - period.u / 2;
+      const v0 = r0 * hexV - period.v / 2;
       const used = new Set<number>();
       for (let r = 0; r < rowCount; r++) {
         for (let c = 0; c < cols; c++) {
@@ -505,8 +514,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           const i = order[k]!;
           const model = used.has(i) ? models[i]!.clone(true) : models[i]!;
           used.add(i);
-          const u = (c + (r % 2 ? 0.5 : 0)) * HEX_U - period.u / 2 - u0;
-          const v = r * HEX_V - period.v / 2 - v0;
+          const u = (c + (r % 2 ? 0.5 : 0)) * hexU - period.u / 2 - u0;
+          const v = r * hexV - period.v / 2 - v0;
           model.rotation.y = (random() - 0.5) * 2 * HEX_YAW;
           const p = ROW_U.clone().multiplyScalar(u).addScaledVector(ROW_V, v);
           place(GALLERY_TYPES[i]!, model, `${GALLERY_TYPES[i]!.key}#${k}`, p.x, p.z, { u, v });
@@ -515,7 +524,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       }
       markTexture(markInk, markAccent).then((map) => {
         if (disposed) return map.dispose();
-        fieldMark = floorMark(map, HEX_MARK_WIDTH);
+        fieldMark = floorMark(map, HEX_MARK_WIDTH * Math.max(0.8, spacing));
         scene.add(fieldMark);
         positionField();
       });

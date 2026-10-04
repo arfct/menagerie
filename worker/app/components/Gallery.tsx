@@ -95,6 +95,8 @@ export function Gallery({ kinds }: { kinds: KindCount[] }) {
       if (cancelled || !container) return;
       handle = createGallery(container, setLabels, {
         layout: "infinite",
+        // Desktop packs the seats a quarter closer; objects keep their size.
+        spacing: desktop ? 0.75 : 1,
         lit: new Set(litKey ? litKey.split(",") : []),
         onSelect,
         background: surfaceColor(),

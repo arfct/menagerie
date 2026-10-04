@@ -52,6 +52,8 @@ function LoggedOut() {
       if (cancelled || !container) return;
       handle = createGallery(container, () => {}, {
         layout: "infinite",
+        // Desktop packs the seats a quarter closer; objects keep their size.
+        spacing: desktop ? 0.75 : 1,
         background: surfaceColor(),
         markColors: { ink: css.getPropertyValue("--md-on-surface").trim() || "#23241f", accent: css.getPropertyValue("--md-primary").trim() || "#1f5a3f" },
         originOffset: desktop ? { x: Math.min(300, window.innerWidth * 0.2), y: 40 } : { x: 0, y: 0 },
