@@ -16,9 +16,16 @@ const requestHandler = createRequestHandler(
   import.meta.env.MODE,
 );
 
+/** Domains the product used to live at; each answers with a permanent redirect to PUBLIC_ORIGIN, path and query kept. */
+const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi"]);
+
 export default {
   async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    if (FORMER_HOSTS.has(url.hostname)) {
+      return Response.redirect(`${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`, 301);
+    }
+    const { pathname } = url;
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       return api.fetch(request, env, ctx);
     }

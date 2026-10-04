@@ -51,7 +51,7 @@ describe("collections", () => {
     // Sharing by link opens the collection and, through membership, the bytes.
     const link = await call("POST", `/collections/${c.id}/link`, { headers: a.headers });
     expect(link.status).toBe(200);
-    const token = new URL(link.json.url as string).searchParams.get("token")!;
+    const token = new URL(link.json.url as string).searchParams.get("key")!;
     const viaLink = await call("GET", `/collections/${c.id}?token=${token}`);
     expect(viaLink.status).toBe(200);
     expect(viaLink.json.role).toBe("view");

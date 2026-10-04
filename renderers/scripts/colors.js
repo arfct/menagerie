@@ -1,4 +1,4 @@
-// Palette renderer for text/vnd.collections.colors: one CSS Color 4 color
+// Palette renderer for text/vnd.menagerie.colors: one CSS Color 4 color
 // per line, optionally followed by a tab or two spaces and a name. The
 // browser parses the color, so oklch(), color(display-p3 ...), and lab()
 // render where the display supports them. Extends itty-bitty's single

@@ -9,6 +9,7 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import { bytesFromInput } from "../entities/routes";
+import { schedulePreview } from "../entities/preview";
 import { getEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, serializeItems, serializeSummary } from "./serialize";
@@ -16,8 +17,8 @@ import { rankedMembers, scoreFor } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, rasterize } from "../exports/og";
 import {
-  addMembers, applyPreset, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  memberById, memberCount, members, moveMember, parseBody, removeMember, savedFor, setFollow, setNote, updateCollectionBody,
+  addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
+  memberById, memberCount, members, moveMember, parseBody, removeMember, removeMembers, savedFor, setFollow, setNote, setSlug, updateCollectionBody,
   visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
 } from "./store";
 
@@ -60,10 +61,23 @@ function parseCursor(cursor: string | undefined): number | undefined {
 }
 
 collections.get("/", validated("listCollections"), async (c) => {
-  const { owner, kind, followed, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; cursor?: string };
+  const { owner, kind, followed, shared, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; shared?: boolean; cursor?: string };
   const viewer = c.var.viewer;
   let rows: CollectionRow[] = [];
-  if (followed) {
+  if (shared) {
+    // Lists others own that the viewer holds a named grant on, directly or through a group (plans/09, Library).
+    if (!viewer) return c.json({ error: "unauthenticated" }, 401);
+    const res = await c.env.DB.prepare(
+      `SELECT DISTINCT e.* FROM access_grant g JOIN entity e ON e.id = g.resource_id
+       WHERE g.resource_kind = 'entity' AND e.media_type = ? AND e.deleted_at IS NULL AND e.owner_id <> ?
+         AND ((g.principal_kind = 'person' AND g.principal_id = ?)
+           OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?)))
+       ORDER BY e.updated_at DESC LIMIT ?`,
+    )
+      .bind(LIST_MEDIA_TYPE, viewer.personId, viewer.personId, viewer.personId, PAGE + 1)
+      .all<CollectionRow>();
+    rows = res.results;
+  } else if (followed) {
     if (!viewer) return c.json({ error: "unauthenticated" }, 401);
     const ids = await followedCollections(c.env, viewer);
     for (const id of ids) {
@@ -131,9 +145,18 @@ collections.get("/:id", validated("getCollection"), async (c) => {
 collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "admin");
   if (r instanceof Response) return r;
-  const patch = c.var.validated.body as Partial<CollectionBody>;
+  const { slug, ...patch } = c.var.validated.body as Partial<CollectionBody>;
   const before = parseBody(r.row);
-  const row = await updateCollectionBody(c.env, r.row, patch);
+  let row = r.row;
+  if (slug) {
+    try {
+      row = await setSlug(c.env, row, slug);
+    } catch (err) {
+      if ((err as Error).message === "slug_taken") return c.json({ error: "conflict", message: "Another of your lists has that address" }, 409);
+      throw err;
+    }
+  }
+  row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
   await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });
@@ -159,7 +182,7 @@ interface ItemInput {
 export const AUTO_ADD_CONFIDENCE = 0.9;
 
 /** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
-export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput): Promise<{ entityId: string } | { candidates: unknown[] }> {
+export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<{ entityId: string } | { candidates: unknown[] }> {
   const present = [input.entity_id, input.resolve, input.entity].filter((x) => x !== undefined).length;
   if (present !== 1) return { candidates: [] };
   if (input.entity_id) {
@@ -171,6 +194,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     const bytes = bytesFromInput(input.entity);
     if (!bytes) return { candidates: [] };
     const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
+    if (result.created) schedulePreview(env, ctx, result.entity);
     return { entityId: result.entity.id };
   }
   const { type, subtype, hint } = input.resolve!;
@@ -184,6 +208,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
     const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+    if (result.created) schedulePreview(env, ctx, result.entity);
     return { entityId: result.entity.id };
   }
   return { candidates };
@@ -197,7 +222,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const settled: { entityId: string; note?: string | null; status?: ItemInput["status"] }[] = [];
   const unresolved: { index: number; candidates: unknown[] }[] = [];
   for (const [index, item] of items.entries()) {
-    const s = await settleItem(c.env, viewer, item);
+    const s = await settleItem(c.env, viewer, item, c.executionCtx);
     if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, status: item.status });
     else unresolved.push({ index, candidates: s.candidates });
   }
@@ -222,6 +247,38 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   const updated = await setNote(c.env, item, note ?? null);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "noted", targetKind: "entity", targetId: item.to_id! });
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
+});
+
+collections.post("/:id/items/move", validated("moveItems"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const { item_ids, to } = c.var.validated.body as { item_ids: string[]; to: string };
+  const viewer = c.var.viewer!;
+  const target = await getCollection(c.env, to);
+  if (!target) return c.json({ error: "not_found", message: "No such target collection" }, 404);
+  if (target.id === r.row.id) return c.json({ error: "invalid", message: "Source and target are the same collection" }, 400);
+  const targetRole = await collectionRole(c.env, viewer, target);
+  if (!roleAtLeast(targetRole, "edit")) return c.json({ error: "forbidden", message: "Needs edit on the target" }, 403);
+  const rows = [];
+  for (const id of item_ids) {
+    const item = await memberById(c.env, r.row.id, id);
+    if (item) rows.push(item);
+  }
+  if (rows.length === 0) return c.json({ error: "not_found", message: "None of those items is in this collection" }, 404);
+  const { added, skipped } = await addMembers(c.env, viewer, target.id, rows.map((m) => ({ entityId: m.to_id!, note: (JSON.parse(m.attrs ?? "{}") as { note?: string }).note ?? null })), undefined, { unranked: target.subtype === "ranked" });
+  await removeMembers(c.env, r.row.id, rows.map((m) => m.id));
+  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "removed", attrs: { count: rows.length, moved_to: target.id } });
+  if (added.length) await record(c.env, { resourceKind: "entity", resourceId: target.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id), moved_from: r.row.id } });
+  return c.json({ moved: await serializeItems(c.env, viewer, added), skipped });
+});
+
+collections.post("/:id/items/remove", validated("removeItems"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const { item_ids } = c.var.validated.body as { item_ids: string[] };
+  const removed = await removeMembers(c.env, r.row.id, item_ids);
+  if (removed) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", attrs: { count: removed } });
+  return c.json({ removed });
 });
 
 collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope("write:collections"), async (c) => {
@@ -294,7 +351,7 @@ collections.get("/:id/export", validated("exportCollection"), async (c) => {
   if (format === "link") {
     const items = await collectItems(c.env, rows);
     const json = exportJson(r.row, items, c.env.PUBLIC_ORIGIN);
-    const { encodeLink } = await import("@collections/renderers/link");
+    const { encodeLink } = await import("@menagerie/renderers/link");
     const fragment = await encodeLink({ title: parseBody(r.row).title, mediaType: LIST_MEDIA_TYPE, subtype: r.row.subtype, bytes: new TextEncoder().encode(json) });
     return c.json({ url: `${c.env.RENDER_ORIGIN}/#${fragment}` });
   }
@@ -365,6 +422,22 @@ collections.get("/:id/activity", validated("collectionActivity"), async (c) => {
     });
   }
   return c.json({ items, next: rows.length === 50 ? String(rows[rows.length - 1]!.seq) : null });
+});
+
+// ---------------------------------------------------------------- /people/{handle}/collections/{slug}
+
+export const bySlug = new Hono<ApiEnv>();
+
+bySlug.get("/:handle/collections/:slug", validated("getCollectionBySlug"), async (c) => {
+  const { handle, slug } = c.var.validated.params as { handle: string; slug: string };
+  const owner = await getPersonByHandle(c.env, handle);
+  if (!owner) return c.json({ error: "not_found" }, 404);
+  const row = await collectionBySlug(c.env, owner.id, slug);
+  if (!row) return c.json({ error: "not_found" }, 404);
+  const token = (c.var.validated.query as { token?: string }).token ?? c.req.query("token") ?? null;
+  const role = await collectionRole(c.env, c.var.viewer, row, token);
+  if (!role) return c.json({ error: "not_found" }, 404);
+  return c.json(await fullCollection(c, row, role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
 });
 
 // ---------------------------------------------------------------- /me/saved

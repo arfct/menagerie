@@ -2,9 +2,10 @@ import { Form, redirect } from "react-router";
 import type { Route } from "./+types/new";
 import { apiCall } from "../lib/api.server";
 import type { Collection } from "../lib/types";
+import { collectionPath } from "../lib/urls";
 
 export function meta() {
-  return [{ title: "New list" }];
+  return [{ title: "New list · Menagerie" }];
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -16,11 +17,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const kind = String(form.get("kind") ?? "list");
-  const body: Record<string, unknown> = {
-    title: String(form.get("title") ?? "").trim(),
-    kind,
-    visibility: String(form.get("visibility") ?? "private"),
-  };
+  const body: Record<string, unknown> = { title: String(form.get("title") ?? "").trim(), kind, visibility: String(form.get("visibility") ?? "private") };
   const description = String(form.get("description") ?? "").trim();
   if (description) body.description = description;
   if (kind === "ranked") {
@@ -30,30 +27,34 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   const res = await apiCall<Collection>(context, request, "/collections", { method: "POST", json: body });
   if (!res.ok) return { error: (res.data as unknown as { message?: string })?.message ?? "Could not create the list" };
-  throw redirect(`/c/${res.data.id}`);
+  throw redirect(collectionPath(res.data));
 }
 
 export default function New({ actionData }: Route.ComponentProps) {
   return (
-    <main className="mx-auto max-w-lg px-4 py-6">
-      <h1 className="mb-4 text-xl font-semibold">New list</h1>
-      <Form method="post" className="card flex flex-col gap-3 p-4">
-        <label className="text-sm" htmlFor="title">Title</label>
-        <input id="title" className="input" name="title" required maxLength={200} autoFocus />
-        <label className="text-sm" htmlFor="description">Description</label>
-        <textarea id="description" className="input" name="description" rows={2} maxLength={5000} />
-        <div className="grid gap-3 sm:grid-cols-2">
+    <main className="page mx-auto max-w-lg">
+      <div className="page-header"><h1 className="headline-medium">New list</h1></div>
+      <Form method="post" className="mt-6 flex flex-col gap-5">
+        <div>
+          <label className="field-label" htmlFor="title">Name</label>
+          <input id="title" className="field" name="title" required maxLength={80} autoFocus />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="description">Description</label>
+          <textarea id="description" className="field" name="description" rows={2} maxLength={280} />
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label className="text-sm" htmlFor="kind">Kind</label>
-            <select id="kind" className="input" name="kind" defaultValue="list">
+            <label className="field-label" htmlFor="kind">Kind</label>
+            <select id="kind" className="field" name="kind" defaultValue="list">
               <option value="list">List, ordered by hand</option>
               <option value="ranked">Ranked, by comparison</option>
               <option value="setup">Setup</option>
             </select>
           </div>
           <div>
-            <label className="text-sm" htmlFor="visibility">Who can see it</label>
-            <select id="visibility" className="input" name="visibility" defaultValue="link">
+            <label className="field-label" htmlFor="visibility">Who can see it</label>
+            <select id="visibility" className="field" name="visibility" defaultValue="private">
               <option value="private">Only me</option>
               <option value="link">Anyone with the link</option>
               <option value="friends">Friends</option>
@@ -61,10 +62,12 @@ export default function New({ actionData }: Route.ComponentProps) {
             </select>
           </div>
         </div>
-        <label className="text-sm" htmlFor="category">Category, for ranked lists (such as coffee)</label>
-        <input id="category" className="input" name="category" maxLength={100} />
-        {actionData?.error && <p className="text-sm" style={{ color: "var(--danger)" }}>{actionData.error}</p>}
-        <button className="btn btn-primary self-start" type="submit">Create</button>
+        <div>
+          <label className="field-label" htmlFor="category">Category, for ranked lists (such as coffee)</label>
+          <input id="category" className="field" name="category" maxLength={100} />
+        </div>
+        {actionData?.error && <p className="body-medium text-error">{actionData.error}</p>}
+        <button className="btn btn-filled self-start" type="submit">Create</button>
       </Form>
     </main>
   );

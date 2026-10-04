@@ -4,7 +4,7 @@ _Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md))
 
 ## Summary
 
-The product is called Collections and lives at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact Creative Foundation: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
+The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun after a check on 2026-09-20 found it free at $8.47 the first year and $16.90 renewal ([naming.md](../naming.md), [check log](../domain-availability.md)). It is a project of the Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery in v1. User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 
@@ -12,7 +12,7 @@ For a foundation project, name, domain, and positioning are one decision about p
 
 ## Name
 
-Collections in prose; the domain said in full only where someone types it. A common noun reads generically, which is accurate here. The folder stays `brooklyn`; the URI scheme follows `collections.fyi`. No UI copy spells out "for your information"; the TLD carries that meaning or it does not.
+Menagerie in prose; the domain said in full only where someone types it. The word is a proper noun for a kept, mixed company of things, which is accurate here. The folder stays `brooklyn`; the URI scheme follows `menagerie.fyi`. No UI copy spells out "for your information"; the TLD carries that meaning or it does not.
 
 itty-bitty, an earlier tool from the same org, contributes two things: a class of renderers keyed by media type, shared through one registry, and the ephemeral link format. The nod is one attribution line beside the Foundation's. Not a rename, not co-branding.
 
@@ -47,7 +47,7 @@ Added 2026-09-28. Calm and infrastructural; typography, spacing, and the shape o
 
 ## Domains
 
-The API and MCP server live on subdomains of `collections.fyi`. User content renders from a separate registrable domain ([02](02-technical.md) says why a subdomain is not enough). That domain reads as a render origin, not a product, costs under $70 a year, and carries no personal name. Unchecked candidates: `rendered.fyi`, `inflated.fyi`, `usercontent.fyi`. Holding `entities.fyi` defensively is the owner's call at $5.66 a year.
+The API and MCP server live on subdomains of `menagerie.fyi`. User content renders from a separate registrable domain ([02](02-technical.md) says why a subdomain is not enough). That domain reads as a render origin, not a product, costs under $70 a year, and carries no personal name. Unchecked candidates: `rendered.fyi`, `inflated.fyi`, `usercontent.fyi`. Holding `entities.fyi` defensively is the owner's call at $5.66 a year.
 
 ## Microformats
 
@@ -61,7 +61,7 @@ Decided 2026-09-21: h-feed and h-entry on every public and link-shared collectio
 
 ## Launch
 
-The repository is public under the Foundation with a license; `collections.fyi` serves one collection with h-entry markup; one import bridge round-trips; one entity exports to an ephemeral link that renders. The README is the announcement.
+The repository is public under Artifact with a license; `menagerie.fyi` serves one collection with h-entry markup; one import bridge round-trips; one entity exports to an ephemeral link that renders. The README is the announcement.
 
 ## Steelman
 
@@ -69,10 +69,10 @@ A wedge-shaped name (`shortlist.place`, $18.02 flat) is understood faster. It as
 
 ## Calibration
 
-Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whether places and setups export to an ephemeral link without loss (recipes and colors have renderers today). Certain: `collections.fyi` is registered as of 2026-09-22, per the .fyi registry's RDAP record, registrar Porkbun.
+Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whether places and setups export to an ephemeral link without loss (recipes and colors have renderers today). Certain: `menagerie.fyi` is registered as of 2026-09-22, per the .fyi registry's RDAP record, registrar Porkbun.
 
 ## Reopens when
 
-Any naming.md condition fires. The Foundation's stance changes. Public discovery enters scope. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
+Any naming.md condition fires. Artifact's stance changes. Public discovery enters scope. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
 
 Name the render origin, add the two attribution lines, mark up collection pages, hold copy to the three rules.

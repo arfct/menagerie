@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Collections API
+  title: Menagerie API
   version: 0.1.0
   summary: Keep things, make lists, share them.
   description: |
@@ -17,7 +17,7 @@ info:
     name: MIT
     identifier: MIT
 servers:
-  - url: https://collections.fyi/api
+  - url: https://menagerie.fyi/api
     description: Production. Local development is http://localhost:5173/api.
 tags:
   - name: me
@@ -407,6 +407,19 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Entity" }
         "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/preview:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getEntityPreview
+      tags: [entities]
+      summary: The preview image, when the entity has one
+      description: "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none."
+      responses:
+        "200":
+          description: The image.
+          content:
+            "image/*": { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/bytes:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
@@ -513,6 +526,7 @@ paths:
         - { name: owner, in: query, schema: { $ref: "#/components/schemas/Handle" }, description: Another person's handle. }
         - { name: kind, in: query, schema: { $ref: "#/components/schemas/CollectionKind" } }
         - { name: followed, in: query, schema: { type: boolean }, description: Collections the viewer follows. }
+        - { name: shared, in: query, schema: { type: boolean }, description: Collections others own that the viewer holds a named grant on, directly or through a group. }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/CollectionPage" }
@@ -610,6 +624,68 @@ paths:
                       properties:
                         index: { type: integer }
                         candidates: { type: array, items: { $ref: "#/components/schemas/Candidate" } }
+        "403": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/move:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: moveItems
+      x-mcp-tool: move_items
+      x-scope: write:collections
+      tags: [items]
+      summary: Move items to another collection
+      description: Adds the entities to the target collection the viewer may edit and removes them from this one, as one operation with one activity row on each side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids, to]
+              properties:
+                item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
+                to: { $ref: "#/components/schemas/Id", description: The target collection. }
+      responses:
+        "200":
+          description: What moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [moved, skipped]
+                properties:
+                  moved: { type: array, items: { $ref: "#/components/schemas/Item" }, description: The new items in the target. }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Entity ids already in the target; still removed from the source. }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/remove:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: removeItems
+      x-mcp-tool: remove_items
+      x-scope: write:collections
+      x-confirm: shared
+      tags: [items]
+      summary: Remove many items
+      description: The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids]
+              properties:
+                item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
+      responses:
+        "200":
+          description: How many went.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed]
+                properties:
+                  removed: { type: integer }
         "403": { $ref: "#/components/responses/Error" }
   /collections/{id}/items/{item_id}:
     parameters:
@@ -1108,6 +1184,22 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PersonWithRelationship" }
         "404": { $ref: "#/components/responses/Error" }
+  /people/{handle}/collections/{slug}:
+    parameters:
+      - $ref: "#/components/parameters/handle"
+      - { name: slug, in: path, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+    get:
+      operationId: getCollectionBySlug
+      x-scope: read
+      tags: [collections]
+      summary: A collection by its owner's handle and its slug
+      description: Resolves old handles and old slugs through their redirect tables; the response carries the current ones.
+      parameters:
+        - $ref: "#/components/parameters/cursor"
+        - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
+      responses:
+        "200": { $ref: "#/components/responses/Collection" }
+        "404": { $ref: "#/components/responses/Error" }
   /people/{handle}/follow:
     parameters: [{ $ref: "#/components/parameters/handle" }]
     put:
@@ -1412,7 +1504,7 @@ paths:
 
   # ---------------------------------------------------------------- oauth (origin root)
   /.well-known/oauth-authorization-server:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthAuthorizationServerMetadata
       tags: [oauth]
@@ -1421,7 +1513,7 @@ paths:
       responses:
         "200": { description: Metadata JSON. }
   /.well-known/oauth-protected-resource:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthProtectedResourceMetadata
       tags: [oauth]
@@ -1430,7 +1522,7 @@ paths:
       responses:
         "200": { description: Metadata JSON. }
   /oauth/authorize:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     get:
       operationId: oauthAuthorize
       tags: [oauth]
@@ -1440,7 +1532,7 @@ paths:
         "200": { description: The consent page. }
         "302": { description: Redirect back with a code. }
   /oauth/token:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthToken
       tags: [oauth]
@@ -1449,7 +1541,7 @@ paths:
       responses:
         "200": { description: Token response. }
   /oauth/register:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthRegister
       tags: [oauth]
@@ -1458,7 +1550,7 @@ paths:
       responses:
         "201": { description: Client registered. }
   /oauth/revoke:
-    servers: [{ url: https://collections.fyi }]
+    servers: [{ url: https://menagerie.fyi }]
     post:
       operationId: oauthRevoke
       tags: [oauth]
@@ -1552,13 +1644,28 @@ components:
     Handle:
       type: string
       pattern: "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
+    Slug:
+      type: string
+      pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$"
+    View:
+      type: string
+      enum: [list, grid, map, ranked]
+    Preview:
+      type: object
+      required: [entity_id, media_type]
+      properties:
+        entity_id: { $ref: "#/components/schemas/Id" }
+        media_type: { $ref: "#/components/schemas/MediaType" }
+        subtype: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+        preview_url: { type: [string, "null"], format: uri }
     Timestamp:
       type: string
       format: date-time
     MediaType:
       type: string
       pattern: "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$"
-      description: A media type such as application/ld+json. Collections are application/vnd.collections+json.
+      description: A media type such as application/ld+json. Collections are application/vnd.menagerie+json.
     Role:
       type: string
       enum: [view, comment, edit, admin]
@@ -1689,6 +1796,8 @@ components:
       required: [title]
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: "#/components/schemas/Slug", description: Defaults to a slug made from the title, made unique among the owner's collections. }
+        default_view: { $ref: "#/components/schemas/View" }
         kind: { $ref: "#/components/schemas/CollectionKind", default: list }
         description: { type: string, maxLength: 5000 }
         cover_entity_id: { $ref: "#/components/schemas/Id" }
@@ -1700,20 +1809,29 @@ components:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
+        slug: { $ref: "#/components/schemas/Slug", description: The old slug keeps redirecting. }
+        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }] }
         description: { type: [string, "null"], maxLength: 5000 }
         cover_entity_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
         region: { type: [string, "null"], maxLength: 200 }
         category: { type: [string, "null"], maxLength: 100 }
     CollectionSummary:
       type: object
-      required: [id, owner, kind, title, item_count, created_at, updated_at, role]
+      required: [id, owner, kind, title, slug, previews, item_count, created_at, updated_at, role]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         owner: { $ref: "#/components/schemas/Person" }
         kind: { $ref: "#/components/schemas/CollectionKind" }
         title: { type: string }
+        slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
+        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: The view the collection opens in; null follows the kind. }
         description: { type: [string, "null"] }
         cover_url: { type: [string, "null"] }
+        previews:
+          type: array
+          maxItems: 4
+          description: The first items with a preview, for the cover mosaic.
+          items: { $ref: "#/components/schemas/Preview" }
         region: { type: [string, "null"] }
         item_type: { type: [string, "null"] }
         category: { type: [string, "null"] }

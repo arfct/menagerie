@@ -1,13 +1,13 @@
-# Naming: leaning collections.fyi
+# Naming: leaning menagerie.fyi
 
-_Status 2026-09-22: `collections.fyi` is registered through Porkbun. The .fyi registry RDAP record shows registration 2026-09-22. The argument below is kept as written._
+_Status 2026-09-22: `menagerie.fyi` is registered through Porkbun. The .fyi registry RDAP record shows registration 2026-09-22. The argument below is kept as written._
 
 **Status: leaning, not decided. Nothing is registered.**
 
 ## Summary
 
 Of 108 domain names checked on 2026-09-20, 23 were available. The leaning
-is `collections.fyi` at $8.47 the first year and $16.90 a year after,
+is `menagerie.fyi` at $8.47 the first year and $16.90 a year after,
 because it names the data model rather than the first wedge. No name has
 been bought, and the repository folder stays `brooklyn` until one is. The
 full check log is in [domain-availability.md](domain-availability.md).
@@ -42,11 +42,11 @@ working a word list and stopping one inflection short.
 
 That pattern predicts something checkable: a plural of any word already
 taken in the singular is worth testing before a synonym is. It held for
-`collections.fyi`, free at $8.47, against `collection.fyi`, taken.
+`menagerie.fyi`, free at $8.47, against `collection.fyi`, taken.
 
 ## The cases
 
-- `collections.fyi` is free at $8.47 the first year and $16.90 after. It
+- `menagerie.fyi` is free at $8.47 the first year and $16.90 after. It
   names the primitive the distillation treats as central, and `.fyi`
   matches the two domains already held on that TLD.
 - `entities.fyi` is free at $5.66 flat, a third of the renewal cost, and is
@@ -73,7 +73,7 @@ Whether `.fyi` reading as "for your information" helps is gray. A shared
 list is literally an FYI, which is a real fit, but the TLD is also read as
 a generic cheap suffix and may carry no meaning at all.
 
-The one claim made with certainty: `collections.fyi` was available on
+The one claim made with certainty: `menagerie.fyi` was available on
 2026-09-20 at $8.47 the first year and $16.90 renewal, per Porkbun's API.
 That is a snapshot and the name is unregistered, so it can be taken by
 anyone at any time.
@@ -83,7 +83,7 @@ anyone at any time.
 - The wedge is chosen and the product commits to places only. A
   place-shaped name then beats a model-shaped one, and `shortlist.place`
   and `collected.place` were both free at $18.02 flat.
-- `collections.fyi` is registered by someone else.
+- `menagerie.fyi` is registered by someone else.
 - The premium renewal changes. $16.90 is three times the standard `.fyi`
   rate of $5.66, and premium tiers are set by the registry, not the
   registrar.
@@ -92,5 +92,5 @@ anyone at any time.
 
 ## Turn
 
-Registering `collections.fyi` needs a purchase against the Porkbun account,
+Registering `menagerie.fyi` needs a purchase against the Porkbun account,
 which is the account holder's action, not mine.

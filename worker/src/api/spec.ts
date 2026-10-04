@@ -1,6 +1,6 @@
 import { Validator, type Schema } from "@cfworker/json-schema";
 import type { Context, MiddlewareHandler } from "hono";
-import operationsJson from "@collections/spec/operations.json";
+import operationsJson from "@menagerie/spec/operations.json";
 import type { ApiEnv } from "./index";
 
 // The generated operations and a middleware that validates a request against

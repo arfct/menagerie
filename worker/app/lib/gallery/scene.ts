@@ -36,7 +36,7 @@ import { GALLERY_TYPES } from "./types";
 
 const COLUMNS = 5;
 const SPACING = 1.7;
-const BG = 0xeceee4;
+const BG = 0xeceee4; // the light surface token, --md-surface
 const ISO_DIR = new THREE.Vector3(1, 1, 1).normalize();
 
 // The floor and the reflection clones each get their own layer so a render
