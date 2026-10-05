@@ -12,7 +12,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const [data, mine, saved] = await Promise.all([
     loadBySlug(context, request, params.handleAt, params.slug),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
-    apiCall<CollectionSummary>(context, request, "/me/saved"),
+    apiCall<CollectionSummary>(context, request, "/me/saved?limit=0"),
   ]);
   const collections = [...(saved.ok ? [saved.data] : []), ...(mine.ok ? mine.data.items : [])];
   return { ...data, collections };

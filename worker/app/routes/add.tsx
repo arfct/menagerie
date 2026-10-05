@@ -18,7 +18,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const prefill = url.searchParams.get("url") ?? url.searchParams.get("text") ?? url.searchParams.get("title") ?? "";
   const me = await apiCall(context, request, "/me");
   if (!me.ok) throw redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`);
-  const [saved, mine] = await Promise.all([apiCall<Collection>(context, request, "/me/saved"), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
+  const [saved, mine] = await Promise.all([apiCall<Collection>(context, request, "/me/saved?limit=0"), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
   const collections: CollectionSummary[] = [...(saved.ok ? [saved.data as CollectionSummary] : []), ...(mine.ok ? mine.data.items : [])];
   return { prefill, collections, make: url.searchParams.get("make") };
 }

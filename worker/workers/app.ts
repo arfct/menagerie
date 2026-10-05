@@ -40,6 +40,12 @@ export default {
     }
     const context = new RouterContextProvider();
     context.set(cloudflareContext, { env, ctx });
-    return requestHandler(request, context);
+    // How long the render took on the server, readable in the browser's
+    // network panel as Server-Timing, so slow pages can be told from slow networks.
+    const started = Date.now();
+    const res = await requestHandler(request, context);
+    const out = new Response(res.body, res);
+    out.headers.append("Server-Timing", `render;dur=${Date.now() - started}`);
+    return out;
   },
 } satisfies ExportedHandler<Env>;

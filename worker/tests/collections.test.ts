@@ -244,3 +244,20 @@ describe("collections", () => {
     expect((await call("GET", "/me/types")).status).toBe(401);
   });
 });
+
+describe("the light paths behind a page (plans/13 latency)", () => {
+  it("answers one thing's status without the whole Saved collection, and Saved alone with limit=0", async () => {
+    const a = await makePerson("ada");
+    const made = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/markdown", body: "# A note" } });
+    const id = made.json.id as string;
+    expect((await call("GET", `/entities/${id}/status`, { headers: a.headers })).json).toEqual({ status: null });
+    await call("PUT", `/entities/${id}/status`, { headers: a.headers, body: { status: "want" } });
+    expect((await call("GET", `/entities/${id}/status`, { headers: a.headers })).json).toEqual({ status: "want" });
+    expect((await call("GET", `/entities/${id}/status`)).status).toBe(401);
+    const summary = await call("GET", "/me/saved?limit=0", { headers: a.headers });
+    expect(summary.status).toBe(200);
+    expect(summary.json.items).toEqual([]);
+    expect(summary.json.item_count).toBe(1);
+    expect(((await call("GET", "/me/saved", { headers: a.headers })).json.items as unknown[]).length).toBe(1);
+  });
+});

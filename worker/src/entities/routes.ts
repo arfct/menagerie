@@ -186,6 +186,14 @@ entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
   });
 });
 
+entities.get("/:id/status", validated("getStatus"), requireScope("read"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const { statusesFor } = await import("../collections/store");
+  return c.json({ status: (await statusesFor(c.env, viewer, [row.id])).get(row.id) ?? null });
+});
+
 entities.put("/:id/status", validated("setStatus"), requireScope("write:collections"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   const viewer = c.var.viewer!;
