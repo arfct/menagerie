@@ -20,6 +20,7 @@ export default [
   route("collections", "routes/collections.tsx"),
   route("new", "routes/new.tsx"),
   route("add", "routes/add.tsx"),
+  route("share", "routes/share.tsx"),
   route("search", "routes/search.tsx"),
   route("following", "routes/following.tsx"),
   route("settings", "routes/settings.tsx"),

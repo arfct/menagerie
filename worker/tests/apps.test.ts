@@ -5,10 +5,11 @@ import { pkceChallenge } from "../src/auth/crypto";
 import { createSession } from "../src/auth/session";
 import { mcpApp } from "../src/mcp/server";
 import { describeTool, type Tool } from "../src/mcp/tools";
+import { loadClient } from "../src/oauth/clients";
 import { APP_IDS, firstPartyClientId } from "../src/oauth/firstparty";
 import { oauthApp, scopesForConsent } from "../src/oauth/server";
-import { base64url } from "../src/db/ids";
-import { makePerson, type Json } from "./helpers";
+import { base64url, secret, sha256Hex } from "../src/db/ids";
+import { call, makeAgentToken, makePerson, type Json } from "./helpers";
 
 // Plan 14, step 0: the first-party clients sign in over OAuth with a
 // metadata document the Worker serves itself and return to /oauth/app; the
@@ -126,6 +127,30 @@ describe("a generic OAuth client, such as Muse's custom connector", () => {
     const token = await oauth.request(`${origin}/oauth/token`, form({ grant_type: "authorization_code", client_id, code: loc.searchParams.get("code")!, code_verifier: verifier, redirect_uri: "https://agent.example/oauth/callback" }), testEnv, ctx);
     expect(token.status).toBe(200);
     expect(((await token.json()) as { scope: string }).scope).toBe("read write:collections");
+  });
+});
+
+describe("a session from a first-party token (plans/16)", () => {
+  it("sets the cookie for the product's own clients and refuses every other token", async () => {
+    const p = await makePerson("sharer");
+    // A token issued to the iOS client: the client row exists once loadClient has seen it.
+    const clientId = firstPartyClientId(env, "ios");
+    await loadClient(env, clientId);
+    const token = `mfyi_a_${secret(32)}`;
+    await env.DB.prepare("INSERT INTO oauth_token (id, client_id, person_id, scopes, created_at) VALUES (?, ?, ?, 'read write:collections', ?)").bind(await sha256Hex(token), clientId, p.id, new Date().toISOString()).run();
+    const res = await call("POST", "/auth/session", { headers: { authorization: `Bearer ${token}` } });
+    expect(res.status).toBe(204);
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/^session=/);
+    // The cookie is a real session for that person.
+    const me = await call("GET", "/me", { headers: { cookie: cookie.split(";")[0]! } });
+    expect(me.status).toBe(200);
+    expect(me.json.id).toBe(p.id);
+    // A personal token and an outside client's token do not get one.
+    expect((await call("POST", "/auth/session", { headers: p.headers })).status).toBe(403);
+    const agent = await makeAgentToken(p.id, "Outsider");
+    expect((await call("POST", "/auth/session", { headers: agent.headers })).status).toBe(403);
+    expect((await call("POST", "/auth/session", {})).status).toBe(401);
   });
 });
 
