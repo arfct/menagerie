@@ -30,6 +30,7 @@ The first deploy of the product Worker runs the Durable Object migrations for `C
 - A collection shared by link opens logged out and its `og:image` renders.
 - An MCP host discovers `/.well-known/oauth-protected-resource` and completes consent.
 - `/clients/ios.json` answers with the app's client metadata, and `/oauth/userinfo` answers a bearer token with `sub` and `email`.
+- `/llms.txt`, `/skill.md`, and `/openapi.yaml` answer with the production origin in their text, and `/mcp` opened in a browser shows the guide.
 - Settings lists connected clients; revoking one makes its next tool call fail.
 
 ## What is logged
