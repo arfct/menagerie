@@ -1,0 +1,26 @@
+{
+  "added": [
+    {
+      "id": "01J8ZK9P2M4D7Q1S6V8X0YZABC",
+      "entity": {
+        "id": "01J8ZK9P2M4D7Q1S6V8X0YZDEF",
+        "media_type": "application/ld+json",
+        "subtype": "Restaurant",
+        "content_hash": "sha256:7c2a",
+        "size": 88,
+        "title": "Roberta's",
+        "preview_url": null,
+        "aliases": ["https://www.robertaspizza.com/"],
+        "created_at": "2026-10-05T12:00:00Z"
+      },
+      "position": 1,
+      "note": null,
+      "status": null,
+      "added_by": { "id": "01J8ZK9P2M4D7Q1S6V8X0YZGHJ", "handle": "nj", "display_name": "Nicholas" },
+      "via": "Menagerie for Android",
+      "created_at": "2026-10-05T12:00:00Z"
+    }
+  ],
+  "skipped": ["01J8ZK5Y3V9N2R6QF1W4T7XABC"],
+  "unresolved": []
+}
