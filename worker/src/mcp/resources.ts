@@ -18,6 +18,7 @@ export const fixed = [
   { uri: `${SCHEME}://me`, name: "Me", description: "The connected person.", mimeType: "application/json" },
   { uri: `${SCHEME}://me/saved`, name: "Saved", description: "Everything you have saved, with statuses.", mimeType: "application/json" },
   { uri: `${SCHEME}://me/feed`, name: "Feed", description: "Activity from people you follow or are friends with.", mimeType: "application/json" },
+  { uri: `${SCHEME}://types`, name: "Types", description: "The type catalog: every type's name, statuses, card fields, ancestors, and the identifiers it may carry. Read before adding a type for the first time.", mimeType: "application/json" },
 ];
 
 /** Maps a resource URI to an API path, or null. */
@@ -36,6 +37,8 @@ export function pathForUri(uri: string): string | null {
       if (rest.length === 0) return "/me";
       if (rest[0] === "saved" || rest[0] === "feed") return `/me/${rest[0]}`;
       return null;
+    case "types":
+      return rest.length === 0 ? "/types" : null;
     case "collection":
       return rest.length === 1 ? `/collections/${encodeURIComponent(rest[0]!)}` : null;
     case "entity":

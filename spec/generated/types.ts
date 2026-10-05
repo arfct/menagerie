@@ -39,6 +39,26 @@ export type paths = {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The type catalog, with inheritance applied
+         * @description Every type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row.
+         */
+        get: operations["listTypeCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/renderers": {
         parameters: {
             query?: never;
@@ -1505,7 +1525,7 @@ export type components = {
             last_used_at?: components["schemas"]["Timestamp"] | null;
             expires_at?: components["schemas"]["Timestamp"] | null;
         };
-        /** @description A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL. */
+        /** @description An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named. */
         Alias: string;
         EntityInput: {
             media_type: components["schemas"]["MediaType"];
@@ -1595,6 +1615,33 @@ export type components = {
             item_type?: string | null;
             item_subtype?: string | null;
             category?: string | null;
+        };
+        CatalogType: {
+            /** @description The schema.org type for JSON-LD, else the media type. */
+            type: string;
+            media_type: components["schemas"]["MediaType"];
+            subtype: string | null;
+            /** @description The vocabulary key types of a kind share. */
+            key: string;
+            label: string;
+            plural: string;
+            icon: string;
+            about?: string | null;
+            statuses: components["schemas"]["Status"][];
+            /** @description The JSON-LD fields the card shows under the name. */
+            card: string[];
+            ranked: boolean;
+            /** @description Identifiers the type may carry as aliases, nearest declared first. */
+            identity: {
+                scheme: string;
+                label: string;
+                /** @description A regular expression the value after the colon must match. */
+                pattern?: string;
+                example: string;
+            }[];
+            /** @description The type and its ancestors, nearest first. */
+            chain: string[];
+            known: boolean;
         };
         TypeRef: {
             media_type: components["schemas"]["MediaType"];
@@ -1900,6 +1947,28 @@ export interface operations {
             200: components["responses"]["Person"];
             400: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listTypeCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        types: components["schemas"]["CatalogType"][];
+                    };
+                };
+            };
         };
     };
     getRenderers: {
@@ -2349,7 +2418,7 @@ export interface operations {
                         text?: string;
                         /** Format: uri */
                         url?: string;
-                        /** @description An alias URI such as google-place:ChIJ... or isbn:978... */
+                        /** @description An identifier URI such as google-place:ChIJ..., isbn:978..., or nintendo:AGB-BPEE-USA; the schemes each type accepts are in GET /types. */
                         uri?: string;
                         /** @description The bytes as text, for hash-identified types. */
                         body?: string;

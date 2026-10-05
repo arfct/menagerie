@@ -63,11 +63,14 @@ describe("entity store", () => {
   it("resolves an alias and reports one that names another entity", async () => {
     const a = await makePerson("ada");
     const one = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: enc('{"name":"One"}'), ownerId: a.id, aliases: ["google-place:AAA", "https://example.com/one?utm_source=x#frag"] });
+    // The same place id names the same place, whatever the bytes say (plans/18): the second save is the first record, and brings its other alias along.
     const two = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: enc('{"name":"Two"}'), ownerId: a.id, aliases: ["google-place:AAA", "osm:node/1"] });
-    expect(two.aliasConflicts).toEqual(["google-place:AAA"]);
+    expect(two.created).toBe(false);
+    expect(two.entity.id).toBe(one.entity.id);
+    expect(two.aliasConflicts).toEqual([]);
     expect((await findByAlias(env, "GOOGLE-PLACE:AAA", [""])).map((r) => r.id)).toEqual([one.entity.id]);
     expect((await findByAlias(env, "https://EXAMPLE.com/one", [""])).map((r) => r.id)).toEqual([one.entity.id]);
-    expect((await findByAlias(env, "osm:node/1", [""])).map((r) => r.id)).toEqual([two.entity.id]);
+    expect((await findByAlias(env, "osm:node/1", [""])).map((r) => r.id)).toEqual([one.entity.id]);
   });
 
   it("canonicalizes JSON and normalizes URLs", () => {

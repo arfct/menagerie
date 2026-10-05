@@ -1,15 +1,16 @@
+import { isKnown } from "@menagerie/spec/catalog";
 import type { Candidate, EntityInput } from "./types";
 
 /** The schema.org types the site has a renderer for; anything else goes through the server. */
-export const HANDLED_TYPES = ["Recipe", "Product", "Place", "LocalBusiness", "Restaurant", "Movie", "Book", "Event"] as const;
-const HANDLED = new Set<string>(HANDLED_TYPES);
+// The types the product knows, by the catalog (plans/18): an entry or an ancestor with one.
+export const isHandledType = (t: string) => isKnown(t);
 
 type Node = Record<string, unknown>;
 
 function handledType(node: Node): string | null {
   const t = node["@type"];
   const list = Array.isArray(t) ? t : [t];
-  return list.find((x): x is string => typeof x === "string" && HANDLED.has(x)) ?? null;
+  return list.find((x): x is string => typeof x === "string" && isHandledType(x)) ?? null;
 }
 
 /** Document order through arrays, @graph, and mainEntity; the first handled node wins. */

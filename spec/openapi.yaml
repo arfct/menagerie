@@ -97,6 +97,27 @@ paths:
       description: Hard-deletes owned collections and annotations, tombstones comments on others' lists, deletes every row naming the person, releases the handle (plans/03, Safety).
       responses:
         "204": { description: Deleted. }
+  /types:
+    get:
+      operationId: listTypeCatalog
+      x-mcp-tool: list_types
+      x-scope: read
+      tags: [types]
+      security: []
+      summary: The type catalog, with inheritance applied
+      description: "Every type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row."
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [types]
+                properties:
+                  types:
+                    type: array
+                    items: { $ref: "#/components/schemas/CatalogType" }
   /renderers:
     get:
       operationId: getRenderers
@@ -412,7 +433,7 @@ paths:
                   properties:
                     text: { type: string, maxLength: 2000, description: A name or free text. }
                     url: { type: string, format: uri }
-                    uri: { type: string, description: "An alias URI such as google-place:ChIJ... or isbn:978..." }
+                    uri: { type: string, description: "An identifier URI such as google-place:ChIJ..., isbn:978..., or nintendo:AGB-BPEE-USA; the schemes each type accepts are in GET /types." }
                     body: { type: string, description: "The bytes as text, for hash-identified types." }
                     near:
                       type: object
@@ -1867,7 +1888,7 @@ components:
         expires_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
     Alias:
       type: string
-      description: "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL."
+      description: "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named."
       maxLength: 2048
     EntityInput:
       type: object
@@ -1955,6 +1976,34 @@ components:
         item_type: { type: [string, "null"], description: "null returns the collection to inference from its items (plans/15)." }
         item_subtype: { type: [string, "null"], maxLength: 100 }
         category: { type: [string, "null"], maxLength: 100 }
+    CatalogType:
+      type: object
+      required: [type, media_type, subtype, key, label, plural, icon, statuses, card, ranked, identity, chain, known]
+      properties:
+        type: { type: string, description: "The schema.org type for JSON-LD, else the media type." }
+        media_type: { $ref: "#/components/schemas/MediaType" }
+        subtype: { type: [string, "null"] }
+        key: { type: string, description: The vocabulary key types of a kind share. }
+        label: { type: string }
+        plural: { type: string }
+        icon: { type: string }
+        about: { type: [string, "null"] }
+        statuses: { type: array, items: { $ref: "#/components/schemas/Status" } }
+        card: { type: array, items: { type: string }, description: The JSON-LD fields the card shows under the name. }
+        ranked: { type: boolean }
+        identity:
+          type: array
+          description: Identifiers the type may carry as aliases, nearest declared first.
+          items:
+            type: object
+            required: [scheme, label, example]
+            properties:
+              scheme: { type: string }
+              label: { type: string }
+              pattern: { type: string, description: A regular expression the value after the colon must match. }
+              example: { type: string }
+        chain: { type: array, items: { type: string }, description: "The type and its ancestors, nearest first." }
+        known: { type: boolean }
     TypeRef:
       type: object
       required: [media_type, subtype]

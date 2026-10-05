@@ -1,3 +1,4 @@
+import { listTypes, resolve as resolveType, sameType as catalogSameType } from "@menagerie/spec/catalog";
 import type { components } from "@menagerie/spec/types";
 
 export type Person = components["schemas"]["Person"];
@@ -23,51 +24,39 @@ export type IconName =
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
   | "rss" | "move" | "select" | "reorder" | "import" | "star" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
   | "agent" | "down" | "gavel" | "policy" | "tune" | "help"
-  | "camera" | "paste" | "note" | "takeout" | "attach" | "marble" | "shuffle";
+  | "camera" | "paste" | "note" | "takeout" | "attach" | "marble" | "shuffle" | "game";
 
-/** Type vocabulary: a label and an icon per media type or schema.org subtype (plans/04 order). */
-export interface TypeMeta { key: string; label: string; plural: string; icon: IconName }
+/** Type vocabulary (plans/18): the catalog, with inheritance applied, as the UI reads it. */
+export interface TypeMeta { key: string; label: string; plural: string; icon: IconName; about: string | null; statuses: Status[]; ranked: boolean }
 
-const BY_SUBTYPE: Record<string, TypeMeta> = {
-  Place: { key: "place", label: "Place", plural: "Places", icon: "place" },
-  Restaurant: { key: "place", label: "Restaurant", plural: "Restaurants", icon: "place" },
-  Recipe: { key: "recipe", label: "Recipe", plural: "Recipes", icon: "recipe" },
-  Product: { key: "product", label: "Product", plural: "Products", icon: "tag" },
-  SoftwareApplication: { key: "app", label: "App", plural: "Apps", icon: "code" },
-  Movie: { key: "film", label: "Film", plural: "Films", icon: "image" },
-  Book: { key: "book", label: "Book", plural: "Books", icon: "text" },
-  Event: { key: "event", label: "Event", plural: "Events", icon: "star" },
-};
-const BY_MEDIA: Record<string, TypeMeta> = {
-  "text/vnd.menagerie.colors": { key: "palette", label: "Palette", plural: "Palettes", icon: "palette" },
-  "application/vnd.menagerie.marble+json": { key: "marble", label: "Marble", plural: "Marbles", icon: "marble" },
-  "text/html": { key: "site", label: "Site", plural: "Sites", icon: "code" },
-  "text/plain": { key: "text", label: "Text", plural: "Texts", icon: "text" },
-  "text/markdown": { key: "text", label: "Note", plural: "Notes", icon: "text" },
-  "text/uri-list": { key: "link", label: "Link", plural: "Links", icon: "link" },
-  "application/gpx+xml": { key: "trail", label: "Route", plural: "Routes", icon: "map" },
-  "application/geo+json": { key: "place", label: "Map", plural: "Maps", icon: "map" },
-  "application/vnd.menagerie+json": { key: "list", label: "Collection", plural: "Collections", icon: "collections" },
-  "application/json": { key: "json", label: "Data", plural: "Data", icon: "code" },
-  "application/ld+json": { key: "json", label: "Data", plural: "Data", icon: "code" },
-};
+const ICON_NAMES = new Set<string>(["search", "add", "back", "close", "more", "share", "check", "check-circle", "circle", "drag", "grid", "list", "map", "ranked", "prev", "next", "open", "edit", "delete", "bookmark", "bookmarks", "person", "people", "settings", "logout", "sun", "moon", "auto", "link", "lock", "group", "globe", "download", "copy", "filter", "image", "place", "recipe", "palette", "text", "code", "home", "rss", "move", "select", "reorder", "import", "star", "tag", "info", "gallery", "collections", "history", "expand", "collapse", "agent", "down", "gavel", "policy", "tune", "help", "camera", "paste", "note", "takeout", "attach", "marble", "shuffle", "game"]);
+
+const metaCache = new Map<string, TypeMeta>();
 
 export function typeMeta(e: Pick<Entity, "media_type" | "subtype">): TypeMeta {
-  if (e.subtype && BY_SUBTYPE[e.subtype]) return BY_SUBTYPE[e.subtype]!;
-  if (BY_MEDIA[e.media_type]) return BY_MEDIA[e.media_type]!;
-  if (e.subtype) return { key: e.subtype.toLowerCase(), label: e.subtype.replace(/([a-z])([A-Z])/g, "$1 $2"), plural: e.subtype.replace(/([a-z])([A-Z])/g, "$1 $2") + "s", icon: "tag" };
-  if (e.media_type.startsWith("image/")) return { key: "image", label: "Image", plural: "Images", icon: "image" };
-  const sub = e.media_type.split("/")[1] ?? e.media_type;
-  return { key: sub, label: sub, plural: sub, icon: "tag" };
+  const k = typeKey(e);
+  let m = metaCache.get(k);
+  if (!m) {
+    const r = resolveType({ media_type: e.media_type, subtype: e.subtype ?? null });
+    m = { key: r.key, label: r.label, plural: r.plural, icon: (ICON_NAMES.has(r.icon) ? r.icon : "tag") as IconName, about: r.about, statuses: r.statuses as Status[], ranked: r.ranked };
+    metaCache.set(k, m);
+  }
+  return m;
 }
 
-/** The types a collection can declare it holds (plans/15), as the type vocabulary names them. */
-export const TYPE_OPTIONS: (TypeRef & { key: string; meta: TypeMeta })[] = [
-  ...Object.entries(BY_SUBTYPE).map(([subtype, meta]) => ({ media_type: "application/ld+json", subtype, key: `application/ld+json;${subtype}`, meta })),
-  ...Object.entries(BY_MEDIA)
-    .filter(([mt]) => !["application/vnd.menagerie+json", "application/json", "application/ld+json", "text/html"].includes(mt))
-    .map(([media_type, meta]) => ({ media_type, subtype: null, key: media_type, meta })),
-];
+/** The types a collection can declare it holds (plans/15): every catalog entry with a vocabulary key of its own, JSON-LD types first. */
+export const TYPE_OPTIONS: (TypeRef & { key: string; meta: TypeMeta })[] = (() => {
+  const seen = new Set<string>();
+  const out: (TypeRef & { key: string; meta: TypeMeta })[] = [];
+  for (const t of listTypes()) {
+    if (t.type === "Thing" || t.type === "CreativeWork" || t.media_type === "application/vnd.menagerie+json" || t.media_type === "application/json" || t.media_type === "text/html") continue;
+    if (seen.has(t.key)) continue;
+    seen.add(t.key);
+    const ref: TypeRef = t.media_type === "application/ld+json" ? { media_type: t.media_type, subtype: t.type } : { media_type: t.media_type === "image/*" ? "image/png" : t.media_type, subtype: null };
+    out.push({ ...ref, key: typeKey(ref), meta: typeMeta(ref) });
+  }
+  return out;
+})();
 
 /** The TypeRef a chip key or select value names, or null for "anything". */
 export function typeFromKey(key: string | null | undefined): TypeRef | null {
@@ -76,9 +65,9 @@ export function typeFromKey(key: string | null | undefined): TypeRef | null {
   return media_type ? { media_type, subtype: subtype ?? null } : null;
 }
 
-/** Same kind of thing, by the vocabulary's key: a Places collection takes a Restaurant. */
+/** Same kind of thing: a Places collection takes a Restaurant, a Games collection a video game (ancestry, plans/18). */
 export function sameType(a: TypeRef | null | undefined, b: TypeRef | null | undefined): boolean {
-  return Boolean(a && b) && typeMeta(a!).key === typeMeta(b!).key;
+  return catalogSameType(a, b);
 }
 
 export function typeLabel(e: Pick<Entity, "media_type" | "subtype">): string {
@@ -91,8 +80,5 @@ export function typeKey(e: Pick<Entity, "media_type" | "subtype">): string {
 }
 
 export function statusesFor(e: Pick<Entity, "media_type" | "subtype">): Status[] {
-  const k = typeMeta(e).key;
-  if (k === "product" || k === "app" || k === "palette" || k === "book" || k === "film" || k === "marble") return ["own", "want", "recommend"];
-  if (k === "recipe") return ["been", "want", "recommend"];
-  return ["been", "want", "recommend"];
+  return typeMeta(e).statuses;
 }

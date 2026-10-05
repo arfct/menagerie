@@ -213,9 +213,15 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_id) return { entityId: best.entity_id };
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
-    const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
-    if (result.created) schedulePreview(env, ctx, result.entity);
-    return { entityId: result.entity.id };
+    try {
+      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+      if (result.created) schedulePreview(env, ctx, result.entity);
+      return { entityId: result.entity.id };
+    } catch (err) {
+      // A candidate the store refuses (a resolver's alias outside its type's identifiers) comes back as a choice, not a failure.
+      if (err instanceof InvalidEntity) return { candidates };
+      throw err;
+    }
   }
   return { candidates };
 }

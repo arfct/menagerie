@@ -77,6 +77,32 @@
     ]
   },
   {
+    "name": "list_types",
+    "operationId": "listTypeCatalog",
+    "description": "The type catalog, with inheritance applied\n\nEvery type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
+  },
+  {
     "name": "get_saved",
     "operationId": "getSaved",
     "description": "The implicit Saved collection with statuses",
@@ -285,7 +311,7 @@
             },
             "uri": {
               "type": "string",
-              "description": "An alias URI such as google-place:ChIJ... or isbn:978..."
+              "description": "An identifier URI such as google-place:ChIJ..., isbn:978..., or nintendo:AGB-BPEE-USA; the schemes each type accepts are in GET /types."
             },
             "body": {
               "type": "string",
@@ -366,7 +392,7 @@
           "maxItems": 20,
           "items": {
             "type": "string",
-            "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+            "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
             "maxLength": 2048
           }
         }
@@ -1067,7 +1093,7 @@
                     "maxItems": 20,
                     "items": {
                       "type": "string",
-                      "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                      "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
                       "maxLength": 2048
                     }
                   }
@@ -1357,7 +1383,7 @@
               "maxItems": 20,
               "items": {
                 "type": "string",
-                "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
                 "maxLength": 2048
               }
             }

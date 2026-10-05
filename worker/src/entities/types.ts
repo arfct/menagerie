@@ -15,8 +15,7 @@ export interface EntityType {
   mode: RegistryMode;
   /** Records anyone may read: public identifiers describing public things. */
   publicRecord: boolean;
-  /** Alias URI schemes this type resolves by, in order of preference. */
-  aliasSchemes: string[];
+
 }
 
 export const LIST_MEDIA_TYPE = "application/vnd.menagerie+json";
@@ -25,27 +24,27 @@ export const COLORS_MEDIA_TYPE = "text/vnd.menagerie.colors";
 export { MARBLE_MEDIA_TYPE };
 
 export const TYPES: EntityType[] = [
-  { key: "list", mediaType: LIST_MEDIA_TYPE, mode: "unique", publicRecord: false, aliasSchemes: [] },
-  { key: "place", mediaType: LD_JSON, subtype: "Place", mode: "global", publicRecord: true, aliasSchemes: ["google-place", "osm"] },
-  { key: "recipe", mediaType: LD_JSON, subtype: "Recipe", mode: "global_override", publicRecord: false, aliasSchemes: ["https", "http"] },
-  { key: "product", mediaType: LD_JSON, subtype: "Product", mode: "global_override", publicRecord: true, aliasSchemes: ["gtin", "asin", "https", "http"] },
-  { key: "app", mediaType: LD_JSON, subtype: "SoftwareApplication", mode: "global_override", publicRecord: true, aliasSchemes: ["bundle", "https"] },
-  { key: "film", mediaType: LD_JSON, subtype: "Movie", mode: "global", publicRecord: true, aliasSchemes: ["imdb"] },
-  { key: "album", mediaType: LD_JSON, subtype: "MusicAlbum", mode: "global", publicRecord: true, aliasSchemes: ["upc"] },
-  { key: "track", mediaType: LD_JSON, subtype: "MusicRecording", mode: "global", publicRecord: true, aliasSchemes: ["isrc"] },
-  { key: "book", mediaType: LD_JSON, subtype: "Book", mode: "global_override", publicRecord: true, aliasSchemes: ["olwork", "isbn"] },
-  { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false, aliasSchemes: [] },
-  { key: "html", mediaType: "text/html", mode: "global", publicRecord: false, aliasSchemes: [] },
-  { key: "markdown", mediaType: "text/markdown", mode: "global", publicRecord: false, aliasSchemes: [] },
-  { key: "text", mediaType: "text/plain", mode: "global", publicRecord: false, aliasSchemes: [] },
-  { key: "gpx", mediaType: "application/gpx+xml", mode: "global", publicRecord: false, aliasSchemes: ["osm"] },
-  { key: "bookmark", mediaType: "text/uri-list", mode: "global_override", publicRecord: false, aliasSchemes: ["https", "http"] },
-  { key: "contact", mediaType: "text/vcard", mode: "personal", publicRecord: false, aliasSchemes: [] },
+  { key: "list", mediaType: LIST_MEDIA_TYPE, mode: "unique", publicRecord: false },
+  { key: "place", mediaType: LD_JSON, subtype: "Place", mode: "global", publicRecord: true },
+  { key: "recipe", mediaType: LD_JSON, subtype: "Recipe", mode: "global_override", publicRecord: false },
+  { key: "product", mediaType: LD_JSON, subtype: "Product", mode: "global_override", publicRecord: true },
+  { key: "app", mediaType: LD_JSON, subtype: "SoftwareApplication", mode: "global_override", publicRecord: true },
+  { key: "film", mediaType: LD_JSON, subtype: "Movie", mode: "global", publicRecord: true },
+  { key: "album", mediaType: LD_JSON, subtype: "MusicAlbum", mode: "global", publicRecord: true },
+  { key: "track", mediaType: LD_JSON, subtype: "MusicRecording", mode: "global", publicRecord: true },
+  { key: "book", mediaType: LD_JSON, subtype: "Book", mode: "global_override", publicRecord: true },
+  { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
+  { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
+  { key: "markdown", mediaType: "text/markdown", mode: "global", publicRecord: false },
+  { key: "text", mediaType: "text/plain", mode: "global", publicRecord: false },
+  { key: "gpx", mediaType: "application/gpx+xml", mode: "global", publicRecord: false },
+  { key: "bookmark", mediaType: "text/uri-list", mode: "global_override", publicRecord: false },
+  { key: "contact", mediaType: "text/vcard", mode: "personal", publicRecord: false },
   // A marble is drawn from its record, a color and a seed (plans/12); each is someone's own.
-  { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false, aliasSchemes: [] },
+  { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false },
 ];
 
-const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false, aliasSchemes: [] };
+const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false };
 
 export function typeFor(mediaType: string, subtype?: string | null): EntityType {
   const mt = mediaType.toLowerCase();
