@@ -29,7 +29,7 @@ export default {
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       return api.fetch(request, env, ctx);
     }
-    if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/oauth-")) {
+    if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
       return oauth.fetch(request, env, ctx);
     }
     if (pathname === "/robots.txt") {

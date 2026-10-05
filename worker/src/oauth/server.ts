@@ -5,6 +5,7 @@ import { getPerson } from "../auth/people";
 import { authenticate, type Scope } from "../auth/viewer";
 import { nowIso, secret, sha256Hex } from "../db/ids";
 import { loadClient, redirectAllowed, registerClient, type ClientRow } from "./clients";
+import { APP_IDS, firstPartyMetadata, isFirstPartyClient } from "./firstparty";
 
 // The OAuth 2.1 authorization server MCP hosts use (plans/06, Connecting;
 // MCP 2026-07-28 authorization). Authorization code with PKCE S256 only,
@@ -271,6 +272,92 @@ export function oauthApp(deps: OAuthDeps = {}) {
       }
     }
     return c.body(null, 200);
+  });
+
+  // OpenID Connect discovery and userinfo, for hosts whose review wants a
+  // subject and an email (ChatGPT; plans/14). No ID tokens are issued: the
+  // bearer that reaches /mcp also reaches /oauth/userinfo.
+  app.get("/.well-known/openid-configuration", (c) => {
+    const iss = issuer(c.env);
+    c.header("access-control-allow-origin", "*");
+    return c.json({
+      issuer: iss,
+      authorization_endpoint: `${iss}/oauth/authorize`,
+      token_endpoint: `${iss}/oauth/token`,
+      userinfo_endpoint: `${iss}/oauth/userinfo`,
+      registration_endpoint: `${iss}/oauth/register`,
+      revocation_endpoint: `${iss}/oauth/revoke`,
+      scopes_supported: SCOPE_NAMES,
+      response_types_supported: ["code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      subject_types_supported: ["public"],
+      token_endpoint_auth_methods_supported: ["none"],
+      code_challenge_methods_supported: ["S256"],
+      claims_supported: ["sub", "name", "preferred_username", "email", "picture"],
+    });
+  });
+
+  app.get("/oauth/userinfo", async (c) => {
+    c.header("access-control-allow-origin", "*");
+    const viewer = c.var.viewer;
+    if (!viewer) {
+      c.header("WWW-Authenticate", `Bearer resource_metadata="${issuer(c.env)}/.well-known/oauth-protected-resource"`);
+      return oauthError(c, 401, "invalid_token", "A bearer token is required");
+    }
+    const person = await getPerson(c.env, viewer.personId);
+    if (!person) return oauthError(c, 401, "invalid_token", "The account no longer exists");
+    const identity = await c.env.DB.prepare("SELECT email FROM auth_identity WHERE person_id = ? AND email IS NOT NULL ORDER BY created_at LIMIT 1").bind(person.id).first<{ email: string }>();
+    return c.json({ sub: person.id, name: person.display_name, preferred_username: person.handle, profile: `${issuer(c.env)}/@${person.handle}`, ...(identity ? { email: identity.email } : {}), ...(person.avatar ? { picture: person.avatar } : {}) });
+  });
+
+  // The first-party clients' metadata documents (plans/14). loadClient
+  // resolves these in process; the route exists so the documents are
+  // public and other authorization servers could read them.
+  app.get("/clients/:file", (c) => {
+    const name = c.req.param("file").replace(/\.json$/, "");
+    if (!c.req.param("file").endsWith(".json") || !isFirstPartyClient(name)) return c.notFound();
+    c.header("access-control-allow-origin", "*");
+    c.header("cache-control", "public, max-age=3600");
+    return c.json(firstPartyMetadata(c.env, name));
+  });
+
+  // Where the apps and the extension return from consent. The apps claim
+  // this path as a Universal or App Link and never show the page; the
+  // extension's content script reads the query here. The page itself only
+  // says what happened and never echoes the code.
+  app.get("/oauth/app", (c) => {
+    const q = c.req.query();
+    c.header("cache-control", "no-store");
+    c.header("referrer-policy", "no-referrer");
+    const failed = Boolean(q.error);
+    const body = failed
+      ? `<div class="card"><h1>Sign-in was cancelled</h1><p class="muted">${escape(q.error_description ?? q.error ?? "")}</p><p class="muted">Go back to the app and try again.</p></div>`
+      : `<div class="card"><h1>Signed in</h1><p class="muted">You can return to the app. If it did not open on its own, open it from your home screen or the browser toolbar.</p></div>`;
+    return c.html(html(failed ? "Sign-in cancelled" : "Signed in", body), failed ? 400 : 200);
+  });
+
+  // Platform association files, each only when its var is set, so a
+  // deployment without the apps publishes nothing to claim.
+  app.get("/.well-known/apple-app-site-association", (c) => {
+    const team = c.env.APPLE_TEAM_ID;
+    if (!team) return c.notFound();
+    const appId = `${team}.${APP_IDS.ios}`;
+    return c.json({
+      applinks: { details: [{ appIDs: [appId], components: [{ "/": "/oauth/app", comment: "OAuth return" }, { "/": "/oauth/app?*", comment: "OAuth return with a code" }] }] },
+      webcredentials: { apps: [appId] },
+    });
+  });
+
+  app.get("/.well-known/assetlinks.json", (c) => {
+    const certs = (c.env.ANDROID_CERT_SHA256 ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (certs.length === 0) return c.notFound();
+    return c.json([{ relation: ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"], target: { namespace: "android_app", package_name: APP_IDS.android, sha256_cert_fingerprints: certs } }]);
+  });
+
+  app.get("/.well-known/openai-apps-challenge", (c) => {
+    const token = c.env.OPENAI_APPS_CHALLENGE;
+    if (!token) return c.notFound();
+    return c.text(token);
   });
 
   app.options("/oauth/*", (c) => {

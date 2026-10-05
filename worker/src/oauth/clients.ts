@@ -1,6 +1,7 @@
 import type { Env } from "../../workers/env";
 import { nowIso, ulid } from "../db/ids";
 import { fetchWithTimeout } from "../resolvers/types";
+import { firstPartyClientFor, firstPartyMetadata } from "./firstparty";
 
 // OAuth clients (plans/06, Connecting). Primary registration is a Client
 // ID Metadata Document: the client_id is an HTTPS URL that serves JSON
@@ -92,6 +93,18 @@ const REFRESH_MS = 24 * 3600_000;
 
 /** The client row for an id, fetching or refreshing a metadata document as needed. */
 export async function loadClient(env: Env, clientId: string, fetcher: typeof fetch = fetch): Promise<ClientRow | null> {
+  const firstParty = firstPartyClientFor(env, clientId);
+  if (firstParty) {
+    // Served by this Worker (plans/14): no fetch, and the row follows the code.
+    const meta = firstPartyMetadata(env, firstParty);
+    await env.DB.prepare(
+      `INSERT INTO oauth_client (id, name, origin, redirect_uris, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, origin = excluded.origin, redirect_uris = excluded.redirect_uris, metadata = excluded.metadata`,
+    )
+      .bind(clientId, meta.client_name, env.PUBLIC_ORIGIN, JSON.stringify(meta.redirect_uris), JSON.stringify(meta), nowIso())
+      .run();
+    return env.DB.prepare("SELECT * FROM oauth_client WHERE id = ?").bind(clientId).first<ClientRow>();
+  }
   const row = await env.DB.prepare("SELECT * FROM oauth_client WHERE id = ?").bind(clientId).first<ClientRow>();
   if (!isMetadataUrl(clientId)) return row;
   const fresh = row && Date.now() - new Date(JSON.parse(row.metadata ?? "{}").fetched_at ?? row.created_at).getTime() < REFRESH_MS;

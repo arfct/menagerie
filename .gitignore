@@ -21,3 +21,4 @@ android/.gradle/
 android/local.properties
 android/keystore/
 extension/dist/
+extension/targets/chrome/key.pem
