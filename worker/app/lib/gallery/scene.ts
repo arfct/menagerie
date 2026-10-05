@@ -84,7 +84,8 @@ const HEX_MARK_WIDTH = 2.2;
 const TILT_MAX = 0.16;
 const TILT_PER_SPEED = 0.006; // radians per world unit per second
 const TILT_RATE = 7; // per second, toward the target lean
-const TILT_PITCH = 0.5; // the vertical lean, as a share of the horizontal
+const TILT_RECOVER_RATE = 3.5; // per second, easing back to level: half the rate, so twice the time
+const TILT_PITCH = 0.25; // the vertical lean, as a share of the horizontal
 // How far one unit along V moves on screen, from the isometric angle.
 const V_ON_SCREEN = Math.sqrt(1 - 2 / 3);
 const HEX_V = (HEX_U * (Math.sqrt(3) / 2)) / V_ON_SCREEN;
@@ -131,6 +132,8 @@ export interface GalleryOptions {
   background?: number;
   /** Called with a type's key when it is clicked or tapped (not dragged), or null for the floor. */
   onSelect?: (key: string | null) => void;
+  /** A label set in type beside each object of these types, in the scene: the type's name and a count. */
+  labels?: ReadonlyMap<string, { title: string; count: number }>;
 }
 
 // How far a dimmed type fades toward the floor color, in the encoded output.
@@ -273,6 +276,41 @@ async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTex
   return texture;
 }
 
+/**
+ * A type's label as a texture: its name small, spaced, and uppercase in the
+ * accent, the count below in the name's italic, both left-aligned, the way
+ * the page sets a type label over a count. Lives in the scene so it scrolls,
+ * lifts, and fades with the object it belongs to.
+ */
+async function labelTexture(title: string, count: number, ink: string, accent: string): Promise<THREE.CanvasTexture> {
+  const small = '600 52px "Instrument Sans", system-ui, sans-serif';
+  const big = 'italic 400 170px "Libre Baskerville", Baskerville, Georgia, serif';
+  try {
+    await Promise.all([document.fonts.load(small), document.fonts.load(big)]);
+  } catch {
+    // The fallbacks are close enough.
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = LABEL_W;
+  canvas.height = LABEL_H;
+  const ctx = canvas.getContext("2d")!;
+  ctx.textBaseline = "alphabetic";
+  ctx.font = small;
+  ctx.fillStyle = accent;
+  if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "5px";
+  ctx.fillText(title.toUpperCase(), 16, 76);
+  if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
+  ctx.font = big;
+  ctx.fillStyle = ink;
+  ctx.fillText(String(count), 12, 248);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+const LABEL_W = 768;
+const LABEL_H = 288;
+
 export function createGallery(container: HTMLDivElement, onFrame: (labels: LabelPlacement[]) => void, options: GalleryOptions = {}): GalleryHandle {
   const layout = options.layout ?? "grid";
   const spacing = options.spacing ?? 1;
@@ -360,6 +398,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // Scroll offsets along U and V, the targets they ease toward, and the
   // field's period in each direction.
   const entries: Entry[] = [];
+  // One texture per labelled type, shared by every seat that repeats it.
+  const labelTextures = new Map<string, Promise<THREE.CanvasTexture>>();
+  const labelTextureFor = (key: string, spec: { title: string; count: number }) => {
+    if (!labelTextures.has(key)) labelTextures.set(key, labelTexture(spec.title, spec.count, markInk, markAccent));
+    return labelTextures.get(key)!;
+  };
   const scroll = { u: 0, v: 0 };
   // The infinite field's origin seat, which the mark takes, and the mark.
   let originSeat: Entry | null = null;
@@ -486,6 +530,35 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       const local = new THREE.Box3().setFromObject(model).translate(new THREE.Vector3(-x, 0, -z));
       entries.push({ key, type: t.key, label: t.label, model, reflection, lift: 0, local, slot });
     };
+    // The labels, a plaque per seat leaning back to face the camera like the
+    // mark, its left edge at the object's middle and its foot just above its
+    // top. Each is a child of its model, so it scrolls and lifts with it, and
+    // is added only after every seat is placed: the repeated seats clone the
+    // first model of their type, and a plaque added earlier would be cloned
+    // and reflected along with it.
+    const addLabels = () => {
+      for (const e of entries) {
+        const spec = options.labels?.get(e.type);
+        if (!spec) continue;
+        const width = hexU * 0.95;
+        const height = (width * LABEL_H) / LABEL_W;
+        const plaque = new THREE.Group();
+        plaque.position.set(0, e.local.max.y + 0.05, 0);
+        e.model.updateWorldMatrix(true, false);
+        plaque.lookAt(ISO_DIR);
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 }));
+        plane.position.set(width / 2 - 0.08, height / 2, 0);
+        plaque.add(plane);
+        e.model.add(plaque);
+        labelTextureFor(e.type, spec).then((map) => {
+          if (disposed) return;
+          const m = plane.material as THREE.MeshBasicMaterial;
+          m.map = map;
+          m.opacity = 1;
+          m.needsUpdate = true;
+        });
+      }
+    };
     if (layout === "infinite") {
       // Enough seats to cover the view with room to wrap: an even number of
       // rows, so the hex offset of odd rows survives the wrap.
@@ -552,6 +625,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         place(GALLERY_TYPES[i]!, model, GALLERY_TYPES[i]!.key, (col - (COLUMNS - 1) / 2) * SPACING, (row - (rows - 1) / 2) * SPACING);
       });
     }
+    addLabels();
     fit();
     fitSun();
     resize();
@@ -746,8 +820,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     if (layout === "infinite") {
       const clamp = (x: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
       const toward = 1 - Math.exp(-dt * TILT_RATE);
-      tilt.yaw += (clamp(-speedU * TILT_PER_SPEED) - tilt.yaw) * toward;
-      tilt.pitch += (clamp(-speedV * TILT_PER_SPEED) * TILT_PITCH - tilt.pitch) * toward;
+      const back = 1 - Math.exp(-dt * TILT_RECOVER_RATE);
+      const yawTarget = clamp(-speedU * TILT_PER_SPEED);
+      const pitchTarget = clamp(-speedV * TILT_PER_SPEED) * TILT_PITCH;
+      // Leaning into motion is quick; settling back is slower, so the field comes to rest gently.
+      tilt.yaw += (yawTarget - tilt.yaw) * (Math.abs(yawTarget) < Math.abs(tilt.yaw) ? back : toward);
+      tilt.pitch += (pitchTarget - tilt.pitch) * (Math.abs(pitchTarget) < Math.abs(tilt.pitch) ? back : toward);
       if (Math.abs(tilt.yaw) < 1e-5 && Math.abs(tilt.pitch) < 1e-5) tilt.yaw = tilt.pitch = 0;
       yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tilt.yaw);
       pitchQ.setFromAxisAngle(ROW_U, tilt.pitch);
