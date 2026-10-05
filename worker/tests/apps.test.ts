@@ -1,0 +1,145 @@
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import tools from "@menagerie/spec/tools.json";
+import { pkceChallenge } from "../src/auth/crypto";
+import { createSession } from "../src/auth/session";
+import { mcpApp } from "../src/mcp/server";
+import { describeTool, type Tool } from "../src/mcp/tools";
+import { APP_IDS, firstPartyClientId } from "../src/oauth/firstparty";
+import { oauthApp } from "../src/oauth/server";
+import { base64url } from "../src/db/ids";
+import { makePerson, type Json } from "./helpers";
+
+// Plan 14, step 0: the first-party clients sign in over OAuth with a
+// metadata document the Worker serves itself and return to /oauth/app; the
+// platform association files appear only when configured; ChatGPT's review
+// finds userinfo, OpenID discovery, and per-tool security schemes.
+
+const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+const origin = "https://collections.test";
+const testEnv = { ...env, SESSION_SECRET: "apps-test", PUBLIC_ORIGIN: origin };
+const neverFetch: typeof fetch = async (input) => {
+  throw new Error(`unexpected fetch of ${String(input)}`);
+};
+const oauth = oauthApp({ fetcher: neverFetch });
+const mcp = mcpApp();
+const form = (data: Record<string, string>, cookie?: string) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) }, body: new URLSearchParams(data).toString() });
+
+async function signIn(clientId: string, redirectUri: string) {
+  const p = await makePerson("apps");
+  const s = await createSession(env.DB, p.id);
+  const cookie = `session=${s.cookieValue}`;
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const u = new URL(`${origin}/oauth/authorize`);
+  for (const [k, v] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "read write:collections", state: "s1", code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256", resource: `${origin}/mcp` })) u.searchParams.set(k, v);
+  const page = await oauth.request(u.toString(), { headers: { cookie } }, testEnv, ctx);
+  expect(page.status).toBe(200);
+  const htmlText = await page.text();
+  const csrf = /name="csrf" value="([^"]+)"/.exec(htmlText)![1]!;
+  const allow = await oauth.request(`${origin}/oauth/authorize`, form({ csrf, decision: "allow" }, cookie), testEnv, ctx);
+  expect(allow.status).toBe(302);
+  const loc = new URL(allow.headers.get("location")!);
+  const token = await oauth.request(`${origin}/oauth/token`, form({ grant_type: "authorization_code", client_id: clientId, code: loc.searchParams.get("code")!, code_verifier: verifier, redirect_uri: redirectUri }), testEnv, ctx);
+  expect(token.status).toBe(200);
+  return { person: p, html: htmlText, location: loc, tokens: (await token.json()) as { access_token: string; refresh_token: string; scope: string } };
+}
+
+describe("first-party clients", () => {
+  it("serves a metadata document per client and nothing else under /clients", async () => {
+    for (const name of ["extension", "ios", "android"] as const) {
+      const res = await oauth.request(`${origin}/clients/${name}.json`, {}, testEnv, ctx);
+      expect(res.status).toBe(200);
+      const doc = (await res.json()) as Json;
+      expect(doc.client_id).toBe(`${origin}/clients/${name}.json`);
+      expect(doc.token_endpoint_auth_method).toBe("none");
+      expect(doc.redirect_uris).toContain(`${origin}/oauth/app`);
+    }
+    const ext = (await (await oauth.request(`${origin}/clients/extension.json`, {}, testEnv, ctx)).json()) as { redirect_uris: string[] };
+    expect(ext.redirect_uris).toContain(`https://${APP_IDS.chromeExtension}.chromiumapp.org/oauth`);
+    expect((await oauth.request(`${origin}/clients/other.json`, {}, testEnv, ctx)).status).toBe(404);
+    expect((await oauth.request(`${origin}/clients/ios`, {}, testEnv, ctx)).status).toBe(404);
+  });
+
+  it("signs the iOS app in without fetching its own origin and returns to /oauth/app", async () => {
+    const clientId = firstPartyClientId(testEnv, "ios");
+    const { html, location, tokens } = await signIn(clientId, `${origin}/oauth/app`);
+    expect(html).toContain("Menagerie for iOS");
+    expect(location.origin + location.pathname).toBe(`${origin}/oauth/app`);
+    expect(location.searchParams.get("state")).toBe("s1");
+    expect(tokens.scope).toBe("read write:collections");
+    // The token reaches the API like any other.
+    const me = await oauth.request(`${origin}/oauth/userinfo`, { headers: { authorization: `Bearer ${tokens.access_token}` } }, testEnv, ctx);
+    expect(me.status).toBe(200);
+    // Settings lists the client by its name.
+    const row = await env.DB.prepare("SELECT name, origin FROM oauth_client WHERE id = ?").bind(clientId).first<{ name: string; origin: string }>();
+    expect(row).toEqual({ name: "Menagerie for iOS", origin });
+  });
+
+  it("lets the extension return through Chrome's identity redirect", async () => {
+    const clientId = firstPartyClientId(testEnv, "extension");
+    const redirect = `https://${APP_IDS.chromeExtension}.chromiumapp.org/oauth`;
+    const { location } = await signIn(clientId, redirect);
+    expect(location.origin + location.pathname).toBe(redirect);
+  });
+
+  it("shows the return page without echoing the code", async () => {
+    const ok = await oauth.request(`${origin}/oauth/app?code=secret-code&state=s1`, {}, testEnv, ctx);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("cache-control")).toBe("no-store");
+    const text = await ok.text();
+    expect(text).toContain("Signed in");
+    expect(text).not.toContain("secret-code");
+    const denied = await oauth.request(`${origin}/oauth/app?error=access_denied&error_description=The+person+declined`, {}, testEnv, ctx);
+    expect(denied.status).toBe(400);
+    expect(await denied.text()).toContain("The person declined");
+  });
+});
+
+describe("platform files", () => {
+  it("publishes the Apple and Android association files only when configured", async () => {
+    expect((await oauth.request(`${origin}/.well-known/apple-app-site-association`, {}, { ...testEnv, APPLE_TEAM_ID: undefined }, ctx)).status).toBe(404);
+    expect((await oauth.request(`${origin}/.well-known/assetlinks.json`, {}, testEnv, ctx)).status).toBe(404);
+    expect((await oauth.request(`${origin}/.well-known/openai-apps-challenge`, {}, testEnv, ctx)).status).toBe(404);
+
+    const configured = { ...testEnv, APPLE_TEAM_ID: "TEAM12345", ANDROID_CERT_SHA256: "AA:BB, CC:DD", OPENAI_APPS_CHALLENGE: "challenge-token" };
+    const apple = await oauth.request(`${origin}/.well-known/apple-app-site-association`, {}, configured, ctx);
+    expect(apple.headers.get("content-type")).toMatch(/application\/json/);
+    expect(await apple.json()).toMatchObject({ applinks: { details: [{ appIDs: [`TEAM12345.${APP_IDS.ios}`] }] }, webcredentials: { apps: [`TEAM12345.${APP_IDS.ios}`] } });
+    const android = (await (await oauth.request(`${origin}/.well-known/assetlinks.json`, {}, configured, ctx)).json()) as { target: { package_name: string; sha256_cert_fingerprints: string[] } }[];
+    expect(android[0]!.target).toEqual({ namespace: "android_app", package_name: APP_IDS.android, sha256_cert_fingerprints: ["AA:BB", "CC:DD"] });
+    expect(await (await oauth.request(`${origin}/.well-known/openai-apps-challenge`, {}, configured, ctx)).text()).toBe("challenge-token");
+  });
+});
+
+describe("what ChatGPT's review reads", () => {
+  it("publishes OpenID discovery pointing at userinfo", async () => {
+    const res = await oauth.request(`${origin}/.well-known/openid-configuration`, {}, testEnv, ctx);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ issuer: origin, userinfo_endpoint: `${origin}/oauth/userinfo`, subject_types_supported: ["public"], claims_supported: expect.arrayContaining(["sub", "email"]) });
+  });
+
+  it("answers userinfo with the subject, handle, and email, and 401 without a token", async () => {
+    const p = await makePerson("reviewer");
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('email', ?, ?, ?, ?)").bind(`${p.handle}@example.test`, p.id, `${p.handle}@example.test`, new Date().toISOString()).run();
+    const res = await oauth.request(`${origin}/oauth/userinfo`, { headers: p.headers }, testEnv, ctx);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ sub: p.id, preferred_username: p.handle, email: `${p.handle}@example.test`, profile: `${origin}/@${p.handle}` });
+    const anon = await oauth.request(`${origin}/oauth/userinfo`, {}, testEnv, ctx);
+    expect(anon.status).toBe(401);
+    expect(anon.headers.get("www-authenticate")).toMatch(/resource_metadata/);
+  });
+
+  it("gives every tool a security scheme and an open-world hint in tools/list", async () => {
+    for (const t of tools as Tool[]) {
+      expect(t.securitySchemes, t.name).toEqual([{ type: "oauth2", scopes: [t.scope] }]);
+      expect(typeof t.annotations.openWorldHint, t.name).toBe("boolean");
+      expect(describeTool(t)._meta).toEqual({ securitySchemes: [{ type: "oauth2", scopes: [t.scope] }] });
+    }
+    const open = (tools as Tool[]).filter((t) => t.annotations.openWorldHint).map((t) => t.name);
+    expect(open).toEqual(["resolve_entity"]);
+    const p = await makePerson("lister");
+    const res = await mcp.request("http://x/", { method: "POST", headers: { ...p.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }, { ...env, SESSION_SECRET: "apps-test" }, ctx);
+    const listed = ((await res.json()) as { result: { tools: { name: string; _meta: Json }[] } }).result.tools;
+    expect(listed.find((t) => t.name === "add_items")!._meta).toEqual({ securitySchemes: [{ type: "oauth2", scopes: ["write:collections"] }] });
+  });
+});

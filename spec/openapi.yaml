@@ -378,6 +378,7 @@ paths:
     post:
       operationId: resolveEntity
       x-mcp-tool: resolve_entity
+      x-open-world: true
       x-scope: read
       tags: [entities]
       summary: Turn messy input into candidate entities with confidence

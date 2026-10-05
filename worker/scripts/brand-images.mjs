@@ -20,8 +20,10 @@ await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")))
 const fonts = ["InstrumentSans-Regular", "InstrumentSans-SemiBold", "LibreBaskerville-Italic", "Lora-Italic"].map((f) => readFileSync(path.join(root, "src/exports/fonts", `${f}.bin`)));
 const render = (svg, width) => new Resvg(svg, { fitTo: width ? { mode: "width", value: width } : { mode: "original" }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Instrument Sans" } }).render().asPng();
 
-// The mark from the favicon: the rounded tile as is, or full bleed without the corner radius.
-const tile = readFileSync(pub("favicon.svg"), "utf8");
+// The mark from brand/ (plans/14): the rounded tile as is, or full bleed
+// without the corner radius. The favicon is a copy of the source.
+const tile = readFileSync(path.join(root, "../brand/menagerie-mark.svg"), "utf8");
+writeFileSync(pub("favicon.svg"), tile);
 const bleed = tile.replace(/ rx="\d+"/, "");
 // For the maskable icon, shrink the mark into the inner 80% safe zone.
 const maskable = bleed.replace(/<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+) -([\d.]+)\)">/, (_, x, y, s) => {
@@ -33,6 +35,11 @@ writeFileSync(pub("apple-touch-icon.png"), render(bleed, 180));
 writeFileSync(pub("icon-192.png"), render(tile, 192));
 writeFileSync(pub("icon-512.png"), render(tile, 512));
 writeFileSync(pub("icon-maskable-512.png"), render(maskable, 512));
+
+// The browser extension's icons, one set per target.
+for (const target of ["chrome", "safari"]) {
+  for (const n of [16, 32, 48, 128]) writeFileSync(path.join(root, "../extension/targets", target, "icons", `icon-${n}.png`), render(tile, n));
+}
 
 // favicon.ico: an icon directory holding two PNGs.
 const pngs = [16, 32].map((n) => ({ n, data: render(tile, n) }));

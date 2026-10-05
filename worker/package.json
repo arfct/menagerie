@@ -16,6 +16,7 @@
     "gallery:preview": "blender -b --factory-startup --python app/lib/gallery/models/preview.py --"
   },
   "dependencies": {
+    "@arfct/agent-connection": "github:arfct/agent-connection",
     "@cfworker/json-schema": "^4.1.1",
     "@menagerie/renderers": "*",
     "@resvg/resvg-wasm": "^2.6.2",

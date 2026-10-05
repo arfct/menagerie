@@ -13,8 +13,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "update_profile",
@@ -55,8 +64,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "get_saved",
@@ -96,8 +114,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "feed",
@@ -118,8 +145,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "notifications",
@@ -143,8 +179,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "mark_notifications_read",
@@ -170,8 +215,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "list_friends",
@@ -187,8 +241,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "resolve_entity",
@@ -257,8 +320,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "create_entity",
@@ -309,8 +381,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "search_entities",
@@ -344,8 +425,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "get_entity",
@@ -370,8 +460,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "place_page",
@@ -396,8 +495,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "export_entity",
@@ -431,8 +539,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "set_status",
@@ -474,8 +591,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "annotate",
@@ -508,8 +634,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "list_collections",
@@ -552,8 +687,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "create_collection",
@@ -639,8 +783,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "get_collection",
@@ -673,8 +826,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "update_collection",
@@ -760,8 +922,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "delete_collection",
@@ -786,8 +957,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "add_items",
@@ -909,8 +1089,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "move_items",
@@ -952,8 +1141,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "remove_items",
@@ -989,8 +1187,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "update_item",
@@ -1028,8 +1235,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "remove_item",
@@ -1060,8 +1276,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "replace_item_entity",
@@ -1132,8 +1357,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "reorder",
@@ -1178,8 +1412,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "duplicate_collection",
@@ -1208,8 +1451,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "follow_collection",
@@ -1234,8 +1486,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "unfollow_collection",
@@ -1260,8 +1521,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "export_collection",
@@ -1297,8 +1567,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "collection_activity",
@@ -1327,8 +1606,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "next_comparison",
@@ -1359,8 +1647,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "compare",
@@ -1397,8 +1694,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
   },
   {
     "name": "comment",
@@ -1443,8 +1749,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "delete_comment",
@@ -1469,8 +1784,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "react",
@@ -1503,8 +1827,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "get_acl",
@@ -1529,8 +1862,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "grant",
@@ -1580,8 +1922,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "revoke",
@@ -1646,8 +1997,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "create_link",
@@ -1686,8 +2046,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "revoke_link",
@@ -1712,8 +2081,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "invite",
@@ -1753,8 +2131,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "request_access",
@@ -1793,8 +2180,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "resolve_access_request",
@@ -1833,8 +2229,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
   },
   {
     "name": "search_people",
@@ -1859,8 +2264,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "get_person",
@@ -1884,8 +2298,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "follow",
@@ -1909,8 +2332,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "unfollow",
@@ -1934,8 +2366,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "friend_request",
@@ -1959,8 +2400,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "unfriend",
@@ -1984,8 +2434,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "block",
@@ -2009,8 +2468,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "unblock",
@@ -2034,8 +2502,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "overlap",
@@ -2064,8 +2541,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "list_groups",
@@ -2081,8 +2567,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "create_group",
@@ -2118,8 +2613,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "get_group",
@@ -2144,8 +2648,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "delete_group",
@@ -2170,8 +2683,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "add_to_group",
@@ -2205,8 +2727,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "remove_from_group",
@@ -2236,8 +2767,17 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   },
   {
     "name": "friends_map",
@@ -2290,8 +2830,17 @@
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
-      "idempotentHint": true
-    }
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
   },
   {
     "name": "report",
@@ -2328,7 +2877,16 @@
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
-      "idempotentHint": false
-    }
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
   }
 ]

@@ -2,6 +2,7 @@
 // openapi.yaml. Run `npm run build -w spec`; CI runs `npm run check -w spec`.
 import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { buildSubmission } from "@arfct/agent-connection/chatgpt";
 import openapiTS, { astToString } from "openapi-typescript";
 import { generatedDir, loadSpec, operations, specPath, toolFor } from "./lib.mjs";
 
@@ -28,6 +29,14 @@ writeFileSync(path.join(generatedDir, "operations.json"), JSON.stringify(ops, nu
 writeFileSync(path.join(generatedDir, "tools.json"), JSON.stringify(tools, null, 2) + "\n");
 const ast = await openapiTS(new URL(`file://${specPath}`), { exportType: true });
 writeFileSync(path.join(generatedDir, "types.ts"), banner + astToString(ast));
+
+// The ChatGPT app submission (plans/14): app_info and the test cases are
+// hand-written in agents/chatgpt/app.json; the tool table comes from the
+// same list the MCP server serves, so the two cannot drift.
+const chatgptDir = path.join(generatedDir, "../../agents/chatgpt");
+const app = JSON.parse(readFileSync(path.join(chatgptDir, "app.json"), "utf8"));
+const submission = buildSubmission({ app_info: app.app_info, tools, justifications: app.justifications, test_cases: app.test_cases, negative_test_cases: app.negative_test_cases });
+writeFileSync(path.join(chatgptDir, "chatgpt-app-submission.json"), JSON.stringify(submission, null, 2) + "\n");
 
 const yamlLines = readFileSync(specPath, "utf8").split("\n").length;
 console.log(`${ops.length} operations, ${tools.length} tools, ${yamlLines} lines of spec`);

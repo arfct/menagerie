@@ -1,0 +1,12 @@
+{
+  "name": "menagerie",
+  "owner": { "name": "Artifact", "url": "https://github.com/arfct" },
+  "description": "Menagerie: keep things, make lists, share them.",
+  "plugins": [
+    {
+      "name": "menagerie",
+      "source": "./agents/claude",
+      "description": "Save places, recipes, products, and links to Menagerie, import lists, rank by comparison, and ask what friends have saved."
+    }
+  ]
+}

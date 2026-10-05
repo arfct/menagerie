@@ -1,0 +1,10 @@
+{
+  "name": "menagerie",
+  "description": "Keep things, make lists, share them. Save places, recipes, products, and links to Menagerie, import lists, rank by comparison, and ask what friends have saved.",
+  "version": "0.1.0",
+  "author": { "name": "Artifact" },
+  "homepage": "https://menagerie.fyi",
+  "repository": "https://github.com/arfct/menagerie",
+  "license": "MIT",
+  "keywords": ["collections", "lists", "places", "recipes", "mcp"]
+}
