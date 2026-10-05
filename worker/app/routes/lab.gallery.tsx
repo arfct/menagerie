@@ -35,6 +35,7 @@ export default function LabGallery() {
     if (!container) return;
     let cancelled = false;
     let handle: { dispose(): void } | undefined;
+    if (import.meta.env.SSR) return;
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
       handle = createGallery(container, setLabels, { layout });

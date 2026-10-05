@@ -227,6 +227,17 @@ export async function getEntity(env: Env, id: string): Promise<EntityRow | null>
   return env.DB.prepare("SELECT * FROM entity WHERE id = ? AND deleted_at IS NULL").bind(id).first<EntityRow>();
 }
 
+/** Aliases for many entities in one statement, keyed by entity id. */
+export async function getAliasesFor(env: Env, entityIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (const batch of chunked(entityIds, 1)) {
+    if (batch.length === 0) continue;
+    const rows = await env.DB.prepare(`SELECT entity_id, uri FROM entity_alias WHERE entity_id IN (${placeholders(batch.length, 1)}) ORDER BY created_at`).bind(...batch).all<{ entity_id: string; uri: string }>();
+    for (const r of rows.results) out.set(r.entity_id, [...(out.get(r.entity_id) ?? []), r.uri]);
+  }
+  return out;
+}
+
 export async function getAliases(env: Env, entityId: string): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(entityId).all<{ uri: string }>();
   return rows.results.map((r) => r.uri);

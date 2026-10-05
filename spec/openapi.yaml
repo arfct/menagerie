@@ -162,6 +162,7 @@ paths:
       parameters:
         - { name: type, in: query, schema: { type: string }, description: Media type filter. }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 100 }, description: "Items per page; 0 for the collection alone, when only its name and count are needed." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/Collection" }
@@ -550,6 +551,23 @@ paths:
             "*/*": { schema: { type: string, format: binary } }
   /entities/{id}/status:
     parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getStatus
+      x-scope: read
+      tags: [entities]
+      summary: The viewer's status on a thing
+      description: One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.
+      responses:
+        "200":
+          description: The status, or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
+        "404": { $ref: "#/components/responses/Error" }
     put:
       operationId: setStatus
       x-mcp-tool: set_status

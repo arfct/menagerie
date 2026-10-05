@@ -471,7 +471,11 @@ export type paths = {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The viewer's status on a thing
+         * @description One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.
+         */
+        get: operations["getStatus"];
         /**
          * Set or clear the viewer's status on an entity
          * @description Adds the entity to Saved when a status is set.
@@ -1932,6 +1936,8 @@ export interface operations {
                 /** @description Media type filter. */
                 type?: string;
                 status?: components["schemas"]["Status"];
+                /** @description Items per page; 0 for the collection alone, when only its name and count are needed. */
+                limit?: number;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };
@@ -2484,6 +2490,31 @@ export interface operations {
                     "*/*": string;
                 };
             };
+        };
+    };
+    getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: components["schemas"]["Status"] | null;
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     setStatus: {

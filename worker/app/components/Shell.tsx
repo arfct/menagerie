@@ -106,12 +106,12 @@ function Rail({ pathname }: { pathname: string }) {
     <>
       <RailSearch />
       {DESTINATIONS.map((d) => (
-        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key ? "page" : undefined} viewTransition>
+        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key ? "page" : undefined} viewTransition prefetch="intent">
           <Icon name={d.icon} />
           {d.label}
         </Link>
       ))}
-      <Link to="/add" className="rail-row rail-reveal" aria-label="Add" viewTransition><Icon name="add" /><span className="rail-hint">Add</span></Link>
+      <Link to="/add" className="rail-row rail-reveal" aria-label="Add" viewTransition prefetch="intent"><Icon name="add" /><span className="rail-hint">Add</span></Link>
     </>
   );
 }
@@ -167,7 +167,7 @@ function MenuCollections({ open }: { open: boolean }) {
       <p className="type-label mb-2">Your collections</p>
       <ul className="flex flex-col">
         {own.slice(0, 12).map((c) => (
-          <li key={c.id}><Link to={collectionPath(c)} className="title-serif block truncate py-1.5 text-[17px]">{c.title}</Link></li>
+          <li key={c.id}><Link to={collectionPath(c)} className="title-serif block truncate py-1.5 text-[17px]" prefetch="intent">{c.title}</Link></li>
         ))}
       </ul>
     </div>

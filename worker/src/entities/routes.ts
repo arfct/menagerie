@@ -19,7 +19,7 @@ const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof vi
 
 export const entities = new Hono<ApiEnv>();
 
-export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
+export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, aliases?: string[]) {
   return {
     id: row.id,
     media_type: row.media_type,
@@ -28,7 +28,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
     size: row.size,
     title: row.title,
     preview_url: row.preview_key || row.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
-    aliases: await getAliases(env, row.id),
+    aliases: aliases ?? (await getAliases(env, row.id)),
     body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
     created_at: row.created_at,
   };
@@ -184,6 +184,14 @@ entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
       ETag: `"${row.content_hash}"`,
     },
   });
+});
+
+entities.get("/:id/status", validated("getStatus"), requireScope("read"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const { statusesFor } = await import("../collections/store");
+  return c.json({ status: (await statusesFor(c.env, viewer, [row.id])).get(row.id) ?? null });
 });
 
 entities.put("/:id/status", validated("setStatus"), requireScope("write:collections"), async (c) => {

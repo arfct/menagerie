@@ -78,6 +78,12 @@
             "own"
           ]
         },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Items per page; 0 for the collection alone, when only its name and count are needed."
+        },
         "cursor": {
           "type": "string",
           "description": "Opaque page cursor from a previous response's `next`."
