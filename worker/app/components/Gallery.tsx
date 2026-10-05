@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
@@ -90,6 +90,9 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [selected, setSelected] = useState<{ type: string; x: number; y: number } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  // The labels live in the scene (a plaque per lit object), so they scroll,
+  // lift, and fog with their objects; the scene is rebuilt when they change.
+  const labelsKey = [...counts.entries()].sort().map(([k, n]) => `${k}:${n}`).join(",");
 
   useEffect(() => {
     const container = containerRef.current;
@@ -113,13 +116,15 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
         background: surfaceColor(),
         markColors: pageColors(),
         originOffset: desktop ? { x: 140, y: 40 } : { x: 0, y: 32 },
+        labels: new Map([...counts.entries()].map(([k, n]) => [k, { title: TYPES[k]?.plural ?? k, count: n }])),
       });
     });
     return () => {
       cancelled = true;
       handle?.dispose();
     };
-  }, [litKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [litKey, labelsKey]);
 
   useEffect(() => {
     if (!selected) return;
@@ -134,12 +139,6 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
       : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all. Faded types are ones you haven't saved yet. Click any type to read about it.`;
   const hovered = labels.find((l) => l.hovered && l.visible);
   const hoveredType = hovered?.key.split("#")[0] ?? "";
-  const typeOf = (l: LabelPlacement) => l.key.split("#")[0]!;
-  // Labels fade with the field: the same ramps as .field-fade-shell, so a
-  // label under the band or the column fogs out with its object.
-  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
-  const ramp = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
-  const fade = (x: number, y: number) => (wide ? Math.min(ramp(y, 44, 150), ramp(x, 140, 420)) : ramp(y, 120, 250));
 
   return (
     <>
@@ -150,13 +149,7 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
         className={`field-layer ${variant === "about" ? "field-fade-about" : "field-fade-shell"}`}
         onPointerDown={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
       />
-      {/* Every lit object carries its type and count, as a label set in type above it. */}
-      {labels.filter((l) => l.visible && counts.has(typeOf(l))).map((l) => (
-        <div key={l.key} className="field-label pointer-events-none fixed z-10 flex flex-col items-start" style={{ left: l.x + 12, top: l.y, transform: "translateY(-100%)", opacity: fade(l.x, l.y) }}>
-          <span className="type-label accent">{TYPES[typeOf(l)]?.plural ?? l.label}</span>
-          <span className="title-serif text-[24px] leading-none">{counts.get(typeOf(l))}</span>
-        </div>
-      ))}
+      {/* Lit objects carry their labels in the scene; an unlit one names itself on hover. */}
       {hovered && !counts.has(hoveredType) && (
         <div className="pointer-events-none fixed z-20 whitespace-nowrap" style={{ left: hovered.x, top: hovered.y, transform: "translate(-50%, -100%)" }}>
           <span className="type-tag">{TYPES[hoveredType]?.plural ?? hovered.label}<span className="muted"> · not saved yet</span></span>
@@ -167,11 +160,36 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
   );
 }
 
+/** Where the card goes once its size is known: below the click, or above it when that runs off the bottom, and never past an edge. */
+function placeCard(x: number, y: number, w: number, h: number): { left: number; top: number } {
+  const margin = 12;
+  const vw = window.innerWidth;
+  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const left = Math.max(margin, Math.min(x - w / 2, vw - w - margin));
+  const below = y + 16;
+  const top = below + h + margin <= vh ? below : Math.max(margin, Math.min(y - 16 - h, vh - h - margin));
+  return { left, top };
+}
+
 function TypeCard({ type, count, x, y, onClose }: { type: string; count: number; x: number; y: number; onClose: () => void }) {
   const info = TYPES[type];
   const name = info?.plural ?? type;
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  // Measured after it renders, so a long description or a short window never clips it.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const place = () => {
+      const r = el.getBoundingClientRect();
+      setAt(placeCard(x, y, r.width, r.height));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [x, y, type]);
   return (
-    <div className="type-card fixed z-30 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100vw - min(288px, 82vw)))`, top: `min(${y + 16}px, calc(100vh - 220px))` }} role="dialog" aria-label={name}>
+    <div ref={ref} className="type-card fixed z-30 w-[min(280px,80vw)]" style={at ? { left: at.left, top: at.top } : { left: 8, top: 8, visibility: "hidden" }} role="dialog" aria-label={name}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 grow">
           <p className="type-label">{count ? `${plural(count, "thing")} saved` : "Not saved yet"}</p>
