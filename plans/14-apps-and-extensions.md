@@ -132,6 +132,20 @@ Scaffold with Vite and the hourglass layout. Sign-in through `chrome.identity.la
 
 Only after the four front doors ship: Apps SDK widgets from the renderers if step 2 showed the sandbox runs them; Universal Links and App Links opening `menagerie.fyi/@handle/slug` in the apps (which then show the website, so this is mostly for the OAuth return and can wait); Android Direct Share shortcuts naming the person's collections; a macOS Safari extension from the same `apple/` project.
 
+## What was built, 2026-10-05
+
+Steps 0 through 4 landed on one branch the same day, each as a commit with its exit tests; step 5 and the store listings remain.
+
+- Step 0: `/clients/{extension,ios,android}.json` resolved in process by `loadClient` (`worker/src/oauth/firstparty.ts`), `/oauth/app`, OpenID discovery and `/oauth/userinfo`, the Apple and Android association files and the ChatGPT challenge behind vars, `securitySchemes` and `openWorldHint` on every tool, `share_target` in the manifest, `brand/` with the extension icons rendered from the mark. Tests in `worker/tests/apps.test.ts`.
+- Step 1: `extension/`, Vite and Manifest V3, both targets, 26 tests. The content script reads JSON-LD and builds the candidate locally, as the web does for pasted JSON. Chrome signs in through its identity API; Safari through a tab that returns to `/oauth/app`, where the content script reads the code.
+- Step 2: `agents/` with the one skill, the Claude plugin and marketplace, `gemini-extension.json`, `agents/chatgpt/app.json` plus the generated submission, `agents/muse/`; the Worker serves `/skill.md`, `/llms.txt`, `/openapi.yaml`, and a guide at `/mcp` for browsers; Settings has the Agents panel. The per-host instructions moved to [arfct/agent-connection](https://github.com/arfct/agent-connection). Tests in `worker/tests/agents.test.ts`.
+- Step 3: `apple/` with XcodeGen, three targets, and `MenagerieKit` (17 tests). Builds for the simulator with signing off; the Safari target bundles `extension/dist/safari` when it exists.
+- Step 4: `android/` with `:core` (15 JVM tests) and `:app`; `assembleDebug` and an unsigned `assembleRelease` pass.
+
+Deviations from the plan above: images go through `add_items` with `bytes_base64`, as the web does, not a separate `create_entity` call; the extension sends `hint.url` and keeps JSON-LD for the local candidate rather than sending it as `hint.body`; the iOS token store relies on the first keychain access group in the entitlement rather than naming the team; the Android share sheet uses an empty task affinity so it opens over the sharing app.
+
+Not yet exercised: a real sign-in and share on a device or in a browser, the Universal and App Link returns (they need the association files deployed with the team id and the certificate fingerprint `E1:6C:…:6A:E2` for the debug build), ChatGPT developer mode against production, and the store listings.
+
 ## What the org already has
 
 Team `TVA9Z8LD95` and automatic signing; XcodeGen, Icon Composer, Xcode Cloud, fastlane, and the Play upload key conventions from shareware and chronograph; PersonalShipYard for over-the-air dev installs over Tailscale; the `play-store-assets` skill; a Chrome MV3 Vite layout in hourglass; an OAuth server, a consent page, and a Settings page listing clients, all in this repo.
