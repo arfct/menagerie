@@ -1,0 +1,7 @@
+{
+  "name": "Menagerie",
+  "version": "0.1.0",
+  "manifest_version": 3,
+  "description": "Placeholder until extension/dist/safari is built.",
+  "icons": { "128": "icon-128.png" }
+}

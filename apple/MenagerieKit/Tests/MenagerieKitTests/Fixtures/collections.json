@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": "01J9Q8LIST000000000000000A",
+      "owner": { "id": "01J9Q0PERSON000000000000AB", "handle": "nj", "display_name": "Nicholas" },
+      "kind": "list",
+      "title": "Bakeries",
+      "slug": "bakeries",
+      "default_view": null,
+      "previews": [],
+      "item_count": 3,
+      "role": "admin",
+      "visibility": "private",
+      "created_at": "2026-09-01T09:00:00Z",
+      "updated_at": "2026-10-01T09:00:00Z"
+    },
+    {
+      "id": "01J9Q8LIST000000000000000B",
+      "owner": { "id": "01J9Q0PERSON000000000000CD", "handle": "ada", "display_name": "Ada" },
+      "kind": "ranked",
+      "title": "Ada's coffee",
+      "slug": "coffee",
+      "previews": [],
+      "item_count": 12,
+      "role": "view",
+      "visibility": "friends",
+      "created_at": "2026-09-01T09:00:00Z",
+      "updated_at": "2026-10-01T09:00:00Z"
+    },
+    {
+      "id": "01J9Q8LIST000000000000000C",
+      "owner": { "id": "01J9Q0PERSON000000000000CD", "handle": "ada", "display_name": "Ada" },
+      "kind": "list",
+      "title": "Trip to Lisbon",
+      "slug": "lisbon",
+      "previews": [],
+      "item_count": 7,
+      "role": "edit",
+      "visibility": "custom",
+      "created_at": "2026-09-01T09:00:00Z",
+      "updated_at": "2026-10-01T09:00:00Z"
+    }
+  ],
+  "next": null
+}
