@@ -17,7 +17,9 @@ export interface Tool {
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: boolean };
   scope: Scope;
   confirm: string | boolean | null;
-  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
+  /** What the host needs to call this tool, in _meta (plans/14, the ChatGPT app). */
+  securitySchemes: { type: "oauth2"; scopes: string[] }[];
 }
 
 export const tools = toolsJson as unknown as Tool[];
@@ -30,6 +32,7 @@ export function describeTool(t: Tool) {
     description: t.description,
     inputSchema: t.inputSchema,
     annotations: { ...t.annotations, title: t.name.replace(/_/g, " ") },
+    _meta: { securitySchemes: t.securitySchemes },
   };
 }
 

@@ -71,6 +71,10 @@ ChatGPT connects to `/mcp` over OAuth like any host (plan 06). What review needs
 
 Optional and second: Apps SDK widgets. A tool result carrying `_meta["openai/outputTemplate"] = "ui://menagerie/collection"` and a `ui://` resource whose HTML loads the page-trust renderers from the render origin (plan 13) would show a collection, a map, or a set of marbles inside the chat. Plan 06 named this and left it unverified; it stays unverified until step 2 has a connector working in ChatGPT developer mode and the host's sandbox is observed with a map in it.
 
+### The connection instructions live in one shared package
+
+How each host connects is the same question for every Artifact product, so the answer lives in [arfct/agent-connection](https://github.com/arfct/agent-connection) (decided 2026-10-05): the host table (Claude, ChatGPT and Codex, Gemini, Cursor, VS Code, Muse, other), the per-host setup snippets, the markdown guide for `/llms.txt`, the HTML a browser sees at `/mcp`, the ChatGPT submission builder, and the `<agent-connection>` web component that renders the Settings panel. Menagerie passes its endpoints (`worker/src/agents/product.ts`) and serves `/skill.md`, `/llms.txt`, and `/openapi.yaml`. Meta's Muse has no MCP menu: it takes the MCP URL (building its own bridge) or the OpenAPI document with a personal token in its credential store, and Muse Code reads the skill; the package says so, and `agents/muse/` points at it.
+
 ### The skill is one file, linked everywhere
 
 `agents/claude/skills/menagerie/SKILL.md` is the one copy: when to use Menagerie (saving a thing the person mentions, importing a list, ranking), the tool names, and the rule that wide-audience tools confirm. The repo root's `.claude-plugin/marketplace.json` points at `agents/claude`; `skills/menagerie` and `.agents/skills/menagerie` are symlinks to it for Gemini, Codex, Cursor, and Copilot; `gemini-extension.json` at the root names the MCP URL; the Worker serves it at `/skill.md`. A test asserts the three places that name the MCP URL agree, as vapor's `plugin-skill-sync.test.ts` does.
@@ -127,6 +131,20 @@ Scaffold with Vite and the hourglass layout. Sign-in through `chrome.identity.la
 ### 5. Widgets, links, and Direct Share
 
 Only after the four front doors ship: Apps SDK widgets from the renderers if step 2 showed the sandbox runs them; Universal Links and App Links opening `menagerie.fyi/@handle/slug` in the apps (which then show the website, so this is mostly for the OAuth return and can wait); Android Direct Share shortcuts naming the person's collections; a macOS Safari extension from the same `apple/` project.
+
+## What was built, 2026-10-05
+
+Steps 0 through 4 landed on one branch the same day, each as a commit with its exit tests; step 5 and the store listings remain.
+
+- Step 0: `/clients/{extension,ios,android}.json` resolved in process by `loadClient` (`worker/src/oauth/firstparty.ts`), `/oauth/app`, OpenID discovery and `/oauth/userinfo`, the Apple and Android association files and the ChatGPT challenge behind vars, `securitySchemes` and `openWorldHint` on every tool, `share_target` in the manifest, `brand/` with the extension icons rendered from the mark. Tests in `worker/tests/apps.test.ts`.
+- Step 1: `extension/`, Vite and Manifest V3, both targets, 26 tests. The content script reads JSON-LD and builds the candidate locally, as the web does for pasted JSON. Chrome signs in through its identity API; Safari through a tab that returns to `/oauth/app`, where the content script reads the code.
+- Step 2: `agents/` with the one skill, the Claude plugin and marketplace, `gemini-extension.json`, `agents/chatgpt/app.json` plus the generated submission, `agents/muse/`; the Worker serves `/skill.md`, `/llms.txt`, `/openapi.yaml`, and a guide at `/mcp` for browsers; Settings has the Agents panel. The per-host instructions moved to [arfct/agent-connection](https://github.com/arfct/agent-connection). Tests in `worker/tests/agents.test.ts`.
+- Step 3: `apple/` with XcodeGen, three targets, and `MenagerieKit` (17 tests). Builds for the simulator with signing off; the Safari target bundles `extension/dist/safari` when it exists.
+- Step 4: `android/` with `:core` (15 JVM tests) and `:app`; `assembleDebug` and an unsigned `assembleRelease` pass.
+
+Deviations from the plan above: images go through `add_items` with `bytes_base64`, as the web does, not a separate `create_entity` call; the extension sends `hint.url` and keeps JSON-LD for the local candidate rather than sending it as `hint.body`; the iOS token store relies on the first keychain access group in the entitlement rather than naming the team; the Android share sheet uses an empty task affinity so it opens over the sharing app.
+
+Not yet exercised: a real sign-in and share on a device or in a browser, the Universal and App Link returns (they need the association files deployed with the team id and the certificate fingerprint `E1:6C:…:6A:E2` for the debug build), ChatGPT developer mode against production, and the store listings.
 
 ## What the org already has
 

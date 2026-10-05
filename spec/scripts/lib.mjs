@@ -69,6 +69,7 @@ export function operations(doc) {
         tool: op["x-mcp-tool"] ?? null,
         scope: op["x-scope"] ?? null,
         confirm: op["x-confirm"] ?? null,
+        openWorld: Boolean(op["x-open-world"]),
         public: Array.isArray(security) && security.length === 0,
         params: params.map((prm) => ({
           name: prm.name,
@@ -118,6 +119,8 @@ export function toolFor(op) {
       readOnlyHint: op.method === "GET",
       destructiveHint: op.method === "DELETE" || Boolean(op.confirm),
       idempotentHint: op.method === "GET" || op.method === "PUT" || op.method === "DELETE",
+      openWorldHint: op.openWorld,
     },
+    securitySchemes: [{ type: "oauth2", scopes: [op.scope] }],
   };
 }

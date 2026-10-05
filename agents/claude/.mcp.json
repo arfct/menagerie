@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "menagerie": { "type": "http", "url": "https://menagerie.fyi/mcp" }
+  }
+}

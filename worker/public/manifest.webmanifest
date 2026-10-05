@@ -4,6 +4,7 @@
   "description": "Collect anything. Curate together, with your friends and agents.",
   "start_url": "/",
   "display": "standalone",
+  "share_target": { "action": "/add", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "background_color": "#eceee4",
   "theme_color": "#eceee4",
   "icons": [

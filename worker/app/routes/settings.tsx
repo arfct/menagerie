@@ -1,8 +1,9 @@
 import { useState, useSyncExternalStore } from "react";
 import { Form, redirect, useFetcher } from "react-router";
 import type { Route } from "./+types/settings";
+import { AgentsPanel } from "../components/AgentsPanel";
 import { Icon } from "../components/Icon";
-import { apiCall } from "../lib/api.server";
+import { apiCall, envOf } from "../lib/api.server";
 import { timeAgo } from "../lib/format";
 import { applyTheme, readTheme, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
 import type { Person, Token } from "../lib/types";
@@ -17,7 +18,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall<Person>(context, request, "/me");
   if (!me.ok) throw redirect("/login?next=/settings");
   const tokens = await apiCall<{ items: Token[] }>(context, request, "/me/tokens");
-  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [] };
+  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], origin: envOf(context).PUBLIC_ORIGIN };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -56,7 +57,7 @@ function Appearance() {
 }
 
 export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { me, tokens } = loaderData;
+  const { me, tokens, origin } = loaderData;
   const fetcher = useFetcher();
   const [showToken, setShowToken] = useState(true);
   const personal = tokens.filter((t) => t.client_id === "personal");
@@ -98,8 +99,14 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
       </section>
 
       <section className="mt-8">
+        <h2 className="title-medium mb-1">Agents</h2>
+        <p className="body-medium muted mb-3">Connect an assistant and it acts as you, within the scopes you choose. Every change it makes is labeled with its name.</p>
+        <AgentsPanel origin={origin} />
+      </section>
+
+      <section className="mt-8">
         <h2 className="title-medium mb-1">Connected</h2>
-        <p className="body-medium muted mb-3">An assistant connected with a token acts as you, within the scopes you choose. Every change it makes is labeled with its name.</p>
+        <p className="body-medium muted mb-3">Hosts that signed in over OAuth appear here with their scopes; personal tokens are for hosts without MCP.</p>
         {secret && showToken && (
           <div className="card card-outlined mb-3 flex flex-col gap-2 p-4">
             <p className="body-medium">Copy this token now; it is not shown again.</p>
