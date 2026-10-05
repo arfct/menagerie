@@ -94,8 +94,9 @@ final class AppModel {
         self.pending = nil
         do {
             try await session.complete(code: callback.code, pkce: pending.pkce)
+            // Land on the app's own screen: the person just closed one sheet
+            // and should not get another one with the website in it.
             state = .signedIn(nil)
-            showingSite = true
             await becameActive()
         } catch {
             fail(error.localizedDescription)
