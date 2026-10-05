@@ -13,6 +13,7 @@ export type Token = components["schemas"]["Token"];
 export type Activity = components["schemas"]["Activity"];
 export type Status = components["schemas"]["Status"];
 export type Role = components["schemas"]["Role"];
+export type TypeRef = components["schemas"]["TypeRef"];
 
 export const STATUS_LABEL: Record<Status, string> = { been: "Been", want: "Want", recommend: "Recommend", own: "Own" };
 
@@ -58,6 +59,26 @@ export function typeMeta(e: Pick<Entity, "media_type" | "subtype">): TypeMeta {
   if (e.media_type.startsWith("image/")) return { key: "image", label: "Image", plural: "Images", icon: "image" };
   const sub = e.media_type.split("/")[1] ?? e.media_type;
   return { key: sub, label: sub, plural: sub, icon: "tag" };
+}
+
+/** The types a collection can declare it holds (plans/15), as the type vocabulary names them. */
+export const TYPE_OPTIONS: (TypeRef & { key: string; meta: TypeMeta })[] = [
+  ...Object.entries(BY_SUBTYPE).map(([subtype, meta]) => ({ media_type: "application/ld+json", subtype, key: `application/ld+json;${subtype}`, meta })),
+  ...Object.entries(BY_MEDIA)
+    .filter(([mt]) => !["application/vnd.menagerie+json", "application/json", "application/ld+json", "text/html"].includes(mt))
+    .map(([media_type, meta]) => ({ media_type, subtype: null, key: media_type, meta })),
+];
+
+/** The TypeRef a chip key or select value names, or null for "anything". */
+export function typeFromKey(key: string | null | undefined): TypeRef | null {
+  if (!key) return null;
+  const [media_type, subtype] = key.split(";");
+  return media_type ? { media_type, subtype: subtype ?? null } : null;
+}
+
+/** Same kind of thing, by the vocabulary's key: a Places collection takes a Restaurant. */
+export function sameType(a: TypeRef | null | undefined, b: TypeRef | null | undefined): boolean {
+  return Boolean(a && b) && typeMeta(a!).key === typeMeta(b!).key;
 }
 
 export function typeLabel(e: Pick<Entity, "media_type" | "subtype">): string {

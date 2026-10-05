@@ -22,6 +22,8 @@ export interface CollectionBody {
   cover_entity_id?: string | null;
   region?: string | null;
   item_type?: string | null;
+  /** The schema.org type for JSON-LD items when declared (plans/15). */
+  item_subtype?: string | null;
   category?: string | null;
 }
 
@@ -204,6 +206,20 @@ export async function memberOf(env: Env, collectionId: string, entityId: string)
 
 export async function memberById(env: Env, collectionId: string, itemId: string): Promise<RelationRow | null> {
   return env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND id = ?").bind(collectionId, itemId).first<RelationRow>();
+}
+
+/** What a collection holds, by type, most first (plans/15). Its sum is the member count. */
+export async function typeCounts(env: Env, collectionId: string): Promise<{ media_type: string; subtype: string | null; count: number }[]> {
+  const r = await env.DB.prepare(
+    `SELECT e.media_type, e.subtype, count(*) AS count
+       FROM relation r JOIN entity e ON e.id = r.to_id
+      WHERE r.kind = 'member' AND r.from_id = ?
+      GROUP BY e.media_type, e.subtype
+      ORDER BY count DESC, e.media_type, e.subtype`,
+  )
+    .bind(collectionId)
+    .all<{ media_type: string; subtype: string | null; count: number }>();
+  return r.results;
 }
 
 export async function memberCount(env: Env, collectionId: string): Promise<number> {

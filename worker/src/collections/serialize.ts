@@ -5,7 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import { chunked } from "../db/d1";
 import { serializeEntity } from "../entities/routes";
 import { getEntity, type EntityRow, getAliasesFor } from "../entities/store";
-import { attrsOf, derivedFrom, ensureSlug, grantsFor, memberCount, members, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
+import { attrsOf, derivedFrom, ensureSlug, grantsFor, members, parseBody, statusesFor, typeCounts, type CollectionRow, type RelationRow } from "./store";
 import { reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
@@ -30,6 +30,11 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
   const grants = await grantsFor(env, row.id);
   const cover = body.cover_entity_id ? await getEntity(env, body.cover_entity_id) : null;
   const slug = await ensureSlug(env, row);
+  // The type (plans/15): declared, or the one type every item shares. The
+  // histogram is the member count, grouped, so it costs no extra statement.
+  const types = await typeCounts(env, row.id);
+  const declared = body.item_type ? { media_type: body.item_type, subtype: body.item_subtype ?? null } : null;
+  const inferred = types.length === 1 ? { media_type: types[0]!.media_type, subtype: types[0]!.subtype } : null;
   return {
     id: row.id,
     owner: owner ? serializePerson(owner) : { id: row.owner_id, handle: "deleted", display_name: "Deleted person" },
@@ -42,10 +47,15 @@ export async function serializeSummary(env: Env, row: CollectionRow, role: Role)
     previews: await previewsFor(env, row.id),
     region: body.region ?? null,
     item_type: body.item_type ?? null,
+    item_subtype: body.item_subtype ?? null,
+    type: declared ?? inferred,
+    type_source: declared ? ("declared" as const) : inferred ? ("items" as const) : null,
+    types,
     category: body.category ?? null,
-    item_count: await memberCount(env, row.id),
+    item_count: types.reduce((n, t) => n + t.count, 0),
     role,
     visibility: visibilityPreset(grants),
+    shared_with: grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group").length,
     derived_from: await derivedFrom(env, row.id),
     created_at: row.created_at,
     updated_at: row.updated_at,
