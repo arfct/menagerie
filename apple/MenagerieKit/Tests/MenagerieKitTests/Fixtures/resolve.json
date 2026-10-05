@@ -1,0 +1,26 @@
+{
+  "candidates": [
+    {
+      "media_type": "application/ld+json",
+      "title": "Tartine Bakery",
+      "subtitle": "600 Guerrero St, San Francisco",
+      "aliases": ["google-place:ChIJd1dr3n1-j4ARbpCIKjbBhKg"],
+      "confidence": 0.96,
+      "entity_input": {
+        "media_type": "application/ld+json",
+        "subtype": "Bakery",
+        "body": "{\"@context\":\"https://schema.org\",\"@type\":\"Bakery\",\"name\":\"Tartine Bakery\"}",
+        "title": "Tartine Bakery",
+        "aliases": ["google-place:ChIJd1dr3n1-j4ARbpCIKjbBhKg"]
+      }
+    },
+    {
+      "entity_id": "01J9Q6Z2M5N7P8R9S0T1V2W3X4",
+      "media_type": "application/ld+json",
+      "title": "Tartine Manufactory",
+      "subtitle": "595 Alabama St, San Francisco",
+      "aliases": ["google-place:ChIJW0Ja5nF-j4AR6i8nA7Z9r7c"],
+      "confidence": 0.6
+    }
+  ]
+}

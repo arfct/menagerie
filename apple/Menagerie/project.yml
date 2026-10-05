@@ -1,0 +1,117 @@
+name: Menagerie
+options:
+  bundleIdPrefix: com.artifact
+  deploymentTarget:
+    # 17.4 is the floor for ASWebAuthenticationSession's https callback, which
+    # is how the OAuth return reaches the app without a custom scheme.
+    iOS: "17.4"
+settings:
+  base:
+    DEVELOPMENT_TEAM: TVA9Z8LD95
+    # Version lives in build settings, not the plist, so Xcode Cloud can stamp
+    # the build number (ci_scripts/ci_post_clone.sh) without editing sources.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+packages:
+  MenagerieKit:
+    path: ../MenagerieKit
+targets:
+  Menagerie:
+    type: application
+    platform: iOS
+    sources: [Sources, Assets.xcassets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.menagerie
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Menagerie.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - package: MenagerieKit
+      # Embedding the extensions is also what registers their bundle ids.
+      - target: MenagerieShare
+      - target: MenagerieSafari
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Menagerie
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The extensions open menagerie://signin and menagerie://inbox to hand
+        # work to the app; the OAuth return itself is a Universal Link.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.artifact.menagerie
+            CFBundleURLSchemes: [menagerie]
+        # Only TLS from the OS, which is exempt from export filings.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+
+  # The share sheet's "Save to Menagerie": resolves and saves on its own with
+  # the token from the shared Keychain group.
+  MenagerieShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../MenagerieShare
+        excludes: [Info.plist, ExtensionPreprocessing.js]
+      # Safari runs this in the page before the sheet opens; it ships as a
+      # resource, not source.
+      - path: ../MenagerieShare/ExtensionPreprocessing.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.menagerie.share
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: ../MenagerieShare/MenagerieShare.entitlements
+        INFOPLIST_FILE: ../MenagerieShare/Info.plist
+    dependencies:
+      - package: MenagerieKit
+
+  # Safari web extension host. Its web resources are extension/dist/safari
+  # when that has been built and MenagerieSafari/Placeholder otherwise; the
+  # post-build script copies whichever exists into the bundle.
+  MenagerieSafari:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../MenagerieSafari
+        excludes: [Info.plist, Placeholder, copy-resources.sh]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.menagerie.safari
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: ../MenagerieSafari/MenagerieSafari.entitlements
+        INFOPLIST_FILE: ../MenagerieSafari/Info.plist
+        # The script reads extension/dist outside the project, which the
+        # sandbox would refuse.
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    dependencies:
+      - package: MenagerieKit
+      - sdk: SafariServices.framework
+    postBuildScripts:
+      - name: Copy web extension resources
+        script: sh "$SRCROOT/../MenagerieSafari/copy-resources.sh"
+        # Its input is a directory that may appear between builds.
+        basedOnDependencyAnalysis: false
+
+# Xcode Cloud builds whatever scheme a workflow names, and only shared schemes
+# are visible to it; XcodeGen writes this one into xcshareddata.
+schemes:
+  Menagerie:
+    build:
+      targets:
+        Menagerie: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: MenagerieKit/MenagerieKitTests
+    archive:
+      config: Release
