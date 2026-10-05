@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Ships the current tree to TestFlight from this Mac (plans/14): generates
 # the project, archives with Xcode-managed signing, and exports straight to
 # App Store Connect. The build number is minutes since 2026-01-01, so every
@@ -7,7 +7,7 @@
 #
 #   apple/Menagerie/scripts/testflight.sh            # archive and upload
 #   apple/Menagerie/scripts/testflight.sh --no-upload  # archive only
-set -e
+set -eo pipefail
 cd "$(dirname "$0")/.."
 BUILD=$(( ($(date -u +%s) - 1767225600) / 60 ))
 echo "build $BUILD"
