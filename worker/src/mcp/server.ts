@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { guideHtml } from "@arfct/agent-connection";
+import { product, SUMMARY } from "../agents/product";
 import type { Env } from "../../workers/env";
 import { authenticate, type Viewer } from "../auth/viewer";
 import { hit, LIMITS } from "../auth/ratelimit";
@@ -25,7 +27,13 @@ export function mcpApp(opts: McpOptions = {}) {
 
   // A client opening a standalone SSE stream must get a stream or 405
   // (Streamable HTTP); streams live at subscriptions/listen instead.
-  app.get("/", (c) => (c.req.header("accept") ?? "").includes("text/event-stream") ? c.body(null, 405, { Allow: "POST" }) : c.json({ name: SERVER_INFO.name, protocol: PROTOCOL_LATEST, transport: "streamable-http", endpoint: "/mcp", auth: "bearer" }));
+  app.get("/", (c) => {
+    const accept = c.req.header("accept") ?? "";
+    if (accept.includes("text/event-stream")) return c.body(null, 405, { Allow: "POST" });
+    // A person in a browser gets the guide (plans/14); clients get the facts.
+    if (accept.includes("text/html")) return c.html(guideHtml(product(c.env.PUBLIC_ORIGIN), { summary: SUMMARY }));
+    return c.json({ name: SERVER_INFO.name, protocol: PROTOCOL_LATEST, transport: "streamable-http", endpoint: "/mcp", auth: "bearer" });
+  });
 
   app.post("/", async (c) => {
     const viewer = c.var.viewer;

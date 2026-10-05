@@ -6,7 +6,8 @@
     "worker",
     "render",
     "spec",
-    "renderers"
+    "renderers",
+    "extension"
   ],
   "scripts": {
     "dev": "npm run dev -w worker",

@@ -1,0 +1,6 @@
+{
+  "name": "menagerie",
+  "version": "0.1.0",
+  "description": "Keep things, make lists, share them: save places, recipes, products, and links to Menagerie, import lists, and rank by comparison.",
+  "mcpServers": { "menagerie": { "httpUrl": "https://menagerie.fyi/mcp", "oauth": { "enabled": true } } }
+}

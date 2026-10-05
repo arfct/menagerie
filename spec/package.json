@@ -6,7 +6,8 @@
   "exports": {
     "./operations.json": "./generated/operations.json",
     "./tools.json": "./generated/tools.json",
-    "./types": "./generated/types.ts"
+    "./types": "./generated/types.ts",
+    "./openapi.yaml": "./openapi.yaml"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -14,6 +15,7 @@
     "test": "npm run check"
   },
   "dependencies": {
+    "@arfct/agent-connection": "github:arfct/agent-connection",
     "openapi-typescript": "^7.13.0",
     "yaml": "^2.8.0"
   }

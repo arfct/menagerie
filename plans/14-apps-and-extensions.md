@@ -71,6 +71,10 @@ ChatGPT connects to `/mcp` over OAuth like any host (plan 06). What review needs
 
 Optional and second: Apps SDK widgets. A tool result carrying `_meta["openai/outputTemplate"] = "ui://menagerie/collection"` and a `ui://` resource whose HTML loads the page-trust renderers from the render origin (plan 13) would show a collection, a map, or a set of marbles inside the chat. Plan 06 named this and left it unverified; it stays unverified until step 2 has a connector working in ChatGPT developer mode and the host's sandbox is observed with a map in it.
 
+### The connection instructions live in one shared package
+
+How each host connects is the same question for every Artifact product, so the answer lives in [arfct/agent-connection](https://github.com/arfct/agent-connection) (decided 2026-10-05): the host table (Claude, ChatGPT and Codex, Gemini, Cursor, VS Code, Muse, other), the per-host setup snippets, the markdown guide for `/llms.txt`, the HTML a browser sees at `/mcp`, the ChatGPT submission builder, and the `<agent-connection>` web component that renders the Settings panel. Menagerie passes its endpoints (`worker/src/agents/product.ts`) and serves `/skill.md`, `/llms.txt`, and `/openapi.yaml`. Meta's Muse has no MCP menu: it takes the MCP URL (building its own bridge) or the OpenAPI document with a personal token in its credential store, and Muse Code reads the skill; the package says so, and `agents/muse/` points at it.
+
 ### The skill is one file, linked everywhere
 
 `agents/claude/skills/menagerie/SKILL.md` is the one copy: when to use Menagerie (saving a thing the person mentions, importing a list, ranking), the tool names, and the rule that wide-audience tools confirm. The repo root's `.claude-plugin/marketplace.json` points at `agents/claude`; `skills/menagerie` and `.agents/skills/menagerie` are symlinks to it for Gemini, Codex, Cursor, and Copilot; `gemini-extension.json` at the root names the MCP URL; the Worker serves it at `/skill.md`. A test asserts the three places that name the MCP URL agree, as vapor's `plugin-skill-sync.test.ts` does.
