@@ -51,6 +51,22 @@ async function fileCandidate(f: File): Promise<Candidate> {
   throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
 }
 
+/** The field's prompt, in the words of the type being added. */
+function placeholderFor(t: TypeRef | null): string {
+  if (!t) return "A link, some text, or a place";
+  const m = typeMeta(t);
+  switch (m.key) {
+    case "place": return "Type a place, or paste a map link";
+    case "recipe": return "Paste a recipe link, or type a dish";
+    case "link": return "Paste a link";
+    case "text": return "Paste or type a note";
+    case "image": return "Paste an image link, or attach a photo";
+    case "palette": return "Paste colors, such as #1f5a3f #eceee4";
+    case "marble": return "Paste a link, or make one below";
+    default: return `Paste a link to a ${m.label.toLowerCase()}, or type its name`;
+  }
+}
+
 /** Set by the collection page; the global Add defaults to the collection last open. */
 export const LAST_OPEN_KEY = "menagerie:last-collection";
 
@@ -61,7 +77,7 @@ const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" 
 /** What a save landed in, for a host that shows its own result (plans/16). */
 export interface SaveResult { added: number; name: string; path: string | null }
 
-export function AddFlow({ collections, inCollection, initial = "", initialFiles, onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null }) {
+export function AddFlow({ collections, inCollection, initial = "", initialFiles, onDone, variant = "inline", make = null, startWithMaker = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +103,11 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
   const cameraPicker = useRef<HTMLInputElement>(null);
   const [noteMode, setNoteMode] = useState(false);
   // The type being made, as its registry key, with the editing renderer's latest draft.
-  const [making, setMaking] = useState<string | null>(() => MAKERS.find((m) => m.key === make || m.media_type === make)?.key ?? null);
+  // Adding inside a typed collection starts from that type: its maker when it has one.
+  const scope = inCollection?.kind === "saved" ? null : (inCollection?.type ?? null);
+  const typeMaker = scope ? (MAKERS.find((m) => sameType({ media_type: m.media_type, subtype: m.subtype }, scope)) ?? null) : null;
+  const [making, setMaking] = useState<string | null>(() => MAKERS.find((m) => m.key === make || m.media_type === make)?.key ?? (startWithMaker && !initial && !initialFiles?.length ? typeMaker?.key : null) ?? null);
+  const fieldHint = placeholderFor(scope);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -366,7 +386,12 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
           </>
           )}
         </div>
+      ) : making ? (
+        <div className="flex flex-col gap-2">
+          <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => { setMaking(null); setDraft(null); }} onSave={saveDraft} cancelLabel="Add something else" />
+        </div>
       ) : (
+        <>
         <form
           className={`flex gap-2 ${dragging ? "rounded-squircle-md outline-2 outline-dashed outline-primary" : ""}`}
           onSubmit={(e) => { e.preventDefault(); void resolve(text); }}
@@ -374,10 +399,16 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
         >
-          <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }} placeholder="A link, some text, or a place" aria-label="What to add" disabled={busy} />
+          <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }} placeholder={fieldHint} aria-label="What to add" disabled={busy} />
           <button type="button" className="btn btn-icon flex-none" aria-label="Upload a file" title="Upload a file" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="attach" /></button>
           <button type="submit" className="btn btn-filled" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
         </form>
+        {typeMaker && phase.kind === "field" && (
+          <button type="button" className="btn btn-text btn-sm self-start" onClick={() => setMaking(typeMaker.key)} disabled={busy}>
+            <Icon name={typeMeta({ media_type: typeMaker.media_type, subtype: typeMaker.subtype }).icon} />{typeMaker.entry.make ?? "Make"} a {(typeMaker.entry.label ?? typeLabel({ media_type: typeMaker.media_type, subtype: typeMaker.subtype })).toLowerCase()}
+          </button>
+        )}
+        </>
       )}
       {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
       {error && <p className="body-medium text-error">{error}</p>}
@@ -425,14 +456,14 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
 }
 
 /** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit). */
-function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void }) {
+function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Renderer entity={{ id: "", media_type: maker.media_type, subtype: maker.subtype, title: null }} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
       <div className="flex flex-wrap items-center gap-2">
         {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
         <span className="grow" />
-        <button type="button" className="btn btn-text" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-text" onClick={onCancel} disabled={busy}>{cancelLabel ?? "Cancel"}</button>
         <button type="button" className="btn btn-filled" onClick={onSave} disabled={busy || !draft}>Save</button>
       </div>
     </div>

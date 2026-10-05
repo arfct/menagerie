@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
 import { AddFlow, LAST_OPEN_KEY } from "./AddFlow";
+import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
@@ -153,7 +154,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
               </>
             }
-            addTo={canEdit ? `${basePath}/add${search}` : undefined}
+            add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
           >
             {signedIn && !own && !savedMode && (
