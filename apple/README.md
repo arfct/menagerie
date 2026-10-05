@@ -43,6 +43,12 @@ Accepts URLs, Safari pages, text, up to ten images, and up to ten files. For a S
 
 `MenagerieSafari` is the host for the web extension built from `extension/` (`npm run build -w extension` writes `extension/dist/safari`). A post-build script, `MenagerieSafari/copy-resources.sh`, copies that directory into the `.appex` when it exists and otherwise copies `MenagerieSafari/Placeholder/` (a minimal `manifest.json` and icon), so the project builds before the extension does. `ENABLE_USER_SCRIPT_SANDBOXING` is off on that target because the script reads outside the project. The native handler answers two messages from the extension's JS: `getToken` returns the Keychain access token (refreshed if needed) and `signIn` opens the app at `menagerie://signin`.
 
+## TestFlight
+
+`Menagerie/scripts/testflight.sh` ships the tree from this Mac: it generates the project, builds the Safari extension's resources, archives with Xcode-managed signing, and exports with `ExportOptions.plist` (method `app-store-connect`, destination `upload`), which re-signs with the team's cloud-managed distribution certificate and uploads. The build number is minutes since 2026-01-01, so each run is newer than the last; `MARKETING_VERSION` stays in `project.yml`. `--no-upload` stops after the archive. Xcode must be signed in to the team's Apple account.
+
+The first upload needs the app record to exist in App Store Connect for `com.artifact.menagerie`; after processing, the build appears under TestFlight, and anyone on the team with a TestFlight-eligible role installs it through an internal group. Each target carries a `PrivacyInfo.xcprivacy` (user defaults and file timestamps, both for the app's own data) and `ITSAppUsesNonExemptEncryption` is false, so a build needs no export compliance answer.
+
 ## Icon
 
 `Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png` is `brand/menagerie-mark.svg` rendered full bleed (corner radius removed; iOS rounds it). To re-render, from `worker/`: load `@resvg/resvg-wasm`, strip ` rx="28"` from the SVG, render at 1024, as `worker/scripts/brand-images.mjs` does for the web icons. The accent color is the mark's green, `#1f5a3f`.

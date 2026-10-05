@@ -20,7 +20,7 @@ targets:
   Menagerie:
     type: application
     platform: iOS
-    sources: [Sources, Assets.xcassets]
+    sources: [Sources, Assets.xcassets, PrivacyInfo.xcprivacy]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.artifact.menagerie
@@ -59,7 +59,9 @@ targets:
     platform: iOS
     sources:
       - path: ../MenagerieShare
-        excludes: [Info.plist, ExtensionPreprocessing.js]
+        excludes: [Info.plist, ExtensionPreprocessing.js, PrivacyInfo.xcprivacy]
+      - path: ../MenagerieShare/PrivacyInfo.xcprivacy
+        buildPhase: resources
       # Safari runs this in the page before the sheet opens; it ships as a
       # resource, not source.
       - path: ../MenagerieShare/ExtensionPreprocessing.js
@@ -81,7 +83,9 @@ targets:
     platform: iOS
     sources:
       - path: ../MenagerieSafari
-        excludes: [Info.plist, Placeholder, copy-resources.sh]
+        excludes: [Info.plist, Placeholder, copy-resources.sh, PrivacyInfo.xcprivacy]
+      - path: ../MenagerieSafari/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.artifact.menagerie.safari
