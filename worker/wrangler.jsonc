@@ -39,7 +39,14 @@
     "RENDER_ORIGIN": "https://menagerie-render.arfct.workers.dev",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "1",
-    "WEBHOOK_DRY_RUN": "0"
+    "WEBHOOK_DRY_RUN": "0",
+    // Public identities the apps' link returns verify against (plans/14):
+    // the Apple team id publishes apple-app-site-association, the Android
+    // signing certificate fingerprints publish assetlinks.json. The first
+    // fingerprint is the debug keystore; add the Play signing certificate
+    // when the app ships there.
+    "APPLE_TEAM_ID": "TVA9Z8LD95",
+    "ANDROID_CERT_SHA256": "E1:6C:B3:75:AA:FD:BD:7D:DA:62:7C:37:5A:CF:00:57:B3:DD:A7:D1:11:10:FB:32:BD:85:D4:91:7D:9C:6A:E2"
   },
   "keep_vars": true
 }
