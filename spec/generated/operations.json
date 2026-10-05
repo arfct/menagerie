@@ -707,6 +707,29 @@
     ]
   },
   {
+    "operationId": "authSession",
+    "method": "POST",
+    "path": "/auth/session",
+    "mount": "api",
+    "summary": "Start a browser session from a first-party client's token",
+    "description": "The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204",
+      "401",
+      "403"
+    ]
+  },
+  {
     "operationId": "resolveEntity",
     "method": "POST",
     "path": "/entities/resolve",

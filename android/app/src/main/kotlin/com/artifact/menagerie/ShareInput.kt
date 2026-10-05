@@ -4,22 +4,30 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 
-/** What the share sheet was handed: text (often a URL) or one or more images. */
-sealed interface ShareInput {
-    data class Text(val text: String) : ShareInput
-    data class Images(val uris: List<Uri>) : ShareInput
+/** What the share intent carried, before anything is read from the content resolver. */
+data class ShareInput(
+    val text: String? = null,
+    val title: String? = null,
+    /** The intent's declared type, the fallback when the resolver has none for a stream. */
+    val type: String? = null,
+    val streams: List<Uri> = emptyList(),
+) {
+    val isEmpty: Boolean get() = text == null && streams.isEmpty()
 }
 
-fun Intent.shareInput(): ShareInput? = when (action) {
-    Intent.ACTION_SEND -> {
-        val uri = streamUri()
-        when {
-            uri != null && type?.startsWith("image/") == true -> ShareInput.Images(listOf(uri))
-            else -> getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() }?.let { ShareInput.Text(it) }
-        }
+fun Intent.shareInput(): ShareInput? {
+    val streams = when (action) {
+        Intent.ACTION_SEND -> listOfNotNull(streamUri())
+        Intent.ACTION_SEND_MULTIPLE -> streamUris()
+        else -> return null
     }
-    Intent.ACTION_SEND_MULTIPLE -> streamUris().takeIf { it.isNotEmpty() }?.let { ShareInput.Images(it) }
-    else -> null
+    val input = ShareInput(
+        text = getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() },
+        title = (getStringExtra(Intent.EXTRA_TITLE) ?: getStringExtra(Intent.EXTRA_SUBJECT))?.trim()?.takeIf { it.isNotEmpty() },
+        type = type,
+        streams = streams,
+    )
+    return input.takeUnless { it.isEmpty }
 }
 
 private fun Intent.streamUri(): Uri? = if (Build.VERSION.SDK_INT >= 33) {

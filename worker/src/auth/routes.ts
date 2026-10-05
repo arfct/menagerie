@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
+import { firstPartyClientFor } from "../oauth/firstparty";
 import { secret } from "../db/ids";
 import { sign, verify } from "./crypto";
 import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
@@ -125,6 +126,15 @@ export function authRoutes(deps: AuthDeps = {}) {
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
     return c.redirect(safeNext(next), 302);
+  });
+
+  auth.post("/session", validated("authSession"), async (c) => {
+    const viewer = c.var.viewer;
+    if (!viewer || !viewer.tokenId) return c.json({ error: "unauthenticated", message: "A bearer token is required" }, 401);
+    if (!firstPartyClientFor(c.env, viewer.clientId)) return c.json({ error: "forbidden", message: "Only the product's own apps may start a session from a token" }, 403);
+    const session = await createSession(c.env.DB, viewer.personId);
+    writeSessionCookie(c, session.cookieValue, session.expiresAt);
+    return c.body(null, 204);
   });
 
   auth.post("/logout", validated("logout"), async (c) => {

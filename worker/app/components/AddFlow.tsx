@@ -55,7 +55,10 @@ type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candida
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
-export function AddFlow({ collections, inCollection, initial = "", onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; onDone?: () => void; variant?: "composer" | "inline"; make?: string | null }) {
+/** What a save landed in, for a host that shows its own result (plans/16). */
+export interface SaveResult { added: number; name: string; path: string | null }
+
+export function AddFlow({ collections, inCollection, initial = "", initialFiles, onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +182,12 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
   useEffect(() => {
     addFilesRef.current = (files) => void addFiles(files);
   });
+  // Files handed in by a host (plans/16) start the flow the way a drop would.
+  useEffect(() => {
+    // Deferred: the flow sets state as it starts, which an effect must not do synchronously.
+    if (!initial && initialFiles?.length) queueMicrotask(() => void addFiles(initialFiles));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Paste from the clipboard by button: images first, then text. */
   async function pasteClipboard() {
@@ -278,7 +287,7 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
     setMaking(null);
     setDraft(null);
     setPhase({ kind: "field" });
-    onDone?.();
+    onDone?.({ added: n, name, path });
   }
 
   return (
