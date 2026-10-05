@@ -4,7 +4,8 @@
 // collection's marbles, in order; pick one to open it. Preview: a still on
 // a clear background, drawn once through one shared context so a grid of
 // forty costs forty pictures, not forty WebGL contexts. Edit: the maker,
-// with a color, a seed to shuffle, and a style, posting a draft as it goes.
+// a tray of random marbles to choose from (the options stay hidden for
+// now), posting the chosen one as the draft.
 import { MARBLE_VERSION, marbleName, marbleParams, parseMarble } from "../../worker/app/lib/marble/params.ts";
 import { drawMarbleStill, mountMarbles } from "../../worker/app/lib/marble/scene.ts";
 import { el, ensureStyle, isDark, tokenHex } from "./el.js";
@@ -15,25 +16,17 @@ const CSS = `
 .r-marble .caption { position: absolute; left: 0; right: 0; bottom: 8px; margin: 0; text-align: center; font-size: 13px; opacity: 0.7; pointer-events: none; }
 .r-marble.preview { min-height: 0; }
 .r-marble.preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.r-marble.edit { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; min-height: 0; }
-.r-marble.edit .view { width: 220px; aspect-ratio: 1; cursor: grab; }
-.r-marble.edit .controls { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.r-marble.edit { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: center; min-height: 0; }
+.r-marble.edit .side { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.r-marble.edit .view { width: 200px; aspect-ratio: 1; cursor: grab; }
 .r-marble.edit .kind { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant, #565a4f); margin: 0; }
-.r-marble.edit .name { font-family: "Libre Baskerville", Georgia, serif; font-style: italic; font-size: 26px; line-height: 1.2; margin: 4px 0 0; }
-.r-marble.edit .about { font-size: 12px; line-height: 16px; margin: 4px 0 0; color: var(--md-on-surface-variant, #565a4f); }
-.r-marble.edit .colors { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.r-marble.edit .swatch { position: relative; width: 40px; height: 40px; border-radius: 9999px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); cursor: pointer; }
-.r-marble.edit .swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-.r-marble.edit .dot { width: 24px; height: 24px; border-radius: 9999px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12); }
-.r-marble.edit .dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--menu-surface, #f6f7f1), 0 0 0 4px var(--md-primary, #1f5a3f); }
-.r-marble.edit .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.r-marble.edit .chip { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 10px; border: 0; box-shadow: inset 0 0 0 1px var(--md-outline-variant, #c9cbbf); background: transparent; color: var(--md-on-surface-variant, #565a4f); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-.r-marble.edit .chip[aria-pressed="true"] { color: var(--md-primary, #1f5a3f); box-shadow: inset 0 0 0 1px var(--md-primary, #1f5a3f); font-weight: 600; }
-.r-marble.edit .shuffle { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 40px; padding: 0 20px; border: 0; border-radius: 9999px; background: var(--md-secondary-container, #d9e8de); color: var(--md-on-secondary-container, #0f3a27); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-@media (max-width: 639px) { .r-marble.edit { grid-template-columns: 1fr; justify-items: center; } .r-marble.edit .controls { width: 100%; } }
+.r-marble.edit .name { font-family: "Libre Baskerville", Georgia, serif; font-style: italic; font-size: 26px; line-height: 1.2; margin: 0; }
+.r-marble.edit .about { font-size: 12px; line-height: 16px; margin: 0; color: var(--md-on-surface-variant, #565a4f); }
+.r-marble.edit .tray { width: 100%; aspect-ratio: 5 / 3; min-height: 180px; cursor: pointer; }
+.r-marble.edit .shuffle { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 20px; border: 0; border-radius: 9999px; background: var(--md-secondary-container, #d9e8de); color: var(--md-on-secondary-container, #0f3a27); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+@media (max-width: 639px) { .r-marble.edit { grid-template-columns: 1fr; justify-items: center; } .r-marble.edit .side { align-items: center; } .r-marble.edit .tray { width: 100%; } }
 `;
 
-const STYLES = [[null, "Any"], ["swirl", "Swirl"], ["catseye", "Cat's eye"], ["ribbon", "Ribbon"]];
 const STARTERS = ["#2563eb", "#1f5a3f", "#dc2626", "#f59e0b", "#7c3aed", "#0891b2", "#db2777", "#ea580c"];
 const randomSeed = () => Math.floor(Math.random() * 0x100000000);
 
@@ -57,6 +50,7 @@ function describe(spec) {
 export default function mount(host, params, port) {
   ensureStyle("marble", CSS);
   let scene = null;
+  let trayScene = null;
   let objectUrl = null;
 
   const floorOf = (p) => tokenHex(host, "--md-surface", isDark(p) ? 0x121511 : 0xeceee4);
@@ -94,49 +88,37 @@ export default function mount(host, params, port) {
     }).catch(() => undefined);
   };
 
+  /** A tray of fifteen marbles in mixed colors, each from its own seed. */
+  const randomTray = (n) => Array.from({ length: n }, (_, i) => ({ color: STARTERS[(i + Math.floor(Math.random() * STARTERS.length)) % STARTERS.length], seed: randomSeed(), v: MARBLE_VERSION }));
+
   const edit = (p) => {
     const start = specOf(p.body);
-    let color = start?.color ?? STARTERS[Math.floor(Math.random() * STARTERS.length)];
-    let seed = start?.seed ?? randomSeed();
-    let style = start?.style ?? null;
+    // Editing keeps the marble itself first in the tray; making starts from fifteen strangers.
+    let tray = start ? [{ ...start }, ...randomTray(14)] : randomTray(15);
+    let chosen = 0;
     const view = el("div.view");
     const name = el("p.name");
     const about = el("p.about");
-    const picker = el("input", { type: "color", value: color, "aria-label": "Color", oninput: (e) => set({ color: e.target.value }) });
-    const swatch = el("label.swatch", [picker]);
-    const dots = STARTERS.map((c) => el("button.dot", { type: "button", style: { background: c }, "aria-label": `Use ${c}`, onclick: () => set({ color: c }) }));
-    const chips = STYLES.map(([value, label]) => el("button.chip", { type: "button", onclick: () => set({ style: value }) }, label));
-    const shuffle = el("button.shuffle", { type: "button", onclick: () => set({ seed: randomSeed() }) }, "Shuffle");
+    const grid = el("div.tray", { role: "listbox", "aria-label": "Marbles to choose from" });
+    const shuffle = el("button.shuffle", { type: "button", onclick: () => { if (p.readonly) return; tray = start ? [tray[chosen], ...randomTray(14)] : randomTray(15); chosen = 0; drawTray(); draw(); } }, "Shuffle");
     host.replaceChildren(el("div.r-marble.edit", [
-      view,
-      el("div.controls", [
-        el("div", [el("p.kind", start ? "Marble" : "New marble"), name, about]),
-        el("div.colors", [swatch, ...dots]),
-        el("div.chips", { role: "group", "aria-label": "Style" }, chips),
-        shuffle,
-      ]),
+      el("div.side", [el("p.kind", start ? "Marble" : "Choose a marble"), view, name, about]),
+      el("div.side", [grid, shuffle]),
     ]));
-    const spec = () => ({ color, seed, ...(style && { style }), v: MARBLE_VERSION });
+    const drawTray = () => {
+      trayScene?.dispose();
+      trayScene = mountMarbles(grid, tray, { columns: 5, transparent: true, floor: floorOf(p), margin: 0.9, onSelect: (i) => { if (p.readonly) return; chosen = i; draw(); } });
+    };
     const draw = () => {
-      const s = spec();
+      const s = tray[chosen];
       const { p: mp } = describe(s);
       name.textContent = marbleName(s);
-      about.textContent = `${mp.swirls === 1 ? "One color" : "Two colors"}, ${mp.baseKind === "milk" ? "on milky glass" : mp.baseKind === "clear" ? "in clear glass" : "on a pale base"}. Seed ${seed}.`;
-      swatch.style.background = color;
-      picker.value = color;
-      dots.forEach((d, i) => d.setAttribute("aria-pressed", String(STARTERS[i] === color)));
-      chips.forEach((c, i) => c.setAttribute("aria-pressed", String(STYLES[i][0] === style)));
+      about.textContent = `${mp.swirls === 1 ? "One color" : "Two colors"}, ${mp.baseKind === "milk" ? "on milky glass" : mp.baseKind === "clear" ? "in clear glass" : "on a pale base"}.`;
       scene?.dispose();
       scene = mountMarbles(view, [s], { drag: true, transparent: true, floor: floorOf(p), margin: 0.84 });
       port.post({ draft: { body: JSON.stringify(s), title: marbleName(s) } });
     };
-    const set = (next) => {
-      if (p.readonly) return;
-      if ("color" in next) color = next.color;
-      if ("seed" in next) seed = next.seed;
-      if ("style" in next) style = next.style;
-      draw();
-    };
+    drawTray();
     draw();
     port.post({ rendered: true });
   };
@@ -144,6 +126,8 @@ export default function mount(host, params, port) {
   const draw = (p) => {
     scene?.dispose();
     scene = null;
+    trayScene?.dispose();
+    trayScene = null;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = null;
     if (p.mode === "many") many(p);
@@ -156,6 +140,7 @@ export default function mount(host, params, port) {
     update: draw,
     unmount() {
       scene?.dispose();
+      trayScene?.dispose();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       host.replaceChildren();
     },
