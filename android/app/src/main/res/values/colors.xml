@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The share sheet is plain views, so it carries the Theme.kt palette here. -->
+    <color name="sheet_scrim">#80000000</color>
+    <color name="sheet_surface">#FFFFFFFF</color>
+    <color name="sheet_on_surface">#FF1A1A1A</color>
+    <color name="sheet_accent">#FF1F5A3F</color>
+</resources>

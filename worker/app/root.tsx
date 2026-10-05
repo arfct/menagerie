@@ -59,7 +59,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   return (
     <SnackbarProvider>
-      {pathname.startsWith("/lab/") ? (
+      {pathname.startsWith("/lab/") || pathname === "/share" ? (
         <Outlet />
       ) : (
         <Shell me={loaderData.me} bare={BARE.has(pathname)}>

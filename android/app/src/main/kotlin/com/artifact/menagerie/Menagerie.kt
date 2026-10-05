@@ -20,6 +20,4 @@ object Menagerie {
 
     fun api(context: Context): MenagerieApi =
         client ?: synchronized(this) { client ?: MenagerieApi(transport, tokens(context), oauth, ORIGIN).also { client = it } }
-
-    fun entityUrl(id: String) = "$ORIGIN/e/$id"
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sheet_scrim">#99000000</color>
+    <color name="sheet_surface">#FF1A1E1B</color>
+    <color name="sheet_on_surface">#FFECEEE4</color>
+    <color name="sheet_accent">#FF8FD2A8</color>
+</resources>

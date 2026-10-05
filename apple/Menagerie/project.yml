@@ -53,8 +53,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
 
-  # The share sheet's "Save to Menagerie": resolves and saves on its own with
-  # the token from the shared Keychain group.
+  # The share sheet's "Save to Menagerie": a web view of /share, handed what
+  # was shared and the Keychain token over the bridge (plans/16).
   MenagerieShare:
     type: app-extension
     platform: iOS
