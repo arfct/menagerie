@@ -1,7 +1,7 @@
 import { redirect, type RouterContextProvider } from "react-router";
 import { apiCall, envOf } from "./api.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "./cookies.server";
-import type { Item, Activity, Collection, Grant } from "./types";
+import { typeFromKey, type Item, type Activity, type Collection, type Grant } from "./types";
 import { collectionPath } from "./urls";
 
 type Ctx = Pick<RouterContextProvider, "get">;
@@ -172,6 +172,12 @@ export async function collectionAction(context: Ctx, request: Request, id: strin
       if (slug) json.slug = slug;
       const view = String(form.get("default_view") ?? "");
       if (form.has("default_view")) json.default_view = view || null;
+      if (form.has("type")) {
+        // Empty returns the collection to inference from its items (plans/15).
+        const type = typeFromKey(String(form.get("type") ?? ""));
+        json.item_type = type?.media_type ?? null;
+        json.item_subtype = type?.subtype ?? null;
+      }
       const res = await apiCall<Collection>(context, request, `/collections/${id}`, { method: "PATCH", json });
       if (res.ok && slug && res.data.slug !== form.get("was_slug")) return { redirect: collectionPath(res.data) };
       return fail(res);

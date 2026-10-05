@@ -6,7 +6,7 @@ import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
-import { typeLabel, typeMeta, type Candidate, type CollectionSummary } from "../lib/types";
+import { sameType, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11): one field for
@@ -116,6 +116,17 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
 
   const editable = collections.filter((c) => c.role === "admin" || c.role === "edit");
 
+  /** The type of what is being saved, from the first candidate (plans/15). */
+  const typeOf = (cands: Candidate[]): TypeRef | null => {
+    const c = cands[0];
+    if (!c) return null;
+    return { media_type: c.media_type, subtype: c.entity_input?.subtype ?? (c as { subtype?: string | null }).subtype ?? null };
+  };
+  /** Declared match first, then inferred, then Saved, then the rest, each in its own order. */
+  const rank = (c: CollectionSummary, t: TypeRef | null) => (t && sameType(c.type, t) ? (c.type_source === "declared" ? 3 : 2) : c.kind === "saved" ? 1 : 0);
+  const ordered = (t: TypeRef | null) => [...editable].sort((a, b) => rank(b, t) - rank(a, t));
+  const NEW_TYPED = "__new_typed__";
+
   async function resolve(input: string) {
     const hint = input.trim();
     if (!hint) return;
@@ -220,7 +231,28 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
 
   function next(chosen: Candidate[]) {
     if (inCollection) return save(chosen, inCollection.id);
+    // Preselect the best match for the type: a typed collection, else Saved.
+    const t = typeOf(chosen);
+    const best = ordered(t)[0];
+    if (best && rank(best, t) > 0) setTarget(best.id);
     setPhase({ kind: "list", candidates: chosen });
+  }
+
+  /** "New Recipes collection": declared with the type, then saved to in the same step (plans/15). */
+  async function saveToNewTyped(chosen: Candidate[]) {
+    const t = typeOf(chosen);
+    if (!t) return;
+    setPhase({ kind: "saving" });
+    const meta = typeMeta(t);
+    const res = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: meta.plural, item_type: t.media_type, ...(t.subtype ? { item_subtype: t.subtype } : {}) }) });
+    if (!res.ok) {
+      setPhase({ kind: "list", candidates: chosen });
+      setError(`Could not create the collection (${res.status})`);
+      return;
+    }
+    const created = (await res.json()) as CollectionSummary;
+    collections.push(created);
+    await save(chosen, created.id);
   }
 
   async function save(chosen: Candidate[], collectionId: string) {
@@ -234,9 +266,12 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
     }
     const data = (await res.json()) as { added: unknown[]; skipped: string[] };
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
-    const name = list?.title ?? "your collection";
     const n = data.added.length;
-    snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, list ? { label: "Open", onClick: () => navigate(collectionPath(list)) } : undefined);
+    // Saved's types are synthetic collections (plans/15): say which one it landed in.
+    const t = list?.kind === "saved" ? typeOf(chosen) : null;
+    const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
+    const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
+    snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
     revalidator.revalidate();
     setText("");
     setNoteMode(false);
@@ -323,18 +358,31 @@ export function AddFlow({ collections, inCollection, initial = "", onDone, varia
         <section className="flex flex-col gap-3">
           <p className="body-medium muted">Add {phase.candidates.length === 1 ? (phase.candidates[0]!.title ?? "it") : `${phase.candidates.length} things`} to</p>
           <div className="flex flex-col gap-1">
-            {editable.map((c) => (
+            {ordered(typeOf(phase.candidates)).map((c) => (
               <label key={c.id} className={`row-item cursor-pointer ${target === c.id ? "selected" : ""}`}>
                 <input type="radio" name="target" value={c.id} checked={target === c.id} onChange={() => setTarget(c.id)} className="sr-only" />
-                <Icon name={c.kind === "saved" ? "bookmark" : "bookmarks"} />
-                <span className="grow body-large">{c.title}</span>
+                <Icon name={c.kind === "saved" ? "bookmark" : c.type ? typeMeta(c.type).icon : "bookmarks"} />
+                <span className="grow body-large">{c.title}{c.type && c.kind !== "saved" && <span className="body-medium muted"> · {typeMeta(c.type).plural.toLowerCase()}</span>}</span>
                 {target === c.id && <Icon name="check" />}
               </label>
             ))}
+            {(() => {
+              // No real collection of this type yet: offer to make one (plans/15).
+              const t = typeOf(phase.candidates);
+              if (!t || editable.some((c) => c.kind !== "saved" && sameType(c.type, t))) return null;
+              return (
+                <label className={`row-item cursor-pointer ${target === NEW_TYPED ? "selected" : ""}`}>
+                  <input type="radio" name="target" value={NEW_TYPED} checked={target === NEW_TYPED} onChange={() => setTarget(NEW_TYPED)} className="sr-only" />
+                  <Icon name="add" />
+                  <span className="grow body-large">New {typeMeta(t).plural} collection</span>
+                  {target === NEW_TYPED && <Icon name="check" />}
+                </label>
+              );
+            })()}
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "pick", candidates: phase.candidates, chosen: new Set(phase.candidates.map((_, i) => i)) })}>Back</button>
-            <button type="button" className="btn btn-filled" disabled={!target} onClick={() => save(phase.candidates, target)}>Save</button>
+            <button type="button" className="btn btn-filled" disabled={!target} onClick={() => (target === NEW_TYPED ? saveToNewTyped(phase.candidates) : save(phase.candidates, target))}>Save</button>
           </div>
         </section>
       )}

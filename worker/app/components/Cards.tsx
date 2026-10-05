@@ -3,14 +3,18 @@ import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../root";
 import { Icon } from "./Icon";
 import { plural, timeAgo } from "../lib/format";
-import { STATUS_LABEL, typeLabel, type CollectionSummary, type Item } from "../lib/types";
+import { STATUS_LABEL, typeLabel, typeMeta, type CollectionSummary, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 
 /** A collection in a grid: a square cover, its count as a label, its title in italic (plans/11). */
 export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId?: string | null }) {
   const own = viewerId === c.owner.id;
-  const label = [c.kind === "ranked" ? "Ranked" : null, plural(c.item_count, "thing"), c.visibility === "private" || c.kind === "saved" ? null : c.visibility].filter(Boolean).join(" · ");
+  // "12 recipes" when the collection has a type (plans/15), "12 things" otherwise;
+  // "shared with 3" for named grants, the preset's word for the rest.
+  const count = c.type ? `${c.item_count} ${(c.item_count === 1 ? typeMeta(c.type).label : typeMeta(c.type).plural).toLowerCase()}` : plural(c.item_count, "thing");
+  const audience = c.visibility === "private" || c.kind === "saved" ? null : c.visibility === "custom" ? `shared with ${c.shared_with}` : c.visibility;
+  const label = [c.kind === "ranked" ? "Ranked" : null, count, audience].filter(Boolean).join(" · ");
   return (
     <Link to={collectionPath(c, own)} className="group block" viewTransition prefetch="intent">
       <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />

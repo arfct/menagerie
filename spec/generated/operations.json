@@ -180,7 +180,7 @@
         "name": "type",
         "in": "query",
         "required": false,
-        "description": "Media type filter.",
+        "description": "A media type, or media type;Subtype, as the type chips use (plans/15).",
         "schema": {
           "type": "string"
         }
@@ -1431,7 +1431,12 @@
           "item_type": {
             "type": "string",
             "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-            "description": "Required for ranked collections."
+            "description": "Declares what the collection holds (plans/15). Required for ranked collections."
+          },
+          "item_subtype": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The schema.org type for JSON-LD items, such as Place or Recipe."
           },
           "category": {
             "type": "string",
@@ -1595,6 +1600,20 @@
               "null"
             ],
             "maxLength": 200
+          },
+          "item_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null returns the collection to inference from its items (plans/15)."
+          },
+          "item_subtype": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
           },
           "category": {
             "type": [
