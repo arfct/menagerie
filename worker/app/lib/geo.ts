@@ -1,7 +1,8 @@
 import type { Item } from "./types";
 
-// Builds the GeoJSON a collection of places posts to the map renderer. Only
-// items whose entity body is a JSON-LD Place with coordinates are included.
+// The places in a collection as GeoJSON features, for the export and for
+// knowing whether a map applies. Only items whose entity body is a JSON-LD
+// Place with coordinates are included.
 
 export interface PlaceFeature {
   type: "Feature";
@@ -29,8 +30,4 @@ export function placeFeatures(items: Item[]): PlaceFeature[] {
     }
   }
   return out;
-}
-
-export function featureCollection(features: PlaceFeature[]): string {
-  return JSON.stringify({ type: "FeatureCollection", features });
 }

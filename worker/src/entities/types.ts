@@ -45,9 +45,6 @@ export const TYPES: EntityType[] = [
   { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false, aliasSchemes: [] },
 ];
 
-/** Types whose cover the owner's browser draws and uploads, because no server can draw them. */
-export const DRAWN_COVERS = new Set([MARBLE_MEDIA_TYPE]);
-
 const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false, aliasSchemes: [] };
 
 export function typeFor(mediaType: string, subtype?: string | null): EntityType {

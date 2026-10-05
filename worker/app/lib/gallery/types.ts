@@ -1,6 +1,6 @@
 // The twenty entity types from plans/04-entity-types.md's rubric, in rubric
 // order (ties broken as the table breaks them), then the marble (plans/12),
-// the first kind that exists only in Menagerie. `supported` marks the types
+// the first type that exists only in Menagerie. `supported` marks the types
 // that ship in v1 with a working resolver (plans/01): place, recipe, color
 // palette, and product (the item type `setup` collections use). Everything
 // else is the rubric's second wave and beyond, rendered dimmed.
@@ -9,13 +9,13 @@
 // entity-type gallery, not a decision to change the friends-first homepage
 // plans/05 already settled. See worker/app/routes/lab.gallery.tsx.
 
-export type IconKind =
+export type IconType =
   | "place" | "film" | "music" | "palette" | "recipe" | "book" | "trail"
   | "prompt" | "product" | "app" | "wine" | "bookmark" | "site" | "terminal"
   | "contact" | "font" | "keyboard" | "gmail" | "workout" | "search" | "marble";
 
 export interface GalleryType {
-  key: IconKind;
+  key: IconType;
   label: string;
   rank: number;
   supported: boolean;

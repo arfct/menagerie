@@ -304,6 +304,12 @@ export async function setNote(env: Env, item: RelationRow, note: string | null):
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
+/** Points an item at a different entity, keeping its note, status, and position (plans/13, Edit). */
+export async function replaceEntity(env: Env, item: RelationRow, entityId: string): Promise<RelationRow> {
+  await env.DB.prepare("UPDATE relation SET to_id = ?, updated_at = ? WHERE id = ?").bind(entityId, nowIso(), item.id).run();
+  return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
+}
+
 /** One row: the moved item's new fractional position (plans/02). */
 export async function moveMember(env: Env, collectionId: string, itemId: string, afterItemId: string | null): Promise<RelationRow> {
   const item = await memberById(env, collectionId, itemId);

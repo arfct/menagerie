@@ -247,12 +247,12 @@ button { font: inherit; color: inherit; }
 /* Titles in the name's italic: collection titles, card titles, headlines (plans/11). */
 .avatar-initial { background: #1f5a3f; color: #ffffff; font-family: var(--font-name); font-style: italic; font-weight: 400; line-height: 1; }
 .title-serif { font-family: var(--font-name); font-style: italic; font-weight: 400; letter-spacing: -0.005em; }
-.kind-card { padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgba(35, 36, 31, 0.1), 0 12px 32px rgba(35, 36, 31, 0.12); }
+.type-card { padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgba(35, 36, 31, 0.1), 0 12px 32px rgba(35, 36, 31, 0.12); }
 /* A herbarium label set as type: tracked capitals for kind, no box. */
-.kind { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
-.kind.accent { color: var(--md-primary); }
-.kind-filter { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); padding: 6px 0; transition: color 150ms var(--ease-standard); }
-.kind-filter:hover, .kind-filter[aria-current="true"] { color: var(--md-primary); }
+.type-label { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
+.type-label.accent { color: var(--md-primary); }
+.type-filter { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); padding: 6px 0; transition: color 150ms var(--ease-standard); }
+.type-filter:hover, .type-filter[aria-current="true"] { color: var(--md-primary); }
 /* What a person wrote: their note, a list's description. */
 /* A sheet that stays light in both themes, under the gallery's light scene. */
 .paper { --md-primary: #1f5a3f; --md-on-surface: #23241f; --md-on-surface-variant: #434a42; background: #eceee4; color: #23241f; }
@@ -516,7 +516,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
 @media (max-width: 639px) { .band-caption { display: none; } .band-actions { display: none; } }
-.kind-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
+.type-tag { display: inline-block; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); font-size: 12px; font-weight: 500; box-shadow: var(--md-shadow-1); }
 
 /* The Add composer (plans/11): a large field with icons for the less
    frequent ways to add, on a surface a shade lighter than the page. A drag
@@ -525,17 +525,6 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .add-composer.dragging { box-shadow: inset 0 0 0 2px var(--md-primary); }
 .add-field { flex: 1; min-width: 0; padding: 8px 0; background: transparent; border: 0; outline: 0; font-size: 22px; line-height: 30px; color: var(--md-on-surface); }
 .add-field::placeholder { color: var(--md-on-surface-variant); }
-/* The marble maker (plans/12): the marble turning on the left, its controls on the right; stacked on a phone. */
-.marble-maker { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; }
-.marble-view { width: 220px; aspect-ratio: 1; cursor: grab; }
-.marble-swatch { position: relative; width: 40px; height: 40px; border-radius: 9999px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); cursor: pointer; }
-.marble-swatch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.marble-dot { width: 24px; height: 24px; border-radius: 9999px; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
-.marble-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--menu-surface), 0 0 0 4px var(--md-primary); }
-@media (max-width: 639px) {
-  .marble-maker { grid-template-columns: 1fr; justify-items: center; }
-  .marble-maker > :last-child { width: 100%; }
-}
 .add-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: -4px; }
 .add-actions > * { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 4px; background: none; border: 0; color: var(--md-on-surface-variant); font-size: 14px; font-weight: 500; cursor: pointer; transition: color 150ms var(--ease-standard); }
 .add-actions > *:hover, .add-actions > [aria-pressed="true"] { color: var(--md-primary); }
@@ -547,28 +536,33 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* A collection's map beside its list: a square that stays in place while the
    list scrolls, and expands to fill the content (plans/11). On a phone the map
    sits above the list. */
-.map-split { display: grid; gap: 16px; }
-.map-side { order: -1; min-width: 0; }
-.map-pane { position: relative; height: 240px; border-radius: var(--radius-md); overflow: hidden; }
-.map-pane .frame { height: 100%; }
-.map-toggle { position: absolute; right: 12px; top: 12px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: var(--md-shadow-1); }
-.map-toggle:hover { background: var(--md-surface-container-lowest); }
-.map-split.expanded .map-pane { height: 70vh; }
-.map-split.stacked .map-pane { height: 360px; }
+.many-split { display: grid; gap: 16px; }
+.many-side { order: -1; min-width: 0; }
+.many-pane { position: relative; height: 240px; border-radius: var(--radius-md); overflow: hidden; }
+.many-pane .renderer { background: transparent; }
+.many-pane .renderer { height: 100%; }
+.many-toggle { position: absolute; right: 12px; top: 12px; background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: var(--md-shadow-1); }
+.many-toggle:hover { background: var(--md-surface-container-lowest); }
+.many-split.expanded .many-pane { height: 70vh; }
+.many-split.stacked .many-pane { height: 360px; }
 /* From 768 up the map keeps a second column: the list can narrow to 240
    pixels, and the map (with the add field under it) stays in place as a
    square while the list scrolls. */
 @media (min-width: 768px) {
-  .map-split:not(.stacked) { grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
-  .map-split:not(.stacked) .map-side { order: 1; position: sticky; top: calc(var(--band-h) + 8px); }
-  .map-split:not(.stacked) .map-pane { height: auto; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--band-h) - 120px); }
-  .map-split.expanded:not(.stacked) { grid-template-columns: minmax(0, 1fr); }
-  .map-split.expanded:not(.stacked) .map-side { order: -1; position: relative; top: auto; }
-  .map-split.expanded:not(.stacked) .map-pane { aspect-ratio: auto; height: calc(100vh - var(--band-h) - 160px); max-height: none; }
+  .many-split:not(.stacked) { grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .many-split:not(.stacked) .many-side { order: 1; position: sticky; top: calc(var(--band-h) + 8px); }
+  .many-split:not(.stacked) .many-pane { height: auto; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--band-h) - 120px); }
+  .many-split.expanded:not(.stacked) { grid-template-columns: minmax(0, 1fr); }
+  .many-split.expanded:not(.stacked) .many-side { order: -1; position: relative; top: auto; }
+  .many-split.expanded:not(.stacked) .many-pane { aspect-ratio: auto; height: calc(100vh - var(--band-h) - 160px); max-height: none; }
 }
 
 /* Renderer frame */
-.frame { width: 100%; border: 0; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); display: block; }
+.renderer { position: relative; width: 100%; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); overflow: hidden; }
+.renderer-host { width: 100%; height: 100%; }
+.renderer.frame iframe { display: block; }
+.renderer-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.renderer.bare { background: transparent; border-radius: 0; }
 
 /* Motion */
 .icon { display: inline-block; width: 24px; height: 24px; fill: currentColor; flex: none; }
@@ -588,7 +582,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @supports (corner-shape: superellipse(1)) {
   :focus-visible, .field, .snackbar { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xs) * var(--squircle-scale)); }
   .chip, .menu-large .menu-item:focus-visible::after { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-sm) * var(--squircle-scale)); }
-  .kind-card, .card, .row-item, .menu, .cover, .map-pane, .frame { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-md) * var(--squircle-scale)); }
+  .type-card, .card, .row-item, .menu, .cover, .many-pane, .renderer { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-md) * var(--squircle-scale)); }
   .sheet { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)); }
   .sheet-modal { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-lg) * var(--squircle-scale)) 0 0 calc(var(--radius-lg) * var(--squircle-scale)); }
   dialog.dialog { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xl) * var(--squircle-scale)); }

@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState } from "react";
+import registry from "@menagerie/renderers/renderers.json";
+import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
+import { RENDERERS, type Handle, type RenderItem, type RenderParams, type RendererMessage } from "@menagerie/renderers/index";
+import { useRoot } from "../root";
+import type { Entity } from "../lib/types";
+import { resolvedTheme } from "../lib/theme";
+
+// Draws a thing, or many, with its type's renderer (plans/13). A
+// page-trusted renderer mounts straight into a div here, as a lazy chunk;
+// a frame-trusted one runs on the render origin in a sandboxed iframe
+// without allow-same-origin, fed by postMessage after the bytes are fetched
+// through the API (where roleFor runs), so user bytes that run never appear
+// in this document (plans/02, Renderers). Either way the renderer gets the
+// same params and talks back through the same messages.
+
+export type RendererProps = {
+  /** The thing, or for `many`, any object naming the items' type. */
+  entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">;
+  /** The bytes as text, when the caller has them; otherwise fetched. */
+  body?: string | null;
+  items?: RenderItem[];
+  mode?: Mode;
+  height?: number | string;
+  className?: string;
+  /** Preview mode: ask for a PNG too. */
+  image?: boolean;
+  readonly?: boolean;
+  onMessage?: (message: RendererMessage) => void;
+};
+
+export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
+  return lookup(registry, e.media_type, e.subtype);
+}
+
+/** True when the type's renderer can run here and answers this mode. */
+export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode): boolean {
+  const entry = entryFor(e);
+  return entry.trust === "page" && entry.modes.includes(mode) && entry.script in RENDERERS;
+}
+
+export function Renderer(props: RendererProps) {
+  const entry = entryFor(props.entity);
+  return entry.trust === "frame" ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+}
+
+const needsBody = (mode: Mode) => mode !== "many";
+
+async function fetchBody(id: string): Promise<string> {
+  const res = await fetch(`/api/entities/${id}/bytes`, { credentials: "same-origin" });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.text();
+}
+
+/** A ref that always holds the latest value, updated after render as the hooks rules ask. */
+function useLatest<T>(value: T) {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  });
+  return ref;
+}
+
+function useTheme(onChange: (theme: "light" | "dark") => void) {
+  const cb = useLatest(onChange);
+  useEffect(() => {
+    const fire = () => cb.current(resolvedTheme());
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    window.addEventListener("themechange", fire);
+    media?.addEventListener?.("change", fire);
+    return () => {
+      window.removeEventListener("themechange", fire);
+      media?.removeEventListener?.("change", fire);
+    };
+  }, [cb]);
+}
+
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, entry }: RendererProps & { entry: Entry }) {
+  const root = useRoot();
+  const host = useRef<HTMLDivElement>(null);
+  const handle = useRef<Handle | null>(null);
+  const message = useLatest(onMessage);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const base = root?.renderOrigin ?? "";
+  const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
+  const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
+    media_type: entity.media_type,
+    subtype: entity.subtype ?? null,
+    title: entity.title ?? null,
+    theme,
+    mode,
+    base,
+    ...(text !== undefined ? { body: text } : {}),
+    ...(items ? { items } : {}),
+    ...(image ? { image: true } : {}),
+    ...(readonly ? { readonly: true } : {}),
+  });
+
+  useEffect(() => {
+    const el = host.current;
+    const load = RENDERERS[entry.script];
+    if (!el || !load) return;
+    let cancelled = false;
+    setState("loading");
+    (async () => {
+      try {
+        // Making a new thing has no bytes; everything else gets them from the caller or the API.
+        const text = needsBody(mode) && (body != null || entity.id) ? (body ?? (await fetchBody(entity.id))) : undefined;
+        const mod = await load();
+        if (cancelled) return;
+        handle.current = mod.default(el, paramsOf(text ?? undefined, resolvedTheme()), {
+          post: (m) => {
+            if (m.rendered) setState("ready");
+            message.current?.(m);
+          },
+        });
+        el.dataset.body = text ?? "";
+      } catch {
+        if (!cancelled) setState("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      handle.current?.unmount();
+      handle.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base]);
+
+  useTheme((theme) => {
+    const el = host.current;
+    if (handle.current && el) handle.current.update(paramsOf(el.dataset.body === "" && mode === "edit" ? undefined : el.dataset.body, theme));
+  });
+
+  return (
+    <div className={`renderer ${className}`} style={height !== undefined ? { height } : undefined} data-state={state}>
+      <div ref={host} className="renderer-host" />
+      {state === "error" && <p className="body-medium muted p-4">Could not load this.</p>}
+    </div>
+  );
+}
+
+function FrameRenderer({ entity, body, items, mode = "one", height = 360, className = "", onMessage, entry }: RendererProps & { entry: Entry }) {
+  const root = useRoot();
+  const ref = useRef<HTMLIFrameElement>(null);
+  const message = useLatest(onMessage);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [grown, setGrown] = useState<number | null>(null);
+  const renderOrigin = root?.renderOrigin ?? "";
+  const itemsKey = items ? JSON.stringify(items.map((i) => i.id)) : "";
+
+  useEffect(() => {
+    let cancelled = false;
+    const frame = ref.current;
+    if (!frame || !renderOrigin) return;
+    let sent = false;
+    let lastText: string | undefined;
+    const post = (text: string | undefined) =>
+      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme() }, "*");
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
+      if (e.data?.ready && !sent) send();
+      if (e.data?.rendered) setState("ready");
+      if (typeof e.data?.resize === "number" && height === "auto") setGrown(e.data.resize);
+      message.current?.(e.data as RendererMessage);
+    };
+    const send = async () => {
+      sent = true;
+      try {
+        const text = needsBody(mode) ? (body ?? (await fetchBody(entity.id))) : undefined;
+        if (cancelled) return;
+        lastText = text;
+        post(text);
+      } catch {
+        if (!cancelled) setState("error");
+      }
+    };
+    const onTheme = () => {
+      if (sent) post(lastText);
+    };
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    window.addEventListener("message", onMessage);
+    window.addEventListener("themechange", onTheme);
+    media?.addEventListener?.("change", onTheme);
+    frame.contentWindow?.postMessage({ hello: true }, "*");
+    return () => {
+      cancelled = true;
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("themechange", onTheme);
+      media?.removeEventListener?.("change", onTheme);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity.id, entity.media_type, entity.subtype, entity.title, renderOrigin, body, itemsKey, mode, height]);
+
+  if (!renderOrigin) return null;
+  void entry;
+  return (
+    <div className={`renderer frame ${className}`} data-state={state} style={{ height: height === "auto" ? (grown ?? 360) : height }}>
+      <iframe ref={ref} src={`${renderOrigin}/`} sandbox="allow-scripts allow-forms allow-popups" referrerPolicy="no-referrer" title={entity.title ?? "Preview"} className="h-full w-full border-0" loading="lazy" />
+      {state === "loading" && <div className="renderer-loading"><span className="body-small muted">Loading preview</span></div>}
+      {state === "error" && <div className="renderer-loading"><span className="body-small muted">Could not load this.</span></div>}
+    </div>
+  );
+}

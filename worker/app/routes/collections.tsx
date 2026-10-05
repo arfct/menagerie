@@ -51,13 +51,13 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
       )}
       {shared.length > 0 && (
         <section className="mt-12">
-          <h2 className="kind mb-4">Shared with you</h2>
+          <h2 className="type-label mb-4">Shared with you</h2>
           <ul className="grid-cards grid-columns">{shared.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         </section>
       )}
       {followed.length > 0 && (
         <section className="mt-12">
-          <h2 className="kind mb-4">Following</h2>
+          <h2 className="type-label mb-4">Following</h2>
           <ul className="grid-cards grid-columns">{followed.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
         </section>
       )}

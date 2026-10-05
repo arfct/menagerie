@@ -6,7 +6,9 @@ import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
-import { DRAWN_COVERS, isJsonMediaType, typeFor } from "./types";
+import { isJsonMediaType, typeFor } from "./types";
+import registry from "@menagerie/renderers/renderers.json";
+import { lookup } from "@menagerie/renderers/registry";
 import { record } from "../activity/log";
 import { savedFor, setPrivateNote, setStatus, visibleThroughCollection, type Status } from "../collections/store";
 
@@ -142,14 +144,15 @@ entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
 const MAX_DRAWN_COVER_BYTES = 1024 * 1024;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// A drawn cover (plans/12): for types no server can draw, such as a marble,
-// the owner's browser renders a still and stores it here. Replacing it is
-// allowed, so a better renderer can redraw old covers.
+// A drawn cover (plans/12, plans/13): for types the browser draws in
+// preview mode, the owner's browser renders a picture and stores it here,
+// so crawlers and share cards have one. Replacing it is allowed, so a better
+// renderer can redraw old covers.
 entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:collections"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   if (row.owner_id !== c.var.viewer!.personId) return c.json({ error: "forbidden", message: "Only the owner draws the cover" }, 403);
-  if (!DRAWN_COVERS.has(row.media_type)) return c.json({ error: "invalid", message: "This type's preview comes from its bytes" }, 400);
+  if (!lookup(registry, row.media_type, row.subtype).modes.includes("preview")) return c.json({ error: "invalid", message: "This type's preview comes from its bytes" }, 400);
   const { png_base64 } = c.var.validated.body as { png_base64: string };
   let png: Uint8Array;
   try {

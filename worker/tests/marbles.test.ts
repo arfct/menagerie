@@ -80,10 +80,66 @@ describe("marbles through the API", () => {
     expect(((await call("GET", `/entities/${id}`, { headers: ada.headers })).json as Json).preview_url).toContain(`/api/entities/${id}/preview`);
   });
 
-  it("keeps drawn covers to the types that need them", async () => {
+  it("serves the registry with absolute scripts and defaults filled in", async () => {
+    const res = await call("GET", "/renderers");
+    expect(res.status).toBe(200);
+    const marble = (res.json.renderers as Record<string, { script: string; modes: string[]; trust: string; many?: { label: string } }>)[MARBLE_MEDIA_TYPE]!;
+    expect(marble.script).toMatch(/^https?:\/\/.+\/r\/marble\.js$/);
+    expect(marble.modes).toEqual(["one", "many", "preview", "edit"]);
+    expect(marble.trust).toBe("page");
+    expect(marble.many?.label).toBe("Tray");
+    const recipe = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/ld+json;Recipe"]!;
+    expect(recipe).toMatchObject({ modes: ["one"], trust: "frame" });
+  });
+
+  it("keeps drawn covers to the types that draw previews", async () => {
     const ada = await makePerson("ada");
-    const note = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "text/markdown", body: "# Hello" } });
-    const res = await call("PUT", `/entities/${note.json.id}/preview`, { headers: ada.headers, body: { png_base64: b64(PNG) } });
+    const site = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "text/html", body: "<p>Hello</p>" } });
+    const res = await call("PUT", `/entities/${site.json.id}/preview`, { headers: ada.headers, body: { png_base64: b64(PNG) } });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("editing a thing in place", () => {
+  it("puts the changed thing in the item's place and keeps the note", async () => {
+    const ada = await makePerson("ada");
+    const list = await call("POST", "/collections", { headers: ada.headers, body: { title: "Jar", visibility: "private" } });
+    const id = list.json.id as string;
+    const added = await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [{ entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#2563eb","seed":1}' }, note: "the first" }] } });
+    const item = (added.json.added as { id: string; entity: { id: string } }[])[0]!;
+    const res = await call("PUT", `/collections/${id}/items/${item.id}/entity`, { headers: ada.headers, body: { entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#dc2626","seed":1}' } } });
+    expect(res.status).toBe(200);
+    const swapped = res.json as { id: string; note: string | null; entity: { id: string; title: string | null } };
+    expect(swapped.id).toBe(item.id);
+    expect(swapped.entity.id).not.toBe(item.entity.id);
+    expect(swapped.entity.title).toMatch(/^Red /);
+    expect(swapped.note).toBe("the first");
+    // The old thing still exists for anyone who holds it.
+    expect((await call("GET", `/entities/${item.entity.id}`, { headers: ada.headers })).status).toBe(200);
+    // Bytes that are not a marble are refused with the reason.
+    const bad = await call("PUT", `/collections/${id}/items/${item.id}/entity`, { headers: ada.headers, body: { entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"red","seed":1}' } } });
+    expect(bad.status).toBe(400);
+    // A thing the collection already holds as another item is a conflict.
+    await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [{ entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#16a34a","seed":2}' } }] } });
+    const dupe = await call("PUT", `/collections/${id}/items/${item.id}/entity`, { headers: ada.headers, body: { entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#16a34a","seed":2}' } } });
+    expect(dupe.status).toBe(409);
+  });
+
+  it("lays a drawn cover on the card's paper for the share image", async () => {
+    const ada = await makePerson("ada");
+    const list = await call("POST", "/collections", { headers: ada.headers, body: { title: "Jar", visibility: "private" } });
+    const id = list.json.id as string;
+    const added = await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [{ entity: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#2563eb","seed":9}' } }] } });
+    const entityId = (added.json.added as { entity: { id: string } }[])[0]!.entity.id;
+    // A 1×1 clear PNG.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    expect((await call("PUT", `/entities/${entityId}/preview`, { headers: ada.headers, body: { png_base64: png } })).status).toBe(204);
+    expect((await call("PATCH", `/collections/${id}`, { headers: ada.headers, body: { cover_entity_id: entityId } })).status).toBe(200);
+    const card = await call("GET", `/collections/${id}/og.png`, { headers: ada.headers });
+    expect(card.status).toBe(200);
+    expect(card.headers.get("content-type")).toBe("image/png");
+    // The card is the full 1200 by 630, not the 1 by 1 cover: width and height sit in the IHDR chunk.
+    const view = new DataView(card.bytes.buffer, card.bytes.byteOffset);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1200, 630]);
   });
 });

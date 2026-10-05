@@ -91,6 +91,6 @@ The gallery shows each model unlit, with its lighting baked by Cycles. A soft su
 
 ## Files
 
-- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconKind` in `../types.ts`. Each file holds the model, named for its type, with one baked 1024 px WebP texture.
+- **Output:** `build.py` is the only source. It writes `<key>.glb`, one per `IconType` in `../types.ts`. Each file holds the model, named for its type, with one baked 1024 px WebP texture.
 - **Placement:** each model is centered on X and Z, with its base at y=0 in glTF's Y-up space.
 - **Regenerate:** run `npm run gallery:models` in `worker/`, or pass type keys after `--` to rebuild only those types. Each model takes about 20 seconds to bake on an M4 GPU. Then run `npm run gallery:preview` to render `preview.jpg` from the exported files.

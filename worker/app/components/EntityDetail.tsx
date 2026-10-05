@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { Link, useFetcher } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useFetcher, useNavigate } from "react-router";
+import type { Draft } from "@menagerie/renderers/index";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
-import { RenderFrame } from "./RenderFrame";
+import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
 import { collectionPath } from "../lib/urls";
@@ -11,7 +12,9 @@ import { useRoot } from "../root";
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
 // renderer first, then the note, the status, "In your collections," provenance,
 // the source link, and export. Writes go to /e/{id}'s action, or to the
-// collection's action for a note on a membership.
+// collection's action for a note on a membership. When the type's renderer
+// edits and the viewer may edit the collection, Edit opens it in place and
+// Save puts the changed thing in the item's place (plans/13, Edit).
 
 export interface EntityDetailProps {
   entity: Entity;
@@ -31,6 +34,20 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
   const fetcher = useFetcher();
   const noteFetcher = useFetcher();
   const [editingNote, setEditingNote] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const replaceFetcher = useFetcher<{ redirect?: string; error?: string }>();
+  const navigate = useNavigate();
+  const canEditThing = Boolean(canEditNote && item && collectionActionPath && canRender(e, "edit"));
+  const replacing = replaceFetcher.state !== "idle";
+  useEffect(() => {
+    if (replaceFetcher.data?.redirect) void navigate(replaceFetcher.data.redirect, { replace: true });
+  }, [replaceFetcher.data, navigate]);
+  const saveDraft = () => {
+    if (!draft || !item) return;
+    const sheetPath = `${collectionActionPath}/e/`;
+    replaceFetcher.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: sheetPath }, { method: "post", action: collectionActionPath });
+  };
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   const pendingStatus = fetcher.formData?.get("status");
   const current = (pendingStatus !== undefined && pendingStatus !== null ? (pendingStatus === "" ? null : (pendingStatus as Status)) : status) ?? null;
@@ -38,7 +55,20 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
 
   return (
     <div className="flex flex-col gap-5">
-      {root?.renderOrigin && <RenderFrame entity={e} height={frameHeight} />}
+      {editing ? (
+        <section className="flex flex-col gap-3">
+          <Renderer entity={e} body={e.body} mode="edit" className="bare" onMessage={(m) => { if (m.draft) setDraft(m.draft); }} />
+          {replaceFetcher.data?.error && <p className="body-medium text-error">{replaceFetcher.data.error}</p>}
+          <div className="flex items-center gap-2">
+            {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
+            <span className="grow" />
+            <button type="button" className="btn btn-text" onClick={() => { setEditing(false); setDraft(null); }} disabled={replacing}>Cancel</button>
+            <button type="button" className="btn btn-filled btn-sm" onClick={saveDraft} disabled={!draft || replacing}>{replacing ? "Saving…" : "Save"}</button>
+          </div>
+        </section>
+      ) : (
+        root?.renderOrigin && <Renderer entity={e} body={e.body} height={frameHeight} />
+      )}
 
       {(note || canEditNote) && (
         <section>
@@ -97,6 +127,7 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
 
       <section className="flex flex-wrap gap-2">
         {source && <a className="btn btn-tonal btn-sm" href={source} target="_blank" rel="noopener noreferrer"><Icon name="open" />Open source</a>}
+        {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
         <a className="btn btn-outlined btn-sm" href={`/api/entities/${e.id}/export?format=native`}><Icon name="download" />Export</a>
         <Link to={`/e/${e.id}`} className="btn btn-text btn-sm">Open on its own</Link>
         <span className="grow" />

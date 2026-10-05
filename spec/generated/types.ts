@@ -39,7 +39,27 @@ export type paths = {
         patch: operations["updateProfile"];
         trace?: never;
     };
-    "/me/kinds": {
+    "/renderers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The renderer registry, with script URLs made absolute
+         * @description Which renderer draws each media type and what it can do: modes one, many, preview, and edit; trust page or frame (plans/13). Public, so any client can draw what the product draws.
+         */
+        get: operations["getRenderers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/types": {
         parameters: {
             query?: never;
             header?: never;
@@ -48,9 +68,9 @@ export type paths = {
         };
         /**
          * How many distinct things the viewer keeps, by media type and subtype, across the collections they own
-         * @description Feeds the Gallery, which lights the kinds a person keeps (plans/11).
+         * @description Feeds the Gallery, which lights the types a person keeps (plans/11, plans/13).
          */
-        get: operations["getKinds"];
+        get: operations["getTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -610,6 +630,29 @@ export type paths = {
         head?: never;
         /** Change an item's note */
         patch: operations["updateItem"];
+        trace?: never;
+    };
+    "/collections/{id}/items/{item_id}/entity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a changed thing in an item's place
+         * @description Editing a thing makes a new entity, since bytes are content-addressed (plans/13, Edit). This stores the new bytes and points the item at them; the note, the status, and the position stay. The old entity stays too, for anyone else who holds it.
+         */
+        put: operations["replaceItemEntity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/collections/{id}/reorder": {
@@ -1378,8 +1421,11 @@ export type components = {
         Id: string;
         Handle: string;
         Slug: string;
-        /** @enum {string} */
-        View: "list" | "grid" | "map" | "ranked";
+        /**
+         * @description many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.
+         * @enum {string}
+         */
+        View: "list" | "grid" | "map" | "many" | "ranked";
         Preview: {
             entity_id: components["schemas"]["Id"];
             media_type: components["schemas"]["MediaType"];
@@ -1810,7 +1856,51 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    getKinds: {
+    getRenderers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uri
+                         * @description The render origin.
+                         */
+                        origin: string;
+                        renderers: {
+                            [key: string]: {
+                                /** Format: uri */
+                                script: string;
+                                /** Format: uri */
+                                style?: string;
+                                modes: ("one" | "many" | "preview" | "edit")[];
+                                /** @enum {string} */
+                                trust: "page" | "frame";
+                                label?: string;
+                                make?: string;
+                                many?: {
+                                    label?: string;
+                                    icon?: string;
+                                };
+                                inline?: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getTypes: {
         parameters: {
             query?: never;
             header?: never;
@@ -1826,7 +1916,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        kinds: {
+                        types: {
                             media_type: string;
                             subtype: string | null;
                             count: number;
@@ -2703,6 +2793,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Item"];
                 };
+            };
+        };
+    };
+    replaceItemEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity: components["schemas"]["EntityInput"];
+                };
+            };
+        };
+        responses: {
+            /** @description The item, with its new entity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The collection already holds that thing as another item. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

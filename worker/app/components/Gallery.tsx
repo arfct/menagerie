@@ -7,20 +7,27 @@ import { GALLERY_TYPES } from "../lib/gallery/types";
 import { plural } from "../lib/format";
 import { surfaceColor } from "../lib/theme";
 import { typeMeta } from "../lib/types";
+import registry from "@menagerie/renderers/renderers.json";
+import { makers } from "@menagerie/renderers/registry";
 
-// The Gallery (plans/11): an endless hex field of the kinds behind
+/** The media type to make for a gallery type, when its renderer has an edit mode. */
+function makerFor(type: string): string | null {
+  return makers(registry).find((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key === type)?.media_type ?? null;
+}
+
+// The Gallery (plans/11): an endless hex field of the types behind
 // the page, fading under the band and the column, with the mark at its
-// origin. The kinds a person saves are lit and carry their counts, the rest
-// faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit kind
-// says how many and where; a faded one describes the kind.
+// origin. The types a person saves are lit and carry their counts, the rest
+// faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit type
+// says how many and where; a faded one describes the type.
 
-export interface KindCount {
+export interface TypeCount {
   media_type: string;
   subtype: string | null;
   count: number;
 }
 
-const KINDS: Record<string, { plural: string; about: string }> = {
+const TYPES: Record<string, { plural: string; about: string }> = {
   place: { plural: "Places", about: "Restaurants, shops, parks, and anywhere else, with the address, the hours, and a map." },
   film: { plural: "Films", about: "One record per film, with the year, the director, and where to watch it." },
   music: { plural: "Music", about: "Albums, songs, and playlists, with the artist and a link to listen." },
@@ -49,12 +56,12 @@ const SUPPORTED = new Set(GALLERY_TYPES.filter((t) => t.supported).map((t) => t.
 // The app's type keys that the gallery draws under another name.
 const ALIASES: Record<string, string> = { link: "bookmark" };
 
-/** Counts by gallery kind, plus the things that have no miniature yet. */
-export function galleryCounts(kinds: KindCount[]): { counts: Map<string, number>; other: number; total: number } {
+/** Counts by gallery type, plus the things that have no miniature yet. */
+export function galleryCounts(types: TypeCount[]): { counts: Map<string, number>; other: number; total: number } {
   const counts = new Map<string, number>();
   let other = 0;
   let total = 0;
-  for (const k of kinds) {
+  for (const k of types) {
     const key = typeMeta({ media_type: k.media_type, subtype: k.subtype }).key;
     const g = ALIASES[key] ?? key;
     total += k.count;
@@ -75,13 +82,13 @@ function pageColors() {
  * `variant` "about" puts the field in a strip under the page's text on a
  * phone instead of behind it.
  */
-export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCount[]; caption?: ReactNode; variant?: "gallery" | "about" }) {
-  const { counts, total } = useMemo(() => galleryCounts(kinds), [kinds]);
+export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCount[]; caption?: ReactNode; variant?: "gallery" | "about" }) {
+  const { counts, total } = useMemo(() => galleryCounts(types), [types]);
   const lit = useMemo(() => new Set(counts.keys()), [counts]);
   const litKey = [...lit].sort().join(",");
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
-  const [selected, setSelected] = useState<{ kind: string; x: number; y: number } | null>(null);
+  const [selected, setSelected] = useState<{ type: string; x: number; y: number } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -92,14 +99,14 @@ export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCo
     // The field fills the window; its origin, and the mark, sit at the middle
     // of the content, right of the column and below the band on desktop.
     const desktop = window.matchMedia("(min-width: 640px)").matches;
-    const onSelect = (kind: string | null) => setSelected(kind ? { kind, ...pointer.current } : null);
+    const onSelect = (type: string | null) => setSelected(type ? { type, ...pointer.current } : null);
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
       handle = createGallery(container, setLabels, {
         layout: "infinite",
         // Desktop packs the seats a quarter closer; objects keep their size.
         spacing: desktop ? 0.75 : 1,
-        // With nothing saved yet, every kind shows at full color; dimming starts with the first save.
+        // With nothing saved yet, every type shows at full color; dimming starts with the first save.
         lit: litKey ? new Set(litKey.split(",")) : undefined,
         onSelect,
         background: surfaceColor(),
@@ -122,11 +129,11 @@ export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCo
 
   const summary =
     lit.size === 0
-      ? "Nothing saved yet. Click any kind to read about it."
-      : `${plural(lit.size, "kind")} saved, ${plural(total, "thing")} in all. Faded kinds are ones you haven't saved yet. Click any kind to read about it.`;
+      ? "Nothing saved yet. Click any type to read about it."
+      : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all. Faded types are ones you haven't saved yet. Click any type to read about it.`;
   const hovered = labels.find((l) => l.hovered && l.visible);
-  const hoveredKind = hovered?.key.split("#")[0] ?? "";
-  const kindOf = (l: LabelPlacement) => l.key.split("#")[0]!;
+  const hoveredType = hovered?.key.split("#")[0] ?? "";
+  const typeOf = (l: LabelPlacement) => l.key.split("#")[0]!;
   // Labels fade with the field: the same ramps as .field-fade-shell, so a
   // label under the band or the column fogs out with its object.
   const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
@@ -142,31 +149,31 @@ export function Gallery({ kinds, caption, variant = "gallery" }: { kinds: KindCo
         className={`field-layer ${variant === "about" ? "field-fade-about" : "field-fade-shell"}`}
         onPointerDown={(e) => (pointer.current = { x: e.clientX, y: e.clientY })}
       />
-      {/* Every lit object carries its kind and count, as a label set in type above it. */}
-      {labels.filter((l) => l.visible && counts.has(kindOf(l))).map((l) => (
+      {/* Every lit object carries its type and count, as a label set in type above it. */}
+      {labels.filter((l) => l.visible && counts.has(typeOf(l))).map((l) => (
         <div key={l.key} className="field-label pointer-events-none fixed z-10 flex flex-col items-start" style={{ left: l.x + 12, top: l.y, transform: "translateY(-100%)", opacity: fade(l.x, l.y) }}>
-          <span className="kind accent">{KINDS[kindOf(l)]?.plural ?? l.label}</span>
-          <span className="title-serif text-[24px] leading-none">{counts.get(kindOf(l))}</span>
+          <span className="type-label accent">{TYPES[typeOf(l)]?.plural ?? l.label}</span>
+          <span className="title-serif text-[24px] leading-none">{counts.get(typeOf(l))}</span>
         </div>
       ))}
-      {hovered && !counts.has(hoveredKind) && (
+      {hovered && !counts.has(hoveredType) && (
         <div className="pointer-events-none fixed z-20 whitespace-nowrap" style={{ left: hovered.x, top: hovered.y, transform: "translate(-50%, -100%)" }}>
-          <span className="kind-tag">{KINDS[hoveredKind]?.plural ?? hovered.label}<span className="muted"> · not saved yet</span></span>
+          <span className="type-tag">{TYPES[hoveredType]?.plural ?? hovered.label}<span className="muted"> · not saved yet</span></span>
         </div>
       )}
-      {selected && <KindCard kind={selected.kind} count={counts.get(selected.kind) ?? 0} x={selected.x} y={selected.y} onClose={() => setSelected(null)} />}
+      {selected && <TypeCard type={selected.type} count={counts.get(selected.type) ?? 0} x={selected.x} y={selected.y} onClose={() => setSelected(null)} />}
     </>
   );
 }
 
-function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number; x: number; y: number; onClose: () => void }) {
-  const info = KINDS[kind];
-  const name = info?.plural ?? kind;
+function TypeCard({ type, count, x, y, onClose }: { type: string; count: number; x: number; y: number; onClose: () => void }) {
+  const info = TYPES[type];
+  const name = info?.plural ?? type;
   return (
-    <div className="kind-card fixed z-30 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100vw - min(288px, 82vw)))`, top: `min(${y + 16}px, calc(100vh - 220px))` }} role="dialog" aria-label={name}>
+    <div className="type-card fixed z-30 w-[min(280px,80vw)]" style={{ left: `clamp(8px, ${x - 140}px, calc(100vw - min(288px, 82vw)))`, top: `min(${y + 16}px, calc(100vh - 220px))` }} role="dialog" aria-label={name}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 grow">
-          <p className="kind">{count ? `${plural(count, "thing")} saved` : "Not saved yet"}</p>
+          <p className="type-label">{count ? `${plural(count, "thing")} saved` : "Not saved yet"}</p>
           <p className="title-serif mt-1 text-[22px] leading-tight">{name}</p>
         </div>
         <button type="button" className="btn btn-icon -mr-2 -mt-2" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
@@ -175,9 +182,9 @@ function KindCard({ kind, count, x, y, onClose }: { kind: string; count: number;
       <p className="mt-3 label-large">
         {count ? (
           <Link to="/collections" className="text-primary">Your collections</Link>
-        ) : kind === "marble" ? (
-          <Link to="/add?make=marble" className="text-primary">Make your first</Link>
-        ) : SUPPORTED.has(kind) ? (
+        ) : makerFor(type) ? (
+          <Link to={`/add?make=${encodeURIComponent(makerFor(type)!)}`} className="text-primary">Make your first</Link>
+        ) : SUPPORTED.has(type) ? (
           <Link to="/add" className="text-primary">Save your first</Link>
         ) : (
           <span className="muted">Menagerie will learn to save these.</span>
