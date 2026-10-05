@@ -11,6 +11,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "main": "./workers/app.ts",
   "observability": { "enabled": true },
+  // A page render runs dozens of D1 statements in sequence; Smart Placement
+  // runs the Worker near the database (WNAM) so each is a short hop, at
+  // the cost of one longer hop for the request itself.
+  "placement": { "mode": "smart" },
   // collections.fyi was the first domain; it redirects (workers/app.ts).
   "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }],
   "workers_dev": true,

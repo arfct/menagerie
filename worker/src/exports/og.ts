@@ -1,4 +1,3 @@
-import { svgToPng } from "./png";
 
 // OpenGraph images (decision, plans/07; plans/11): a stored image when the
 // record has one, otherwise a card composed here as SVG in the site's own
@@ -56,6 +55,9 @@ ${input.footer ? `<text x="1120" y="566" text-anchor="end" font-family="Instrume
 
 /** The card as a PNG. */
 export async function rasterize(svg: string): Promise<{ body: Uint8Array<ArrayBuffer>; contentType: string }> {
+  // The renderer's WebAssembly and fonts weigh over three megabytes; they
+  // load on the first card, not at startup, so every other request stays light.
+  const { svgToPng } = await import("./png");
   return { body: new Uint8Array(await svgToPng(svg)), contentType: "image/png" };
 }
 

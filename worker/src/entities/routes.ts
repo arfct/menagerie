@@ -19,7 +19,7 @@ const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof vi
 
 export const entities = new Hono<ApiEnv>();
 
-export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
+export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, aliases?: string[]) {
   return {
     id: row.id,
     media_type: row.media_type,
@@ -28,7 +28,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow) {
     size: row.size,
     title: row.title,
     preview_url: row.preview_key || row.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
-    aliases: await getAliases(env, row.id),
+    aliases: aliases ?? (await getAliases(env, row.id)),
     body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
     created_at: row.created_at,
   };

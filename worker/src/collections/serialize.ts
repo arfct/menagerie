@@ -4,7 +4,7 @@ import { getPerson, serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { chunked } from "../db/d1";
 import { serializeEntity } from "../entities/routes";
-import { getEntity, type EntityRow } from "../entities/store";
+import { getEntity, type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, derivedFrom, ensureSlug, grantsFor, memberCount, members, parseBody, statusesFor, type CollectionRow, type RelationRow } from "./store";
 import { reactionsFor } from "../comments/routes";
 
@@ -16,10 +16,12 @@ async function person(env: Env, id: string): Promise<PersonRow | null> {
   return personCache.get(id)!;
 }
 
+const clientNames = new Map<string, Promise<string | null>>();
 export async function clientName(env: Env, clientId: string | null): Promise<string | null> {
   if (!clientId) return null;
-  const r = await env.DB.prepare("SELECT name FROM oauth_client WHERE id = ?").bind(clientId).first<{ name: string }>();
-  return r?.name ?? null;
+  // Client names change rarely; one lookup per isolate serves every item added through that client.
+  if (!clientNames.has(clientId)) clientNames.set(clientId, env.DB.prepare("SELECT name FROM oauth_client WHERE id = ?").bind(clientId).first<{ name: string }>().then((r) => r?.name ?? null));
+  return clientNames.get(clientId)!;
 }
 
 export async function serializeSummary(env: Env, row: CollectionRow, role: Role) {
@@ -75,8 +77,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     const res = await env.DB.prepare(`SELECT * FROM entity WHERE id IN (${batch.map(() => "?").join(", ")})`).bind(...batch).all<EntityRow>();
     for (const e of res.results) entities.set(e.id, e);
   }
-  const statuses = await statusesFor(env, viewer, entityIds);
-  const reactions = await reactionsFor(env, rows.map((r) => r.id));
+  // Three statements for the page, not three per item.
+  const [statuses, reactions, aliases] = await Promise.all([statusesFor(env, viewer, entityIds), reactionsFor(env, rows.map((r) => r.id)), getAliasesFor(env, entityIds)]);
   const out = [];
   for (const r of rows) {
     const e = entities.get(r.to_id!);
@@ -84,7 +86,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     const adder = await person(env, r.author_id);
     out.push({
       id: r.id,
-      entity: await serializeEntity(env, e),
+      entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
       position: r.position ?? 0,
       note: attrsOf<{ note?: string }>(r).note ?? null,
       status: statuses.get(e.id) ?? null,

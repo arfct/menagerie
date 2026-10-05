@@ -9,9 +9,11 @@ import type { CollectionSummary } from "../lib/types";
 // h-feed markup, and adds noindex for link grants (plans/03, plans/05).
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const data = await loadBySlug(context, request, params.handleAt, params.slug);
-  const mine = await apiCall<{ items: CollectionSummary[] }>(context, request, "/collections");
-  const saved = await apiCall<CollectionSummary>(context, request, "/me/saved");
+  const [data, mine, saved] = await Promise.all([
+    loadBySlug(context, request, params.handleAt, params.slug),
+    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
+    apiCall<CollectionSummary>(context, request, "/me/saved"),
+  ]);
   const collections = [...(saved.ok ? [saved.data] : []), ...(mine.ok ? mine.data.items : [])];
   return { ...data, collections };
 }

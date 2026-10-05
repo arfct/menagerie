@@ -10,10 +10,9 @@ import { useRoot } from "../root";
 // "In your lists" and provenance. Status and add-to-list post here.
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const res = await apiCall<Entity>(context, request, `/entities/${params.id}`);
+  const [res, me] = await Promise.all([apiCall<Entity>(context, request, `/entities/${params.id}`), apiCall(context, request, "/me")]);
   if (res.status === 404) throw new Response("Not found", { status: 404 });
   if (!res.ok) throw new Response("Error", { status: res.status });
-  const me = await apiCall(context, request, "/me");
   let status: Status | null = null;
   let collections: CollectionSummary[] = [];
   if (me.ok) {
