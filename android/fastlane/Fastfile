@@ -1,0 +1,33 @@
+# Android release lanes; this file is only for Play.
+
+default_platform(:android)
+
+platform :android do
+  desc "Check the service account key actually works before relying on it"
+  lane :check do
+    validate_play_store_json_key
+  end
+
+  # Metadata comes from the play-store-assets skill, not hand-maintained here.
+  desc "Dry run: everything supply would do, stopping before the commit"
+  lane :preview do |options|
+    upload_to_play_store(
+      track: options[:track] || "internal",
+      aab: "app/build/outputs/bundle/release/app-release.aab",
+      metadata_path: "fastlane/metadata/android",
+      validate_only: true,
+    )
+  end
+
+  desc "Upload the bundle and the listing to a track"
+  lane :publish do |options|
+    upload_to_play_store(
+      track: options[:track] || "internal",
+      aab: "app/build/outputs/bundle/release/app-release.aab",
+      metadata_path: "fastlane/metadata/android",
+      # A new release stays a draft until it is rolled out in the Console, so
+      # an accidental run cannot put a build in front of people.
+      release_status: "draft",
+    )
+  end
+end

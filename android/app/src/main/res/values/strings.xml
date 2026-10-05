@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Menagerie</string>
+
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="open_site">Open menagerie.fyi</string>
+    <string name="signed_in_as">Signed in as</string>
+    <string name="not_signed_in">Sign in to save things from the share sheet.</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_in_failed">Sign-in failed: %1$s</string>
+
+    <string name="share_sign_in_first">Sign in in the Menagerie app first.</string>
+    <string name="open_menagerie">Open Menagerie</string>
+    <string name="finding">Finding what this is…</string>
+    <string name="choose_what_to_add">Choose what to add</string>
+    <string name="add_to">Add to</string>
+    <string name="saved_collection">Saved</string>
+    <string name="save">Save</string>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved</string>
+    <string name="already_there">Already in %1$s</string>
+    <string name="open_in_menagerie">Open in Menagerie</string>
+    <string name="done">Done</string>
+    <string name="cancel">Cancel</string>
+    <string name="nothing_to_save">Nothing to save.</string>
+    <string name="image_too_large">%1$s is larger than 20 MB.</string>
+    <string name="link">Link</string>
+    <string name="note">Note</string>
+    <string name="photo">Photo</string>
+    <string name="photos_count">%1$d photos</string>
+</resources>
