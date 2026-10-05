@@ -13,3 +13,11 @@ worker-configuration.d.ts
 coverage/
 .DS_Store
 renderers/src/generated/
+apple/**/*.xcodeproj
+apple/**/.build/
+apple/**/.swiftpm/
+android/**/build/
+android/.gradle/
+android/local.properties
+android/keystore/
+extension/dist/

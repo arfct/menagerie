@@ -12,6 +12,13 @@ The plans in [`plans/`](plans/00-summary.md) hold every decision. [`plans/07-imp
 - `render/`: the render origin, a separate deployment that serves renderer scripts inside a sandboxed iframe.
 - `spec/`: the OpenAPI document. Types, validation, the UI client, and the MCP tool list are generated from it.
 - `renderers/`: the renderer registry and scripts, shared with the render origin.
+- `extension/`: the browser extension, one Manifest V3 source built for Chrome and Safari.
+- `apple/`: the iOS app with its share extension and Safari web extension, generated with XcodeGen.
+- `android/`: the Android app with its share target, built with Gradle.
+- `agents/`: how agent hosts connect: the ChatGPT app submission, the Claude Code plugin and skill, the Gemini extension.
+- `brand/`: the mark as SVG and the script that renders every platform's icons from it.
+
+The last five are laid out and planned in [`plans/14-apps-and-extensions.md`](plans/14-apps-and-extensions.md); the web product does not depend on them.
 
 ## Develop
 
