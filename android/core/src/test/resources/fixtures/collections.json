@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "id": "01J8ZKC0AAAAAAAAAAAAAAAAAA", "owner": { "id": "01J8ZK9P2M4D7Q1S6V8X0YZGHJ", "handle": "nj", "display_name": "Nicholas" }, "kind": "list", "title": "Pizza", "slug": "pizza", "previews": [], "item_count": 12, "role": "admin", "visibility": "private", "created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z" },
+    { "id": "01J8ZKC0BBBBBBBBBBBBBBBBBB", "owner": { "id": "01J8ZK9P2M4D7Q1S6V8X0YZKLM", "handle": "ana", "display_name": "Ana" }, "kind": "list", "title": "Weekend", "slug": "weekend", "previews": [], "item_count": 3, "role": "edit", "visibility": "friends", "created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z" },
+    { "id": "01J8ZKC0CCCCCCCCCCCCCCCCCC", "owner": { "id": "01J8ZK9P2M4D7Q1S6V8X0YZKLM", "handle": "ana", "display_name": "Ana" }, "kind": "list", "title": "Read only", "slug": "read-only", "previews": [], "item_count": 40, "role": "view", "visibility": "public", "created_at": "2026-09-01T00:00:00Z", "updated_at": "2026-10-01T00:00:00Z" }
+  ],
+  "next": null
+}
