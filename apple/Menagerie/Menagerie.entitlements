@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- applinks: the OAuth return at /oauth/app lands here, not in another
+	     app. webcredentials: Safari and the extension share passkeys and
+	     saved passwords with the site. The Worker serves the matching
+	     apple-app-site-association. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:menagerie.fyi</string>
+		<string>webcredentials:menagerie.fyi</string>
+	</array>
+	<!-- The inbox the share extension writes and the app drains. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.artifact.menagerie</string>
+	</array>
+	<!-- First in the list so Keychain writes without an explicit group land
+	     here, where both extensions can read them. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.artifact.menagerie</string>
+	</array>
+</dict>
+</plist>
