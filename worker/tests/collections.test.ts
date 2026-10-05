@@ -246,6 +246,53 @@ describe("collections", () => {
 });
 
 describe("the light paths behind a page (plans/13 latency)", () => {
+  it("types a collection by declaration or by its items, counts what it holds, and says who it is shared with", async () => {
+    const a = await makePerson("typer");
+    const b = await makePerson("typee");
+    const recipe = (name: string) => ({ entity: { media_type: "application/ld+json", subtype: "Recipe", body: JSON.stringify({ "@type": "Recipe", name }), title: name } });
+    const place = (name: string) => ({ entity: { media_type: "application/ld+json", subtype: "Place", body: JSON.stringify({ "@type": "Place", name }), title: name } });
+
+    // Declared: the type is there before any item is.
+    const declared = await call("POST", "/collections", { headers: a.headers, body: { title: "Weeknight", item_type: "application/ld+json", item_subtype: "Recipe" } });
+    expect(declared.status).toBe(201);
+    expect(declared.json).toMatchObject({ item_type: "application/ld+json", item_subtype: "Recipe", type: { media_type: "application/ld+json", subtype: "Recipe" }, type_source: "declared", types: [], item_count: 0, shared_with: 0 });
+
+    // Inferred: every item agrees, then one does not.
+    const plain = await call("POST", "/collections", { headers: a.headers, body: { title: "Mixed later" } });
+    expect(plain.json).toMatchObject({ type: null, type_source: null, types: [] });
+    await call("POST", `/collections/${plain.json.id}/items`, { headers: a.headers, body: { items: [recipe("Carbonara"), recipe("Cacio e pepe")] } });
+    let got = await call("GET", `/collections/${plain.json.id}`, { headers: a.headers });
+    expect(got.json).toMatchObject({ type: { media_type: "application/ld+json", subtype: "Recipe" }, type_source: "items", item_count: 2, types: [{ media_type: "application/ld+json", subtype: "Recipe", count: 2 }] });
+    await call("POST", `/collections/${plain.json.id}/items`, { headers: a.headers, body: { items: [place("Tsuta")] } });
+    got = await call("GET", `/collections/${plain.json.id}`, { headers: a.headers });
+    expect(got.json).toMatchObject({ type: null, type_source: null, item_count: 3 });
+    expect((got.json.types as { count: number }[]).map((t) => t.count)).toEqual([2, 1]);
+
+    // Declaring wins over mixed items; clearing returns to inference.
+    await call("PATCH", `/collections/${plain.json.id}`, { headers: a.headers, body: { item_type: "application/ld+json", item_subtype: "Recipe" } });
+    got = await call("GET", `/collections/${plain.json.id}`, { headers: a.headers });
+    expect(got.json).toMatchObject({ type_source: "declared", item_subtype: "Recipe" });
+    await call("PATCH", `/collections/${plain.json.id}`, { headers: a.headers, body: { item_type: null, item_subtype: null } });
+    got = await call("GET", `/collections/${plain.json.id}`, { headers: a.headers });
+    expect(got.json).toMatchObject({ type: null, type_source: null, item_type: null });
+
+    // Shared with named people shows as such, not as "custom" alone.
+    await call("POST", `/collections/${plain.json.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
+    const list = await call("GET", "/collections", { headers: a.headers });
+    const mine = (list.json.items as { id: string; shared_with: number; visibility: string }[]).find((c) => c.id === plain.json.id)!;
+    expect(mine).toMatchObject({ shared_with: 1, visibility: "custom" });
+
+    // Saved's types are its synthetic collections: the histogram, and the chip key as a filter.
+    const savedId = (await call("GET", "/me/saved?limit=0", { headers: a.headers })).json.id as string;
+    await call("POST", `/collections/${savedId}/items`, { headers: a.headers, body: { items: [recipe("Ragu"), place("Blue Bottle")] } });
+    const saved = await call("GET", "/me/saved?limit=0", { headers: a.headers });
+    expect((saved.json.types as { subtype: string; count: number }[]).map((t) => t.subtype).sort()).toEqual(["Place", "Recipe"]);
+    const recipes = await call("GET", "/me/saved?type=application%2Fld%2Bjson%3BRecipe", { headers: a.headers });
+    expect((recipes.json.items as { entity: { subtype: string } }[]).map((i) => i.entity.subtype)).toEqual(["Recipe"]);
+    const ld = await call("GET", "/me/saved?type=application%2Fld%2Bjson", { headers: a.headers });
+    expect((ld.json.items as unknown[]).length).toBe(2);
+  });
+
   it("answers one thing's status without the whole Saved collection, and Saved alone with limit=0", async () => {
     const a = await makePerson("ada");
     const made = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/markdown", body: "# A note" } });

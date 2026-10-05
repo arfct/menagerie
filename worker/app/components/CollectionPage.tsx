@@ -13,7 +13,7 @@ import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
 import { placeFeatures } from "../lib/geo";
-import { typeKey, typeMeta, type CollectionSummary, type IconName, type Item } from "../lib/types";
+import { TYPE_OPTIONS, typeKey, typeMeta, type CollectionSummary, type IconName, type Item } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../root";
 
@@ -271,6 +271,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 {c.kind === "ranked" && <option value="ranked">Ranked</option>}
               </select>
             </div>
+            {c.kind !== "saved" && (
+              <div>
+                <label className="field-label" htmlFor="edit-type">Holds</label>
+                <select id="edit-type" className="field" name="type" defaultValue={c.item_type ? typeKey({ media_type: c.item_type, subtype: c.item_subtype ?? null }) : ""}>
+                  <option value="">{c.type && c.type_source === "items" ? `Anything (so far, ${typeMeta(c.type).plural.toLowerCase()})` : "Anything"}</option>
+                  {TYPE_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.meta.plural}</option>)}
+                </select>
+              </div>
+            )}
             <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={navigation.state !== "idle"}>Save</button></div>
           </fetcher.Form>
         </Dialog>

@@ -487,10 +487,12 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const { type, status, cursor, limit } = c.var.validated.query as { type?: string; status?: string; cursor?: string; limit?: number };
   let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE) });
   if (type) {
+    // A media type, or the chips' key media_type;Subtype (plans/15).
+    const [mediaType, subtype] = type.split(";");
     const keep = new Set<string>();
     for (const m of rows) {
       const e = await getEntity(c.env, m.to_id!);
-      if (e && e.media_type === type) keep.add(m.id);
+      if (e && e.media_type === mediaType && (!subtype || e.subtype === subtype)) keep.add(m.id);
     }
     rows = rows.filter((m) => keep.has(m.id));
   }

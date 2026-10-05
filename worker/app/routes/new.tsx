@@ -1,7 +1,7 @@
 import { Form, redirect } from "react-router";
 import type { Route } from "./+types/new";
 import { apiCall } from "../lib/api.server";
-import type { Collection } from "../lib/types";
+import { TYPE_OPTIONS, typeFromKey, type Collection } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 export function meta() {
@@ -11,7 +11,8 @@ export function meta() {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const me = await apiCall(context, request, "/me");
   if (!me.ok) throw redirect("/login?next=/new");
-  return null;
+  // ?type= preselects what the collection holds (plans/15), as a chip key.
+  return { type: new URL(request.url).searchParams.get("type") ?? "" };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -20,8 +21,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   const body: Record<string, unknown> = { title: String(form.get("title") ?? "").trim(), kind, visibility: String(form.get("visibility") ?? "private") };
   const description = String(form.get("description") ?? "").trim();
   if (description) body.description = description;
+  const type = typeFromKey(String(form.get("type") ?? ""));
+  if (type) {
+    body.item_type = type.media_type;
+    if (type.subtype) body.item_subtype = type.subtype;
+  }
   if (kind === "ranked") {
-    body.item_type = "application/ld+json";
+    body.item_type ??= "application/ld+json";
     const category = String(form.get("category") ?? "").trim();
     if (category) body.category = category;
   }
@@ -30,7 +36,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   throw redirect(collectionPath(res.data));
 }
 
-export default function New({ actionData }: Route.ComponentProps) {
+export default function New({ actionData, loaderData }: Route.ComponentProps) {
   return (
     <main className="page max-w-lg">
       <h1 className="sr-only">New collection</h1>
@@ -61,6 +67,13 @@ export default function New({ actionData }: Route.ComponentProps) {
               <option value="public">Public</option>
             </select>
           </div>
+        </div>
+        <div>
+          <label className="field-label" htmlFor="type">Holds</label>
+          <select id="type" className="field" name="type" defaultValue={loaderData.type}>
+            <option value="">Anything</option>
+            {TYPE_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.meta.plural}</option>)}
+          </select>
         </div>
         <div>
           <label className="field-label" htmlFor="category">Category, for ranked collections (such as coffee)</label>

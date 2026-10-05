@@ -1550,8 +1550,10 @@ export type components = {
             description?: string;
             cover_entity_id?: components["schemas"]["Id"];
             region?: string;
-            /** @description Required for ranked collections. */
+            /** @description Declares what the collection holds (plans/15). Required for ranked collections. */
             item_type?: components["schemas"]["MediaType"];
+            /** @description The schema.org type for JSON-LD items, such as Place or Recipe. */
+            item_subtype?: string;
             /** @description Ranking category, such as coffee. */
             category?: string;
             /**
@@ -1569,7 +1571,17 @@ export type components = {
             description?: string | null;
             cover_entity_id?: components["schemas"]["Id"] | null;
             region?: string | null;
+            /** @description null returns the collection to inference from its items (plans/15). */
+            item_type?: string | null;
+            item_subtype?: string | null;
             category?: string | null;
+        };
+        TypeRef: {
+            media_type: components["schemas"]["MediaType"];
+            subtype: string | null;
+        };
+        TypeCount: components["schemas"]["TypeRef"] & {
+            count: number;
         };
         CollectionSummary: {
             id: components["schemas"]["Id"];
@@ -1585,13 +1597,23 @@ export type components = {
             /** @description The first items with a preview, for the cover mosaic. */
             previews: components["schemas"]["Preview"][];
             region?: string | null;
+            /** @description The declared type's media type. */
             item_type?: string | null;
+            item_subtype?: string | null;
+            /** @description What the collection holds (plans/15): the declared type, or the one type every item shares; null when mixed or empty and undeclared. */
+            type: components["schemas"]["TypeRef"] | null;
+            /** @enum {string|null} */
+            type_source: "declared" | "items" | null;
+            /** @description What it holds, by type, most first. */
+            types: components["schemas"]["TypeCount"][];
             category?: string | null;
             item_count: number;
             /** @description The viewer's role. */
             role: components["schemas"]["Role"];
             /** @enum {string} */
             visibility?: "private" | "link" | "friends" | "public" | "custom";
+            /** @description Named people and groups holding a grant. */
+            shared_with: number;
             derived_from?: components["schemas"]["Id"] | null;
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -1933,7 +1955,7 @@ export interface operations {
     getSaved: {
         parameters: {
             query?: {
-                /** @description Media type filter. */
+                /** @description A media type, or media type;Subtype, as the type chips use (plans/15). */
                 type?: string;
                 status?: components["schemas"]["Status"];
                 /** @description Items per page; 0 for the collection alone, when only its name and count are needed. */
