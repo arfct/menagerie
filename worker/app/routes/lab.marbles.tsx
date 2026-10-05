@@ -26,6 +26,7 @@ function useMarbles(specs: MarbleSpec[], opts: { columns?: number; drag?: boolea
     if (!container) return;
     let cancelled = false;
     let handle: { dispose(): void } | undefined;
+    if (import.meta.env.SSR) return;
     import("../lib/marble/scene").then(({ mountMarbles }) => {
       if (cancelled) return;
       handle = mountMarbles(container, JSON.parse(key) as MarbleSpec[], { columns: opts.columns, drag: opts.drag, onSelect: (i) => select.current?.(i) });
