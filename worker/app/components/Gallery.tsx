@@ -100,6 +100,7 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
     // of the content, right of the column and below the band on desktop.
     const desktop = window.matchMedia("(min-width: 640px)").matches;
     const onSelect = (type: string | null) => setSelected(type ? { type, ...pointer.current } : null);
+    if (import.meta.env.SSR) return;
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
       handle = createGallery(container, setLabels, {

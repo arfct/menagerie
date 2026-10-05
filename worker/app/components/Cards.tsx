@@ -12,7 +12,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   const own = viewerId === c.owner.id;
   const label = [c.kind === "ranked" ? "Ranked" : null, plural(c.item_count, "thing"), c.visibility === "private" || c.kind === "saved" ? null : c.visibility].filter(Boolean).join(" · ");
   return (
-    <Link to={collectionPath(c, own)} className="group block" viewTransition>
+    <Link to={collectionPath(c, own)} className="group block" viewTransition prefetch="intent">
       <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
       <div className="mt-2.5 flex items-start gap-2">
         <div className="min-w-0 grow">
@@ -54,7 +54,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting }: { item: It
     );
   }
   return (
-    <Link to={to} className="group block" viewTransition>
+    <Link to={to} className="group block" viewTransition prefetch="intent">
       {body}
     </Link>
   );
@@ -107,7 +107,7 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
   }
   return (
     <li className="h-entry">
-      <Link to={to} className="row-item specimen" viewTransition>{content}</Link>
+      <Link to={to} className="row-item specimen" viewTransition prefetch="intent">{content}</Link>
     </li>
   );
 }

@@ -13,8 +13,7 @@ export function meta() {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const data = await loadSaved(context, request);
-  const mine = await apiCall<{ items: CollectionSummary[] }>(context, request, "/collections");
+  const [data, mine] = await Promise.all([loadSaved(context, request), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
   const collections = [data.collection as CollectionSummary, ...(mine.ok ? mine.data.items : [])];
   return { ...data, collections };
 }

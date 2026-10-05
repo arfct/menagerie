@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
-import { RENDERERS, type Handle, type RenderItem, type RenderParams, type RendererMessage } from "@menagerie/renderers/index";
+import type { Handle, Mount, RenderItem, RenderParams, RendererMessage } from "@menagerie/renderers/index";
+
+// The modules run only in the browser; the server bundle leaves them out.
+const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
 import { useRoot } from "../root";
 import type { Entity } from "../lib/types";
 import { resolvedTheme } from "../lib/theme";

@@ -57,20 +57,43 @@ export async function viewerFromBearer(db: D1Database, token: string): Promise<V
   };
 }
 
+// A page render calls the API in process several times with the same
+// cookie (app/lib/api.server.ts, on the internal host); the session is
+// looked up once per request, keyed by its ExecutionContext, which those
+// calls share. Requests from outside look up every time: nothing can reach
+// the internal host from outside, and nothing outlives the request.
+const viewers = new WeakMap<object, Map<string, Promise<Viewer | null>>>();
+
+function resolveViewer(c: Parameters<MiddlewareHandler<ApiEnv>>[0], key: string, lookup: () => Promise<Viewer | null>): Promise<Viewer | null> {
+  let ctx: object | undefined;
+  try {
+    ctx = new URL(c.req.url).hostname === "internal" ? (c.executionCtx as unknown as object) : undefined;
+  } catch {
+    ctx = undefined;
+  }
+  if (!ctx) return lookup();
+  let cache = viewers.get(ctx);
+  if (!cache) viewers.set(ctx, (cache = new Map()));
+  let p = cache.get(key);
+  if (!p) cache.set(key, (p = lookup()));
+  return p;
+}
+
 /** Sets c.var.viewer from the Authorization header or the session cookie, or null. Never rejects. */
 export const authenticate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   let viewer: Viewer | null = null;
   const auth = c.req.header("authorization");
   const cookie = readSessionCookie(c);
   if (auth && /^Bearer\s+/i.test(auth)) {
-    viewer = await viewerFromBearer(c.env.DB, auth.replace(/^Bearer\s+/i, "").trim());
+    const token = auth.replace(/^Bearer\s+/i, "").trim();
+    viewer = await resolveViewer(c, `bearer:${token}`, () => viewerFromBearer(c.env.DB, token));
     if (viewer?.tokenId) {
       c.executionCtx.waitUntil(
         c.env.DB.prepare("UPDATE oauth_token SET last_used_at = ? WHERE id = ?").bind(nowIso(), viewer.tokenId).run(),
       );
     }
   } else if (cookie) {
-    viewer = await viewerFromSession(c.env.DB, cookie);
+    viewer = await resolveViewer(c, `session:${cookie}`, () => viewerFromSession(c.env.DB, cookie));
   }
   c.set("viewer", viewer);
   await next();

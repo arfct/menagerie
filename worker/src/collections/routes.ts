@@ -484,8 +484,8 @@ export const saved = new Hono<ApiEnv>();
 saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
   const row = await savedFor(c.env, viewer);
-  const { type, status, cursor } = c.var.validated.query as { type?: string; status?: string; cursor?: string };
-  let rows = await members(c.env, row.id, { after: parseCursor(cursor), limit: PAGE });
+  const { type, status, cursor, limit } = c.var.validated.query as { type?: string; status?: string; cursor?: string; limit?: number };
+  let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE) });
   if (type) {
     const keep = new Set<string>();
     for (const m of rows) {

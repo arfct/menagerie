@@ -194,6 +194,17 @@
         }
       },
       {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Items per page; 0 for the collection alone, when only its name and count are needed.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      {
         "name": "cursor",
         "in": "query",
         "required": false,
@@ -1099,6 +1110,39 @@
     "body": null,
     "responses": [
       "200"
+    ]
+  },
+  {
+    "operationId": "getStatus",
+    "method": "GET",
+    "path": "/entities/{id}/status",
+    "mount": "api",
+    "summary": "The viewer's status on a thing",
+    "description": "One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
     ]
   },
   {
