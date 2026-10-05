@@ -3,8 +3,8 @@ import { Gallery } from "./Gallery";
 
 // The about page (plans/11): what signed-out visitors see at /, and what
 // /about always shows. It takes the signed-in Gallery's form: the endless
-// field of kinds behind the page, fogging under the band and the column,
-// with every kind at full color, and the pitch set in the 280-pixel column
+// field of types behind the page, fogging under the band and the column,
+// with every type at full color, and the pitch set in the 280-pixel column
 // at the column's own sizes. On a phone the text comes first and the field
 // follows as a strip.
 
@@ -28,7 +28,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
         <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 expanded:mt-auto expanded:flex expanded:flex-col expanded:gap-4 expanded:pt-10">
           {STEPS.map(([k, v]) => (
             <div key={k}>
-              <dt className="kind accent">{k}</dt>
+              <dt className="type-label accent">{k}</dt>
               <dd className="mt-1 text-[14px] leading-[20px] muted">{v}</dd>
             </div>
           ))}
@@ -41,7 +41,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
           )}
         </p>
       </aside>
-      <Gallery kinds={[]} variant="about" caption="" />
+      <Gallery types={[]} variant="about" caption="" />
     </main>
   );
 }

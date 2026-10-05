@@ -45,7 +45,7 @@ export default function New({ actionData }: Route.ComponentProps) {
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label className="field-label" htmlFor="kind">Kind</label>
+            <label className="field-label" htmlFor="kind">Layout</label>
             <select id="kind" className="field" name="kind" defaultValue="list">
               <option value="list">Collection, ordered by hand</option>
               <option value="ranked">Ranked, by comparison</option>

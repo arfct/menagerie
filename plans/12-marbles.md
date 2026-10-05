@@ -2,6 +2,9 @@
 
 ## Summary
 
+> From [plan 13](13-editors-and-renderers.md) on, "kind" in this plan reads as "type": a thing's type. A collection's `kind` (list, ranked, saved, setup) keeps its name.
+
+
 A marble is a kind of thing a person can collect, drawn live from a color and a seed. The record is a few bytes of JSON; the renderer turns it into a glass sphere with swirls, vanes, or a ribbon core. Built 2026-10-04 on the `marbles` branch: the type, the Add composer's marble maker, drawn covers, the renderer on the render origin, and the Gallery's twenty-first kind. The lab page at `/lab/marbles` shows a tray of them.
 
 ## Why marbles

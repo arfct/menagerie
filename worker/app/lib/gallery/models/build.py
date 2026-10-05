@@ -231,7 +231,7 @@ def hinge(loc, rot):
 
 
 # --- The twenty --------------------------------------------------------------
-# One function per IconKind. See STYLE.md for the object and accent each uses.
+# One function per IconType. See STYLE.md for the object and accent each uses.
 
 X90 = (math.pi / 2, 0, 0)  # stands a Z-axis primitive up to face the front (-Y)
 R = math.radians

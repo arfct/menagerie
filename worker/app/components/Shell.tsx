@@ -164,7 +164,7 @@ function MenuCollections({ open }: { open: boolean }) {
   if (own.length === 0) return null;
   return (
     <div className="rail-section mt-7">
-      <p className="kind mb-2">Your collections</p>
+      <p className="type-label mb-2">Your collections</p>
       <ul className="flex flex-col">
         {own.slice(0, 12).map((c) => (
           <li key={c.id}><Link to={collectionPath(c)} className="title-serif block truncate py-1.5 text-[17px]">{c.title}</Link></li>

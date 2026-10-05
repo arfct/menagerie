@@ -235,12 +235,12 @@ describe("collections", () => {
     await call("POST", `/collections/${two.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p1 }] } });
     const theirs = await list(b.headers, "Bob's");
     await call("POST", `/collections/${theirs.id}/items`, { headers: b.headers, body: { items: [{ entity_id: await place(b.headers, "Elsewhere") }] } });
-    const r = await call("GET", "/me/kinds", { headers: a.headers });
+    const r = await call("GET", "/me/types", { headers: a.headers });
     expect(r.status).toBe(200);
-    expect(r.json.kinds).toEqual([
+    expect(r.json.types).toEqual([
       { media_type: LD_JSON, subtype: "Place", count: 2 },
       { media_type: "text/plain", subtype: null, count: 1 },
     ]);
-    expect((await call("GET", "/me/kinds")).status).toBe(401);
+    expect((await call("GET", "/me/types")).status).toBe(401);
   });
 });

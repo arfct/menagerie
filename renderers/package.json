@@ -4,11 +4,20 @@
   "type": "module",
   "description": "The renderer registry keyed by media type and the renderer scripts the render origin serves.",
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node --test 'tests/*.test.mjs'"
+    "build": "node vendor.mjs && node build.mjs",
+    "test": "node --test 'tests/*.test.mjs'",
+    "postinstall": "node vendor.mjs"
   },
   "exports": {
     "./renderers.json": "./renderers.json",
+    "./registry": {
+      "types": "./src/registry.d.ts",
+      "default": "./src/registry.js"
+    },
+    "./index": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
     "./link": {
       "types": "./scripts/link.d.ts",
       "default": "./scripts/link.js"
@@ -16,7 +25,8 @@
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",
-    "maplibre-gl": "^6.10.0"
+    "maplibre-gl": "^6.10.0",
+    "three": "^0.186.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.1"

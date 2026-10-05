@@ -115,12 +115,32 @@
     ]
   },
   {
-    "operationId": "getKinds",
+    "operationId": "getRenderers",
     "method": "GET",
-    "path": "/me/kinds",
+    "path": "/renderers",
+    "mount": "api",
+    "summary": "The renderer registry, with script URLs made absolute",
+    "description": "Which renderer draws each media type and what it can do: modes one, many, preview, and edit; trust page or frame (plans/13). Public, so any client can draw what the product draws.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "getTypes",
+    "method": "GET",
+    "path": "/me/types",
     "mount": "api",
     "summary": "How many distinct things the viewer keeps, by media type and subtype, across the collections they own",
-    "description": "Feeds the Gallery, which lights the kinds a person keeps (plans/11).",
+    "description": "Feeds the Gallery, which lights the types a person keeps (plans/11, plans/13).",
     "tags": [
       "me"
     ],
@@ -1297,10 +1317,12 @@
           },
           "default_view": {
             "type": "string",
+            "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
             "enum": [
               "list",
               "grid",
               "map",
+              "many",
               "ranked"
             ]
           },
@@ -1453,10 +1475,12 @@
             "oneOf": [
               {
                 "type": "string",
+                "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
                 "enum": [
                   "list",
                   "grid",
                   "map",
+                  "many",
                   "ranked"
                 ]
               },
@@ -1889,6 +1913,101 @@
     "body": null,
     "responses": [
       "204"
+    ]
+  },
+  {
+    "operationId": "replaceItemEntity",
+    "method": "PUT",
+    "path": "/collections/{id}/items/{item_id}/entity",
+    "mount": "api",
+    "summary": "Put a changed thing in an item's place",
+    "description": "Editing a thing makes a new entity, since bytes are content-addressed (plans/13, Edit). This stores the new bytes and points the item at them; the note, the status, and the position stay. The old entity stays too, for anyone else who holds it.",
+    "tags": [
+      "items"
+    ],
+    "tool": "replace_item_entity",
+    "scope": "write:collections",
+    "confirm": null,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "entity"
+        ],
+        "properties": {
+          "entity": {
+            "type": "object",
+            "required": [
+              "media_type"
+            ],
+            "properties": {
+              "media_type": {
+                "type": "string",
+                "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
+              },
+              "subtype": {
+                "type": "string",
+                "maxLength": 100,
+                "description": "schema.org @type for JSON-LD."
+              },
+              "body": {
+                "type": "string",
+                "description": "The bytes as text. Exactly one of body or bytes_base64."
+              },
+              "bytes_base64": {
+                "type": "string",
+                "contentEncoding": "base64"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "aliases": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "description": "A URI: google-place:{id}, osm:{type}/{id}, gtin:{n}, asin:{id}, isbn:{n}, olwork:{id}, imdb:{id}, upc:{n}, isrc:{code}, or a canonical https URL.",
+                  "maxLength": 2048
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "409"
     ]
   },
   {

@@ -4,6 +4,9 @@ _Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-l
 
 ## Summary
 
+> From [plan 13](13-editors-and-renderers.md) on, "kind" in this plan reads as "type": a thing's type. A collection's `kind` (list, ranked, saved, setup) keeps its name.
+
+
 The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville Italic sets the name and every title, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, and the library is renamed Collections. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
 
 ## The thesis: the record and the note are two hands

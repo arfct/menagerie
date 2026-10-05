@@ -29,6 +29,7 @@ function wrap(text: string, max: number, maxLines: number): string[] {
   return lines;
 }
 
+const PAPER = "#eceee4";
 const INK = "#23241f";
 const GREEN = "#1f5a3f";
 const MUTED = "#565a4f";
@@ -44,7 +45,7 @@ export function cardSvg(input: CardInput): string {
   const lines = (input.lines ?? []).slice(0, 4).map((l) => wrap(l, 52, 1)[0] ?? "");
   const linesTop = titleTop + (title.length - 1) * 84 + 82;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#eceee4"/>
+<rect width="1200" height="630" fill="${PAPER}"/>
 <text x="80" y="104" font-family="Libre Baskerville" font-style="italic" font-size="38" fill="${INK}">menagerie<tspan fill="${GREEN}">.</tspan></text>
 ${input.subtitle ? `<text x="82" y="${titleTop - 82}" font-family="Instrument Sans" font-weight="600" font-size="22" letter-spacing="2.4" fill="${GREEN}">${esc(input.subtitle.toUpperCase())}</text>` : ""}
 ${title.map((t, i) => `<text x="80" y="${titleTop + i * 84}" font-family="Libre Baskerville" font-style="italic" font-size="72" fill="${INK}">${esc(t)}</text>`).join("\n")}
@@ -56,4 +57,13 @@ ${input.footer ? `<text x="1120" y="566" text-anchor="end" font-family="Instrume
 /** The card as a PNG. */
 export async function rasterize(svg: string): Promise<{ body: Uint8Array<ArrayBuffer>; contentType: string }> {
   return { body: new Uint8Array(await svgToPng(svg)), contentType: "image/png" };
+}
+
+/** A square cover image centered on the card's paper, for covers drawn with a clear background. */
+export function coverSvg(png: ArrayBuffer): string {
+  const b64 = btoa(String.fromCharCode(...new Uint8Array(png)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="${PAPER}"/>
+<image href="data:image/png;base64,${b64}" x="320" y="35" width="560" height="560"/>
+</svg>`;
 }

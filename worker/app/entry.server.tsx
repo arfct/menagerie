@@ -39,7 +39,11 @@ export default async function handleRequest(
       "style-src 'self' 'unsafe-inline'",
       // GLTFLoader decodes a model's embedded textures through blob: URLs.
       "img-src 'self' https: data: blob:",
-      "connect-src 'self' blob:",
+      // Page-trusted renderers (plans/13) fetch the map's basemap and tiles
+      // from the render origin and its glyphs and sprites from Protomaps, and
+      // MapLibre starts its worker from a blob.
+      `connect-src 'self' blob: ${env.RENDER_ORIGIN} https://protomaps.github.io`,
+      "worker-src 'self' blob:",
       `frame-src ${env.RENDER_ORIGIN}`,
       "object-src 'none'",
       "base-uri 'self'",

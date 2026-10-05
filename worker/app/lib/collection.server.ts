@@ -1,7 +1,7 @@
 import { redirect, type RouterContextProvider } from "react-router";
 import { apiCall, envOf } from "./api.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "./cookies.server";
-import type { Activity, Collection, Grant } from "./types";
+import type { Item, Activity, Collection, Grant } from "./types";
 import { collectionPath } from "./urls";
 
 type Ctx = Pick<RouterContextProvider, "get">;
@@ -142,6 +142,13 @@ export async function collectionAction(context: Ctx, request: Request, id: strin
     case "add_to": {
       const entityIds = form.getAll("entity_id").map(String);
       return fail(await apiCall(context, request, `/collections/${String(form.get("to"))}/items`, { method: "POST", json: { items: entityIds.map((entity_id) => ({ entity_id })) } }));
+    }
+    case "replace": {
+      // A thing edited in its renderer: the draft becomes a new entity in the item's place (plans/13, Edit).
+      const entity = { media_type: String(form.get("media_type")), subtype: String(form.get("subtype") ?? "") || undefined, body: String(form.get("body") ?? ""), title: String(form.get("title") ?? "") || undefined };
+      const res = await apiCall<Item>(context, request, `/collections/${id}/items/${form.get("item_id")}/entity`, { method: "PUT", json: { entity } });
+      if (res.ok && form.get("return_to")) return { redirect: `${form.get("return_to")}${res.data.entity.id}` };
+      return fail(res);
     }
     case "note":
       return fail(await apiCall(context, request, `/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { note: String(form.get("note") ?? "").trim() || null } }));

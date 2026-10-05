@@ -12,7 +12,7 @@ import type { LabelPlacement } from "../lib/gallery/scene";
 // Presentation follows the reference screenshot: the grid and its per-item
 // labels are the whole page, no surrounding chrome or caption text. A small
 // switcher tries the layouts side by side (?layout=grid|infinite|phyllotaxis):
-// infinite repeats every kind in rows that scroll without end, and
+// infinite repeats every type in rows that scroll without end, and
 // phyllotaxis sets them on a golden-angle spiral around the mark.
 
 const LAYOUTS = ["grid", "infinite", "phyllotaxis"] as const;

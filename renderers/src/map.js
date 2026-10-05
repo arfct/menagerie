@@ -1,0 +1,146 @@
+// Map renderer: one Place (a pin), a GeoJSON FeatureCollection, or, in
+// many mode, every Place in a collection as pins in order. MapLibre GL over
+// Protomaps vector tiles served from the render origin's /tiles route
+// (decision: MapLibre plus Protomaps on R2, plans/07). Without tiles the
+// pins still show over a plain background, and a note says so.
+// MapLibre 6 ships an ES module with named exports only, no default.
+import * as maplibregl from "maplibre-gl";
+import MAPLIBRE_CSS from "./generated/maplibre-css.js";
+import { el, ensureStyle, isDark } from "./el.js";
+
+const CSS = `
+.r-map { position: relative; width: 100%; height: 100%; min-height: 240px; }
+.r-map .canvas { position: absolute; inset: 0; }
+.r-map .note { position: absolute; left: 8px; bottom: 8px; font: 12px system-ui; background: rgba(255,255,255,.85); color: #111; padding: 4px 8px; border-radius: 6px; display: none; }
+.r-map .popup strong { display: block; } .r-map .popup .address { color: #666; }
+`;
+
+/** A Place body as a pin, or null when it has no coordinates. */
+function placeFeature(body, id, title) {
+  try {
+    const ld = JSON.parse(body);
+    const lat = Number(ld.geo?.latitude);
+    const lng = Number(ld.geo?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: { name: ld.name ?? title ?? "Place", address: typeof ld.address === "string" ? ld.address : ld.address?.streetAddress, entity_id: id } };
+  } catch {
+    return null;
+  }
+}
+
+function featuresOf(p) {
+  if (p.mode === "many") return (p.items ?? []).map((it) => placeFeature(it.body, it.id, it.title)).filter(Boolean);
+  try {
+    const data = JSON.parse(p.body);
+    if (data.type === "FeatureCollection") return data.features ?? [];
+    if (data.type === "Feature") return [data];
+  } catch {
+    return [];
+  }
+  const one = placeFeature(p.body, null, p.title);
+  return one ? [one] : [];
+}
+let workerReady = null;
+const valid = (f) => f.geometry?.type === "Point" && f.geometry.coordinates.every((n) => Number.isFinite(n));
+
+export default function mount(host, params, port) {
+  ensureStyle("map", MAPLIBRE_CSS);
+  ensureStyle("map-renderer", CSS);
+  const base = (params.base ?? location.origin).replace(/\/$/, "");
+  const root = el("div.r-map");
+  const canvas = el("div.canvas");
+  const note = el("div.note");
+  root.append(canvas, note);
+  host.replaceChildren(root);
+
+  let dark = isDark(params);
+  let features = featuresOf(params).filter(valid);
+  let map = null;
+  let disposed = false;
+
+  const styleFor = async (isDarkNow) => {
+    const style = await (await fetch(`${base}/vendor/basemap-${isDarkNow ? "dark" : "light"}.json`)).json();
+    for (const source of Object.values(style.sources)) source.tiles = source.tiles?.map((t) => (t.startsWith("/") ? base + t : t));
+    return style;
+  };
+
+  const frame = (f) => {
+    if (f.length === 1) map.jumpTo({ center: f[0].geometry.coordinates, zoom: 14 });
+    else if (f.length > 1) {
+      const b = new maplibregl.LngLatBounds();
+      for (const x of f) b.extend(x.geometry.coordinates);
+      map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 0 });
+    }
+  };
+  const layers = () => {
+    map.addSource("pins", { type: "geojson", data: { type: "FeatureCollection", features } });
+    map.addLayer({ id: "pins-halo", type: "circle", source: "pins", paint: { "circle-radius": 9, "circle-color": "#fff", "circle-opacity": 0.9 } });
+    map.addLayer({ id: "pins", type: "circle", source: "pins", paint: { "circle-radius": 6, "circle-color": ["coalesce", ["get", "color"], "#1f5a3f"] } });
+    map.addLayer({ id: "labels", type: "symbol", source: "pins", layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top", "text-font": ["Noto Sans Regular"] }, paint: { "text-color": dark ? "#f5f5f4" : "#1c1917", "text-halo-color": dark ? "#0c0a09" : "#fafaf9", "text-halo-width": 1.2 } });
+  };
+
+  (async () => {
+    // MapLibre's worker comes from the render origin as one classic script
+    // (build.mjs bundles it), started from a blob. MapLibre's own module
+    // worker won't start inside the render origin's sandboxed frame, whose
+    // origin is opaque, nor from a bundler's pre-bundled copy of the library,
+    // where import.meta.url no longer points at the worker file.
+    if (!workerReady) {
+      workerReady = fetch(`${base}/vendor/maplibre-gl-worker.cjs`).then((r) => r.text()).then((source) => {
+        maplibregl.setWorkerUrl(URL.createObjectURL(new Blob([source], { type: "text/javascript" })) + "#maplibre-gl-worker.cjs");
+      });
+    }
+    await workerReady;
+    const style = await styleFor(dark);
+    if (disposed) return;
+    map = new maplibregl.Map({ container: canvas, style, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    let tileFailures = 0;
+    map.on("error", (e) => {
+      if (!(e?.error?.status === 404 || /tiles/.test(e?.error?.url ?? ""))) return console.warn("map renderer", e?.error ?? e);
+      {
+        tileFailures++;
+        if (tileFailures === 1) {
+          note.textContent = "Basemap tiles are not set up on this server yet; pins are shown without a map.";
+          note.style.display = "block";
+          canvas.style.background = dark ? "#1c1917" : "#e7e5e4";
+        }
+      }
+    });
+    map.on("load", () => {
+      layers();
+      map.on("click", "pins", (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        const p = f.properties ?? {};
+        const content = el("div.popup", [el("strong", p.name ?? ""), p.address ? el("span.address", p.address) : null]);
+        new maplibregl.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setDOMContent(content).addTo(map);
+        if (p.entity_id) port.post({ select: p.entity_id });
+      });
+      map.on("mouseenter", "pins", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", "pins", () => (map.getCanvas().style.cursor = ""));
+      frame(features);
+      port.post({ rendered: true });
+    });
+  })();
+
+  return {
+    update(next) {
+      const nextDark = isDark(next);
+      features = featuresOf(next).filter(valid);
+      if (!map) return;
+      if (nextDark !== dark) {
+        dark = nextDark;
+        styleFor(dark).then((style) => { if (!disposed) { map.setStyle(style); map.once("style.load", layers); } });
+      } else {
+        map.getSource("pins")?.setData({ type: "FeatureCollection", features });
+        frame(features);
+      }
+    },
+    unmount() {
+      disposed = true;
+      map?.remove();
+      host.replaceChildren();
+    },
+  };
+}

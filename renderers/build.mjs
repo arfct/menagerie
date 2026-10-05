@@ -1,7 +1,8 @@
 // Assembles the render origin's static files into render/public: the frame
-// page, render.js and link.js, the registry, project renderers under /r/,
-// and the vendored itty-bitty renderers under /r/ as well.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// page, render.js and link.js, the registry, the module renderers from src/
+// bundled under /r/ (each with what it imports, so the frame loads nothing
+// else), the frame-only scripts, and the vendored itty-bitty renderers.
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,11 +14,14 @@ const out = path.resolve(here, "../render/public");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, "r"), { recursive: true });
 
-cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true });
+cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/render\.js$|link\.d\.ts$/.test(src) });
 cpSync(path.join(here, "vendor/itty-bitty"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$/.test(src) });
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
-cpSync(path.join(here, "scripts/render.js"), path.join(out, "render.js"));
 writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
+const { buildSync } = require("esbuild");
+buildSync({ entryPoints: [path.join(here, "scripts/render.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "render.js"), logLevel: "warning" });
+const modules = readdirSync(path.join(here, "src")).filter((f) => /^[a-z]+\.js$/.test(f) && !/^(el|index|registry)\.js$/.test(f));
+buildSync({ entryPoints: modules.map((f) => path.join(here, "src", f)), bundle: true, format: "esm", minify: true, outdir: path.join(out, "r"), logLevel: "warning" });
 
 // MapLibre GL (ESM) and the Protomaps basemap style, served from the render
 // origin so the frame's CSP stays first-party.
@@ -30,11 +34,7 @@ for (const f of ["maplibre-gl.mjs", "maplibre-gl-shared.mjs", "maplibre-gl.css"]
 // Inside the product's sandboxed frame the origin is opaque, and Chrome
 // won't start a module worker there; scripts/map.js starts this one as a
 // classic worker from a blob.
-const { buildSync } = require("esbuild");
 buildSync({ entryPoints: [path.join(maplibreDist, "maplibre-gl-worker.mjs")], bundle: true, format: "iife", minify: true, outfile: path.join(out, "vendor", "maplibre-gl-worker.cjs"), logLevel: "warning" });
-// The marble renderer shares the product's generator and shader; it is
-// bundled with three.js into one module so the frame loads nothing else.
-buildSync({ entryPoints: [path.join(here, "src/marble.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "r", "marble.js"), logLevel: "warning" });
 const basemaps = require("@protomaps/basemaps");
 for (const [name, flavor] of [["light", "light"], ["dark", "dark"]]) {
   const style = {

@@ -57,6 +57,7 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
       onNext={idx >= 0 && idx < ctx.items.length - 1 ? () => go(idx + 1) : undefined}
     >
       <EntityDetail
+        key={entity.id}
         entity={entity}
         status={loaderData.status}
         inLists={inLists}

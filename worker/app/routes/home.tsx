@@ -1,6 +1,6 @@
 import type { Route } from "./+types/home";
 import { About } from "../components/About";
-import { Gallery, type KindCount } from "../components/Gallery";
+import { Gallery, type TypeCount } from "../components/Gallery";
 import { apiCall } from "../lib/api.server";
 import { originOf, siteMeta } from "../lib/meta";
 
@@ -12,16 +12,16 @@ export function meta({ matches }: Route.MetaArgs) {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const kinds = await apiCall<{ kinds: KindCount[] }>(context, request, "/me/kinds");
-  if (kinds.status === 401) return { signedIn: false as const };
-  return { signedIn: true as const, kinds: kinds.ok ? kinds.data.kinds : [] };
+  const types = await apiCall<{ types: TypeCount[] }>(context, request, "/me/types");
+  if (types.status === 401) return { signedIn: false as const };
+  return { signedIn: true as const, types: types.ok ? types.data.types : [] };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   if (!loaderData.signedIn) return <About />;
   return (
     <main className="page">
-      <Gallery kinds={loaderData.kinds} />
+      <Gallery types={loaderData.types} />
     </main>
   );
 }

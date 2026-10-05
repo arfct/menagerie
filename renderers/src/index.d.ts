@@ -1,0 +1,60 @@
+import type { Mode } from "./registry";
+
+/** One thing handed to a renderer in `many` mode. */
+export interface RenderItem {
+  id: string;
+  body: string;
+  title: string | null;
+  media_type: string;
+  subtype: string | null;
+}
+
+export interface RenderParams {
+  media_type: string;
+  subtype: string | null;
+  title: string | null;
+  theme: "light" | "dark";
+  mode: Mode;
+  /** The bytes as text, in modes one, preview, and edit (absent when making a new thing). */
+  body?: string;
+  /** The things, in collection order, in mode many. */
+  items?: RenderItem[];
+  next?: string | null;
+  /** Where the renderer's own assets live: the render origin. */
+  base: string;
+  /** True inside the render origin's frame. */
+  frame?: boolean;
+  /** Preview mode: also post a PNG of the drawing. */
+  image?: boolean;
+  /** The viewer may not change anything. */
+  readonly?: boolean;
+}
+
+export interface Draft {
+  body: string;
+  title?: string | null;
+  subtype?: string | null;
+}
+
+export interface RendererMessage {
+  rendered?: true;
+  resize?: number;
+  select?: string;
+  more?: true;
+  draft?: Draft;
+  reorder?: string[];
+  image?: Blob;
+}
+
+export interface Port {
+  post(message: RendererMessage): void;
+}
+
+export interface Handle {
+  update(params: RenderParams): void;
+  unmount(): void;
+}
+
+export type Mount = (host: HTMLElement, params: RenderParams, port: Port) => Handle;
+
+export const RENDERERS: Record<string, () => Promise<{ default: Mount }>>;

@@ -5,6 +5,7 @@
 // build DOM. Nothing here talks to the API: bytes arrive by postMessage or
 // in the fragment.
 import { decodeLink, textOf } from "./link.js";
+import { lookup } from "../src/registry.js";
 
 const el = (selector, ...args) => {
   const attrs = args[0] && typeof args[0] === "object" && !Array.isArray(args[0]) && !(args[0] instanceof Node) ? args.shift() : {};
@@ -43,26 +44,28 @@ async function loadRegistry() {
 
 /** The registry entry for a media type and sub-type, or the generic fallback. */
 export async function rendererFor(mediaType, subtype) {
-  const reg = await loadRegistry();
-  const mt = (mediaType || "").toLowerCase().split(";")[0];
-  return (
-    (subtype && reg.renderers[`${mt};${subtype}`]) ||
-    reg.renderers[mt] ||
-    (mt.endsWith("+json") || mt === "application/json" ? reg.renderers["application/json"] : null) ||
-    (mt.startsWith("text/") ? reg.renderers["text/plain"] : null) ||
-    reg.renderers["*/*"]
-  );
+  return lookup(await loadRegistry(), mediaType, subtype);
 }
 
 function loadStyle(href) {
   return new Promise((resolve) => document.head.appendChild(el("link", { rel: "stylesheet", href, onload: resolve, onerror: resolve })));
 }
-function loadScript(src) {
-  return new Promise((resolve, reject) => document.head.appendChild(el("script", { src, type: "module", onload: resolve, onerror: reject })));
+// A module-shaped renderer (plans/13) mounts into the body and gets later
+// params through its handle; a legacy itty-bitty script reads window.params
+// as it loads, so a second render reloads the frame.
+let handle = null;
+let rendered = false;
+const port = { post: (message) => parent.postMessage(message, "*") };
+let watching = false;
+function watchHeight() {
+  if (watching || typeof ResizeObserver === "undefined") return;
+  watching = true;
+  new ResizeObserver(() => port.post({ resize: Math.ceil(document.documentElement.scrollHeight) })).observe(document.body);
 }
 
-let rendered = false;
 export async function render(params) {
+  const full = { ...params, base: location.origin, frame: true, theme: params.theme === "dark" || params.theme === "light" ? params.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
+  if (handle) return handle.update(full);
   if (rendered) location.reload();
   rendered = true;
   const entry = await rendererFor(params.media_type, params.subtype);
@@ -70,7 +73,7 @@ export async function render(params) {
   const scriptUrl = new URL(entry.script, location.origin).href;
   document.head.appendChild(el("base", { href: scriptUrl, target: "_top" }));
   window.script = scriptUrl;
-  window.params = { ...params, script: scriptUrl, origin: params.origin ?? null };
+  window.params = { ...full, script: scriptUrl, origin: params.origin ?? null };
   if (params.title) document.title = params.title;
   document.body.dataset.mediaType = params.media_type;
   // The product resolves light or dark and passes it; a renderer honors it
@@ -80,10 +83,13 @@ export async function render(params) {
   else delete document.documentElement.dataset.theme;
   if (entry.style) await loadStyle(new URL(entry.style, location.origin).href);
   try {
-    await loadScript(scriptUrl);
-  } catch {
+    const mod = await import(scriptUrl);
+    if (typeof mod.default === "function") handle = mod.default(document.body, window.params, port);
+  } catch (e) {
+    console.error(e);
     showError("Renderer failed to load: " + scriptUrl);
   }
+  watchHeight();
   parent.postMessage({ rendered: true, media_type: params.media_type }, "*");
 }
 
@@ -96,7 +102,7 @@ function showError(message) {
 window.addEventListener("message", (e) => {
   const d = e.data;
   if (d?.hello && e.source === parent) return parent.postMessage({ ready: true }, "*");
-  if (!d || typeof d !== "object" || !("body" in d) || !d.media_type) return;
+  if (!d || typeof d !== "object" || !("body" in d || "items" in d) || !d.media_type) return;
   render({ ...d, origin: e.origin });
 });
 
