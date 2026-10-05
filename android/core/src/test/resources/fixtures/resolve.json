@@ -1,0 +1,30 @@
+{
+  "candidates": [
+    {
+      "media_type": "application/ld+json",
+      "confidence": 0.95,
+      "title": "Roberta's",
+      "subtitle": "261 Moore St, Brooklyn",
+      "entity_input": {
+        "media_type": "application/ld+json",
+        "subtype": "Restaurant",
+        "body": "{\"@context\":\"https://schema.org\",\"@type\":\"Restaurant\",\"name\":\"Roberta's\"}",
+        "title": "Roberta's",
+        "aliases": ["https://www.robertaspizza.com/"]
+      }
+    },
+    {
+      "media_type": "text/uri-list",
+      "confidence": 0.4,
+      "title": "robertaspizza.com",
+      "subtitle": "Saved as a link",
+      "entity_id": "01J8ZK5Y3V9N2R6QF1W4T7XABC",
+      "entity_input": {
+        "media_type": "text/uri-list",
+        "body": "https://www.robertaspizza.com/",
+        "title": "robertaspizza.com",
+        "aliases": ["https://www.robertaspizza.com/"]
+      }
+    }
+  ]
+}
