@@ -1,0 +1,198 @@
+import Foundation
+
+// The API's JSON, limited to the fields the clients read. The wire format is
+// snake_case; `JSONCoding` converts, so these stay camelCase.
+
+public struct Person: Codable, Sendable, Equatable {
+    public var id: String
+    public var handle: String
+    public var displayName: String
+    public var avatar: String?
+}
+
+public struct Entity: Codable, Sendable, Equatable {
+    public var id: String
+    public var mediaType: String
+    public var subtype: String?
+    public var title: String?
+    public var previewUrl: String?
+}
+
+/// What createEntity stores: exactly one of `body` or `bytesBase64`.
+public struct EntityInput: Codable, Sendable, Equatable {
+    public var mediaType: String
+    public var subtype: String?
+    public var body: String?
+    public var bytesBase64: String?
+    public var title: String?
+    public var aliases: [String]?
+
+    public init(mediaType: String, subtype: String? = nil, body: String? = nil,
+                bytesBase64: String? = nil, title: String? = nil, aliases: [String]? = nil) {
+        self.mediaType = mediaType
+        self.subtype = subtype
+        self.body = body
+        self.bytesBase64 = bytesBase64
+        self.title = title
+        self.aliases = aliases
+    }
+}
+
+public struct Candidate: Codable, Sendable, Equatable {
+    public var entityId: String?
+    public var mediaType: String
+    public var title: String?
+    public var subtitle: String?
+    public var confidence: Double
+    public var entityInput: EntityInput?
+
+    public init(entityId: String? = nil, mediaType: String, title: String? = nil,
+                subtitle: String? = nil, confidence: Double, entityInput: EntityInput? = nil) {
+        self.entityId = entityId
+        self.mediaType = mediaType
+        self.title = title
+        self.subtitle = subtitle
+        self.confidence = confidence
+        self.entityInput = entityInput
+    }
+
+    /// Nil when the server returned neither an existing entity nor an input
+    /// to make one, which the schema allows but the clients cannot save.
+    public var itemInput: ItemInput? {
+        if let entityId { return .entityId(entityId) }
+        if let entityInput { return .entity(entityInput) }
+        return nil
+    }
+
+    /// The candidate the web Add flow saves without asking: the only one, or a
+    /// leader at 0.9 or more with a clear gap to the runner-up.
+    public static func clearChoice(among candidates: [Candidate]) -> Candidate? {
+        guard let first = candidates.first else { return nil }
+        if candidates.count == 1 { return first }
+        let second = candidates[1].confidence
+        return first.confidence >= 0.9 && second < first.confidence - 0.1 ? first : nil
+    }
+
+    /// What a URL becomes when nothing resolves: a bare link, titled by its
+    /// host and path, the same as the web Add flow.
+    public static func link(_ url: URL) -> Candidate {
+        let text = url.absoluteString
+        let title = String(text.replacingOccurrences(of: #"^https?://(www\.)?"#, with: "", options: .regularExpression).prefix(80))
+        return Candidate(mediaType: "text/uri-list", title: title, subtitle: "Saved as a link", confidence: 1,
+                         entityInput: EntityInput(mediaType: "text/uri-list", body: text, title: title, aliases: [text]))
+    }
+}
+
+/// One of the three forms addItems accepts; the clients use two.
+public enum ItemInput: Encodable, Sendable, Equatable {
+    case entityId(String)
+    case entity(EntityInput)
+
+    private enum Keys: String, CodingKey { case entityId, entity }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .entityId(let id): try container.encode(id, forKey: .entityId)
+        case .entity(let input): try container.encode(input, forKey: .entity)
+        }
+    }
+}
+
+public struct Item: Codable, Sendable, Equatable {
+    public var id: String
+    public var entity: Entity
+}
+
+public struct AddItemsResult: Codable, Sendable, Equatable {
+    public var added: [Item]
+    /// Entity ids already in the collection.
+    public var skipped: [String]
+}
+
+public enum Role: String, Codable, Sendable {
+    case view, comment, edit, admin
+
+    public var canAdd: Bool { self == .edit || self == .admin }
+}
+
+/// A collection without its items: a listCollections row, or getSaved with
+/// `limit=0`.
+public struct Collection: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var kind: String
+    public var role: Role
+    public var itemCount: Int
+
+    public init(id: String, title: String, kind: String, role: Role, itemCount: Int) {
+        self.id = id
+        self.title = title
+        self.kind = kind
+        self.role = role
+        self.itemCount = itemCount
+    }
+}
+
+public struct CollectionPage: Codable, Sendable {
+    public var items: [Collection]
+    public var next: String?
+}
+
+public struct ResolveHint: Encodable, Sendable, Equatable {
+    public var url: String?
+    public var text: String?
+    /// Pasted bytes, such as a page's JSON-LD; the server parses it as one object.
+    public var body: String?
+
+    public init(url: String? = nil, text: String? = nil, body: String? = nil) {
+        self.url = url
+        self.text = text
+        self.body = body
+    }
+}
+
+struct ResolveRequest: Encodable {
+    var type: String
+    var hint: ResolveHint
+}
+
+struct ResolveResponse: Decodable {
+    var candidates: [Candidate]
+}
+
+struct AddItemsRequest: Encodable {
+    var items: [ItemInput]
+}
+
+struct TokenResponse: Decodable {
+    var accessToken: String
+    var expiresIn: Double
+    var refreshToken: String
+}
+
+struct OAuthErrorBody: Decodable {
+    var error: String
+    var errorDescription: String?
+}
+
+struct APIErrorBody: Decodable {
+    var error: String
+    var message: String?
+}
+
+enum JSONCoding {
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+}

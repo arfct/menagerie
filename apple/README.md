@@ -1,17 +1,48 @@
 # apple
 
-The iOS app and its two extensions, generated with XcodeGen from `project.yml` (the `.xcodeproj` is not committed). Plan: [plans/14-apps-and-extensions.md](../plans/14-apps-and-extensions.md).
+The iOS app and its two extensions, generated with XcodeGen from `Menagerie/project.yml` (the `.xcodeproj` is not committed). Plan: [plans/14-apps-and-extensions.md](../plans/14-apps-and-extensions.md). The app is a host, not a product: it signs in, opens the website, and gives the extensions a token to share.
 
 | Target | Kind | Bundle id |
 | --- | --- | --- |
-| `Menagerie/` | app: sign in, open the site, host the extensions | `com.artifact.menagerie` |
+| `Menagerie/` | app: sign in, open the site, host the extensions, drain the inbox | `com.artifact.menagerie` |
 | `MenagerieShare/` | share extension: the share sheet's "Save to Menagerie" | `com.artifact.menagerie.share` |
-| `MenagerieSafari/` | Safari web extension: the `extension/` build, wrapped | `com.artifact.menagerie.safari` |
-| `MenagerieKit/` | Swift package: API client, token keychain, App Group inbox | |
+| `MenagerieSafari/` | Safari web extension host: the `extension/` build, wrapped | `com.artifact.menagerie.safari` |
+| `MenagerieKit/` | Swift package: API client, OAuth, token keychain, App Group inbox | |
 
-Team `TVA9Z8LD95`, automatic signing, App Group `group.com.artifact.menagerie`. Apple builds run on Xcode Cloud or a local Mac, never on GitHub Actions.
+Team `TVA9Z8LD95`, automatic signing, iOS 17.4, version `0.1.0` build `1` as build settings in `project.yml`. Apple builds run on Xcode Cloud (`Menagerie/ci_scripts/ci_post_clone.sh` installs XcodeGen, stamps the build number, generates) or a local Mac, never on GitHub Actions.
+
+## Build
 
 ```
 brew install xcodegen
+cd apple/MenagerieKit && swift test
 cd apple/Menagerie && xcodegen generate && open Menagerie.xcodeproj
 ```
+
+Or without Xcode's UI:
+
+```
+cd apple/Menagerie && xcodegen generate && xcodebuild -scheme Menagerie -destination 'generic/platform=iOS Simulator' -configuration Debug build CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=
+```
+
+The `Menagerie` scheme builds the app with both extensions embedded and runs the package's tests under its test action, which is what an Xcode Cloud workflow should point at.
+
+## Sign-in and where the token lives
+
+The app is the public OAuth client `https://menagerie.fyi/clients/ios.json` (`worker/src/oauth/firstparty.ts`). It opens `/oauth/authorize` in `ASWebAuthenticationSession` with PKCE S256, scope `read write:collections`, resource `https://menagerie.fyi/mcp`, and the https callback `https://menagerie.fyi/oauth/app`, a Universal Link (`applinks:menagerie.fyi`) so no other app can claim the return. If the session does not catch the return, the same URL arriving through `onOpenURL` completes the sign-in. The code is exchanged at `POST /oauth/token`; Sign out posts the refresh token to `/oauth/revoke` and clears the Keychain.
+
+Tokens (`access` for 24 hours, `refresh` for 90 days, rotated on every refresh) are one Keychain generic-password item, service `com.artifact.menagerie`, account `oauth`, in the access group `$(AppIdentifierPrefix)com.artifact.menagerie`. All three targets list that group first in `keychain-access-groups`, so `TokenStore` writes without naming the team prefix and both extensions read what the app wrote. `AuthSession` refreshes an expired token before a call; `MenagerieAPI` retries once after a 401 and then fails with `unauthorized`. A refresh that answers `invalid_grant` clears the store, and the extensions then say "Sign in to Menagerie in the app first".
+
+App Group `group.com.artifact.menagerie` holds the inbox: the share extension writes images and files there as `EntityInput` JSON, and the app, on its next foreground (or on `menagerie://inbox`), posts each to `POST /api/entities` and adds it to Saved.
+
+## The share extension
+
+Accepts URLs, Safari pages, text, up to ten images, and up to ten files. For a Safari page, `MenagerieShare/ExtensionPreprocessing.js` runs in the page first and returns the title, URL, JSON-LD blocks, and Open Graph tags; the first JSON-LD object goes to `POST /api/entities/resolve` as `hint.body` beside `hint.url`, so a page the server cannot fetch still resolves. One clear candidate (the only one, or confidence 0.9 or more with a gap of 0.1 to the next) goes straight to the confirm step; several close ones show a list. The collection menu offers Saved and every collection where the person's role is `edit` or `admin`. Saving is `POST /api/collections/{id}/items`; "Open in Menagerie" opens `https://menagerie.fyi/e/{entity id}`.
+
+## The Safari extension's resources
+
+`MenagerieSafari` is the host for the web extension built from `extension/` (`npm run build -w extension` writes `extension/dist/safari`). A post-build script, `MenagerieSafari/copy-resources.sh`, copies that directory into the `.appex` when it exists and otherwise copies `MenagerieSafari/Placeholder/` (a minimal `manifest.json` and icon), so the project builds before the extension does. `ENABLE_USER_SCRIPT_SANDBOXING` is off on that target because the script reads outside the project. The native handler answers two messages from the extension's JS: `getToken` returns the Keychain access token (refreshed if needed) and `signIn` opens the app at `menagerie://signin`.
+
+## Icon
+
+`Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png` is `brand/menagerie-mark.svg` rendered full bleed (corner radius removed; iOS rounds it). To re-render, from `worker/`: load `@resvg/resvg-wasm`, strip ` rx="28"` from the SVG, render at 1024, as `worker/scripts/brand-images.mjs` does for the web icons. The accent color is the mark's green, `#1f5a3f`.
