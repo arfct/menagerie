@@ -6,7 +6,7 @@ import { createSession } from "../src/auth/session";
 import { mcpApp } from "../src/mcp/server";
 import { describeTool, type Tool } from "../src/mcp/tools";
 import { APP_IDS, firstPartyClientId } from "../src/oauth/firstparty";
-import { oauthApp } from "../src/oauth/server";
+import { oauthApp, scopesForConsent } from "../src/oauth/server";
 import { base64url } from "../src/db/ids";
 import { makePerson, type Json } from "./helpers";
 
@@ -92,6 +92,40 @@ describe("first-party clients", () => {
     const denied = await oauth.request(`${origin}/oauth/app?error=access_denied&error_description=The+person+declined`, {}, testEnv, ctx);
     expect(denied.status).toBe(400);
     expect(await denied.text()).toContain("The person declined");
+  });
+});
+
+describe("a generic OAuth client, such as Muse's custom connector", () => {
+  it("drops unknown scopes, falls back to the client's registered scope, and always keeps read", () => {
+    expect(scopesForConsent("openid email", "read write:collections")).toEqual(["read", "write:collections"]);
+    expect(scopesForConsent(undefined, "read write:collections")).toEqual(["read", "write:collections"]);
+    expect(scopesForConsent("write:social", "read write:collections")).toEqual(["read", "write:social"]);
+    expect(scopesForConsent(undefined, undefined)).toEqual(["read"]);
+    expect(scopesForConsent("share+read", "")).toEqual(["read", "share"]);
+  });
+
+  it("completes consent without a resource indicator or a known scope, granting the registered scope", async () => {
+    const reg = await oauth.request(`${origin}/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Muse", redirect_uris: ["https://agent.example/oauth/callback"], scope: "read write:collections" }) }, testEnv, ctx);
+    expect(reg.status).toBe(201);
+    const { client_id } = (await reg.json()) as { client_id: string };
+    const p = await makePerson("muser");
+    const s = await createSession(env.DB, p.id);
+    const cookie = `session=${s.cookieValue}`;
+    const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const u = new URL(`${origin}/oauth/authorize`);
+    for (const [k, v] of Object.entries({ client_id, redirect_uri: "https://agent.example/oauth/callback", response_type: "code", scope: "openid profile", state: "m1", code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256" })) u.searchParams.set(k, v);
+    const page = await oauth.request(u.toString(), { headers: { cookie } }, testEnv, ctx);
+    expect(page.status).toBe(200);
+    const htmlText = await page.text();
+    expect(htmlText).toContain("write:collections");
+    expect(htmlText).not.toContain("openid");
+    const csrf = /name="csrf" value="([^"]+)"/.exec(htmlText)![1]!;
+    const allow = await oauth.request(`${origin}/oauth/authorize`, form({ csrf, decision: "allow" }, cookie), testEnv, ctx);
+    expect(allow.status).toBe(302);
+    const loc = new URL(allow.headers.get("location")!);
+    const token = await oauth.request(`${origin}/oauth/token`, form({ grant_type: "authorization_code", client_id, code: loc.searchParams.get("code")!, code_verifier: verifier, redirect_uri: "https://agent.example/oauth/callback" }), testEnv, ctx);
+    expect(token.status).toBe(200);
+    expect(((await token.json()) as { scope: string }).scope).toBe("read write:collections");
   });
 });
 

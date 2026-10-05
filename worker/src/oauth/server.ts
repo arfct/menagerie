@@ -59,6 +59,21 @@ export function parseScopes(scope: string | undefined): Scope[] | null {
   return SCOPE_NAMES.filter((s) => set.has(s));
 }
 
+/**
+ * The scopes to ask consent for (plans/14, Muse): a generic OAuth client may
+ * send none, or names from another vocabulary such as openid or email. Those
+ * are dropped rather than refused; with nothing left, the client's registered
+ * scope applies, and failing that, read. The person still sees and approves
+ * exactly what is granted.
+ */
+export function scopesForConsent(requested: string | undefined, registered: string | undefined): Scope[] {
+  const known = (requested ?? "").split(/[\s+]+/).filter((s): s is Scope => SCOPE_NAMES.includes(s as Scope));
+  const base = known.length ? known : (registered ?? "read").split(/[\s+]+/).filter((s): s is Scope => SCOPE_NAMES.includes(s as Scope));
+  const set = new Set<Scope>(base);
+  set.add("read");
+  return SCOPE_NAMES.filter((s) => set.has(s));
+}
+
 export function oauthApp(deps: OAuthDeps = {}) {
   const fetcher = deps.fetcher ?? fetch;
   const app = new Hono<{ Bindings: Env }>();
@@ -126,11 +141,19 @@ export function oauthApp(deps: OAuthDeps = {}) {
     // From here errors go back to the client.
     if (p.response_type !== "code") return redirectWithError(p.redirect_uri, "unsupported_response_type", "Only code is supported", p.state);
     if (!p.code_challenge || p.code_challenge_method !== "S256") return redirectWithError(p.redirect_uri, "invalid_request", "PKCE with S256 is required", p.state);
-    if (!p.resource) return redirectWithError(p.redirect_uri, "invalid_target", "A resource indicator is required (RFC 8707)", p.state);
-    if (p.resource !== `${issuer(c.env)}/mcp` && p.resource !== `${issuer(c.env)}/mcp/`) return redirectWithError(p.redirect_uri, "invalid_target", `Unknown resource; use ${issuer(c.env)}/mcp`, p.state);
-    const scopes = parseScopes(p.scope);
-    if (!scopes) return redirectWithError(p.redirect_uri, "invalid_scope", `Scopes are ${SCOPE_NAMES.join(", ")}`, p.state);
-    return { client, scopes, params: p as AuthorizeParams };
+    // MCP hosts send the resource indicator (RFC 8707); a generic OAuth
+    // client such as Muse's custom connector does not, and there is only one
+    // resource, so an absent one means it.
+    const resource = p.resource ?? `${issuer(c.env)}/mcp`;
+    if (resource !== `${issuer(c.env)}/mcp` && resource !== `${issuer(c.env)}/mcp/`) return redirectWithError(p.redirect_uri, "invalid_target", `Unknown resource; use ${issuer(c.env)}/mcp`, p.state);
+    let registered: string | undefined;
+    try {
+      registered = (JSON.parse(client.metadata ?? "{}") as { scope?: string }).scope;
+    } catch {
+      registered = undefined;
+    }
+    const scopes = scopesForConsent(p.scope, registered);
+    return { client, scopes, params: { ...p, resource } as AuthorizeParams };
   }
 
   app.get("/oauth/authorize", async (c) => {

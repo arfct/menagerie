@@ -121,7 +121,7 @@ describe("OAuth 2.1", () => {
     expect((await rpc(next.access_token, "tools/call", { name: "get_me", arguments: {} })).status).toBe(401);
   });
 
-  it("refuses unregistered redirect URIs, missing PKCE, and a missing resource", async () => {
+  it("refuses unregistered redirect URIs, missing PKCE, and a wrong resource; a missing resource or scope is tolerated", async () => {
     const p = await makePerson("strict");
     const s = await createSession(env.DB, p.id);
     const cookie = `session=${s.cookieValue}`;
@@ -131,10 +131,15 @@ describe("OAuth 2.1", () => {
     const noPkce = await oauth.request(await authorizeUrl(v, { code_challenge: "", code_challenge_method: "plain" }), { headers: { cookie } }, testEnv, ctx);
     expect(noPkce.status).toBe(302);
     expect(new URL(noPkce.headers.get("location")!).searchParams.get("error")).toBe("invalid_request");
+    const wrongResource = await oauth.request(await authorizeUrl(v, { resource: "https://other.example/mcp" }), { headers: { cookie } }, testEnv, ctx);
+    expect(new URL(wrongResource.headers.get("location")!).searchParams.get("error")).toBe("invalid_target");
+    // A generic OAuth client (plans/14, Muse) sends no resource and scopes of
+    // its own: the one resource is assumed and unknown scopes are dropped.
     const noResource = await oauth.request(await authorizeUrl(v, { resource: "" }), { headers: { cookie } }, testEnv, ctx);
-    expect(new URL(noResource.headers.get("location")!).searchParams.get("error")).toBe("invalid_target");
-    const badScope = await oauth.request(await authorizeUrl(v, { scope: "admin" }), { headers: { cookie } }, testEnv, ctx);
-    expect(new URL(badScope.headers.get("location")!).searchParams.get("error")).toBe("invalid_scope");
+    expect(noResource.status).toBe(200);
+    const oddScope = await oauth.request(await authorizeUrl(v, { scope: "admin read" }), { headers: { cookie } }, testEnv, ctx);
+    expect(oddScope.status).toBe(200);
+    expect(await oddScope.text()).not.toContain("admin");
     const unknownClient = await oauth.request(await authorizeUrl(v, { client_id: "https://nowhere.example/client.json" }), { headers: { cookie } }, testEnv, ctx);
     expect(unknownClient.status).toBe(400);
     // Declining sends access_denied back.
