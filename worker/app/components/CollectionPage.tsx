@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
+import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams, useViewTransitionState } from "react-router";
 import { AvatarGroup } from "./Avatar";
 import { LAST_OPEN_KEY } from "./AddFlow";
 import { useMenuDeps } from "./ContextMenu";
+import { hero } from "../lib/dim";
 import { itemEntries } from "../lib/menus";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
@@ -12,7 +13,6 @@ import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
 import { entryFor, Renderer } from "./Renderer";
-import { useSheetMode } from "./SideSheet";
 import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
 import { placeFeatures } from "../lib/geo";
@@ -91,7 +91,6 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const navigation = useNavigation();
   const matches = useMatches();
   const mode = modeOf(matches);
-  const sheetMode = useSheetMode();
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
   const fetcher = useFetcher();
@@ -127,8 +126,14 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   }, [actionData, navigate]);
   const close = () => {
     setSelected(new Set());
-    navigate(basePath + search);
+    // The open item's dialog turns back into its thumbnail (ItemOverlay).
+    navigate(basePath + search, { viewTransition: mode === "item" });
   };
+  // During that closing transition the thumbnail of the item that was open carries the shared name.
+  const closing = useViewTransitionState(basePath + search);
+  // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
+  const openId = matches.find((m) => m.params.entityId)?.params.entityId ?? null;
+  const heroFor = (i: Item) => (i.entity.id === openId ? "none" : closing && hero.id === i.entity.id ? "hero" : "auto");
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
   const setView = (v: View) => {
     const next = new URLSearchParams(params);
@@ -138,14 +143,13 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   };
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections }, menuDeps);
-  const withSheet = mode === "item" && sheetMode === "standard";
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
   const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
 
   return (
-    <main className={`page h-feed ${mode === "item" && sheetMode === "page" ? "overflow-hidden" : ""}`}>
+    <main className="page h-feed">
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <Outlet context={ctx} />}
 
@@ -207,7 +211,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
 
       {chips}
 
-      <div className={`mt-6 ${withSheet ? "with-sheet" : ""}`}>
+      <div className="mt-6">
         <div className="min-w-0 grow">
           {items.length === 0 ? (
             <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
@@ -216,11 +220,11 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} /></li>
               ))}
             </ul>
           ) : showsMany ? (
-            <div className={`many-split ${withSheet ? "stacked" : ""} ${mapExpanded ? "expanded" : ""}`}>
+            <div className={`many-split ${mapExpanded ? "expanded" : ""}`}>
               <div className="many-side">
                 <div className="many-pane">
                   <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
@@ -229,14 +233,14 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} />
               ))}
             </ol>
           )}

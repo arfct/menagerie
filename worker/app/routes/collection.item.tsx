@@ -2,15 +2,16 @@ import { useNavigate, useOutletContext, useSearchParams } from "react-router";
 import type { Route } from "./+types/collection.item";
 import { EntityDetail } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
-import { SideSheet, useSheetMode } from "../components/SideSheet";
+import { ItemOverlay } from "../components/ItemOverlay";
 import type { CollectionContext } from "../components/CollectionPage";
 import { apiCall } from "../lib/api.server";
 import { typeMeta, type CollectionSummary, type Entity, type Status } from "../lib/types";
 import { useRoot } from "../root";
 import { useFetcher } from "react-router";
 
-// The open item, a child of its list (plans/10, URLs): the side sheet from
-// expanded up, modal at medium, a page on compact, with previous and next.
+// The open item, a child of its list (plans/10, URLs): a dialog over the
+// list, grown from the clicked thumbnail by a view transition, with previous
+// and next.
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const [res, me] = await Promise.all([apiCall<Entity>(context, request, `/entities/${params.entityId}`), apiCall(context, request, "/me")]);
@@ -35,7 +36,6 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
   const ctx = useOutletContext<CollectionContext>();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const mode = useSheetMode();
   const root = useRoot();
   const fetcher = useFetcher();
   const { entity } = loaderData;
@@ -46,8 +46,8 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
   const inLists = loaderData.inLists.filter((c) => c.id !== ctx.data.collection.id);
   return (
-    <SideSheet
-      mode={mode}
+    <ItemOverlay
+      id={entity.id}
       title={entity.title ?? typeMeta(entity).label}
       subtitle={`${ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title}${item ? ` · ${typeMeta(entity).label}` : ""}`}
       icon={<Icon name={typeMeta(entity).icon} className="muted" />}
@@ -65,9 +65,9 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
         collectionActionPath={ctx.data.basePath}
         canEditNote={canEdit}
         signedIn={Boolean(root?.me)}
-        frameHeight={mode === "page" ? 360 : 320}
+        frameHeight={360}
         onRemove={canEdit && item ? () => { fetcher.submit({ intent: "remove", item_id: item.id }, { method: "post", action: ctx.data.basePath }); ctx.close(); } : undefined}
       />
-    </SideSheet>
+    </ItemOverlay>
   );
 }

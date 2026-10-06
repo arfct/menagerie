@@ -3,7 +3,7 @@ import type { Route } from "./+types/collections";
 import { CollectionCard } from "../components/Cards";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
-import { Icon } from "../components/Icon";
+import { TypeTile } from "../components/Cover";
 import { apiCall } from "../lib/api.server";
 import { plural } from "../lib/format";
 import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
@@ -45,25 +45,6 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
         caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
         actions={<PageActions addTo="/new" />}
       />
-      {savedTypes.length > 0 && (
-        <section className="mb-12">
-          <h2 className="type-label mb-4">Saved</h2>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {savedTypes.map((t) => {
-              const m = typeMeta(t);
-              return (
-                <li key={typeKey(t)}>
-                  <Link to={`/saved?type=${encodeURIComponent(typeKey(t))}`} className="card card-outlined flex items-center gap-3 p-4" prefetch="intent">
-                    <Icon name={m.icon} className="muted" />
-                    <span className="grow title-serif text-[19px] leading-tight">{m.plural}</span>
-                    <span className="type-label">{t.count}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
       {own.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-12">
           <p className="body-large">No collections yet.</p>
@@ -71,6 +52,28 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
         </div>
       ) : (
         <ul className="grid-cards grid-columns">{own.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+      )}
+      {/* Saved's types as synthetic collections (plans/15), below the real ones, on the same columns and borderless. */}
+      {savedTypes.length > 0 && (
+        <section className="mt-12">
+          <h2 className="type-label mb-4">Saved</h2>
+          <ul className="grid-cards grid-columns">
+            {savedTypes.map((t) => {
+              const m = typeMeta(t);
+              return (
+                <li key={typeKey(t)}>
+                  <Link to={`/saved?type=${encodeURIComponent(typeKey(t))}`} className="group block" prefetch="intent" viewTransition>
+                    <div className="cover rounded-squircle-md transition-transform duration-200 group-hover:scale-[1.01]"><TypeTile entity={t} /></div>
+                    <div className="mt-2.5 min-w-0">
+                      <div className="type-label truncate">{plural(t.count, m.label.toLowerCase())}</div>
+                      <div className="title-serif mt-0.5 truncate text-[19px] leading-tight">{m.plural}</div>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {shared.length > 0 && (
         <section className="mt-12">
