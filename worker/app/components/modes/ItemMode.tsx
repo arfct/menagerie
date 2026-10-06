@@ -57,6 +57,8 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
         item={item}
         collectionId={ctx.data.collection.id}
         basePath={ctx.data.basePath}
+        role={ctx.data.collection.role}
+        token={ctx.data.token}
         canEditNote={canEdit}
         signedIn={Boolean(root.me)}
         frameHeight={360}

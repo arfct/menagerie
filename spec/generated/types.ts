@@ -938,8 +938,78 @@ export type paths = {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete your comment, or any comment on a collection you admin */
+        /**
+         * Delete your comment, or any comment on a collection you admin
+         * @description A comment with replies becomes a tombstone that holds its thread open; one without replies goes.
+         */
         delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /** Edit your comment within fifteen minutes of writing it */
+        patch: operations["editComment"];
+        trace?: never;
+    };
+    "/comments/{id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Like a comment */
+        put: operations["likeComment"];
+        post?: never;
+        /** Take back your like on a comment */
+        delete: operations["unlikeComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The comments on a collection and on its items
+         * @description Each thread is in order of writing, replies among the comments they answer (plans/22). With item_id, only that item's thread.
+         */
+        get: operations["listComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/items/{item_id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Like an item
+         * @description Needs the comment role on the collection. One like per person.
+         */
+        put: operations["likeItem"];
+        post?: never;
+        /** Take back your like on an item */
+        delete: operations["unlikeItem"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1760,6 +1830,8 @@ export type components = {
             derived_from?: components["schemas"]["Id"] | null;
             /** @description The owner's display settings, over the type's defaults (plans/20). */
             display?: components["schemas"]["Display"] | null;
+            /** @description Comments on the collection and on its items (plans/22). */
+            comment_count?: number;
             /** @description The tags its items carry, most used first. */
             tags?: {
                 tag: components["schemas"]["Tag"];
@@ -1801,14 +1873,31 @@ export type components = {
             reactions?: {
                 [key: string]: number;
             };
+            /** @description Likes on this item in this collection (plans/22). */
+            likes?: number;
+            /** @description Whether the viewer likes it. */
+            liked?: boolean;
+            /** @description Comments on this item in this collection. */
+            comment_count?: number;
             created_at: components["schemas"]["Timestamp"];
         };
         Comment: {
             id: components["schemas"]["Id"];
             /** @description Null when tombstoned. */
             author: components["schemas"]["Person"] | null;
+            /** @description Client name when written by an agent. */
+            via?: string | null;
             body: string;
+            /** @description The thread's first comment */
             parent_id?: components["schemas"]["Id"] | null;
+            /** @description The comment this answered */
+            reply_to?: components["schemas"]["Id"] | null;
+            /** @description A tombstone holding its thread open. */
+            deleted?: boolean;
+            likes?: number;
+            /** @description Whether the viewer likes it. */
+            liked?: boolean;
+            edited_at?: components["schemas"]["Timestamp"] | null;
             created_at: components["schemas"]["Timestamp"];
         };
         GrantInput: {
@@ -1850,7 +1939,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             attrs?: Record<string, never>;
@@ -3384,6 +3473,7 @@ export interface operations {
                     target_kind: "collection" | "item" | "entity";
                     target_id: components["schemas"]["Id"];
                     body: string;
+                    /** @description The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered. */
                     parent_id?: components["schemas"]["Id"];
                 };
             };
@@ -3413,6 +3503,152 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    editComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    likeComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlikeComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unliked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: {
+                item_id?: components["schemas"]["Id"];
+                /** @description Link token */
+                token?: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The threads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The thread on the collection itself. */
+                        collection: components["schemas"]["Comment"][];
+                        /** @description Threads by item id. */
+                        items: {
+                            [key: string]: components["schemas"]["Comment"][];
+                        };
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    likeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    unlikeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                item_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unliked. */
             204: {
                 headers: {
                     [name: string]: unknown;

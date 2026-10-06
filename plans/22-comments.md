@@ -1,6 +1,6 @@
 # Comments: marginalia on items, replies, and likes
 
-_Plan 22. 2026-10-06. Proposal, for decision before building. Siblings: [03](03-social-fabric.md) (the comment role, tombstones, rate limits), [09](09-interface.md) (the margin voice), [20](20-tags-and-type-display.md) (tags on items), [21](21-marbles-as-currency.md) (gifts carry a note)._
+_Plan 22. 2026-10-06. Decided and built the same day. Siblings: [03](03-social-fabric.md) (the comment role, tombstones, rate limits), [09](09-interface.md) (the margin voice), [20](20-tags-and-type-display.md) (tags on items), [21](21-marbles-as-currency.md) (gifts carry a note)._
 
 ## Summary
 
@@ -71,6 +71,16 @@ Every route runs through the one access function, and every write records activi
 3. The item dialog: thread, field, likes, in the margin voice.
 4. The collection page: the collection's thread under the description.
 5. Counts on cards and rows, and comments in Following.
+
+## What the build settled
+
+- **Threads read in order of writing**, oldest first, the way a conversation does; the plan had said newest first.
+- **A reply to a reply** is accepted and joins the thread one level deep, recording which comment it answered. The API no longer refuses it.
+- **Likes are reactions** with one fixed value, stored like any reaction, on items and on comments. The star is the like's mark, since the interface's icon set has one.
+- **Counts** ride on items (`comment_count`, `likes`, `liked`) and on collection summaries (`comment_count`, which counts the collection's thread and its items' threads together). The collection page's budget rose by two trips, in the items' parallel round.
+- **The item dialog** holds the item's thread under its note and tags, with a like on the item beside the heading. The collection page folds its own thread to a count under the description. Cards and rows show a comment count in their type line.
+- **Writes** go straight to the API from the browser and refresh the thread, then the lists, so counts follow.
+- **Account deletion** keeps tombstoning as before. Comments on bare entities stay in the API for agents but have no place in the interface.
 
 ## Open questions
 

@@ -5,11 +5,12 @@ import { Link } from "../lib/nav";
 import { collectionWrite } from "../server/collections";
 import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
+import { LikeButton, Thread } from "./Comments";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
-import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
+import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Role, type Status } from "../lib/types";
 import { useRoot } from "../lib/session";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
@@ -28,13 +29,16 @@ export interface EntityDetailProps {
   collectionId?: string;
   /** The collection's address, for links out of the dialog. */
   basePath?: string;
+  /** The viewer's role in that collection, which decides whether they may comment and like. */
+  role?: Role;
+  token?: string | null;
   canEditNote?: boolean;
   signedIn: boolean;
   frameHeight?: number;
   onRemove?: () => void;
 }
 
-export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
+export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
   const root = useRoot();
   const entityAct = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "status" });
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
@@ -51,6 +55,7 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
   };
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   const pendingStatus = entityAct.formData?.get("status");
+  const canComment = Boolean(signedIn && role && role !== "view");
   const current = (pendingStatus !== undefined && pendingStatus !== null ? (pendingStatus === "" ? null : (pendingStatus as Status)) : status) ?? null;
   const note = item?.note ?? null;
 
@@ -93,6 +98,18 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
 
       {item && ((item.tags ?? []).length > 0 || canEditNote) && (
         <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote && collectionId)} />
+      )}
+
+      {/* The item's thread, in the margin voice (plans/22), with a like on the item itself. */}
+      {item && collectionId && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <h3 className="label-medium muted">Comments</h3>
+            <span className="grow" />
+            <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
+          </div>
+          <Thread collectionId={collectionId} itemId={item.id} token={token} canComment={canComment} admin={role === "admin"} viewerId={root.me?.id ?? null} />
+        </section>
       )}
 
       {signedIn ? (

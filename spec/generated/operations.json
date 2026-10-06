@@ -2896,7 +2896,7 @@
           "parent_id": {
             "type": "string",
             "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-            "description": "ULID."
+            "description": "The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered."
           }
         }
       }
@@ -2907,12 +2907,61 @@
     ]
   },
   {
+    "operationId": "editComment",
+    "method": "PATCH",
+    "path": "/comments/{id}",
+    "mount": "api",
+    "summary": "Edit your comment within fifteen minutes of writing it",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "edit_comment",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
     "operationId": "deleteComment",
     "method": "DELETE",
     "path": "/comments/{id}",
     "mount": "api",
     "summary": "Delete your comment, or any comment on a collection you admin",
-    "description": "",
+    "description": "A comment with replies becomes a tombstone that holds its thread open; one without replies goes.",
     "tags": [
       "annotations"
     ],
@@ -2924,6 +2973,215 @@
     "params": [
       {
         "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "likeComment",
+    "method": "PUT",
+    "path": "/comments/{id}/like",
+    "mount": "api",
+    "summary": "Like a comment",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "like_comment",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "unlikeComment",
+    "method": "DELETE",
+    "path": "/comments/{id}/like",
+    "mount": "api",
+    "summary": "Take back your like on a comment",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "unlike_comment",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "listComments",
+    "method": "GET",
+    "path": "/collections/{id}/comments",
+    "mount": "api",
+    "summary": "The comments on a collection and on its items",
+    "description": "Each thread is in order of writing, replies among the comments they answer (plans/22). With item_id, only that item's thread.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "list_comments",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "query",
+        "required": false,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "token",
+        "in": "query",
+        "required": false,
+        "description": "Link token",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "likeItem",
+    "method": "PUT",
+    "path": "/collections/{id}/items/{item_id}/like",
+    "mount": "api",
+    "summary": "Like an item",
+    "description": "Needs the comment role on the collection. One like per person.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "like_item",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "403"
+    ]
+  },
+  {
+    "operationId": "unlikeItem",
+    "method": "DELETE",
+    "path": "/collections/{id}/items/{item_id}/like",
+    "mount": "api",
+    "summary": "Take back your like on an item",
+    "description": "",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "unlike_item",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "item_id",
         "in": "path",
         "required": true,
         "description": "",

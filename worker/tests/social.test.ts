@@ -117,13 +117,16 @@ describe("comments and reactions", () => {
     expect(root.status).toBe(201);
     const reply = await call("POST", "/comments", { headers: a.headers, body: { target_kind: "item", target_id: item.id, body: "Yes.", parent_id: root.json.id } });
     expect(reply.status).toBe(201);
-    expect((await call("POST", "/comments", { headers: b.headers, body: { target_kind: "item", target_id: item.id, body: "deeper", parent_id: reply.json.id } })).status).toBe(400);
+    // A reply to a reply joins the thread one level deep and records what it answered (plans/22).
+    const deeper = await call("POST", "/comments", { headers: b.headers, body: { target_kind: "item", target_id: item.id, body: "deeper", parent_id: reply.json.id } });
+    expect(deeper.status).toBe(201);
+    expect(deeper.json).toMatchObject({ parent_id: reply.json.parent_id, reply_to: reply.json.id });
     expect((await call("PUT", "/reactions", { headers: b.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(204);
     expect((await call("PUT", "/reactions", { headers: cc.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(403);
     const got = await call("GET", `/collections/${list.id}`, { headers: a.headers });
     expect(items(got.json)[0]!.reactions).toEqual({ "☕": 1 });
     const notes = items((await call("GET", "/me/notifications", { headers: a.headers })).json).map((n) => (n.activity as Json).verb);
-    expect(notes).toEqual(["reacted", "commented"]);
+    expect(notes).toEqual(["reacted", "commented", "commented"]);
     expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("commented");
     // Cyd (view only) cannot delete Bob's comment; Ada (admin) can delete a reply; Bob deleting the root removes the thread.
     expect((await call("DELETE", `/comments/${root.json.id}`, { headers: cc.headers })).status).toBe(403);

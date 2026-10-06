@@ -1112,7 +1112,7 @@ paths:
                 target_kind: { type: string, enum: [collection, item, entity] }
                 target_id: { $ref: "#/components/schemas/Id" }
                 body: { type: string, minLength: 1, maxLength: 5000 }
-                parent_id: { $ref: "#/components/schemas/Id" }
+                parent_id: { $ref: "#/components/schemas/Id", description: "The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered." }
       responses:
         "201":
           description: The comment.
@@ -1122,14 +1122,101 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
   /comments/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
+    patch:
+      operationId: editComment
+      x-mcp-tool: edit_comment
+      x-scope: write:social
+      tags: [annotations]
+      summary: Edit your comment within fifteen minutes of writing it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        "200":
+          description: The comment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "403": { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteComment
       x-mcp-tool: delete_comment
       x-scope: write:social
       tags: [annotations]
       summary: Delete your comment, or any comment on a collection you admin
+      description: A comment with replies becomes a tombstone that holds its thread open; one without replies goes.
       responses:
         "204": { description: Deleted. }
+  /comments/{id}/like:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      operationId: likeComment
+      x-mcp-tool: like_comment
+      x-scope: write:social
+      tags: [annotations]
+      summary: Like a comment
+      responses:
+        "204": { description: Liked. }
+    delete:
+      operationId: unlikeComment
+      x-mcp-tool: unlike_comment
+      x-scope: write:social
+      tags: [annotations]
+      summary: Take back your like on a comment
+      responses:
+        "204": { description: Unliked. }
+  /collections/{id}/comments:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: listComments
+      x-mcp-tool: list_comments
+      x-scope: read
+      tags: [annotations]
+      summary: The comments on a collection and on its items
+      description: "Each thread is in order of writing, replies among the comments they answer (plans/22). With item_id, only that item's thread."
+      parameters:
+        - { name: item_id, in: query, schema: { $ref: "#/components/schemas/Id" } }
+        - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
+      responses:
+        "200":
+          description: The threads.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collection, items]
+                properties:
+                  collection: { type: array, items: { $ref: "#/components/schemas/Comment" }, description: The thread on the collection itself. }
+                  items: { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/Comment" } }, description: Threads by item id. }
+        "404": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/{item_id}/like:
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - { name: item_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    put:
+      operationId: likeItem
+      x-mcp-tool: like_item
+      x-scope: write:social
+      tags: [annotations]
+      summary: Like an item
+      description: Needs the comment role on the collection. One like per person.
+      responses:
+        "204": { description: Liked. }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: unlikeItem
+      x-mcp-tool: unlike_item
+      x-scope: write:social
+      tags: [annotations]
+      summary: Take back your like on an item
+      responses:
+        "204": { description: Unliked. }
   /reactions:
     put:
       operationId: react
@@ -2128,6 +2215,7 @@ components:
         shared_with: { type: integer, description: Named people and groups holding a grant. }
         derived_from: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
         display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }], description: "The owner's display settings, over the type's defaults (plans/20)." }
+        comment_count: { type: integer, description: "Comments on the collection and on its items (plans/22)." }
         tags:
           type: array
           description: The tags its items carry, most used first.
@@ -2177,6 +2265,9 @@ components:
         added_by: { $ref: "#/components/schemas/Person" }
         via: { type: [string, "null"], description: Client name when added by an agent. }
         reactions: { type: object, additionalProperties: { type: integer } }
+        likes: { type: integer, description: "Likes on this item in this collection (plans/22)." }
+        liked: { type: boolean, description: Whether the viewer likes it. }
+        comment_count: { type: integer, description: Comments on this item in this collection. }
         created_at: { $ref: "#/components/schemas/Timestamp" }
     Comment:
       type: object
@@ -2184,8 +2275,14 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         author: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }], description: Null when tombstoned. }
+        via: { type: [string, "null"], description: Client name when written by an agent. }
         body: { type: string }
-        parent_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        parent_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The thread's first comment, when this is a reply. }
+        reply_to: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The comment this answered, when that was itself a reply. }
+        deleted: { type: boolean, description: A tombstone holding its thread open. }
+        likes: { type: integer }
+        liked: { type: boolean, description: Whether the viewer likes it. }
+        edited_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
         created_at: { $ref: "#/components/schemas/Timestamp" }
     GrantInput:
       type: object
@@ -2236,7 +2333,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         attrs: { type: object }
         at: { $ref: "#/components/schemas/Timestamp" }
