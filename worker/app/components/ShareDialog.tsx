@@ -121,13 +121,12 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
           <span className="col-action">{handle.trim() && <button className="btn btn-icon" type="submit" aria-label="Add" disabled={busy}><Icon name="add" /></button>}</span>
         </form>
 
-        {/* The invite link, right under: copy makes it at the chosen role; renew replaces it. */}
-        <div className="link-box span-main">
+        {/* The invite link, right under and the full width: copy makes it at the chosen role; renew replaces it. */}
+        <div className="link-box span-all">
           <input readOnly value={acl.link ?? ""} placeholder="Invite link" aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
           <button className="btn btn-icon" type="button" aria-label={copied ? "Copied" : "Copy invite link"} title={copied ? "Copied" : "Copy invite link"} disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "copy"} /></button>
           {acl.link && <button className="btn btn-icon" type="button" aria-label="New link" title="New link" disabled={busy} onClick={() => void act.submit({ intent: "link", regenerate: "1", role: linkGrant?.role ?? linkRole })}><Icon name="refresh" /></button>}
         </div>
-        <span className="col-role body-small muted">{acl.link ? `${ROLE_LABEL[(linkGrant?.role as Role | undefined) ?? "view"]} link` : ""}</span>
 
         {label("People with access")}
         <Avatar person={collection.owner} size={28} />
@@ -146,16 +145,14 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
 
         {label("General access")}
         <span className="general-access-icon"><Icon name={presetMeta.icon} /></span>
-        <div className="min-w-0">
-          <span className="select-plain on-surface">
-            <select value={shownPreset} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
-              {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-            </select>
-            <Icon name="down" />
-          </span>
-          <p className="body-small muted">{presetMeta.line(ROLE_VERB[level])}</p>
-        </div>
+        <span className="select-plain on-surface justify-self-start">
+          <select value={shownPreset} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
+            {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
+          <Icon name="down" />
+        </span>
         <span className="col-role">{shownPreset !== "private" && <RoleSelect value={level} options={LEVELS} label="Access level" onChange={(next) => setGeneral(shownPreset, next)} />}</span>
+        <p className="body-small muted span-all share-line">{presetMeta.line(ROLE_VERB[level])}</p>
       </div>
       {act.error && <p className="body-medium text-error">{act.error}</p>}
 

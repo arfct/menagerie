@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CollectionSummary } from "../lib/types";
 import { useDimPage } from "../lib/dim";
+import { AgentInvite } from "./AgentInvite";
 import { AddFlow } from "./AddFlow";
 import { Icon } from "./Icon";
 
@@ -125,7 +126,10 @@ export function AddPopover({ collection, collections, className = "band-action",
               style={sheet ? undefined : at ? { left: at.left, top: at.top } : { left: MARGIN, top: MARGIN, visibility: "hidden" }}
             >
               {lists ? (
-                <AddFlow key={session} collections={lists} inCollection={collection ?? null} onDone={() => setOpen(false)} startWithMaker />
+                <>
+                  <AddFlow key={session} collections={lists} inCollection={collection ?? null} onDone={() => setOpen(false)} startWithMaker />
+                  <AgentInvite what="add" className="add-popover-invite" />
+                </>
               ) : (
                 <p className="body-medium muted p-5">Loading…</p>
               )}
