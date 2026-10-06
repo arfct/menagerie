@@ -65,7 +65,7 @@ The Chrome target declares `side_panel.default_path` (`sidepanel.html`) and the 
 - Following the tab: `tabs.onActivated` and `tabs.onUpdated` feed `follow.ts`. A different page (another tab, or a new URL apart from its hash) starts the add over. A new title on the same page only renames it. A change that arrives during a save waits until the save ends, and a line keeps the last save in view.
 - Sign-in and sign-out: the panel uses the popup's path (the worker runs the OAuth flow). It watches the token key in `storage.local`, so signing in or out in the popup updates an open panel.
 
-Permissions: following the tab needs the URL and title of tabs the person never invoked the extension on, so the Chrome manifest adds `tabs`. Chrome warns "Read your browsing history" at install. A side panel click doesn't grant `activeTab`. The worker can inject `content.js` only into tabs where the person used the toolbar button, a context menu item, or the shortcut. On other tabs the add sends the URL and title, and the server resolves the page itself.
+Permissions: the tab the person opened the panel from is readable through `activeTab` (the popup button and the toolbar menu both grant it). Following the tabs they switch to needs their URLs, which Chrome gives only with the `tabs` permission, so the Chrome manifest lists `tabs` under `optional_permissions` and the panel asks for it the first time it is looking at a tab it cannot read, from a button in the add section. Nothing is asked at install.
 
 ## Sign-in
 

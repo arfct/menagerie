@@ -71,10 +71,30 @@ function footer(): HTMLElement {
 const tab = (): Tab | null => follow?.tab ?? null;
 const isWebPage = (t: Tab | null): t is Tab & { id: number; url: string } => t?.id !== undefined && !!t.url && /^https?:/.test(t.url);
 
+/**
+ * Whether the panel may read the tab in front of it. The tab the person
+ * opened the panel from is readable through activeTab; any other needs the
+ * optional tabs permission, asked for only when the panel is looking at one.
+ */
+const unreadable = (t: Tab | null): boolean => t !== null && t.id !== undefined && t.url === undefined;
+
+async function allowTabs(): Promise<void> {
+  if (!(await platform.permissions.request("tabs"))) return;
+  const windowId = follow?.windowId;
+  const t = windowId === undefined ? undefined : await platform.tabs.activeIn(windowId);
+  if (t) dispatch({ type: "activated", tab: t });
+  renderAdd();
+}
+
 function renderAdd(): void {
   const t = tab();
   const children: HTMLElement[] = [el("h3", {}, "This tab")];
-  if (!isWebPage(t)) {
+  if (unreadable(t)) {
+    children.push(
+      el("p", { class: "muted" }, "Menagerie can see the tab you opened it from. To follow the tabs you switch to, let it read them."),
+      el("button", { class: "primary", onclick: () => void allowTabs() }, "Allow reading tabs"),
+    );
+  } else if (!isWebPage(t)) {
     children.push(el("p", { class: "muted" }, "Open a web page to add it."));
   } else {
     children.push(el("div", { class: "card" }, el("span", { class: "title", title: t.title ?? "" }, t.title || linkTitle(t.url)), el("span", { class: "meta" }, new URL(t.url).host)));
