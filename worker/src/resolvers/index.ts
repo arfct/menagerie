@@ -4,6 +4,9 @@ import { aliasScopes, canSeeEntity, visibleWhere, type MemberCheck } from "../en
 import { findByAlias, findByHash, getAliases, searchEntities, type EntityRow } from "../entities/store";
 import { LD_JSON } from "../entities/types";
 import { colorsResolver } from "./colors";
+import { ldResolver } from "./ld";
+import { linkResolver } from "./link";
+import { cachedSnapshot, fetchSnapshot, mergeSnapshots, snapshotFromPage, usable, type PageSnapshot } from "../pages/snapshot";
 import { placesResolver, parseMapsUrl } from "./places";
 import { productsResolver } from "./products";
 import { recipesResolver } from "./recipes";
@@ -14,7 +17,8 @@ import type { Candidate, Hint, Resolver } from "./types";
 // Candidates that match a stored entity by alias carry its entity_id, so a
 // caller can add without creating a duplicate (plans/02, Resolvers).
 
-export const RESOLVERS: Resolver[] = [placesResolver, recipesResolver, productsResolver, colorsResolver];
+// Order matters: the first resolver with candidates wins. JSON-LD of any known type, then a titled link, come last.
+export const RESOLVERS: Resolver[] = [placesResolver, recipesResolver, productsResolver, colorsResolver, ldResolver, linkResolver];
 
 export interface ResolveRequest {
   type: string;
@@ -49,6 +53,21 @@ export function sniffSubtype(type: string, subtype: string | null | undefined, h
   return null;
 }
 
+/**
+ * The page at hint.url: the page the caller sent when it is enough (a title
+ * and structured data or an image), else the Worker's snapshot, cached or
+ * fetched, with the caller's page filling what a bot wall left out.
+ */
+export async function pageSnapshot(env: Env, hint: Hint, fetcher: typeof fetch): Promise<PageSnapshot | null> {
+  const url = hint.url ?? hint.page?.url;
+  if (!url) return null;
+  const page = hint.page ? snapshotFromPage(hint.page, url) : null;
+  const enough = page && page.title && (page.jsonld.length > 0 || page.images.length > 0);
+  const fetched = enough ? await cachedSnapshot(env, url) : await fetchSnapshot(env, url, fetcher);
+  // An error page or a bot wall lends nothing: its title and image are the wall's, not the page's.
+  return mergeSnapshots(usable(fetched) ? fetched : null, page);
+}
+
 export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveRequest, opts: ResolveOptions = {}): Promise<Candidate[]> {
   const fetcher = opts.fetcher ?? fetch;
   const memberCheck = opts.memberCheck ?? (async () => false);
@@ -73,12 +92,14 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
   }
   if (out.some((c) => c.confidence === 1)) return out.slice(0, limit);
 
-  // 2. The type's resolvers, for things not stored yet.
+  // 2. The type's resolvers, for things not stored yet, sharing one snapshot of the page.
+  let snap: Promise<PageSnapshot | null> | null = null;
+  const snapshot = () => (snap ??= pageSnapshot(env, req.hint, fetcher));
   for (const r of RESOLVERS) {
     if (!r.accepts(req.type, subtype, req.hint)) continue;
     let candidates: Candidate[] = [];
     try {
-      candidates = await r.resolve({ env, viewer, fetcher }, req.hint);
+      candidates = await r.resolve({ env, viewer, fetcher, snapshot, wanted: subtype }, req.hint);
     } catch (err) {
       console.warn("resolver", r.key, (err as Error).message);
     }

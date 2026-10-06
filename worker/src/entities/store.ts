@@ -1,3 +1,4 @@
+import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
 import type { Env } from "../../workers/env";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, sha256Hex, ulid } from "../db/ids";
@@ -115,6 +116,11 @@ export function bodyThreshold(env: Env): number {
 
 export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
   if (input.bytes.byteLength > MAX_ENTITY_BYTES) throw new EntityTooLarge(input.bytes.byteLength, MAX_ENTITY_BYTES);
+  // An alias must be one of the identifiers the type declares (plans/18); the refusal names them.
+  for (const uri of input.aliases ?? []) {
+    const problem = checkAlias({ media_type: input.mediaType, subtype: input.subtype ?? null }, uri);
+    if (problem) throw new InvalidEntity(problem);
+  }
   const type = typeFor(input.mediaType, input.subtype);
   const bytes = normalizeBytes(type.mediaType, input.bytes);
   const hash = await sha256Hex(bytes);
@@ -129,6 +135,17 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
   if (existing) {
     const aliasConflicts = await addAliases(env, existing.id, scope, input.aliases ?? []);
     return { entity: existing, created: false, aliasConflicts };
+  }
+  // An identifier names the thing (plans/18): the same product code or place
+  // id already stored, in this scope and of this type, is the same record,
+  // whatever the bytes say. Canonical URLs are not identifiers for this.
+  for (const uri of input.aliases ?? []) {
+    if (/^https?:\/\//i.test(uri)) continue;
+    const named = (await findByAlias(env, uri, [scope])).find((r) => r.media_type === type.mediaType);
+    if (named) {
+      const aliasConflicts = await addAliases(env, named.id, scope, input.aliases ?? []);
+      return { entity: named, created: false, aliasConflicts };
+    }
   }
 
   // Small bytes live in the row's text column only when they are text: a
@@ -176,6 +193,13 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
   }
   const aliasConflicts = await addAliases(env, id, scope, input.aliases ?? []);
   return { entity: row, created: true, aliasConflicts };
+}
+
+/** A note for the client when a thing of a type with identifiers arrives without one (plans/18). */
+export function identityWarning(mediaType: string, subtype: string | null, aliases: string[]): string | null {
+  const r = resolveType({ media_type: mediaType, subtype });
+  if (r.identity.length === 0 || aliases.some((a) => !/^https?:\/\//i.test(a))) return null;
+  return `${r.label} saved without an identifier; ${r.identity.map((i) => `${i.scheme}:`).join(", ")} would let another save of it become the same record (GET /types).`;
 }
 
 /** Adds aliases; an alias already naming another entity in the same scope is reported, not moved. */

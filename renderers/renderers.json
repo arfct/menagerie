@@ -9,19 +9,31 @@
     },
     "application/ld+json;Product": {
       "script": "/r/card.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "application/ld+json;SoftwareApplication": {
       "script": "/r/card.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/uri-list": {
       "script": "/r/card.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/vnd.menagerie.colors": {
       "script": "/r/colors.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/html": {
       "script": "/r/html.js",
@@ -30,22 +42,42 @@
     },
     "text/plain": {
       "script": "/r/text.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/markdown": {
       "script": "/r/text.js",
-      "modes": ["one", "preview"]
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "application/json": {
       "script": "/r/json.js"
+    },
+    "application/ld+json": {
+      "script": "/r/card.js",
+      "modes": [
+        "one",
+        "preview"
+      ],
+      "label": "Thing"
     },
     "*/*": {
       "script": "/r/text.js"
     },
     "application/ld+json;Place": {
       "script": "/r/map.js",
-      "modes": ["one", "many"],
-      "many": { "label": "Map", "icon": "map" }
+      "modes": [
+        "one",
+        "many"
+      ],
+      "many": {
+        "label": "Map",
+        "icon": "map"
+      }
     },
     "application/geo+json": {
       "script": "/r/map.js"
@@ -57,10 +89,18 @@
     },
     "application/vnd.menagerie.marble+json": {
       "script": "/r/marble.js",
-      "modes": ["one", "many", "preview", "edit"],
+      "modes": [
+        "one",
+        "many",
+        "preview",
+        "edit"
+      ],
       "label": "Marble",
       "make": "Make",
-      "many": { "label": "Tray", "icon": "marble" }
+      "many": {
+        "label": "Tray",
+        "icon": "marble"
+      }
     }
   }
 }

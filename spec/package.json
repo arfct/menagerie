@@ -7,12 +7,17 @@
     "./operations.json": "./generated/operations.json",
     "./tools.json": "./generated/tools.json",
     "./types": "./generated/types.ts",
-    "./openapi.yaml": "./openapi.yaml"
+    "./openapi.yaml": "./openapi.yaml",
+    "./catalog": {
+      "types": "./catalog/index.d.ts",
+      "default": "./catalog/index.js"
+    },
+    "./catalog/types.json": "./catalog/types.json"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "npm run check"
+    "test": "npm run check && node --test catalog/"
   },
   "dependencies": {
     "@arfct/agent-connection": "github:arfct/agent-connection",

@@ -126,6 +126,10 @@ Four sources of a snapshot, tried in this order, and the first that yields a tit
 
 Paywalls, sign-in walls, and empty single-page-app shells land at step 4 with whatever `og:` fields the shell carried, which is often enough.
 
+### Built, 2026-10-06
+
+`worker/src/pages/snapshot.ts` is the snapshot: one guarded fetch per URL (redirects followed by hand through the address guard, five hops, five seconds, two megabytes of HTML), parsed into URLs, title, description, site name, language, favicon, `og:`/`twitter:`/`product:`/`article:` fields, JSON-LD, and ranked image URLs, with no page text kept. It is cached under `cache/og/` for thirty days, or one hour when the page was an error or a bot wall (a robot check, a challenge screen), and a wall lends no title or image. The declared agent is `MenagerieBot/1.0` with `/bot` explaining it. Every resolver reads one snapshot per resolve; products claim only pages that are products (Product JSON-LD, `og:type` product, price or identifier fields, an Amazon item URL); a new resolver takes any JSON-LD type the type catalog knows (plans/18); and the link fallback now titles and images every other URL from the snapshot. Candidates carry the page's canonical and given URLs as aliases and an `image`, which the save copies as the preview. `resolve_entity` takes a `page` from the caller (step 3): the extension, the share sheet, and the web Add flow send what they have, which fills a wall and, when it already has a title and structured data or an image, skips the Worker's fetch; it is never cached for others. Not built: content images below the meta ones, "Change image", oEmbed, and many-things pages.
+
 ### Many things on one page
 
 A page that is a list of things yields candidates, not one entity: a JSON-LD `ItemList`, several `Recipe` or `Place` blocks, or a snapshot whose links include many of one resolvable kind (ten map links, six palette links). `resolve_entity` returns each as a candidate with its confidence and the Add flow shows the picker ([Structure](#structure), above). Heuristic extraction from headings and prose is not in v1; JSON-LD and explicit links are.

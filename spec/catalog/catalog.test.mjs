@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { chain, checkAlias, isA, isKnown, listTypes, resolve, sameType, validate } from "./index.js";
+
+const ld = (subtype) => ({ media_type: "application/ld+json", subtype });
+
+describe("the catalog", () => {
+  it("is sound: every type reaches Thing, every parent is known, every example fits its pattern", () => {
+    assert.deepEqual(validate(), []);
+  });
+
+  it("inherits from the nearest entry and accumulates identifiers up the chain", () => {
+    const game = resolve(ld("VideoGame"));
+    assert.deepEqual(chain("VideoGame"), ["VideoGame", "Game", "CreativeWork", "Thing"]);
+    assert.equal(game.key, "game");
+    assert.equal(game.icon, "game");
+    assert.equal(game.label, "Video game");
+    assert.deepEqual(game.statuses, ["own", "want", "recommend"]);
+    assert.deepEqual(game.card, ["gamePlatform", "publisher", "datePublished"]);
+    assert.deepEqual(game.identity.map((i) => i.scheme), ["nintendo", "igdb", "wikidata"]);
+    assert.equal(game.ranked, true);
+  });
+
+  it("knows undeclared types through the tree", () => {
+    const board = resolve(ld("BoardGame"));
+    assert.equal(board.known, true, "in the tree, no entry of its own");
+    assert.equal(board.key, "game");
+    assert.deepEqual(board.identity.map((i) => i.scheme), ["igdb", "wikidata"]);
+    const cafe = resolve(ld("CafeOrCoffeeShop"));
+    assert.equal(cafe.known, true);
+    assert.equal(cafe.key, "place");
+    assert.equal(cafe.label, "Place", "the nearest entry names it");
+    assert.deepEqual(cafe.identity.map((i) => i.scheme), ["google-place", "osm", "wikidata"]);
+    assert.equal(isKnown("Restaurant"), true);
+    assert.equal(isKnown("Thing"), false);
+    assert.equal(isKnown("CreativeWork"), false, "abstract");
+    assert.equal(isKnown("WebPage"), false, "a page's own block is not the thing on it");
+    assert.equal(isKnown("Article"), false);
+    assert.equal(isKnown("Game"), true);
+    assert.equal(isKnown("Spaceship"), false);
+    assert.equal(resolve(ld("Spaceship")).label, "Spaceship");
+  });
+
+  it("resolves media types and images", () => {
+    assert.equal(resolve({ media_type: "text/vnd.menagerie.colors" }).key, "palette");
+    assert.equal(resolve({ media_type: "image/png" }).key, "image");
+    assert.equal(resolve({ media_type: "image/png" }).known, true);
+    assert.equal(resolve({ media_type: "application/octet-stream" }).known, false);
+    assert.equal(resolve({ media_type: "application/ld+json; charset=utf-8", subtype: "Recipe" }).key, "recipe");
+  });
+
+  it("matches by ancestry: a Places collection takes a restaurant, a Games collection a video game", () => {
+    assert.equal(sameType(ld("Place"), ld("Restaurant")), true);
+    assert.equal(sameType(ld("Restaurant"), ld("Place")), true);
+    assert.equal(sameType(ld("Game"), ld("VideoGame")), true);
+    assert.equal(sameType(ld("Recipe"), ld("VideoGame")), false);
+    assert.equal(sameType(ld("CreativeWork"), ld("Movie")), true);
+    assert.equal(sameType({ media_type: "image/png" }, { media_type: "image/jpeg" }), true);
+    assert.equal(sameType({ media_type: "text/markdown" }, { media_type: "text/plain" }), true, "both are text by key");
+    assert.equal(sameType(ld("Place"), { media_type: "text/uri-list" }), false);
+    assert.equal(isA("Hotel", "Place"), true);
+  });
+
+  it("checks aliases against the type's identifiers and teaches on refusal", () => {
+    assert.equal(checkAlias(ld("VideoGame"), "nintendo:AGB-BPEE-USA"), null);
+    assert.equal(checkAlias(ld("VideoGame"), "nintendo:AGB-BPEE"), null);
+    assert.equal(checkAlias(ld("VideoGame"), "igdb:1020"), null);
+    assert.equal(checkAlias(ld("VideoGame"), "wikidata:Q1983551"), null);
+    assert.equal(checkAlias(ld("VideoGame"), "https://example.com/metroid"), null);
+    const wrong = checkAlias(ld("VideoGame"), "steam:12345");
+    assert.match(wrong, /"steam:" is not an identifier for a video game/);
+    assert.match(wrong, /nintendo:/);
+    assert.match(wrong, /igdb:/);
+    assert.match(wrong, /wikidata:/);
+    assert.match(checkAlias(ld("VideoGame"), "nintendo:pokemon"), /does not look like a Nintendo product code/);
+    assert.match(checkAlias(ld("Recipe"), "isbn:9780140449136"), /not an identifier for a recipe/);
+    assert.match(checkAlias({ media_type: "text/markdown" }, "isbn:1"), /carries only canonical https URLs/);
+    assert.equal(checkAlias(ld("Book"), "ISBN:9780140449136"), null, "schemes are case-insensitive");
+  });
+
+  it("lists every entry resolved, JSON-LD types first", () => {
+    const list = listTypes();
+    assert.equal(list[0].type, "Place", "the abstract roots are left out");
+    assert.ok(list.some((t) => t.type === "VideoGame" && t.identity.length === 3));
+    assert.ok(list.some((t) => t.type === "text/vnd.menagerie.colors"));
+  });
+});

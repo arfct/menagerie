@@ -173,7 +173,7 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
 interface ItemInput {
   entity_id?: string;
   resolve?: { type: string; subtype?: string; hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } } };
-  entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[] };
+  entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[]; image?: string };
   note?: string;
   status?: "been" | "want" | "recommend" | "own";
 }
@@ -195,7 +195,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     if (!bytes) return { candidates: [] };
     try {
       const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
-      if (result.created) schedulePreview(env, ctx, result.entity);
+      schedulePreview(env, ctx, result.entity, input.entity.image);
       return { entityId: result.entity.id };
     } catch (err) {
       // Bytes that don't fit their type come back unresolved, like a hint nothing matched.
@@ -213,9 +213,15 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_id) return { entityId: best.entity_id };
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
-    const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
-    if (result.created) schedulePreview(env, ctx, result.entity);
-    return { entityId: result.entity.id };
+    try {
+      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+      schedulePreview(env, ctx, result.entity, best.entity_input.image);
+      return { entityId: result.entity.id };
+    } catch (err) {
+      // A candidate the store refuses (a resolver's alias outside its type's identifiers) comes back as a choice, not a failure.
+      if (err instanceof InvalidEntity) return { candidates };
+      throw err;
+    }
   }
   return { candidates };
 }

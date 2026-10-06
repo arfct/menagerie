@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
-import { AddFlow } from "./AddFlow";
+import { LAST_OPEN_KEY } from "./AddFlow";
+import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
@@ -73,6 +74,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   chips?: ReactNode;
 }) {
   const { collection: c, basePath, savedMode } = data;
+  // The global Add defaults to the collection last open (AddFlow).
+  useEffect(() => {
+    if (savedMode) return;
+    try {
+      window.sessionStorage.setItem(LAST_OPEN_KEY, c.id);
+    } catch {
+      // Private mode or storage off: Add falls back to Saved.
+    }
+  }, [c.id, savedMode]);
   const root = useRoot();
   const me = root?.me ?? null;
   const navigate = useNavigate();
@@ -144,7 +154,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
               </>
             }
-            addTo={canEdit ? `${basePath}/add${search}` : undefined}
+            add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
           >
             {signedIn && !own && !savedMode && (
@@ -180,8 +190,6 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             </div>
           </div>
           {actionData?.error && <p className="body-medium text-error mt-3">{actionData.error}</p>}
-          {/* With the type's own view beside the list, the add field heads the list column instead. */}
-          {canEdit && !showsMany && <div className="mt-4 max-w-2xl"><AddFlow collections={collections} inCollection={c} /></div>}
         </>
       )}
 
@@ -208,16 +216,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 </div>
               </div>
               <div className="many-list min-w-0">
-                {canEdit && !selecting && <div className="mb-2"><AddFlow collections={collections} inCollection={c} /></div>}
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={!own || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} showAdder={c.owner.id !== item.added_by.id || Boolean(item.via)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} />
               ))}
             </ol>
           )}

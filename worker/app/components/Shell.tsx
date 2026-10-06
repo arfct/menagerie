@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
+import { AddPopover } from "./AddPopover";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
@@ -111,7 +112,7 @@ function Rail({ pathname }: { pathname: string }) {
           {d.label}
         </Link>
       ))}
-      <Link to="/add" className="rail-row rail-reveal" aria-label="Add" viewTransition prefetch="intent"><Icon name="add" /><span className="rail-hint">Add</span></Link>
+      <AddPopover className="rail-row rail-reveal bg-transparent border-0 cursor-pointer" hint="Add" />
     </>
   );
 }

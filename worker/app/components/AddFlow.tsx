@@ -6,17 +6,18 @@ import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
-import { sameType, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type TypeRef } from "../lib/types";
+import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
-// The Add flow (plans/09, Add; plans/10, Structure; plans/11): one field for
-// a link, a place, or text, plus files by upload, drop, or paste; the
-// resolver's candidates; a picker when there are several; a collection step
-// unless the flow started inside one; a snackbar. The "composer" variant is
-// the Add page: a large field with icons for the less frequent actions
-// (upload, photo, paste, note, import), a Make button for every type whose
-// renderer has an edit mode (plans/13), and drops anywhere on the page. The
-// "inline" variant sits on a collection page.
+// The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
+// composer box wherever it appears: the popover behind every plus, the Add
+// page, and the share sheet. Like a message box, every control lives in it:
+// the type picker top left (anything, a note, a type to make, or a type to
+// look for), Add top right, the message in the middle, the less frequent
+// actions (upload, photo, paste, import) bottom left, and where the save
+// goes bottom right. Candidates, the picker for several, and the snackbar
+// follow as before. The "composer" variant also takes files dropped
+// anywhere on the page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
@@ -51,18 +52,53 @@ async function fileCandidate(f: File): Promise<Candidate> {
   throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
 }
 
-type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "list"; candidates: Candidate[] } | { kind: "saving" };
+/** The field's prompt, in the words of the type being added. */
+function placeholderFor(t: TypeRef | null): string {
+  if (!t) return "Paste a link, drop a photo, or type anything";
+  const m = typeMeta(t);
+  switch (m.key) {
+    case "place": return "Type a place, or paste a map link";
+    case "recipe": return "Paste a recipe link, or type a dish";
+    case "link": return "Paste a link";
+    case "text": return "Paste or type a note";
+    case "image": return "Paste an image link, or attach a photo";
+    case "palette": return "Paste colors, such as #1f5a3f #eceee4";
+    case "marble": return "Paste a link, or make one below";
+    default: return `Paste a link to a ${m.label.toLowerCase()}, or type its name`;
+  }
+}
+
+/** Set by the collection page; the global Add defaults to the collection last open. */
+export const LAST_OPEN_KEY = "menagerie:last-collection";
+
+type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "saving" };
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
 /** What a save landed in, for a host that shows its own result (plans/16). */
 export interface SaveResult { added: number; name: string; path: string | null }
 
-export function AddFlow({ collections, inCollection, initial = "", initialFiles, onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null }) {
+/** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
+export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
+
+export function AddFlow({ collections, inCollection, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
-  const [target, setTarget] = useState<string>(inCollection?.id ?? collections.find((c) => c.kind === "saved")?.id ?? collections[0]?.id ?? "");
+  // Where a save goes unless the person says otherwise: the collection this
+  // flow is inside, else the one they had open last, else Saved.
+  const [target, setTarget] = useState<string>(() => {
+    if (inCollection) return inCollection.id;
+    const canHold = (id: string | null) => Boolean(id && collections.some((c) => c.id === id && (c.role === "admin" || c.role === "edit")));
+    let last: string | null = null;
+    try {
+      last = typeof window !== "undefined" ? window.sessionStorage.getItem(LAST_OPEN_KEY) : null;
+    } catch {
+      last = null;
+    }
+    if (canHold(last)) return last!;
+    return collections.find((c) => c.kind === "saved")?.id ?? collections[0]?.id ?? "";
+  });
   const snackbar = useSnackbar();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
@@ -71,14 +107,15 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
   const cameraPicker = useRef<HTMLInputElement>(null);
   const [noteMode, setNoteMode] = useState(false);
   // The type being made, as its registry key, with the editing renderer's latest draft.
-  const [making, setMaking] = useState<string | null>(() => MAKERS.find((m) => m.key === make || m.media_type === make)?.key ?? null);
+  // Adding inside a typed collection starts from that type: its maker when it has one.
+  const scope = inCollection?.kind === "saved" ? null : (inCollection?.type ?? null);
+  const typeMaker = scope ? (MAKERS.find((m) => sameType({ media_type: m.media_type, subtype: m.subtype }, scope)) ?? null) : null;
+  const [making, setMaking] = useState<string | null>(() => MAKERS.find((m) => m.key === make || m.media_type === make)?.key ?? (startWithMaker && !initial && !initialFiles?.length ? typeMaker?.key : null) ?? null);
+  // A type the person picked to look for, which biases what text resolves to; inside a typed collection it starts as that type.
+  const [picked, setPicked] = useState<TypeRef | null>(() => (scope && !typeMaker ? scope : null));
+  const fieldHint = placeholderFor(picked ?? scope);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dragging, setDragging] = useState(false);
-  useEffect(() => {
-    if (variant === "composer" && !making) field.current?.focus();
-    if (initial) void resolve(initial);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // The composer takes files dropped or pasted anywhere on the page.
   const addFilesRef = useRef<(files: File[]) => void>(() => {});
@@ -118,6 +155,8 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
   }, [variant]);
 
   const editable = collections.filter((c) => c.role === "admin" || c.role === "edit");
+  /** The collection a save is headed for, which biases what text resolves to. */
+  const targetCollection = () => inCollection ?? editable.find((c) => c.id === target) ?? null;
 
   /** The type of what is being saved, from the first candidate (plans/15). */
   const typeOf = (cands: Candidate[]): TypeRef | null => {
@@ -125,10 +164,82 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     if (!c) return null;
     return { media_type: c.media_type, subtype: c.entity_input?.subtype ?? (c as { subtype?: string | null }).subtype ?? null };
   };
-  /** Declared match first, then inferred, then Saved, then the rest, each in its own order. */
-  const rank = (c: CollectionSummary, t: TypeRef | null) => (t && sameType(c.type, t) ? (c.type_source === "declared" ? 3 : 2) : c.kind === "saved" ? 1 : 0);
-  const ordered = (t: TypeRef | null) => [...editable].sort((a, b) => rank(b, t) - rank(a, t));
+  /** Saved first, then collections of the thing's type (declared before inferred), then the rest, newest change first. */
+  const rank = (c: CollectionSummary, t: TypeRef | null) => (c.kind === "saved" ? 4 : t && sameType(c.type, t) ? (c.type_source === "declared" ? 3 : 2) : 0);
+  const ordered = (t: TypeRef | null) => [...editable].sort((a, b) => rank(b, t) - rank(a, t) || b.updated_at.localeCompare(a.updated_at));
   const NEW_TYPED = "__new_typed__";
+  async function save(chosen: Candidate[], collectionId: string) {
+    setPhase({ kind: "saving" });
+    const items = chosen.map((c) => (c.entity_id ? { entity_id: c.entity_id } : { entity: c.entity_input }));
+    const res = await fetch(`/api/collections/${collectionId}/items`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ items }) });
+    if (!res.ok) {
+      setPhase({ kind: "field" });
+      setError(`Could not save (${res.status})`);
+      return;
+    }
+    const data = (await res.json()) as { added: unknown[]; skipped: string[] };
+    const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
+    const n = data.added.length;
+    // Saved's types are synthetic collections (plans/15): say which one it landed in.
+    const t = list?.kind === "saved" ? typeOf(chosen) : null;
+    const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
+    const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
+    snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
+    revalidator.revalidate();
+    setText("");
+    setNoteMode(false);
+    setMaking(null);
+    setDraft(null);
+    setPhase({ kind: "field" });
+    onDone?.({ added: n, name, path });
+  }
+
+  /** "New Recipes collection": declared with the type, then saved to in the same step (plans/15). */
+  async function saveToNewTyped(chosen: Candidate[]) {
+    const t = typeOf(chosen) ?? picked;
+    if (!t) return;
+    setPhase({ kind: "saving" });
+    const meta = typeMeta(t);
+    const res = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: meta.plural, item_type: t.media_type, ...(t.subtype ? { item_subtype: t.subtype } : {}) }) });
+    if (!res.ok) {
+      setPhase({ kind: "field" });
+      setError(`Could not create the collection (${res.status})`);
+      return;
+    }
+    const created = (await res.json()) as CollectionSummary;
+    collections.push(created);
+    await save(chosen, created.id);
+  }
+
+  /** Saves to the chosen target, making the typed collection first when that was the choice. */
+  function saveTo(chosen: Candidate[]) {
+    if (inCollection) return save(chosen, inCollection.id);
+    if (target === NEW_TYPED) return saveToNewTyped(chosen);
+    return save(chosen, target);
+  }
+
+  /** Where the save goes is chosen in the box before anything resolves, so a settled thing saves at once. */
+  function next(chosen: Candidate[]) {
+    return saveTo(chosen);
+  }
+
+  /** The target, as one select: Saved, the collections in order, and a new typed collection when none matches. */
+  function targetSelect(cands: Candidate[]) {
+    const t = typeOf(cands) ?? picked;
+    const offerNew = t && !editable.some((c) => c.kind !== "saved" && sameType(c.type, t));
+    const value = target === NEW_TYPED && !offerNew ? (editable.find((c) => c.kind === "saved")?.id ?? "") : target;
+    return (
+      <label className="add-box-target">
+        <span className="muted">to</span>
+        <select className="add-box-select" aria-label="Collection" value={value} onChange={(e) => setTarget(e.target.value)}>
+          {ordered(t).map((c) => (
+            <option key={c.id} value={c.id}>{c.title}{c.type && c.kind !== "saved" ? ` · ${typeMeta(c.type).plural.toLowerCase()}` : ""}</option>
+          ))}
+          {offerNew && <option value={NEW_TYPED}>New {typeMeta(t).plural} collection</option>}
+        </select>
+      </label>
+    );
+  }
 
   async function resolve(input: string) {
     const hint = input.trim();
@@ -146,7 +257,10 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
         const subtype = Array.isArray(t) ? t[0] : t;
         candidates = [{ media_type: "application/ld+json", confidence: 1, title: name ?? "Pasted data", entity_input: { media_type: "application/ld+json", subtype, body: hint, title: name } }];
       } else {
-        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "application/ld+json", hint: isUrl ? { url: hint } : { text: hint } }) });
+        // Text typed into a collection of places resolves as a place (plans/15);
+        // a URL resolves by its page whatever the collection holds, with the host's page when it sent one (plans/10).
+        const bias = !isUrl ? (picked ?? targetCollection()?.type ?? null) : null;
+        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: bias?.media_type ?? "application/ld+json", ...(bias?.subtype ? { subtype: bias.subtype } : {}), hint: isUrl ? { url: hint, ...(initialPage && (initialPage.url === hint || initial === hint) ? { page: initialPage } : {}) } : { text: hint } }) });
         if (!res.ok) throw new Error(`Could not resolve (${res.status})`);
         candidates = ((await res.json()) as { candidates: Candidate[] }).candidates;
       }
@@ -179,15 +293,23 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     if (candidates.length === 0) return setPhase({ kind: "field" });
     next(candidates);
   }
-  useEffect(() => {
-    addFilesRef.current = (files) => void addFiles(files);
-  });
-  // Files handed in by a host (plans/16) start the flow the way a drop would.
-  useEffect(() => {
-    // Deferred: the flow sets state as it starts, which an effect must not do synchronously.
-    if (!initial && initialFiles?.length) queueMicrotask(() => void addFiles(initialFiles));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+  /** A note saves as Markdown, titled by its first line. */
+  function saveNote(body: string) {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    const title = trimmed.split("\n")[0]!.replace(/^#+\s*/, "").slice(0, 80);
+    next([{ media_type: "text/markdown", confidence: 1, title, subtitle: "Note", entity_input: { media_type: "text/markdown", body: trimmed, title } }]);
+  }
+
+  /** What an editing renderer drafted saves as a candidate, like anything a resolver found. */
+  function saveDraft() {
+    const maker = MAKERS.find((m) => m.key === making);
+    if (!maker || !draft) return;
+    const subtype = draft.subtype ?? maker.subtype ?? undefined;
+    const title = draft.title ?? undefined;
+    next([{ media_type: maker.media_type, confidence: 1, title, subtitle: maker.entry.label, entity_input: { media_type: maker.media_type, subtype, body: draft.body, title } }]);
+  }
 
   /** Paste from the clipboard by button: images first, then text. */
   async function pasteClipboard() {
@@ -208,22 +330,16 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     }
   }
 
-  /** A note saves as Markdown, titled by its first line. */
-  function saveNote(body: string) {
-    const trimmed = body.trim();
-    if (!trimmed) return;
-    const title = trimmed.split("\n")[0]!.replace(/^#+\s*/, "").slice(0, 80);
-    next([{ media_type: "text/markdown", confidence: 1, title, subtitle: "Note", entity_input: { media_type: "text/markdown", body: trimmed, title } }]);
-  }
+  useEffect(() => {
+    addFilesRef.current = (files) => void addFiles(files);
+  });
 
-  /** What an editing renderer drafted saves as a candidate, like anything a resolver found. */
-  function saveDraft() {
-    const maker = MAKERS.find((m) => m.key === making);
-    if (!maker || !draft) return;
-    const subtype = draft.subtype ?? maker.subtype ?? undefined;
-    const title = draft.title ?? undefined;
-    next([{ media_type: maker.media_type, confidence: 1, title, subtitle: maker.entry.label, entity_input: { media_type: maker.media_type, subtype, body: draft.body, title } }]);
-  }
+  // Files handed in by a host (plans/16) start the flow the way a drop would.
+  useEffect(() => {
+    // Deferred: the flow sets state as it starts, which an effect must not do synchronously.
+    if (!initial && initialFiles?.length) queueMicrotask(() => void addFiles(initialFiles));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const busy = phase.kind === "resolving" || phase.kind === "saving";
   const submit = () => (noteMode ? saveNote(text) : void resolve(text));
@@ -238,103 +354,75 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     </>
   );
 
-  function next(chosen: Candidate[]) {
-    if (inCollection) return save(chosen, inCollection.id);
-    // Preselect the best match for the type: a typed collection, else Saved.
-    const t = typeOf(chosen);
-    const best = ordered(t)[0];
-    if (best && rank(best, t) > 0) setTarget(best.id);
-    setPhase({ kind: "list", candidates: chosen });
-  }
+  useEffect(() => {
+    if (variant === "composer" && !making) field.current?.focus();
+    // Deferred: resolving sets state as it starts, which an effect must not do synchronously.
+    if (initial) queueMicrotask(() => void resolve(initial));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /** "New Recipes collection": declared with the type, then saved to in the same step (plans/15). */
-  async function saveToNewTyped(chosen: Candidate[]) {
-    const t = typeOf(chosen);
-    if (!t) return;
-    setPhase({ kind: "saving" });
-    const meta = typeMeta(t);
-    const res = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: meta.plural, item_type: t.media_type, ...(t.subtype ? { item_subtype: t.subtype } : {}) }) });
-    if (!res.ok) {
-      setPhase({ kind: "list", candidates: chosen });
-      setError(`Could not create the collection (${res.status})`);
-      return;
-    }
-    const created = (await res.json()) as CollectionSummary;
-    collections.push(created);
-    await save(chosen, created.id);
-  }
-
-  async function save(chosen: Candidate[], collectionId: string) {
-    setPhase({ kind: "saving" });
-    const items = chosen.map((c) => (c.entity_id ? { entity_id: c.entity_id } : { entity: c.entity_input }));
-    const res = await fetch(`/api/collections/${collectionId}/items`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ items }) });
-    if (!res.ok) {
-      setPhase({ kind: "field" });
-      setError(`Could not save (${res.status})`);
-      return;
-    }
-    const data = (await res.json()) as { added: unknown[]; skipped: string[] };
-    const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
-    const n = data.added.length;
-    // Saved's types are synthetic collections (plans/15): say which one it landed in.
-    const t = list?.kind === "saved" ? typeOf(chosen) : null;
-    const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
-    const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
-    snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
-    revalidator.revalidate();
-    setText("");
-    setNoteMode(false);
-    setMaking(null);
+  /** The picker's value: a type to make, a note, a type to look for, or anything. */
+  const kind = making ? `make:${making}` : noteMode ? "note" : picked ? typeKey(picked) : "any";
+  const choose = (v: string) => {
+    setError(null);
     setDraft(null);
-    setPhase({ kind: "field" });
-    onDone?.({ added: n, name, path });
-  }
+    setMaking(v.startsWith("make:") ? v.slice(5) : null);
+    setNoteMode(v === "note");
+    setPicked(v === "any" || v === "note" || v.startsWith("make:") ? null : typeFromKey(v));
+  };
+  const makerKeys = new Set(MAKERS.map((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key));
+  const kindIcon: IconName = making ? typeMeta(MAKERS.find((m) => m.key === making)!).icon : noteMode ? "note" : picked ? typeMeta(picked).icon : "add";
+  const candidatesInPlay = phase.kind === "pick" ? phase.candidates : [];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`add-box add-box-${variant} ${dragging ? "dragging" : ""}`}>
       {pickers}
-      {variant === "composer" ? (
-        <div className={`add-composer rounded-squircle-xl ${dragging ? "dragging" : ""}`}>
-          {making ? (
-            <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => { setMaking(null); setDraft(null); }} onSave={saveDraft} />
-          ) : (
-          <>
-          <form className="flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-            {noteMode ? (
-              <textarea ref={field} className="add-field min-h-[120px] resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a note. The first line is its title." aria-label="Note" disabled={busy} autoFocus />
-            ) : (
-              <input ref={field} className="add-field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a link, drop a photo, or type a place" aria-label="What to add" disabled={busy} />
-            )}
-            <button type="submit" className="btn btn-filled flex-none" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : noteMode ? "Save" : "Add"}</button>
-          </form>
-          <div className="add-actions" role="group" aria-label="Other ways to add">
-            <button type="button" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="import" />Upload</button>
-            <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy}><Icon name="camera" />Photo</button>
-            <button type="button" onClick={() => void pasteClipboard()} disabled={busy}><Icon name="paste" />Paste</button>
-            <button type="button" onClick={() => { setNoteMode((v) => !v); setText(""); }} aria-pressed={noteMode} disabled={busy}><Icon name="note" />Note</button>
-            {MAKERS.map((m) => (
-              <button key={m.key} type="button" title={`${m.entry.make ?? "Make"} a ${(m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })).toLowerCase()}`} onClick={() => { setMaking(m.key); setNoteMode(false); }} disabled={busy}><Icon name={typeMeta({ media_type: m.media_type, subtype: m.subtype }).icon} />{m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })}</button>
-            ))}
-            <Link to="/import"><Icon name="takeout" />Import</Link>
-          </div>
-          <p className="add-hint">Or drop files anywhere on this page: photos, notes, routes, and map data.</p>
-          </>
-          )}
-        </div>
+      <div className="add-box-top">
+        <label className="add-box-kind">
+          <Icon name={kindIcon} />
+          <select aria-label="Type" value={kind} onChange={(e) => choose(e.target.value)} disabled={busy}>
+            <option value="any">Anything</option>
+            <option value="note">Note</option>
+            {MAKERS.map((m) => <option key={m.key} value={`make:${m.key}`}>{m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })}</option>)}
+            <optgroup label="Look for">
+              {TYPE_OPTIONS.filter((t) => t.meta.key !== "text" && !makerKeys.has(t.meta.key)).map((t) => <option key={t.key} value={t.key}>{t.meta.label}</option>)}
+            </optgroup>
+          </select>
+          <Icon name="down" className="add-box-chevron" />
+        </label>
+        <span className="grow" />
+        {!making && phase.kind !== "pick" && (
+          <button type="button" className="btn btn-filled btn-sm" disabled={busy || !text.trim()} onClick={submit}>{phase.kind === "resolving" ? "Looking…" : phase.kind === "saving" ? "Saving…" : noteMode ? "Save" : "Add"}</button>
+        )}
+      </div>
+
+      {making ? (
+        <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => choose("any")} onSave={saveDraft} cancelLabel="Add something else" />
       ) : (
-        <form
-          className={`flex gap-2 ${dragging ? "rounded-squircle-md outline-2 outline-dashed outline-primary" : ""}`}
-          onSubmit={(e) => { e.preventDefault(); void resolve(text); }}
-          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
-        >
-          <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }} placeholder="A link, some text, or a place" aria-label="What to add" disabled={busy} />
-          <button type="button" className="btn btn-icon flex-none" aria-label="Upload a file" title="Upload a file" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="attach" /></button>
-          <button type="submit" className="btn btn-filled" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
-        </form>
+        <textarea
+          ref={field}
+          className={`add-box-field ${noteMode ? "note" : ""}`}
+          value={text}
+          rows={noteMode ? 6 : 2}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // A message box: Enter adds, Shift+Enter breaks the line; a note keeps Enter and adds with Cmd or Ctrl+Enter.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (noteMode ? e.metaKey || e.ctrlKey : !e.shiftKey) {
+              e.preventDefault();
+              if (!busy && text.trim()) submit();
+            }
+          }}
+          onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }}
+          onDragOver={(e) => { if (variant !== "composer" && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+          onDragLeave={() => { if (variant !== "composer") setDragging(false); }}
+          onDrop={(e) => { if (variant === "composer" || !e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
+          placeholder={noteMode ? "Write a note. The first line is its title." : fieldHint}
+          aria-label={noteMode ? "Note" : "What to add"}
+          disabled={busy}
+        />
       )}
-      {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
+
       {error && <p className="body-medium text-error">{error}</p>}
 
       {phase.kind === "pick" && (
@@ -358,57 +446,39 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
           </ul>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "field" })}>Back</button>
-            <button type="button" className="btn btn-filled" disabled={phase.chosen.size === 0} onClick={() => next([...phase.chosen].sort().map((i) => phase.candidates[i]!))}>{inCollection ? `Add ${phase.chosen.size || ""}`.trim() : "Next"}</button>
+            <button type="button" className="btn btn-filled" disabled={phase.chosen.size === 0} onClick={() => saveTo([...phase.chosen].sort().map((i) => phase.candidates[i]!))}>{`Save ${phase.chosen.size || ""}`.trim()}</button>
           </div>
         </section>
       )}
 
-      {phase.kind === "list" && (
-        <section className="flex flex-col gap-3">
-          <p className="body-medium muted">Add {phase.candidates.length === 1 ? (phase.candidates[0]!.title ?? "it") : `${phase.candidates.length} things`} to</p>
-          <div className="flex flex-col gap-1">
-            {ordered(typeOf(phase.candidates)).map((c) => (
-              <label key={c.id} className={`row-item cursor-pointer ${target === c.id ? "selected" : ""}`}>
-                <input type="radio" name="target" value={c.id} checked={target === c.id} onChange={() => setTarget(c.id)} className="sr-only" />
-                <Icon name={c.kind === "saved" ? "bookmark" : c.type ? typeMeta(c.type).icon : "bookmarks"} />
-                <span className="grow body-large">{c.title}{c.type && c.kind !== "saved" && <span className="body-medium muted"> · {typeMeta(c.type).plural.toLowerCase()}</span>}</span>
-                {target === c.id && <Icon name="check" />}
-              </label>
-            ))}
-            {(() => {
-              // No real collection of this type yet: offer to make one (plans/15).
-              const t = typeOf(phase.candidates);
-              if (!t || editable.some((c) => c.kind !== "saved" && sameType(c.type, t))) return null;
-              return (
-                <label className={`row-item cursor-pointer ${target === NEW_TYPED ? "selected" : ""}`}>
-                  <input type="radio" name="target" value={NEW_TYPED} checked={target === NEW_TYPED} onChange={() => setTarget(NEW_TYPED)} className="sr-only" />
-                  <Icon name="add" />
-                  <span className="grow body-large">New {typeMeta(t).plural} collection</span>
-                  {target === NEW_TYPED && <Icon name="check" />}
-                </label>
-              );
-            })()}
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "pick", candidates: phase.candidates, chosen: new Set(phase.candidates.map((_, i) => i)) })}>Back</button>
-            <button type="button" className="btn btn-filled" disabled={!target} onClick={() => (target === NEW_TYPED ? saveToNewTyped(phase.candidates) : save(phase.candidates, target))}>Save</button>
-          </div>
-        </section>
-      )}
-      {phase.kind === "saving" && <p className="body-medium muted">Saving…</p>}
+      <div className="add-box-bottom">
+        <div className="add-actions" role="group" aria-label="Other ways to add">
+          <button type="button" onClick={() => filePicker.current?.click()} disabled={busy} title="Upload a file"><Icon name="import" />Upload</button>
+          <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy} title="Take a photo"><Icon name="camera" />Photo</button>
+          <button type="button" onClick={() => void pasteClipboard()} disabled={busy} title="Paste from the clipboard"><Icon name="paste" />Paste</button>
+          <Link to="/import" title="Import a list"><Icon name="takeout" />Import</Link>
+        </div>
+        <span className="grow" />
+        {inCollection ? (
+          <span className="add-box-target"><span className="muted">to</span> {inCollection.kind === "saved" ? "Saved" : inCollection.title}</span>
+        ) : (
+          targetSelect(candidatesInPlay)
+        )}
+      </div>
+      {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
     </div>
   );
 }
 
 /** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit). */
-function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void }) {
+function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Renderer entity={{ id: "", media_type: maker.media_type, subtype: maker.subtype, title: null }} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
       <div className="flex flex-wrap items-center gap-2">
         {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
         <span className="grow" />
-        <button type="button" className="btn btn-text" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-text" onClick={onCancel} disabled={busy}>{cancelLabel ?? "Cancel"}</button>
         <button type="button" className="btn btn-filled" onClick={onSave} disabled={busy || !draft}>Save</button>
       </div>
     </div>

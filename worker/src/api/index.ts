@@ -1,3 +1,4 @@
+import { listTypes } from "@menagerie/spec/catalog";
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { authRoutes } from "../auth/routes";
@@ -39,6 +40,11 @@ api.get("/health", validated("health"), async (c) => {
 });
 
 api.get("/renderers", validated("getRenderers"), (c) => c.json(renderersFor(c.env.RENDER_ORIGIN)));
+// The type catalog (plans/18), public and cacheable: what an agent reads before it adds a type the first time.
+api.get("/types", validated("listTypeCatalog"), (c) => {
+  c.header("cache-control", "public, max-age=300");
+  return c.json({ types: listTypes() });
+});
 api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);
