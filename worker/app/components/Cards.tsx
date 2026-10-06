@@ -89,12 +89,12 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
       </button>
     );
   }
+  // The context menu answers a right click or a long press; nothing sits on the picture.
   return (
-    <div className="has-more group relative">
+    <div className="group relative">
       <Link to={to} className="block" viewTransition prefetch="intent" {...menuProps} onClick={mark}>
         {body}
       </Link>
-      {menu && <MoreButton entries={menu} label={`More for ${e.title ?? typeLabel(e)}`} className="more-on-cover" />}
     </div>
   );
 }
@@ -114,9 +114,10 @@ function iconFor(e: Item["entity"]): IconName {
   }
 }
 
-/** The label line above an item's title, set as type: type, status, score. */
+/** The label line above an item's title, set as type: type, status, score, and how many comments it has (plans/22). */
 function typeLine(item: Item): string {
-  return [typeLabel(item.entity), item.status ? STATUS_LABEL[item.status] : null, typeof item.score === "number" ? item.score.toFixed(1) : null].filter(Boolean).join(" · ");
+  const n = item.comment_count ?? 0;
+  return [typeLabel(item.entity), item.status ? STATUS_LABEL[item.status] : null, typeof item.score === "number" ? item.score.toFixed(1) : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
 }
 
 /**
@@ -162,9 +163,8 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
     );
   }
   return (
-    <li className="h-entry has-more relative">
+    <li className="h-entry relative">
       <Link to={to} className="row-item specimen" viewTransition prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
-      {menu && <MoreButton entries={menu} label={`More for ${e.title ?? typeLabel(e)}`} className="more-on-row" />}
     </li>
   );
 }

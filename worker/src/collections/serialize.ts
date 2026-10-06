@@ -5,7 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, ensureSlug, parseBody, statusesFor, type CollectionRow, type GrantRow, type RelationRow } from "./store";
-import { reactionsFor } from "../comments/routes";
+import { commentCounts, likedBy, reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -63,7 +63,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
 
   const stmts: D1PreparedStatement[] = [];
-  const kinds: ("grants" | "types" | "previews" | "derived" | "tags" | "owners" | "covers")[] = [];
+  const kinds: ("grants" | "types" | "previews" | "derived" | "tags" | "comments" | "owners" | "covers")[] = [];
   for (const c of chunks(ids)) {
     const list = inList(c.length);
     stmts.push(env.DB.prepare(`SELECT resource_id, principal_kind, principal_id, role, granted_by, created_at FROM access_grant WHERE resource_kind = 'entity' AND resource_id IN (${list}) ORDER BY created_at`).bind(...c));
@@ -103,6 +103,16 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       ).bind(...c),
     );
     kinds.push("tags");
+    // Comments on the collection and on its items, counted per collection (plans/22).
+    stmts.push(
+      env.DB.prepare(
+        `SELECT from_id AS collection_id, count(*) AS count FROM relation WHERE kind = 'comment' AND to_kind = 'entity' AND from_id IN (${list}) GROUP BY from_id
+         UNION ALL
+         SELECT m.from_id AS collection_id, count(*) AS count FROM relation c JOIN relation m ON m.id = c.from_id AND m.kind = 'member'
+          WHERE c.kind = 'comment' AND c.to_kind = 'relation' AND m.from_id IN (${list}) GROUP BY m.from_id`,
+      ).bind(...c, ...c),
+    );
+    kinds.push("comments");
   }
   for (const c of chunks(ownerIds)) {
     stmts.push(env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
@@ -119,6 +129,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const previews = new Map<string, Preview[]>();
   const derived = new Map<string, string>();
   const tags = new Map<string, { tag: string; count: number }[]>();
+  const comments = new Map<string, number>();
   const owners = new Map<string, PersonRow>();
   const covers = new Map<string, string | null>();
   results.forEach((res, i) => {
@@ -142,6 +153,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
         const list = tags.get(t.from_id) ?? [];
         if (list.length < 50) list.push({ tag: t.tag, count: t.count });
         tags.set(t.from_id, list);
+      } else if (kind === "comments") {
+        const x = r as { collection_id: string; count: number };
+        comments.set(x.collection_id, (comments.get(x.collection_id) ?? 0) + x.count);
       } else if (kind === "owners") {
         owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
       } else {
@@ -184,6 +198,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       derived_from: derived.get(row.id) ?? null,
       display: body.display ?? null,
       tags: tags.get(row.id) ?? [],
+      comment_count: comments.get(row.id) ?? 0,
       created_at: row.created_at,
       updated_at: row.updated_at,
     };
@@ -193,13 +208,16 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
 /** Items for a page of member rows: one statement for the rows, then everything else in parallel. */
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
-  const [entities, statuses, reactions, aliases, adders, vias] = await Promise.all([
+  const itemIds = rows.map((r) => r.id);
+  const [entities, statuses, reactions, aliases, adders, vias, liked, comments] = await Promise.all([
     entitiesById(env, entityIds),
     statusesFor(env, viewer, entityIds),
-    reactionsFor(env, rows.map((r) => r.id)),
+    reactionsFor(env, itemIds),
     getAliasesFor(env, entityIds),
     peopleById(env, rows.map((r) => r.author_id)),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
+    likedBy(env, viewer, itemIds),
+    commentCounts(env, itemIds),
   ]);
   const out = [];
   for (const [i, r] of rows.entries()) {
@@ -217,6 +235,9 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
       via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
+      likes: reactions.get(r.id)?.like ?? 0,
+      liked: liked.has(r.id),
+      comment_count: comments.get(r.id) ?? 0,
       created_at: r.created_at,
     });
   }

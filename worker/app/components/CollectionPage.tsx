@@ -13,6 +13,10 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { Thread } from "./Comments";
+import { InlineEdit } from "./InlineEdit";
+import { Popover } from "./Popover";
+import { ViewSettings, type ViewChoice } from "./ViewSettings";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
@@ -20,7 +24,7 @@ import { entryFor, Renderer } from "./Renderer";
 import { plural, timeAgo } from "../lib/format";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type DisplayOverride, type IconName, type Item, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Role, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 
@@ -106,7 +110,15 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
   const tag = params.tag ?? null;
   const items = useMemo(() => c.items.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [c.items, typeFilter, tag]);
-  const display = displayFor(c);
+  // The view settings (plans/20) change the page at once and last for this visit; the owner can keep them as the collection's own.
+  const [override, setOverride] = useState<Partial<Display> | null>(null);
+  const [forId, setForId] = useState(c.id);
+  if (forId !== c.id) {
+    setForId(c.id);
+    setOverride(null);
+  }
+  const display: Display = { ...displayFor(c), ...(override ?? {}) };
+  const [savedKey, setSavedKey] = useState<string | null>(null);
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
   const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
@@ -141,6 +153,24 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
   const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
+  // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it.
+  useEffect(() => {
+    const h = document.documentElement;
+    h.classList.toggle("has-side-pane", showsMany);
+    h.classList.toggle("side-pane-wide", showsMany && mapExpanded);
+    return () => h.classList.remove("has-side-pane", "side-pane-wide");
+  }, [showsMany, mapExpanded]);
+  const viewChoices: ViewChoice[] = [
+    { value: "list", label: "List" },
+    { value: "grid", label: "Grid" },
+    ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All" }] : []),
+    ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked" }] : []),
+  ];
+  const defaultsKey = JSON.stringify({ view, display });
+  const saveDefaults = () => {
+    void act.submit({ intent: "edit", default_view: view, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption });
+    setSavedKey(defaultsKey);
+  };
 
   return (
     <main className="page h-feed">
@@ -153,7 +183,8 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
           <>
             {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
             <br />
-            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, `Updated ${timeAgo(c.updated_at)}`, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).join(" · ")}
+            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).map((bit) => `${bit} · `).join("")}
+            {savedMode ? `Updated ${timeAgo(c.updated_at)}` : <ActivityPopover collectionId={c.id} token={data.token} label={`Updated ${timeAgo(c.updated_at)}`} />}
           </>
         }
         actions={
@@ -175,7 +206,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
-            {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="tune" onClick={() => setEditing(true)}>Details</MenuItem>}
             {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
           </PageActions>
         }
@@ -183,7 +214,9 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
       {savedMode ? (
         <h1 className="sr-only">Saved</h1>
       ) : (
-        !selecting && !reordering && <h1 className="p-name title-serif mb-3 text-[34px] leading-[1.1] compact:text-[48px]">{c.title}</h1>
+        !selecting && !reordering && (
+          <InlineEdit as="h1" className="p-name title-serif mb-3 text-[34px] leading-[1.1] compact:text-[48px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void act.submit({ intent: "edit", title })} />
+        )
       )}
 
       {!selecting && !reordering && (
@@ -191,14 +224,18 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
           {/* The owner's words about the collection lead the page. */}
           {/* The description, with the view switches at its right end. */}
           <div className="flex items-start gap-4">
-            <p className="p-summary margin-note large measure grow">{c.description}</p>
+            <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void act.submit({ intent: "edit", description })} />
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
               <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
               {many && <button type="button" className="btn btn-icon" aria-label={many.many?.label ?? "All"} title={many.many?.label ?? "All"} aria-pressed={view === "many"} onClick={() => setView("many")}><Icon name={(many.many?.icon ?? "grid") as IconName} /></button>}
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
+              <Popover trigger={<Icon name="tune" />} label="View settings">
+                <ViewSettings view={view} views={viewChoices} onView={setView} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => setOverride(null)} />
+              </Popover>
             </div>
           </div>
+          {!savedMode && <CollectionThread collectionId={c.id} token={data.token} role={c.role} viewerId={me?.id ?? null} count={c.comment_count ?? 0} />}
           {act.error && <p className="body-medium text-error mt-3">{act.error}</p>}
         </>
       )}
@@ -219,11 +256,11 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               ))}
             </ul>
           ) : showsMany ? (
-            <div className={`many-split ${mapExpanded ? "expanded" : ""}`}>
+            <div className="many-split side">
               <div className="many-side">
                 <div className="many-pane">
                   <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
-                  <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Shrink" : "Expand"} title={mapExpanded ? "Shrink" : "Expand"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+                  <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Narrower" : "Wider"} title={mapExpanded ? "Narrower" : "Wider"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
               <div className="many-list min-w-0">
@@ -240,40 +277,19 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
             </ol>
           )}
 
-          {!selecting && !reordering && !savedMode && <ActivityPanel collectionId={c.id} token={data.token} />}
         </div>
         {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>
 
       {editing && (
-        <Dialog title="Edit collection" onClose={() => setEditing(false)}>
+        <Dialog title="Collection details" onClose={() => setEditing(false)}>
           <act.Form className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
             <div>
-              <label className="field-label" htmlFor="edit-title">Name</label>
-              <input id="edit-title" className="field" name="title" defaultValue={c.title} required maxLength={80} />
-              <div className="counter">{c.title.length}/80</div>
-            </div>
-            <div>
-              <label className="field-label" htmlFor="edit-description">Description</label>
-              <textarea id="edit-description" className="field" name="description" defaultValue={c.description ?? ""} rows={3} maxLength={280} />
-            </div>
-            <div>
               <label className="field-label" htmlFor="edit-slug">Address</label>
               <div className="flex items-center gap-1 body-medium muted"><span>/@{c.owner.handle}/</span><input id="edit-slug" className="field" name="slug" defaultValue={c.slug} pattern="[a-z0-9][a-z0-9\\-]{0,78}[a-z0-9]|[a-z0-9]" /></div>
             </div>
-            <div>
-              <label className="field-label" htmlFor="edit-view">Opens as</label>
-              <select id="edit-view" className="field" name="default_view" defaultValue={asView(c.default_view) ?? ""}>
-                <option value="">Follow the layout</option>
-                <option value="list">List</option>
-                <option value="grid">Grid</option>
-                {many && <option value="many">{many.many?.label ?? "All"}</option>}
-                {c.kind === "ranked" && <option value="ranked">Ranked</option>}
-              </select>
-            </div>
-            <DisplayFields current={c.display ?? null} base={displayFor({ type: c.type })} />
             {c.kind !== "saved" && (
               <div>
                 <label className="field-label" htmlFor="edit-type">Holds</label>
@@ -366,35 +382,47 @@ function ReorderList({ items, collectionId }: { items: Item[]; collectionId: str
   );
 }
 
-/** Who changed what, fetched the first time it opens rather than with every view of the page (plans/17). */
-function ActivityPanel({ collectionId, token }: { collectionId: string; token: string | null }) {
-  const [open, setOpen] = useState(false);
+/** Who changed what (plans/17), opened from the caption's "Updated …" and fetched the first time it opens. */
+function ActivityPopover({ collectionId, token, label }: { collectionId: string; token: string | null; label: string }) {
   const [entries, setEntries] = useState<Activity[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const toggle = () => {
-    setOpen((v) => !v);
-    if (entries || open) return;
+  const load = () => {
     fetch(`/api/collections/${collectionId}/activity?limit=10${token ? `&token=${encodeURIComponent(token)}` : ""}`, { credentials: "same-origin" })
       .then((r) => (r.ok ? (r.json() as Promise<{ items: Activity[] }>) : Promise.reject(new Error(String(r.status)))))
-      .then((j: { items: Activity[] }) => setEntries(j.items))
+      .then((j) => setEntries(j.items))
       .catch(() => setFailed(true));
   };
   return (
-    <section className="mt-6">
-      <button type="button" className="btn btn-text !px-0 muted" aria-expanded={open} onClick={toggle}>
-        <Icon name="history" />{open ? "Hide activity" : "Show activity"}<Icon name="down" className={open ? "rotate-180" : ""} />
+    <Popover trigger={label} label="Changes" triggerClassName="caption-button" onOpen={load}>
+      <ul className="popover-list flex flex-col gap-1 body-medium muted" aria-busy={!entries && !failed}>
+        {failed && <li>Could not load the changes.</li>}
+        {!entries && !failed && <li>Loading…</li>}
+        {entries?.length === 0 && <li>No changes yet.</li>}
+        {entries?.map((a) => (
+          <li key={a.seq}>
+            {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb.replace("_", " ")}
+            {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+          </li>
+        ))}
+      </ul>
+    </Popover>
+  );
+}
+
+/** The collection's own thread (plans/22), folded to a count until opened. */
+function CollectionThread({ collectionId, token, role, viewerId, count }: { collectionId: string; token: string | null; role: Role; viewerId: string | null; count: number }) {
+  const [open, setOpen] = useState(false);
+  const [n, setN] = useState<number | null>(null);
+  const shown = n ?? count;
+  return (
+    <section className="mt-4">
+      <button type="button" className="btn btn-text !px-0 muted" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Icon name="note" />{shown > 0 ? `${shown} ${shown === 1 ? "comment" : "comments"}` : "Comment"}<Icon name="down" className={open ? "rotate-180" : ""} />
       </button>
       {open && (
-        <ul className="mt-2 flex flex-col gap-1 body-medium muted" aria-busy={!entries && !failed}>
-          {failed && <li>Could not load the activity.</li>}
-          {!entries && !failed && <li>Loading…</li>}
-          {entries?.map((a) => (
-            <li key={a.seq}>
-              {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
-              {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2 max-w-2xl">
+          <Thread collectionId={collectionId} token={token} canComment={Boolean(viewerId) && role !== "view"} admin={role === "admin"} viewerId={viewerId} onCount={setN} />
+        </div>
       )}
     </section>
   );
@@ -419,29 +447,5 @@ function TagChips({ tags, current }: { tags: { tag: string; count: number }[]; c
       ))}
       {current && <Link to={to(null)} className="type-filter muted" preventScrollReset>Clear</Link>}
     </nav>
-  );
-}
-
-const PREVIEW_LABEL = { image: "Pictures", text: "Names as type", icon: "Icons", none: "Nothing" } as const;
-
-/** The collection's display settings (plans/20); each starts at "the type's default", which leaves the field unset. */
-function DisplayFields({ current, base }: { current: DisplayOverride | null; base: Display }) {
-  const field = (name: string, label: string, value: string | undefined, options: [string, string][], fallback: string) => (
-    <div>
-      <label className="field-label" htmlFor={`edit-${name}`}>{label}</label>
-      <select id={`edit-${name}`} className="field" name={`display_${name}`} defaultValue={value ?? ""}>
-        <option value="">{`Type default (${fallback})`}</option>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </div>
-  );
-  return (
-    <fieldset className="flex flex-col gap-4">
-      <input type="hidden" name="display_fields" value="1" />
-      {field("preview", "Cards show", current?.preview, Object.entries(PREVIEW_LABEL), PREVIEW_LABEL[base.preview].toLowerCase())}
-      {field("align", "Pictures sit", current?.align, [["center", "Centered"], ["top-left", "Top left"]], base.align === "top-left" ? "top left" : "centered")}
-      {field("frame", "Frames", current?.frame === undefined ? undefined : current.frame ? "on" : "off", [["on", "On"], ["off", "Off"]], base.frame ? "on" : "off")}
-      {field("caption", "Captions", current?.caption, [["start", "Left"], ["center", "Centered"]], base.caption === "center" ? "centered" : "left")}
-    </fieldset>
   );
 }

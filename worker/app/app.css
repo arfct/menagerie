@@ -647,3 +647,58 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .cover-icon { display: grid; place-items: center; height: 100%; color: var(--md-on-surface-variant); }
 .cover-icon .icon { width: 40%; height: 40%; }
 .tag-line { margin-top: 2px; letter-spacing: 0; }
+
+/* A popover (plans/22, plans/20): a panel under its trigger, not a menu. */
+.popover { min-width: 260px; max-width: min(420px, calc(100vw - 32px)); padding: 8px 0; background: var(--menu-surface); border-radius: var(--radius-md); box-shadow: var(--elev-popover); color: var(--md-on-surface); }
+.popover-list { max-height: 60vh; overflow: auto; padding: 4px 16px 8px; }
+
+/* Settings rows, as a phone's settings list: the name, the value at the right, the choices below when open. */
+.settings-rows { min-width: 280px; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 16px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: pointer; color: var(--md-on-surface); }
+.settings-row:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+.settings-row:disabled { cursor: default; color: var(--md-on-surface-variant); }
+.settings-value { display: inline-flex; align-items: center; gap: 2px; color: var(--md-on-surface-variant); white-space: nowrap; }
+.settings-value .icon { width: 18px; height: 18px; transition: transform 150ms var(--ease-standard); }
+.settings-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 16px 12px; }
+.settings-option { padding: 6px 12px; font-size: 13px; border-radius: 999px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); cursor: pointer; }
+.settings-option[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.settings-actions { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--md-outline-variant); }
+
+/* The caption's "Updated …" opens the changes. */
+.caption-button { pointer-events: auto; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.caption-button:hover { color: var(--md-primary); }
+
+/* Text edited where it stands: the same type, the same room. */
+.inline-editable { cursor: text; border-radius: 6px; outline: 2px solid transparent; outline-offset: 4px; transition: outline-color 150ms var(--ease-standard); }
+.inline-editable:hover, .inline-editable:focus-visible { outline-color: var(--md-outline-variant); }
+.inline-empty { color: var(--md-on-surface-variant); }
+/* The field keeps the text's own classes for its type; only the browser's control styling is cleared. */
+.inline-edit { display: block; width: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 6px; outline: 2px solid var(--md-primary); outline-offset: 4px; resize: none; overflow: hidden; color: inherit; }
+
+/* Comments in the margin voice (plans/22). */
+.thread { display: flex; flex-direction: column; gap: 14px; }
+.comment { display: flex; flex-direction: column; gap: 4px; }
+.comment-reply { margin-left: 20px; padding-left: 12px; border-left: 2px solid var(--md-outline-variant); }
+.comment-actions { display: flex; align-items: center; gap: 12px; }
+.comment-action { background: none; border: 0; padding: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--md-on-surface-variant); cursor: pointer; }
+.comment-action:hover { color: var(--md-primary); }
+.comment-like { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font-size: 12px; font-weight: 600; color: var(--md-on-surface-variant); cursor: pointer; }
+.comment-like .icon { width: 18px; height: 18px; }
+.comment-like.on, .comment-like.on .icon { color: var(--md-primary); }
+.comment-like:disabled { cursor: default; opacity: 0.7; }
+.btn.comment-like { padding: 0 12px; }
+.comment-compose { display: flex; flex-direction: column; gap: 8px; }
+.comment-field { min-height: 56px; }
+
+/* Wide screens: the type's own view of the whole collection (a map) stands at the page's right edge, the full height of the window, and the band's buttons move over for it (plans/13). */
+.many-split.side { display: block; }
+.many-split.side .many-list { padding-right: 0; }
+@media (min-width: 768px) {
+  html.has-side-pane { --side-pane: clamp(320px, 38vw, 640px); }
+  html.has-side-pane.side-pane-wide { --side-pane: clamp(480px, 60vw, 1100px); }
+  html.has-side-pane .band-view { padding-right: calc(var(--side-pane) + 24px); }
+  html.has-side-pane .page { padding-right: calc(var(--side-pane) + 40px); }
+  .many-split.side .many-side { position: fixed; top: 0; right: 0; bottom: 0; width: var(--side-pane); z-index: 41; order: 0; }
+  .many-split.side .many-pane { height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
+  .many-split.side .many-pane .renderer { border-radius: 0; }
+}

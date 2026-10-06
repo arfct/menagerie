@@ -13,6 +13,7 @@ import { schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
+import { threadsFor } from "../comments/routes";
 import { rankedMembers, scoreFor } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
@@ -458,6 +459,14 @@ collections.get("/:id/live", validated("liveCollection"), async (c) => {
   if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "upgrade_required", message: "Connect with a WebSocket" }, 426);
   const stub = c.env.COORDINATOR.get(c.env.COORDINATOR.idFromName(r.row.id));
   return stub.fetch("https://coordinator/connect", c.req.raw);
+});
+
+// The threads on the collection and its items (plans/22), read by whoever may view it.
+collections.get("/:id/comments", validated("listComments"), async (c) => {
+  const r = await load(c, "view");
+  if (r instanceof Response) return r;
+  const { item_id } = c.var.validated.query as { item_id?: string };
+  return c.json(await threadsFor(c.env, c.var.viewer, r.row.id, item_id ?? null));
 });
 
 collections.get("/:id/activity", validated("collectionActivity"), async (c) => {
