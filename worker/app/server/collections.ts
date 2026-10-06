@@ -116,7 +116,7 @@ export const getSaved = createServerFn()
     return withAcl(res.data, null, "/saved", true);
   });
 
-export type WriteResult = { error?: string | null; redirect?: string } | null;
+export type WriteResult = { error?: string | null; redirect?: string; url?: string } | null;
 
 /** Every write the collection page and its modes make, as one call (plans/09, Collection). The form carries collection_id. */
 export const collectionWrite = createServerFn({ method: "POST" })
@@ -130,8 +130,10 @@ export const collectionWrite = createServerFn({ method: "POST" })
     };
     const ids = () => form.getAll("item_id").map(String).filter(Boolean);
     switch (intent) {
-      case "link":
-        return fail(await apiCall(`/collections/${id}/link`, { method: "POST", json: { regenerate: form.get("regenerate") === "1", role: String(form.get("role") ?? "view") } }));
+      case "link": {
+        const res = await apiCall<{ url: string }>(`/collections/${id}/link`, { method: "POST", json: { regenerate: form.get("regenerate") === "1", role: String(form.get("role") ?? "view") } });
+        return res.ok ? { url: res.data.url } : fail(res);
+      }
       case "revoke_link":
         return fail(await apiCall(`/collections/${id}/link`, { method: "DELETE" }));
       case "grant":

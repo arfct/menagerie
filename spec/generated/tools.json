@@ -1982,7 +1982,7 @@
         "parent_id": {
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "ULID."
+          "description": "The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered."
         }
       },
       "required": [
@@ -2010,9 +2010,50 @@
     ]
   },
   {
+    "name": "edit_comment",
+    "operationId": "editComment",
+    "description": "Edit your comment within fifteen minutes of writing it",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
     "name": "delete_comment",
     "operationId": "deleteComment",
-    "description": "Delete your comment, or any comment on a collection you admin",
+    "description": "Delete your comment, or any comment on a collection you admin\n\nA comment with replies becomes a tombstone that holds its thread open; one without replies goes.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2024,6 +2065,202 @@
       },
       "required": [
         "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "like_comment",
+    "operationId": "likeComment",
+    "description": "Like a comment",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "unlike_comment",
+    "operationId": "unlikeComment",
+    "description": "Take back your like on a comment",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "list_comments",
+    "operationId": "listComments",
+    "description": "The comments on a collection and on its items\n\nEach thread is in order of writing, replies among the comments they answer (plans/22). With item_id, only that item's thread.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "token": {
+          "type": "string",
+          "description": "Link token"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "like_item",
+    "operationId": "likeItem",
+    "description": "Like an item\n\nNeeds the comment role on the collection. One like per person.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "item_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "unlike_item",
+    "operationId": "unlikeItem",
+    "description": "Take back your like on an item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "item_id"
       ],
       "additionalProperties": false
     },

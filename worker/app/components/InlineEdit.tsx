@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState, type ElementType, type ReactNode } from "react";
+
+// Text edited where it stands (plans/09): a collection's name and its
+// description. Clicking the text turns it into a field with the same type
+// and the same room, so nothing around it moves. Enter or leaving the
+// field saves; Escape puts the words back.
+
+export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label }: {
+  as?: ElementType;
+  value: string;
+  placeholder?: ReactNode;
+  onSave: (value: string) => void;
+  canEdit: boolean;
+  className?: string;
+  multiline?: boolean;
+  maxLength?: number;
+  label: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  // The field grows to its words, so the page keeps its shape.
+  const fit = () => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  useEffect(() => {
+    if (!editing) return;
+    fit();
+    field.current?.focus();
+    field.current?.select();
+  }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    const next = draft.trim();
+    if (next !== value) onSave(next);
+  };
+  const cancel = () => {
+    setDraft(value);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <textarea
+        ref={field}
+        className={`inline-edit ${className}`}
+        value={draft}
+        rows={1}
+        maxLength={maxLength}
+        aria-label={label}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          fit();
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            cancel();
+          } else if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            commit();
+          }
+        }}
+      />
+    );
+  }
+  if (!canEdit) return value ? <Tag className={className}>{value}</Tag> : null;
+  return (
+    <Tag
+      className={`inline-editable ${className} ${value ? "" : "inline-empty"}`}
+      role="button"
+      tabIndex={0}
+      title={`Edit ${label.toLowerCase()}`}
+      onClick={() => {
+        setDraft(value);
+        setEditing(true);
+      }}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setDraft(value);
+          setEditing(true);
+        }
+      }}
+    >
+      {value || placeholder}
+    </Tag>
+  );
+}

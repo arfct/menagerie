@@ -1,0 +1,60 @@
+import { useState, type ReactNode } from "react";
+import type { Display } from "../lib/types";
+import { Icon } from "./Icon";
+
+// How a collection shows (plans/20), as rows in a popover: the view, what
+// cards show, where pictures sit, frames, captions. Each row names its
+// value; opening a row offers the others, and choosing one changes the page
+// at once. The owner can keep the current choices as the collection's own.
+
+export type ViewName = "list" | "grid" | "many" | "ranked";
+
+export interface ViewChoice { value: ViewName; label: string }
+
+const PREVIEWS: [Display["preview"], string][] = [["image", "Pictures"], ["text", "Names as type"], ["icon", "Icons"], ["none", "Nothing"]];
+const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left", "Top left"]];
+const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
+const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
+
+export function ViewSettings({ view, views, onView, display, onDisplay, canSave, onSave, saved, onReset }: {
+  view: ViewName;
+  views: ViewChoice[];
+  onView: (v: ViewName) => void;
+  display: Display;
+  onDisplay: (patch: Partial<Display>) => void;
+  canSave: boolean;
+  onSave: () => void;
+  saved: boolean;
+  onReset: () => void;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const row = (key: string, name: string, value: string, options: ReactNode) => (
+    <div className="settings-row-group">
+      <button type="button" className="settings-row" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
+        <span>{name}</span>
+        <span className="settings-value">{value}<Icon name="down" className={open === key ? "rotate-180" : ""} /></span>
+      </button>
+      {open === key && <div className="settings-options">{options}</div>}
+    </div>
+  );
+  const choice = <T extends string>(current: T, options: [T, string][], pick: (v: T) => void) =>
+    options.map(([v, l]) => (
+      <button key={v} type="button" className="settings-option" aria-pressed={current === v} onClick={() => { pick(v); setOpen(null); }}>{l}</button>
+    ));
+  const cards = view === "grid";
+  return (
+    <div className="settings-rows">
+      {row("view", "View", views.find((v) => v.value === view)?.label ?? view, choice(view, views.map((v) => [v.value, v.label] as [ViewName, string]), onView))}
+      {row("preview", "Cards show", PREVIEWS.find((p) => p[0] === display.preview)?.[1] ?? "", choice(display.preview, PREVIEWS, (preview) => onDisplay({ preview })))}
+      {cards && display.preview === "image" && row("align", "Pictures sit", ALIGNS.find((a) => a[0] === display.align)?.[1] ?? "", choice(display.align, ALIGNS, (align) => onDisplay({ align })))}
+      {cards && display.preview !== "none" && row("frame", "Frames", display.frame ? "On" : "Off", choice(display.frame ? "on" : "off", FRAMES, (f) => onDisplay({ frame: f === "on" })))}
+      {cards && row("caption", "Captions", CAPTIONS.find((c) => c[0] === display.caption)?.[1] ?? "", choice(display.caption, CAPTIONS, (caption) => onDisplay({ caption })))}
+      <div className="settings-actions">
+        <button type="button" className="settings-row" onClick={onReset}><span>Type's defaults</span><span className="settings-value">Use</span></button>
+        {canSave && (
+          <button type="button" className="settings-row" onClick={onSave} disabled={saved}><span>{saved ? "Saved as this collection's default" : "Save as default"}</span>{!saved && <span className="settings-value"><Icon name="check" /></span>}</button>
+        )}
+      </div>
+    </div>
+  );
+}

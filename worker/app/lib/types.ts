@@ -12,6 +12,7 @@ export type Candidate = components["schemas"]["Candidate"];
 export type Grant = components["schemas"]["Grant"];
 export type Token = components["schemas"]["Token"];
 export type Activity = components["schemas"]["Activity"];
+export type Comment = components["schemas"]["Comment"];
 export type Status = components["schemas"]["Status"];
 export type Role = components["schemas"]["Role"];
 export type TypeRef = components["schemas"]["TypeRef"];
