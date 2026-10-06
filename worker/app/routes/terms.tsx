@@ -1,10 +1,13 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "../components/LegalPage";
+import { titleHead } from "../lib/meta";
 
-export function meta() {
-  return [{ title: "Terms · Menagerie" }];
-}
+export const Route = createFileRoute("/terms")({
+  head: () => titleHead("Terms · Menagerie"),
+  component: Terms,
+});
 
-export default function Terms() {
+function Terms() {
   return (
     <LegalPage title="Terms of service" updated="3 October 2026">
       <p>Menagerie is run by Artifact Creative Foundation. Using it means agreeing to these terms. They are short because the product is: a place to save things in collections and share them with the people you choose.</p>

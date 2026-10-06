@@ -1,15 +1,16 @@
-import type { Route } from "./+types/about";
+import { createFileRoute } from "@tanstack/react-router";
 import { About } from "../components/About";
-import { originOf, siteMeta } from "../lib/meta";
-import { useRoot } from "../root";
+import { originOf, siteHead } from "../lib/meta";
+import { useRoot } from "../lib/session";
 
 // /about: the page signed-out visitors see at /, shown to anyone.
 
-export function meta({ matches }: Route.MetaArgs) {
-  return siteMeta(originOf(matches), "/about", "About · Menagerie");
-}
+export const Route = createFileRoute("/about")({
+  head: ({ matches }) => siteHead(originOf(matches), "/about", "About · Menagerie"),
+  component: AboutRoute,
+});
 
-export default function AboutRoute() {
+function AboutRoute() {
   const root = useRoot();
-  return <About signedIn={Boolean(root?.me)} />;
+  return <About signedIn={Boolean(root.me)} />;
 }

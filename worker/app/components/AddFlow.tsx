@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+import { Link, useGo } from "../lib/nav";
+import { afterWrite } from "../lib/queries";
 import { Icon } from "./Icon";
 import { Renderer } from "./Renderer";
 import { useSnackbar } from "./Snackbar";
@@ -100,8 +103,9 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     return collections.find((c) => c.kind === "saved")?.id ?? collections[0]?.id ?? "";
   });
   const snackbar = useSnackbar();
-  const navigate = useNavigate();
-  const revalidator = useRevalidator();
+  const navigate = useGo();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const cameraPicker = useRef<HTMLInputElement>(null);
@@ -185,7 +189,7 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
     const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
     snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
-    revalidator.revalidate();
+    void afterWrite(queryClient, router, "items");
     setText("");
     setNoteMode(false);
     setMaking(null);

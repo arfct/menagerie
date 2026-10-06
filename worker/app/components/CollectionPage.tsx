@@ -1,9 +1,13 @@
+import { Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams, useViewTransitionState } from "react-router";
+import { useAction } from "../lib/action";
+import { hero, useHero } from "../lib/hero";
+import { Link, useGo, useHere } from "../lib/nav";
+import { collectionWrite, type CollectionData } from "../server/collections";
+import { CollectionCtx, type CollectionContext, type CollectionSearch, type View } from "./modes/context";
 import { AvatarGroup } from "./Avatar";
 import { LAST_OPEN_KEY } from "./AddFlow";
 import { useMenuDeps } from "./ContextMenu";
-import { hero } from "../lib/dim";
 import { itemEntries } from "../lib/menus";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
@@ -13,41 +17,31 @@ import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
 import { entryFor, Renderer } from "./Renderer";
-import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
-import { rememberItems } from "../lib/cache";
+import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
 import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type DisplayOverride, type IconName, type Item, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
-import { useRoot } from "../root";
+import { useRoot } from "../lib/session";
 
 // The collection page as a document (plans/10, Layout): centered title and
 // description, one row with the count and age at the left and the actions at
 // the right, then the view. Modes and the open item are child routes; the
 // parent owns the items and the selection, and hands them down as context.
 
-export type View = "list" | "grid" | "many" | "ranked";
+export type { View } from "./modes/context";
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
 const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "list" || v === "grid" || v === "many" || v === "ranked" ? v : null);
 export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
 
-export interface CollectionContext {
-  data: CollectionData;
-  items: Item[];
-  view: View;
-  selected: Set<string>;
-  setSelected: (s: Set<string>) => void;
-  collections: CollectionSummary[];
-  close: () => void;
-}
-
-export function modeOf(matches: ReturnType<typeof useMatches>): Mode {
-  const last = matches[matches.length - 1]?.id ?? "";
-  if (last.endsWith("-item")) return "item";
-  if (last.endsWith("-select")) return "select";
-  if (last.endsWith("-reorder")) return "reorder";
-  if (last.endsWith("-add")) return "add";
-  if (last.endsWith("-share")) return "share";
+/** The mode a child route puts the page in, read from the deepest match's route id. */
+export function modeOf(matches: { routeId: string }[]): Mode {
+  const last = matches[matches.length - 1]?.routeId ?? "";
+  if (last.endsWith("/e/$entityId")) return "item";
+  if (last.endsWith("/select")) return "select";
+  if (last.endsWith("/reorder")) return "reorder";
+  if (last.endsWith("/add")) return "add";
+  if (last.endsWith("/share")) return "share";
   return null;
 }
 
@@ -72,9 +66,8 @@ function defaultView(c: CollectionData["collection"], many: Entry | null, displa
   return "list";
 }
 
-export function CollectionPage({ data, actionData, collections, typeFilter, chips }: {
+export function CollectionPage({ data, collections, typeFilter, chips }: {
   data: CollectionData;
-  actionData?: { error?: string; redirect?: string } | null;
   collections: CollectionSummary[];
   typeFilter?: string | null;
   chips?: ReactNode;
@@ -91,63 +84,56 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   }, [c.id, savedMode]);
   const root = useRoot();
   const me = root?.me ?? null;
-  const navigate = useNavigate();
-  const navigation = useNavigation();
+  const navigate = useGo();
+  const setSearch = useNavigate();
   const matches = useMatches();
   const mode = modeOf(matches);
-  const [params, setParams] = useSearchParams();
-  const { search } = useLocation();
-  const fetcher = useFetcher();
+  const params = useSearch({ strict: false }) as CollectionSearch;
+  const { search } = useHere();
+  const act = useAction(collectionWrite, { extra: { collection_id: c.id }, scope: "items" });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // "Edit details" from a context menu arrives as ?edit=1.
-  const [editing, setEditing] = useState(() => params.get("edit") === "1");
+  const [editing, setEditing] = useState(() => params.edit === "1");
   const menuDeps = useMenuDeps();
   // Closing the dialog drops ?edit=1, so a reload does not reopen it.
   useEffect(() => {
-    if (editing || params.get("edit") !== "1") return;
-    const next = new URLSearchParams(params);
-    next.delete("edit");
-    setParams(next, { replace: true, preventScrollReset: true });
-  }, [editing, params, setParams]);
+    if (editing || params.edit !== "1") return;
+    void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, edit: undefined }), replace: true, resetScroll: false } as never);
+  }, [editing, params.edit, setSearch]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
 
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
-  const tag = params.get("tag");
+  const tag = params.tag ?? null;
   const items = useMemo(() => c.items.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [c.items, typeFilter, tag]);
   const display = displayFor(c);
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
   const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
   const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items) : null), [items, root?.renderOrigin]);
-  const view: View = asView(params.get("view")) ?? defaultView(c, many, display);
+  const view: View = asView(params.view) ?? defaultView(c, many, display);
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
   const own = me?.id === c.owner.id;
   const signedIn = Boolean(me);
   const collaborators = (data.acl?.grants ?? []).filter((g) => g.principal_kind === "person" && (g.role === "edit" || g.role === "admin")).map((g) => g.principal as { id: string; handle: string; display_name: string; avatar?: string | null }).filter(Boolean);
 
-  useEffect(() => {
-    if (actionData?.redirect) navigate(actionData.redirect);
-  }, [actionData, navigate]);
   const close = () => {
     setSelected(new Set());
-    // The open item's dialog turns back into its thumbnail (ItemOverlay).
-    navigate(basePath + search, { viewTransition: mode === "item" });
+    // The open item's dialog turns back into its thumbnail (ItemOverlay), which carries the name until the transition is done.
+    void navigate(basePath + search, { viewTransition: mode === "item" });
+    hero.release();
   };
-  // During that closing transition the thumbnail of the item that was open carries the shared name.
-  const closing = useViewTransitionState(basePath + search);
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
-  const openId = matches.find((m) => m.params.entityId)?.params.entityId ?? null;
-  const heroFor = (i: Item) => (i.entity.id === openId ? "none" : closing && hero.id === i.entity.id ? "hero" : "auto");
+  const heroId = useHero();
+  const openId = (matches.find((m) => (m.params as { entityId?: string }).entityId)?.params as { entityId?: string } | undefined)?.entityId ?? null;
+  const heroFor = (i: Item) => (i.entity.id === openId ? "none" : heroId === i.entity.id ? "hero" : "auto");
   // Opening an item shows what this list already holds, with no call (plans/17).
   useEffect(() => rememberItems(items), [items]);
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
   const setView = (v: View) => {
-    const next = new URLSearchParams(params);
-    if (v === defaultView(c, many, display)) next.delete("view");
-    else next.set("view", v);
-    setParams(next, { replace: true });
+    const view = v === defaultView(c, many, display) ? undefined : v;
+    void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, view }), replace: true } as never);
   };
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections }, menuDeps);
@@ -159,7 +145,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   return (
     <main className="page h-feed">
       {/* Modes render their own bar at the top of the page */}
-      {(selecting || reordering) && <Outlet context={ctx} />}
+      {(selecting || reordering) && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
 
       {/* The band keeps the view's title with a way back; beside it the counts and details; at its end the actions. */}
       <PageHeader
@@ -182,11 +168,11 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
           >
             {signedIn && !own && !savedMode && (
-              <fetcher.Form method="post"><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></fetcher.Form>
+              <act.Form><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></act.Form>
             )}
             {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
             {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
-            {signedIn && <fetcher.Form method="post"><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></fetcher.Form>}
+            {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
             {admin && !savedMode && <MenuItem icon="edit" onClick={() => setEditing(true)}>Edit</MenuItem>}
@@ -213,7 +199,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
             </div>
           </div>
-          {actionData?.error && <p className="body-medium text-error mt-3">{actionData.error}</p>}
+          {act.error && <p className="body-medium text-error mt-3">{act.error}</p>}
         </>
       )}
 
@@ -225,7 +211,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           {items.length === 0 ? (
             <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
           ) : reordering ? (
-            <ReorderList key={items.map((i) => i.id).join(",")} items={items} />
+            <ReorderList key={items.map((i) => i.id).join(",")} items={items} collectionId={c.id} />
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
@@ -256,12 +242,12 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
 
           {!selecting && !reordering && !savedMode && <ActivityPanel collectionId={c.id} token={data.token} />}
         </div>
-        {!selecting && !reordering && <Outlet context={ctx} />}
+        {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>
 
       {editing && (
         <Dialog title="Edit collection" onClose={() => setEditing(false)}>
-          <fetcher.Form method="post" className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
+          <act.Form className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
             <div>
@@ -275,7 +261,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             </div>
             <div>
               <label className="field-label" htmlFor="edit-slug">Address</label>
-              <div className="flex items-center gap-1 body-medium muted"><span>/@{c.owner.handle}/</span><input id="edit-slug" className="field" name="slug" defaultValue={c.slug} pattern="[a-z0-9][a-z0-9-]{0,78}[a-z0-9]|[a-z0-9]" /></div>
+              <div className="flex items-center gap-1 body-medium muted"><span>/@{c.owner.handle}/</span><input id="edit-slug" className="field" name="slug" defaultValue={c.slug} pattern="[a-z0-9][a-z0-9\\-]{0,78}[a-z0-9]|[a-z0-9]" /></div>
             </div>
             <div>
               <label className="field-label" htmlFor="edit-view">Opens as</label>
@@ -297,15 +283,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 </select>
               </div>
             )}
-            <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={navigation.state !== "idle"}>Save</button></div>
-          </fetcher.Form>
+            <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={act.busy}>Save</button></div>
+          </act.Form>
         </Dialog>
       )}
       {confirmDelete && (
         <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
           <>
             <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
-            <fetcher.Form method="post"><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></fetcher.Form>
+            <act.Form><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></act.Form>
           </>
         }>
           <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other collections.</p>
@@ -340,14 +326,14 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
 }
 
 /** Reorder mode: drag rows, or use the arrows; each drop writes one fractional position. */
-function ReorderList({ items }: { items: Item[] }) {
-  const fetcher = useFetcher();
+function ReorderList({ items, collectionId }: { items: Item[]; collectionId: string }) {
+  const act = useAction(collectionWrite, { extra: { collection_id: collectionId }, scope: "items" });
   const [order, setOrder] = useState(items);
   const [dragging, setDragging] = useState<string | null>(null);
   const commit = (list: Item[], movedId: string) => {
     const idx = list.findIndex((i) => i.id === movedId);
     const after = idx > 0 ? list[idx - 1]!.id : "";
-    fetcher.submit({ intent: "reorder", item_id: movedId, after }, { method: "post" });
+    void act.submit({ intent: "reorder", item_id: movedId, after });
   };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= order.length || from === to) return;
@@ -416,9 +402,9 @@ function ActivityPanel({ collectionId, token }: { collectionId: string; token: s
 
 /** The tags the collection's items carry, as filters (plans/20): the chosen one stands out, choosing it again clears it. */
 function TagChips({ tags, current }: { tags: { tag: string; count: number }[]; current: string | null }) {
-  const [params] = useSearchParams();
+  const { search } = useHere();
   const to = (t: string | null) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(search);
     if (t) next.set("tag", t);
     else next.delete("tag");
     const q = next.toString();

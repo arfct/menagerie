@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link, useFetcher, useNavigate, useSearchParams } from "react-router";
+import { useState } from "react";
+import { useSearch } from "@tanstack/react-router";
+import { useAction } from "../lib/action";
+import { Link } from "../lib/nav";
+import { collectionWrite } from "../server/collections";
+import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
-import { useRoot } from "../root";
+import { useRoot } from "../lib/session";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
 // renderer first, then the note, the status, provenance,
@@ -20,36 +24,33 @@ export interface EntityDetailProps {
   status: Status | null;
   editable: CollectionSummary[];
   item?: Item | null;
-  collectionActionPath?: string;
+  /** The collection the item is in, for its note, tags, and edits; none on a thing shown on its own. */
+  collectionId?: string;
+  /** The collection's address, for links out of the dialog. */
+  basePath?: string;
   canEditNote?: boolean;
   signedIn: boolean;
   frameHeight?: number;
   onRemove?: () => void;
 }
 
-export function EntityDetail({ entity: e, status, editable, item, collectionActionPath, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
+export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
   const root = useRoot();
-  const fetcher = useFetcher();
-  const noteFetcher = useFetcher();
+  const entityAct = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "status" });
+  const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
-  const [params] = useSearchParams();
-  const [editing, setEditing] = useState(() => params.get("edit") === "1" && Boolean(canEditNote && item && collectionActionPath && canRender(e, "edit")));
+  const search = useSearch({ strict: false }) as { edit?: string };
+  const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
   const [draft, setDraft] = useState<Draft | null>(null);
-  const replaceFetcher = useFetcher<{ redirect?: string; error?: string }>();
-  const navigate = useNavigate();
-  const canEditThing = Boolean(canEditNote && item && collectionActionPath && canRender(e, "edit"));
-  const replacing = replaceFetcher.state !== "idle";
-  useEffect(() => {
-    if (replaceFetcher.data?.redirect) void navigate(replaceFetcher.data.redirect, { replace: true });
-  }, [replaceFetcher.data, navigate]);
+  const canEditThing = Boolean(canEditNote && item && collectionId && canRender(e, "edit"));
+  const replacing = collectionAct.busy;
   const saveDraft = () => {
     if (!draft || !item) return;
-    const sheetPath = `${collectionActionPath}/e/`;
-    replaceFetcher.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: sheetPath }, { method: "post", action: collectionActionPath });
+    void collectionAct.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: `${basePath}/e/` });
   };
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
-  const pendingStatus = fetcher.formData?.get("status");
+  const pendingStatus = entityAct.formData?.get("status");
   const current = (pendingStatus !== undefined && pendingStatus !== null ? (pendingStatus === "" ? null : (pendingStatus as Status)) : status) ?? null;
   const note = item?.note ?? null;
 
@@ -58,7 +59,7 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
       {editing ? (
         <section className="flex flex-col gap-3">
           <Renderer entity={e} body={e.body} mode="edit" className="bare" onMessage={(m) => { if (m.draft) setDraft(m.draft); }} />
-          {replaceFetcher.data?.error && <p className="body-medium text-error">{replaceFetcher.data.error}</p>}
+          {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
           <div className="flex items-center gap-2">
             {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
             <span className="grow" />
@@ -73,7 +74,7 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
       {(note || canEditNote) && (
         <section>
           {editingNote ? (
-            <noteFetcher.Form method="post" action={collectionActionPath} className="flex flex-col gap-2" onSubmit={() => setEditingNote(false)}>
+            <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingNote(false)}>
               <input type="hidden" name="intent" value="note" />
               <input type="hidden" name="item_id" value={item?.id} />
               <textarea className="field margin-note !text-[19px]" name="note" defaultValue={note ?? ""} rows={3} maxLength={5000} placeholder="A note on this item" autoFocus />
@@ -81,7 +82,7 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
                 <button type="button" className="btn btn-text" onClick={() => setEditingNote(false)}>Cancel</button>
                 <button type="submit" className="btn btn-filled btn-sm">Save</button>
               </div>
-            </noteFetcher.Form>
+            </collectionAct.Form>
           ) : note ? (
             <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
           ) : (
@@ -91,18 +92,18 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
       )}
 
       {item && ((item.tags ?? []).length > 0 || canEditNote) && (
-        <ItemTags tags={item.tags ?? []} itemId={item.id} actionPath={collectionActionPath} canEdit={Boolean(canEditNote && collectionActionPath)} />
+        <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote && collectionId)} />
       )}
 
       {signedIn ? (
         <section className="flex flex-wrap items-center gap-2">
           <div className="segmented" role="group" aria-label="Status">
             {statusesFor(e).map((s) => (
-              <fetcher.Form key={s} method="post" action={`/e/${e.id}`}>
+              <entityAct.Form key={s}>
                 <input type="hidden" name="intent" value="status" />
                 <input type="hidden" name="status" value={current === s ? "" : s} />
                 <button type="submit" aria-pressed={current === s}>{current === s && <Icon name="check" />}{STATUS_LABEL[s]}</button>
-              </fetcher.Form>
+              </entityAct.Form>
             ))}
           </div>
           <AddToListButton entityId={e.id} editable={editable} />
@@ -132,30 +133,30 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
 }
 
 function AddToListButton({ entityId, editable }: { entityId: string; editable: CollectionSummary[] }) {
-  const fetcher = useFetcher();
+  const act = useAction(entityWrite, { extra: { entity_id: entityId }, scope: "items" });
   if (editable.length === 0) return null;
   return (
     <Menu trigger={<Icon name="add" />} label="Add to a collection">
       {editable.map((c) => (
-        <fetcher.Form key={c.id} method="post" action={`/e/${entityId}`}>
+        <act.Form key={c.id}>
           <input type="hidden" name="intent" value="add" />
           <input type="hidden" name="collection_id" value={c.id} />
           <MenuItem icon="bookmarks" type="submit">{c.title}</MenuItem>
-        </fetcher.Form>
+        </act.Form>
       ))}
     </Menu>
   );
 }
 
 /** An item's tags (plans/20): each one filters its collection; whoever can edit the item can change them. */
-function ItemTags({ tags, itemId, actionPath, canEdit }: { tags: string[]; itemId: string; actionPath?: string; canEdit: boolean }) {
-  const fetcher = useFetcher();
+function ItemTags({ tags, itemId, collectionId, basePath, canEdit }: { tags: string[]; itemId: string; collectionId?: string; basePath?: string; canEdit: boolean }) {
+  const act = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editing, setEditing] = useState(false);
-  const pending = fetcher.formData?.get("tags");
+  const pending = act.formData?.get("tags");
   const shown = typeof pending === "string" ? pending.split(",").map((t) => t.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-")).filter(Boolean) : tags;
   if (editing) {
     return (
-      <fetcher.Form method="post" action={actionPath} className="flex flex-col gap-2" onSubmit={() => setEditing(false)}>
+      <act.Form className="flex flex-col gap-2" onSubmit={() => setEditing(false)}>
         <input type="hidden" name="intent" value="tags" />
         <input type="hidden" name="item_id" value={itemId} />
         <label className="field-label" htmlFor={`tags-${itemId}`}>Tags, separated by commas</label>
@@ -164,12 +165,12 @@ function ItemTags({ tags, itemId, actionPath, canEdit }: { tags: string[]; itemI
           <button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button>
           <button type="submit" className="btn btn-filled btn-sm">Save</button>
         </div>
-      </fetcher.Form>
+      </act.Form>
     );
   }
   return (
     <section className="flex flex-wrap items-center gap-2" aria-label="Tags">
-      {shown.map((t) => <Link key={t} to={`${actionPath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
+      {shown.map((t) => <Link key={t} to={`${basePath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
       {canEdit && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditing(true)}><Icon name="tag" />{shown.length ? "Edit tags" : "Add tags"}</button>}
     </section>
   );

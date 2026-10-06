@@ -1,48 +1,22 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
-import { Form, redirect, useFetcher } from "react-router";
-import type { Route } from "./+types/settings";
 import { AgentsPanel } from "../components/AgentsPanel";
 import { Icon } from "../components/Icon";
-import { apiCall, envOf } from "../lib/api.server";
+import { useAction } from "../lib/action";
 import { timeAgo } from "../lib/format";
+import { titleHead } from "../lib/meta";
+import { settingsQuery } from "../lib/queries";
 import { applyTheme, readTheme, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
-import type { Person, Token } from "../lib/types";
+import type { Token } from "../lib/types";
+import { settingsWrite } from "../server/pages";
 
 // Settings (plans/09): Account, Appearance, Connected, Delete account.
 
-export function meta() {
-  return [{ title: "Settings · Menagerie" }];
-}
-
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const me = await apiCall<Person>(context, request, "/me");
-  if (!me.ok) throw redirect("/login?next=/settings");
-  const tokens = await apiCall<{ items: Token[] }>(context, request, "/me/tokens");
-  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], origin: envOf(context).PUBLIC_ORIGIN };
-}
-
-export async function action({ request, context }: Route.ActionArgs) {
-  const form = await request.formData();
-  const intent = String(form.get("intent"));
-  if (intent === "profile") {
-    const res = await apiCall<Person>(context, request, "/me", {
-      method: "PATCH",
-      json: { handle: String(form.get("handle") ?? "").trim(), display_name: String(form.get("display_name") ?? "").trim(), bio: String(form.get("bio") ?? "").trim() || null },
-    });
-    return res.ok ? { saved: true } : { error: (res.data as unknown as { message?: string })?.message ?? "Could not save" };
-  }
-  if (intent === "token") {
-    const scopes = form.getAll("scopes").map(String);
-    const res = await apiCall<Token & { secret: string }>(context, request, "/me/tokens", { method: "POST", json: { name: String(form.get("name") ?? "token").trim() || "token", scopes: scopes.length ? scopes : ["read"] } });
-    return res.ok ? { secret: res.data.secret, name: res.data.name } : { error: (res.data as unknown as { message?: string })?.message ?? "Could not create the token" };
-  }
-  if (intent === "revoke") {
-    const res = await apiCall(context, request, `/me/tokens/${encodeURIComponent(String(form.get("id")))}`, { method: "DELETE" });
-    return res.ok ? { revoked: true } : { error: "Could not revoke" };
-  }
-  if (intent === "delete_account") return { error: "Account deletion arrives with the social step." };
-  return { error: "Unknown action" };
-}
+export const Route = createFileRoute("/settings")({
+  loader: ({ context }) => context.queryClient.fetchQuery(settingsQuery),
+  head: () => titleHead("Settings · Menagerie"),
+  component: Settings,
+});
 
 function Appearance() {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, serverTheme);
@@ -56,14 +30,14 @@ function Appearance() {
   );
 }
 
-export default function Settings({ loaderData, actionData }: Route.ComponentProps) {
-  const { me, tokens, origin } = loaderData;
-  const fetcher = useFetcher();
+function Settings() {
+  const { me, tokens, origin } = Route.useLoaderData();
+  const act = useAction(settingsWrite, { scope: "settings" });
   const [showToken, setShowToken] = useState(true);
   const personal = tokens.filter((t) => t.client_id === "personal");
   const clients = new Map<string, Token[]>();
   for (const t of tokens.filter((t) => t.client_id !== "personal")) clients.set(t.client_id, [...(clients.get(t.client_id) ?? []), t]);
-  const secret = actionData && "secret" in actionData ? actionData.secret : null;
+  const secret = act.data?.secret ?? null;
 
   return (
     <main className="page max-w-2xl">
@@ -71,7 +45,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
 
       <section className="mt-8">
         <h2 className="title-medium mb-3">Account</h2>
-        <Form method="post" className="flex flex-col gap-4">
+        <act.Form className="flex flex-col gap-4">
           <input type="hidden" name="intent" value="profile" />
           <div>
             <label className="field-label" htmlFor="handle">Handle</label>
@@ -87,10 +61,10 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             <textarea id="bio" className="field" name="bio" defaultValue={me.bio ?? ""} rows={2} maxLength={500} />
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn btn-filled" type="submit">Save</button>
-            {actionData && "saved" in actionData && <span className="body-medium muted">Saved.</span>}
+            <button className="btn btn-filled" type="submit" disabled={act.busy}>Save</button>
+            {act.data?.saved && <span className="body-medium muted">Saved.</span>}
           </div>
-        </Form>
+        </act.Form>
       </section>
 
       <section className="mt-8">
@@ -117,7 +91,7 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             </div>
           </div>
         )}
-        <Form method="post" className="flex flex-col gap-3">
+        <act.Form className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="token" />
           <div>
             <label className="field-label" htmlFor="name">New personal token</label>
@@ -130,23 +104,23 @@ export default function Settings({ loaderData, actionData }: Route.ComponentProp
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:social" /> write:social: follow, friend, group, comment</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="share" /> share: change who can see a collection (asks each time)</label>
           </fieldset>
-          <button className="btn btn-tonal self-start" type="submit">Create token</button>
-        </Form>
+          <button className="btn btn-tonal self-start" type="submit" disabled={act.busy}>Create token</button>
+        </act.Form>
         <ul className="mt-4 flex flex-col">
           {personal.map((t) => (
             <li key={t.id} className="row-item !px-2">
               <span className="min-w-0 grow body-medium">{t.name} <span className="muted">· {t.scopes.join(" ")} · created {timeAgo(t.created_at)}{t.last_used_at ? ` · used ${timeAgo(t.last_used_at)}` : ""}</span></span>
-              <fetcher.Form method="post"><input type="hidden" name="intent" value="revoke" /><input type="hidden" name="id" value={t.id} /><button className="btn btn-text btn-error btn-sm" type="submit">Revoke</button></fetcher.Form>
+              <button className="btn btn-text btn-error btn-sm" type="button" disabled={act.busy} onClick={() => act.submit({ intent: "revoke", id: t.id })}>Revoke</button>
             </li>
           ))}
           {[...clients.entries()].map(([id, ts]) => (
             <li key={id} className="row-item !px-2">
               <span className="min-w-0 grow body-medium">{ts[0]!.client_name} <span className="muted">· {[...new Set(ts.flatMap((t) => t.scopes))].join(" ")} · {ts.length} token{ts.length === 1 ? "" : "s"}</span></span>
-              <fetcher.Form method="post"><input type="hidden" name="intent" value="revoke" /><input type="hidden" name="id" value={id} /><button className="btn btn-text btn-error btn-sm" type="submit">Revoke</button></fetcher.Form>
+              <button className="btn btn-text btn-error btn-sm" type="button" disabled={act.busy} onClick={() => act.submit({ intent: "revoke", id })}>Revoke</button>
             </li>
           ))}
         </ul>
-        {actionData && "error" in actionData && actionData.error && <p className="body-medium text-error mt-2">{actionData.error}</p>}
+        {act.error && <p className="body-medium text-error mt-2">{act.error}</p>}
       </section>
 
       <section className="mt-8">

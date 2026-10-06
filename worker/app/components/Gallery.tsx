@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
-import { Link } from "react-router";
+import { Link } from "../lib/nav";
 import { Icon } from "./Icon";
 import { listTypes } from "@menagerie/spec/catalog";
 import type { LabelPlacement } from "../lib/gallery/scene";

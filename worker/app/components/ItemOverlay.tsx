@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { hero, useDimPage } from "../lib/dim";
+import { useDimPage } from "../lib/dim";
+import { hero } from "../lib/hero";
 import { Icon } from "./Icon";
 
 // An open item over its list (plans/10, URLs): a dialog in front of the
@@ -21,7 +22,8 @@ export function ItemOverlay({ id, title, subtitle, icon, onClose, onPrev, onNext
 
   // Remembered for the closing transition, which lands on this item's thumbnail.
   useEffect(() => {
-    hero.id = id;
+    hero.set(id);
+    return () => hero.release();
   }, [id]);
 
   useEffect(() => {

@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { useFetcher, useOutletContext } from "react-router";
-import type { CollectionContext } from "../components/CollectionPage";
-import { Dialog } from "../components/Dialog";
-import { Icon } from "../components/Icon";
-import { Menu, MenuItem } from "../components/Menu";
-import { plural } from "../lib/format";
+import { useAction } from "../../lib/action";
+import { plural } from "../../lib/format";
+import { collectionWrite } from "../../server/collections";
+import { Dialog } from "../Dialog";
+import { Icon } from "../Icon";
+import { Menu, MenuItem } from "../Menu";
+import { useCollectionContext } from "./context";
 
 // Select mode (plans/10, Structure): Select all, Add to, Move to, Remove.
-export default function SelectMode() {
-  const ctx = useOutletContext<CollectionContext>();
-  const fetcher = useFetcher();
+export function SelectMode() {
+  const ctx = useCollectionContext();
+  const act = useAction(collectionWrite, { extra: { collection_id: ctx.data.collection.id }, scope: "items" });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const { selected, setSelected, items, data } = ctx;
   const all = selected.size === items.length && items.length > 0;
@@ -17,9 +18,7 @@ export default function SelectMode() {
   const ids = [...selected];
   const entityIds = items.filter((i) => selected.has(i.id)).map((i) => i.entity.id);
   const submit = (fields: Record<string, string | string[]>) => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) fd.append(k, x);
-    fetcher.submit(fd, { method: "post", action: data.basePath });
+    void act.submit(fields);
     setSelected(new Set());
   };
   return (

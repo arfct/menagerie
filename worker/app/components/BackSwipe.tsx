@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useGo } from "../lib/nav";
 
 // A swipe from the left edge zooms out one level (plans/09, Navigation). The
 // page tracks the finger, then completes or cancels. It arms only from the
 // page's own surface: a touch that lands on a renderer frame is left to the
 // frame, so a map keeps its pan.
 export function BackSwipe({ enabled, targetSelector = "#app-main" }: { enabled: boolean; targetSelector?: string }) {
-  const navigate = useNavigate();
+  const navigate = useGo();
   useEffect(() => {
     if (!enabled) return;
     let startX = 0;

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link } from "../lib/nav";
 
 // The three pages that stand outside the product: Terms, Privacy, Support.
 // Left-aligned prose at a reading measure, one list of the siblings at the end.

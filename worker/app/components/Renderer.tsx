@@ -5,7 +5,7 @@ import type { Handle, Mount, RenderItem, RenderParams, RendererMessage } from "@
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
-import { useRoot } from "../root";
+import { useRoot } from "../lib/session";
 import type { Entity } from "../lib/types";
 import { resolvedTheme } from "../lib/theme";
 
@@ -39,7 +39,8 @@ export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
 /** True when the type's renderer can run here and answers this mode. */
 export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode): boolean {
   const entry = entryFor(e);
-  return entry.trust === "page" && entry.modes.includes(mode) && entry.script in RENDERERS;
+  // Decided from the registry alone, so the server and the browser agree on what gets a renderer; the module loads on mount.
+  return entry.trust === "page" && entry.modes.includes(mode);
 }
 
 export function Renderer(props: RendererProps) {

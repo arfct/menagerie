@@ -1,6 +1,8 @@
-import { Link, useViewTransitionState } from "react-router";
+import { flushSync } from "react-dom";
+import { hero as heroStore } from "../lib/hero";
+import { Link } from "../lib/nav";
 import { CoverMosaic, EntityImage, Thumb } from "./Cover";
-import { useRoot } from "../root";
+import { useRoot } from "../lib/session";
 import { Icon } from "./Icon";
 import { plural } from "../lib/format";
 import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
@@ -45,9 +47,10 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   // Opening this item turns its picture into the dialog (ItemOverlay); closing turns it back.
-  const opening = useViewTransitionState(to);
   const words = describeEntity(e);
-  const heroStyle = hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined;
+  const heroStyle = hero === "hero" ? { viewTransitionName: "item-hero" } : undefined;
+  // Marked before the navigation starts, so the old snapshot has the name on this picture.
+  const mark = () => flushSync(() => heroStore.set(e.id));
   // The type's display (plans/20): what the cover shows, where a picture sits, whether it has a frame.
   const coverClass = ["cover relative", display.frame ? "" : "frameless", display.align === "top-left" ? "align-top-left" : "", display.preview === "image" && e.preview_url && display.frame ? "has-image" : ""].filter(Boolean).join(" ");
   const tick = selecting && (
@@ -88,7 +91,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   }
   return (
     <div className="has-more group relative">
-      <Link to={to} className="block" viewTransition prefetch="intent" {...menuProps}>
+      <Link to={to} className="block" viewTransition prefetch="intent" {...menuProps} onClick={mark}>
         {body}
       </Link>
       {menu && <MoreButton entries={menu} label={`More for ${e.title ?? typeLabel(e)}`} className="more-on-cover" />}
@@ -127,8 +130,8 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   const e = item.entity;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
-  const opening = useViewTransitionState(to);
   const words = describeEntity(e);
+  const mark = () => flushSync(() => heroStore.set(e.id));
   const content = (
     <>
       {selecting && (
@@ -138,7 +141,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
       )}
       {draggable && <Icon name="drag" className="muted mt-4 cursor-grab" />}
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
-      <span className="flex-none" style={hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined}>
+      <span className="flex-none" style={hero === "hero" ? { viewTransitionName: "item-hero" } : undefined}>
         <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
       </span>
       <div className="min-w-0 grow">
@@ -160,7 +163,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   }
   return (
     <li className="h-entry has-more relative">
-      <Link to={to} className="row-item specimen" viewTransition prefetch="intent" {...menuProps}>{content}</Link>
+      <Link to={to} className="row-item specimen" viewTransition prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
       {menu && <MoreButton entries={menu} label={`More for ${e.title ?? typeLabel(e)}`} className="more-on-row" />}
     </li>
   );

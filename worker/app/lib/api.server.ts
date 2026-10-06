@@ -1,9 +1,10 @@
-import type { RouterContextProvider } from "react-router";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { api } from "../../src/api";
-import { cloudflareContext } from "./cloudflare.server";
+import { worker } from "./cloudflare.server";
 
-// Loaders and actions call the API in process, forwarding the browser's
-// cookie, so the UI is one more client of the same routes (plans/01).
+// Server functions call the API in process, forwarding the browser's
+// cookie, so the UI is one more client of the same routes (plans/01). A
+// cookie the API sets is passed on to the browser.
 
 export interface ApiResult<T> {
   status: number;
@@ -12,8 +13,8 @@ export interface ApiResult<T> {
   headers: Headers;
 }
 
-export async function apiCall<T = unknown>(context: Pick<RouterContextProvider, "get">, request: Request, path: string, init: RequestInit & { json?: unknown } = {}): Promise<ApiResult<T>> {
-  const { env, ctx } = context.get(cloudflareContext);
+export async function apiCall<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<ApiResult<T>> {
+  const { env, ctx, request } = worker();
   const headers = new Headers(init.headers ?? {});
   const cookie = request.headers.get("cookie");
   if (cookie) headers.set("cookie", cookie);
@@ -36,13 +37,25 @@ export async function apiCall<T = unknown>(context: Pick<RouterContextProvider, 
   return { status: res.status, ok: res.ok, data: data as T, headers: res.headers };
 }
 
-export function envOf(context: Pick<RouterContextProvider, "get">) {
-  return context.get(cloudflareContext).env;
+/** The Worker's env, for vars such as the public origin. */
+export function env() {
+  return worker().env;
 }
 
-/** Copies Set-Cookie headers from an API response onto a redirect. */
-export function withCookies(res: Response, from: Headers): Response {
-  const out = new Response(res.body, res);
-  for (const c of from.getSetCookie()) out.headers.append("set-cookie", c);
-  return out;
+/** The address of the page or call being served. */
+export function requestUrl(): URL {
+  return new URL(worker().request.url);
+}
+
+/** Passes the API's Set-Cookie headers on to the browser, on a page or on a call. */
+export function passCookies(from: Headers): void {
+  const cookies = from.getSetCookie();
+  if (cookies.length) setResponseHeader("set-cookie", cookies);
+}
+
+/** A failed call's message, for a form's error line. */
+export function errorOf(res: { ok: boolean; data: unknown }, fallback: string): string | null {
+  if (res.ok) return null;
+  const d = res.data as { message?: string; error?: string } | null;
+  return d?.message ?? d?.error ?? fallback;
 }

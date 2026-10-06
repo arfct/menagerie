@@ -1,11 +1,14 @@
-import { Link } from "react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "../components/LegalPage";
+import { titleHead } from "../lib/meta";
+import { Link } from "../lib/nav";
 
-export function meta() {
-  return [{ title: "Support · Menagerie" }];
-}
+export const Route = createFileRoute("/support")({
+  head: () => titleHead("Support · Menagerie"),
+  component: Support,
+});
 
-export default function Support() {
+function Support() {
   return (
     <LegalPage title="Support" updated="3 October 2026">
       <p>Menagerie is small and open source, and support is too.</p>

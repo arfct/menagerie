@@ -1,0 +1,36 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { EntityDetail } from "../components/EntityDetail";
+import { Icon } from "../components/Icon";
+import { entityHead } from "../lib/meta";
+import { entityQuery } from "../lib/queries";
+import { typeMeta } from "../lib/types";
+
+// An entity on its own (plans/10, URLs): the same content as the dialog,
+// with provenance. Status and add-to-list post from EntityDetail.
+
+export const Route = createFileRoute("/e/$id")({
+  loader: ({ context, params }) => context.queryClient.fetchQuery(entityQuery(params.id)),
+  head: ({ loaderData }) => (loaderData ? entityHead(loaderData.entity, true) : { meta: [{ title: "Not found" }] }),
+  component: EntityPage,
+});
+
+function EntityPage() {
+  const { entity: e, status, collections, signedIn, linkExport } = Route.useLoaderData();
+  return (
+    <main className="page max-w-3xl">
+      <header className="page-header">
+        <div className="flex items-center gap-3">
+          <Icon name={typeMeta(e).icon} className="muted" />
+          <div>
+            <p className="label-medium muted">{typeMeta(e).label}</p>
+            <h1 className="headline-medium">{e.title ?? typeMeta(e).label}</h1>
+          </div>
+        </div>
+      </header>
+      <div className="mt-6">
+        <EntityDetail entity={e} status={status} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
+      </div>
+      <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={linkExport}>ephemeral link</a></p>
+    </main>
+  );
+}

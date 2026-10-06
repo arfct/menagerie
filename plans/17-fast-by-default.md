@@ -25,7 +25,7 @@ The pages multiplied it. The collection page called the collection, its access l
 2. **Items are one wall-clock trip.** After the member rows, the entities, statuses, reactions, aliases, and adders load in parallel. A status read finds Saved inside its own statement.
 3. **Activity loads when it opens.** The collection page no longer fetches activity on every view. The panel fetches the latest ten when someone opens it. Actors and targets load in one statement each.
 4. **The item dialog shows what the list already has.** Opening an item renders the entity and status from the list it was opened from, with no server call. The "in your collections" cross-reference is gone. A direct visit to an item's address still loads it from the server.
-5. **The client remembers pages.** A `clientLoader` on the main pages keeps the last answer per address. Returning to a page shows it at once, then refreshes it in the background if it is more than a few seconds old. Any write the app makes clears the whole cache, because writes are rare and their effects cascade across pages.
+5. **The client remembers pages.** A `clientLoader` on the main pages keeps the last answer per address. Returning to a page shows it at once, then refreshes it in the background if it is more than a few seconds old. Any write the app makes clears the whole cache, because writes are rare and their effects cascade across pages. _Superseded 2026-10-06 by [plan 23](23-tanstack-implementation.md): the router's loader cache and TanStack Query do this, and a write invalidates only what it changed._
 6. **A budget keeps it fast.** The trip test asserts a ceiling per endpoint. A feature that needs more raises the ceiling in the same commit and says why.
 
 ## Not in this change

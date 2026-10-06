@@ -1,33 +1,66 @@
 // The share tags for the site's own pages (the homepage and /about): the
 // static preview in public/og.png, drawn by scripts/brand-images.mjs.
-// Collections carry their own card (routes/collection.tsx).
+// Collections carry their own card (routes/$handleAt.$slug.tsx).
 
-import { describeEntity, typeMeta, type Entity } from "./types";
+import { describeEntity, typeMeta, type Collection, type Entity } from "./types";
+
 export const PITCH = "Collect anything. Curate together, with your friends and agents.";
 
-/** The root loader's public origin, read from a route's meta matches. */
-export function originOf(matches: readonly unknown[]): string {
-  const root = matches.find((m) => (m as { id?: string } | undefined)?.id === "root") as { data?: { origin?: string } } | undefined;
-  return root?.data?.origin ?? "https://menagerie.fyi";
+type Meta = Record<string, string>;
+export interface Head { meta: Meta[]; links?: Meta[] }
+
+/** The root loader's public origin, read from a route's head matches. */
+export function originOf(matches: readonly { loaderData?: unknown }[]): string {
+  const root = matches[0]?.loaderData as { origin?: string } | undefined;
+  return root?.origin ?? "https://menagerie.fyi";
 }
 
-export function siteMeta(origin: string, path: string, title: string) {
+export function siteHead(origin: string, path: string, title: string): Head {
   const url = `${origin}${path}`;
-  return [
-    { title },
-    { name: "description", content: PITCH },
-    { tagName: "link", rel: "canonical", href: url },
-    { property: "og:title", content: title },
-    { property: "og:description", content: PITCH },
-    { property: "og:type", content: "website" },
-    { property: "og:url", content: url },
+  return {
+    meta: [
+      { title },
+      { name: "description", content: PITCH },
+      { property: "og:title", content: title },
+      { property: "og:description", content: PITCH },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: url },
+      { property: "og:site_name", content: "Menagerie" },
+      { property: "og:image", content: `${origin}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "collect any thing. curate together, with your friends and agents." },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "canonical", href: url }],
+  };
+}
+
+/** A page with a title and nothing else to say about itself. */
+export function titleHead(title: string, noindex = false): Head {
+  return { meta: [{ title }, ...(noindex ? [{ name: "robots", content: "noindex" }] : [])] };
+}
+
+/** A collection's page tags and share card (plans/03, plans/05): noindex unless public. */
+export function collectionHead(data: { collection: Collection; canonical: string; token: string | null } | undefined): Head {
+  if (!data) return { meta: [{ title: "Not found" }] };
+  const c = data.collection;
+  const description = c.description ?? `${c.item_count} ${c.item_count === 1 ? "thing" : "things"} by @${c.owner.handle}`;
+  const meta: Meta[] = [
+    { title: `${c.title} · Menagerie` },
+    { name: "description", content: description },
+    { property: "og:title", content: c.title },
+    { property: "og:description", content: description },
+    { property: "og:type", content: "article" },
+    { property: "og:url", content: data.canonical },
     { property: "og:site_name", content: "Menagerie" },
-    { property: "og:image", content: `${origin}/og.png` },
+    { name: "twitter:card", content: "summary_large_image" },
+    { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${data.token ? `?token=${encodeURIComponent(data.token)}` : ""}` },
     { property: "og:image:width", content: "1200" },
     { property: "og:image:height", content: "630" },
-    { property: "og:image:alt", content: "collect any thing. curate together, with your friends and agents." },
-    { name: "twitter:card", content: "summary_large_image" },
   ];
+  if (c.visibility !== "public") meta.push({ name: "robots", content: "noindex" });
+  return { meta };
 }
 
 /**
@@ -35,16 +68,19 @@ export function siteMeta(origin: string, path: string, title: string) {
  * type's subtitle and its own description ("Guy Gavriel Kay · 1990. A
  * kingdom's name, stolen."), as link previews and search results show it.
  */
-export function entityMeta(e: Entity) {
+export function entityHead(e: Entity, noindex = false): Head {
   const words = describeEntity(e);
   const title = words.title ?? typeMeta(e).label;
   const description = [words.subtitle, words.description].filter(Boolean).join(". ").slice(0, 300) || typeMeta(e).label;
-  return [
-    { title: `${title} · Menagerie` },
-    { name: "description", content: description },
-    { property: "og:title", content: title },
-    { property: "og:description", content: description },
-    { property: "og:site_name", content: "Menagerie" },
-    ...(e.preview_url ? [{ property: "og:image", content: e.preview_url }, { name: "twitter:card", content: "summary_large_image" }] : []),
-  ];
+  return {
+    meta: [
+      { title: `${title} · Menagerie` },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:site_name", content: "Menagerie" },
+      ...(e.preview_url ? [{ property: "og:image", content: e.preview_url }, { name: "twitter:card", content: "summary_large_image" }] : []),
+      ...(noindex ? [{ name: "robots", content: "noindex" }] : []),
+    ],
+  };
 }
