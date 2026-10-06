@@ -21,6 +21,35 @@ export interface Collection {
   role: string;
 }
 
+/** A collection as GET /api/collections and GET /api/me/saved?limit=0 describe it (CollectionSummary in the spec). */
+export interface CollectionSummary extends Collection {
+  kind: "list" | "ranked" | "saved" | "setup";
+  slug: string;
+  owner: { handle: string };
+  item_count: number;
+  updated_at: string;
+}
+
+/** The entity fields the side panel shows for an item. */
+export interface ItemEntity {
+  id: string;
+  media_type: string;
+  subtype?: string | null;
+  title?: string | null;
+  preview_url?: string | null;
+}
+
+export interface Item {
+  id: string;
+  entity: ItemEntity;
+}
+
+/** A collection with its first page of items (GET /api/collections/{id}). */
+export interface CollectionWithItems extends CollectionSummary {
+  items: Item[];
+  next?: string | null;
+}
+
 export interface AddedItem {
   id: string;
   entity: { id: string; media_type: string; subtype?: string | null; title?: string | null };

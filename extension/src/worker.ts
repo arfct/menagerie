@@ -13,6 +13,8 @@ const MENUS: readonly MenuItem[] = [
   { id: "link", title: "Save link to Menagerie", contexts: ["link"] },
   { id: "selection", title: "Save selection to Menagerie", contexts: ["selection"] },
   { id: "image", title: "Save image to Menagerie", contexts: ["image"] },
+  // On the toolbar button's own menu; Chrome only, as Safari has no side panel.
+  ...(platform.sidePanel ? [{ id: "sidepanel", title: "Open side panel", contexts: ["action"] } satisfies MenuItem] : []),
 ];
 
 /** A context-menu request waiting for the popup to pick it up. */
@@ -30,6 +32,11 @@ platform.onInstalled(() => void platform.contextMenus.reset(MENUS));
 platform.onStartup(() => void platform.contextMenus.reset(MENUS));
 
 platform.contextMenus.onClicked((click, tab) => {
+  if (click.menuItemId === "sidepanel") {
+    // Straight away, while the click still counts as a user gesture.
+    if (platform.sidePanel && tab?.windowId !== undefined) void platform.sidePanel.open(tab.windowId).catch(() => undefined);
+    return;
+  }
   const request = requestFor(click, tab);
   if (request) void handleMenu(request);
 });
