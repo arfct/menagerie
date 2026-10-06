@@ -2585,6 +2585,17 @@
         "schema": {
           "type": "string"
         }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Entries per page, 50 at most and by default.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
       }
     ],
     "body": null,

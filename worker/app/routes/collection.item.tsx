@@ -5,7 +5,8 @@ import { Icon } from "../components/Icon";
 import { ItemOverlay } from "../components/ItemOverlay";
 import type { CollectionContext } from "../components/CollectionPage";
 import { apiCall } from "../lib/api.server";
-import { typeMeta, type CollectionSummary, type Entity, type Status } from "../lib/types";
+import { knownItem } from "../lib/cache";
+import { typeMeta, type Entity, type Status } from "../lib/types";
 import { useRoot } from "../root";
 import { useFetcher } from "react-router";
 
@@ -14,17 +15,15 @@ import { useFetcher } from "react-router";
 // and next.
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const [res, me] = await Promise.all([apiCall<Entity>(context, request, `/entities/${params.entityId}`), apiCall(context, request, "/me")]);
+  // A direct visit: the entity and the viewer's status, in parallel. Opened from its list, clientLoader answers without a call.
+  const [res, mine] = await Promise.all([apiCall<Entity>(context, request, `/entities/${params.entityId}`), apiCall<{ status: Status | null }>(context, request, `/entities/${params.entityId}/status`)]);
   if (res.status === 404) throw new Response("Not found", { status: 404 });
   if (!res.ok) throw new Response("Error", { status: res.status });
-  let status: Status | null = null;
-  let inLists: CollectionSummary[] = [];
-  if (me.ok) {
-    const [mine, own] = await Promise.all([apiCall<{ status: Status | null }>(context, request, `/entities/${params.entityId}/status`), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
-    if (mine.ok) status = mine.data.status;
-    if (own.ok) inLists = own.data.items;
-  }
-  return { entity: res.data, status, inLists };
+  return { entity: res.data, status: mine.ok ? mine.data.status : null };
+}
+
+export async function clientLoader({ params, serverLoader }: Route.ClientLoaderArgs) {
+  return knownItem(params.entityId) ?? serverLoader();
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -44,7 +43,6 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
   const search = params.toString() ? `?${params}` : "";
   const go = (i: number) => navigate(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
-  const inLists = loaderData.inLists.filter((c) => c.id !== ctx.data.collection.id);
   return (
     <ItemOverlay
       id={entity.id}
@@ -59,7 +57,6 @@ export default function CollectionItem({ loaderData }: Route.ComponentProps) {
         key={entity.id}
         entity={entity}
         status={loaderData.status}
-        inLists={inLists}
         editable={ctx.collections.filter((c) => (c.role === "admin" || c.role === "edit") && c.id !== ctx.data.collection.id)}
         item={item}
         collectionActionPath={ctx.data.basePath}

@@ -1,7 +1,7 @@
 import { redirect, type RouterContextProvider } from "react-router";
 import { apiCall, envOf } from "./api.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "./cookies.server";
-import { typeFromKey, type Item, type Activity, type Collection, type Grant } from "./types";
+import { typeFromKey, type Item, type Collection, type Grant } from "./types";
 import { collectionPath } from "./urls";
 
 type Ctx = Pick<RouterContextProvider, "get">;
@@ -9,7 +9,6 @@ type Ctx = Pick<RouterContextProvider, "get">;
 export interface CollectionData {
   collection: Collection;
   acl: { grants: Grant[]; link: string | null } | null;
-  activity: Activity[];
   token: string | null;
   canonical: string;
   basePath: string;
@@ -17,17 +16,13 @@ export interface CollectionData {
 }
 
 async function withAcl(context: Ctx, request: Request, collection: Collection, token: string | null, basePath: string, savedMode = false): Promise<CollectionData> {
+  // Activity loads when its panel opens (plans/17); only the share settings ride along.
   const admin = collection.role === "admin";
-  const q = tokenQuery(token);
-  const [acl, activity] = await Promise.all([
-    admin && !savedMode ? apiCall<{ grants: Grant[]; link: string | null }>(context, request, `/collections/${collection.id}/acl`) : null,
-    apiCall<{ items: Activity[] }>(context, request, `/collections/${collection.id}/activity${q}`),
-  ]);
+  const acl = admin && !savedMode ? await apiCall<{ grants: Grant[]; link: string | null }>(context, request, `/collections/${collection.id}/acl`) : null;
   const env = envOf(context);
   return {
     collection,
     acl: acl?.ok ? acl.data : null,
-    activity: activity.ok ? activity.data.items.slice(0, 10) : [],
     token,
     canonical: `${env.PUBLIC_ORIGIN}${collectionPath(collection, false)}`,
     basePath,

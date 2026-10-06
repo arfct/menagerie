@@ -3,11 +3,18 @@ import type { Route } from "./+types/person";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
 import { apiCall } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import type { CollectionSummary, PersonWithRelationship } from "../lib/types";
 import { useRoot } from "../root";
 
 // /@{handle} (plans/09, Person): avatar, name, handle, bio, the relationship
 // action, and the lists the viewer may see. No counts, no activity.
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("person", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!params.handleAt.startsWith("@")) throw new Response("Not found", { status: 404 });

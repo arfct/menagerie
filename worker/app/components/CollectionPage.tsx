@@ -15,8 +15,9 @@ import { MenuItem } from "./Menu";
 import { entryFor, Renderer } from "./Renderer";
 import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
+import { rememberItems } from "../lib/cache";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, typeKey, typeMeta, type CollectionSummary, type IconName, type Item } from "../lib/types";
+import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type IconName, type Item } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../root";
 
@@ -106,7 +107,6 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
     setParams(next, { replace: true, preventScrollReset: true });
   }, [editing, params, setParams]);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [showActivity, setShowActivity] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
 
   const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
@@ -134,6 +134,8 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
   const openId = matches.find((m) => m.params.entityId)?.params.entityId ?? null;
   const heroFor = (i: Item) => (i.entity.id === openId ? "none" : closing && hero.id === i.entity.id ? "hero" : "auto");
+  // Opening an item shows what this list already holds, with no call (plans/17).
+  useEffect(() => rememberItems(items), [items]);
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
   const setView = (v: View) => {
     const next = new URLSearchParams(params);
@@ -245,23 +247,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
             </ol>
           )}
 
-          {data.activity.length > 0 && !selecting && !reordering && !savedMode && (
-            <section className="mt-6">
-              <button type="button" className="btn btn-text !px-0 muted" aria-expanded={showActivity} onClick={() => setShowActivity((v) => !v)}>
-                <Icon name="history" />{showActivity ? "Hide activity" : "Show activity"} · {plural(data.activity.length, "change")}<Icon name="down" className={showActivity ? "rotate-180" : ""} />
-              </button>
-              {showActivity && (
-                <ul className="mt-2 flex flex-col gap-1 body-medium muted">
-                  {data.activity.map((a) => (
-                    <li key={a.seq}>
-                      {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
-                      {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
+          {!selecting && !reordering && !savedMode && <ActivityPanel collectionId={c.id} token={data.token} />}
         </div>
         {!selecting && !reordering && <Outlet context={ctx} />}
       </div>
@@ -383,5 +369,39 @@ function ReorderList({ items }: { items: Item[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Who changed what, fetched the first time it opens rather than with every view of the page (plans/17). */
+function ActivityPanel({ collectionId, token }: { collectionId: string; token: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [entries, setEntries] = useState<Activity[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const toggle = () => {
+    setOpen((v) => !v);
+    if (entries || open) return;
+    fetch(`/api/collections/${collectionId}/activity?limit=10${token ? `&token=${encodeURIComponent(token)}` : ""}`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ items: Activity[] }>) : Promise.reject(new Error(String(r.status)))))
+      .then((j: { items: Activity[] }) => setEntries(j.items))
+      .catch(() => setFailed(true));
+  };
+  return (
+    <section className="mt-6">
+      <button type="button" className="btn btn-text !px-0 muted" aria-expanded={open} onClick={toggle}>
+        <Icon name="history" />{open ? "Hide activity" : "Show activity"}<Icon name="down" className={open ? "rotate-180" : ""} />
+      </button>
+      {open && (
+        <ul className="mt-2 flex flex-col gap-1 body-medium muted" aria-busy={!entries && !failed}>
+          {failed && <li>Could not load the activity.</li>}
+          {!entries && !failed && <li>Loading…</li>}
+          {entries?.map((a) => (
+            <li key={a.seq}>
+              {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb}
+              {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

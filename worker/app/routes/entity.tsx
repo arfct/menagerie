@@ -3,6 +3,7 @@ import type { Route } from "./+types/entity";
 import { EntityDetail } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
 import { apiCall, envOf } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import { typeMeta, type Collection, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
 import { useRoot } from "../root";
 
@@ -10,19 +11,23 @@ import { useRoot } from "../root";
 // "In your lists" and provenance. Status and add-to-list post here.
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const [res, me] = await Promise.all([apiCall<Entity>(context, request, `/entities/${params.id}`), apiCall(context, request, "/me")]);
+  // One parallel round: the entity, the viewer's status (401 when signed out), and where they can add it.
+  const [res, mine, own] = await Promise.all([
+    apiCall<Entity>(context, request, `/entities/${params.id}`),
+    apiCall<{ status: Status | null }>(context, request, `/entities/${params.id}/status`),
+    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
+  ]);
   if (res.status === 404) throw new Response("Not found", { status: 404 });
   if (!res.ok) throw new Response("Error", { status: res.status });
-  let status: Status | null = null;
-  let collections: CollectionSummary[] = [];
-  if (me.ok) {
-    const [mine, own] = await Promise.all([apiCall<{ status: Status | null }>(context, request, `/entities/${params.id}/status`), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
-    if (mine.ok) status = mine.data.status;
-    if (own.ok) collections = own.data.items;
-  }
   const env = envOf(context);
-  return { entity: res.data, status, collections, signedIn: me.ok, linkExport: `${env.PUBLIC_ORIGIN}/api/entities/${params.id}/export?format=link` };
+  return { entity: res.data, status: mine.ok ? mine.data.status : null, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env.PUBLIC_ORIGIN}/api/entities/${params.id}/export?format=link` };
 }
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("entity", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
@@ -68,7 +73,7 @@ export default function EntityPage({ loaderData }: Route.ComponentProps) {
         </div>
       </header>
       <div className="mt-6">
-        <EntityDetail entity={e} status={status} inLists={collections} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
+        <EntityDetail entity={e} status={status} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
       </div>
       <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={loaderData.linkExport}>ephemeral link</a></p>
     </main>

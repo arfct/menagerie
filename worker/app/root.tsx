@@ -1,4 +1,5 @@
-import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRouteLoaderData } from "react-router";
+import { useEffect } from "react";
+import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation, useRevalidator, useRouteLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/root";
 import { BackSwipe } from "./components/BackSwipe";
 import { Shell } from "./components/Shell";
@@ -6,6 +7,7 @@ import { AskProvider } from "./components/Ask";
 import { ContextMenuProvider } from "./components/ContextMenu";
 import { SnackbarProvider } from "./components/Snackbar";
 import { apiCall, envOf } from "./lib/api.server";
+import { setRefresher } from "./lib/cache";
 import { THEME_SCRIPT } from "./lib/theme";
 import type { Person } from "./lib/types";
 import { isRootPath } from "./lib/urls";
@@ -16,6 +18,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [me, nav] = await Promise.all([apiCall<Person>(context, request, "/me"), apiCall<{ collections: NavCollection[] }>(context, request, "/me/nav")]);
   const env = envOf(context);
   return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], origin: env.PUBLIC_ORIGIN, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
+}
+
+/**
+ * The viewer and the rail change only when someone writes, so root reloads
+ * after a submission or an explicit refresh, not on every navigation or
+ * filter (plans/17).
+ */
+export function shouldRevalidate({ formMethod, currentUrl, nextUrl, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  if (formMethod || currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
+  return false;
 }
 
 /** A collection as the rail lists it (GET /me/nav). */
@@ -63,6 +75,12 @@ const BARE = new Set(["/login"]);
 
 export default function App({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
+  // Background refreshes of remembered pages go through the router's own revalidation.
+  const { revalidate } = useRevalidator();
+  useEffect(() => {
+    setRefresher(revalidate);
+    return () => setRefresher(null);
+  }, [revalidate]);
   return (
     <SnackbarProvider>
       <AskProvider>

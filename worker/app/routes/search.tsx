@@ -4,6 +4,7 @@ import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
 import { Thumb } from "../components/Cover";
 import { apiCall } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import { typeMeta, type CollectionSummary, type Entity, type Person } from "../lib/types";
 import { personPath } from "../lib/urls";
 import { useRoot } from "../root";
@@ -14,6 +15,12 @@ import { useRoot } from "../root";
 export function meta({ data }: Route.MetaArgs) {
   return [{ title: data?.q ? `${data.q} · Search` : "Search · Menagerie" }];
 }
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("search", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";

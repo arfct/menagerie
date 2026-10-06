@@ -1,7 +1,8 @@
-import { Link, useSearchParams } from "react-router";
+import { Link, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/saved";
 import { CollectionPage } from "../components/CollectionPage";
 import { apiCall } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import { collectionAction, loadSaved } from "../lib/collection.server";
 import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
 
@@ -16,6 +17,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const [data, mine] = await Promise.all([loadSaved(context, request), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
   const collections = [data.collection as CollectionSummary, ...(mine.ok ? mine.data.items : [])];
   return { ...data, collections };
+}
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("saved", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
+
+/** Opening, closing, or stepping through items keeps the list as it is; a new list, a new filter, or a write reloads it. */
+export function shouldRevalidate({ formMethod, currentUrl, nextUrl, currentParams, nextParams, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  if (formMethod || currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
+  return currentParams.handleAt !== nextParams.handleAt || currentParams.slug !== nextParams.slug || currentUrl.search !== nextUrl.search;
 }
 
 export async function action({ request, context }: Route.ActionArgs) {

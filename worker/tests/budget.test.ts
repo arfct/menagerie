@@ -1,0 +1,140 @@
+import { env } from "cloudflare:test";
+import { beforeAll, describe, expect, it } from "vitest";
+import { LD_JSON } from "../src/entities/types";
+import { call, makePerson } from "./helpers";
+
+// The read path's budget (plans/17, rule 4): each endpoint a page calls has a
+// ceiling in database trips, counted through a wrapper around D1 where a
+// batch of ten statements counts as one trip. A feature that needs more
+// raises the ceiling here, in the same commit, and says why.
+
+interface Count { trips: number; statements: number; rounds: number; inflight: number; log: string[] }
+
+/** A trip that starts while none is in flight starts a new round: rounds approximate what a request waits on in sequence. */
+function track<T>(count: Count, run: () => Promise<T>): Promise<T> {
+  if (count.inflight === 0) count.rounds++;
+  count.inflight++;
+  return run().finally(() => {
+    count.inflight--;
+  });
+}
+
+function counted(db: D1Database, count: Count): D1Database {
+  const wrap = (stmt: D1PreparedStatement, sql: string): D1PreparedStatement =>
+    new Proxy(stmt, {
+      get(target, prop, receiver) {
+        if (prop === "__target") return target;
+        if (prop === "bind") return (...args: unknown[]) => wrap(target.bind(...args), sql);
+        if (prop === "first" || prop === "all" || prop === "run" || prop === "raw")
+          return (...args: unknown[]) => {
+            count.trips++;
+            count.statements++;
+            count.log.push(sql.replace(/\s+/g, " ").slice(0, 90));
+            return track(count, () => (target[prop] as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+          };
+        const v = Reflect.get(target, prop, receiver);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+  return new Proxy(db, {
+    get(target, prop) {
+      if (prop === "prepare") return (sql: string) => wrap(target.prepare(sql), sql);
+      if (prop === "batch")
+        return (stmts: D1PreparedStatement[]) => {
+          count.trips++;
+          count.statements += stmts.length;
+          count.log.push(`batch of ${stmts.length}`);
+          // Unwrap to the real statements: D1 checks their type.
+          return track(count, () => target.batch(stmts.map((s) => (s as unknown as { __target?: D1PreparedStatement }).__target ?? s)));
+        };
+      if (prop === "withSession") return (...args: unknown[]) => counted((target as unknown as { withSession: (...a: unknown[]) => D1Database }).withSession(...args), count);
+      const v = Reflect.get(target, prop);
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+}
+
+export async function measure(method: string, path: string, headers: Record<string, string>) {
+  const count: Count = { trips: 0, statements: 0, rounds: 0, inflight: 0, log: [] };
+  const res = await call(method, path, { headers, env: { ...env, DB: counted(env.DB, count) } });
+  return { ...count, status: res.status, json: res.json };
+}
+
+let a: Awaited<ReturnType<typeof makePerson>>;
+let b: Awaited<ReturnType<typeof makePerson>>;
+let collectionId = "";
+let entityId = "";
+
+beforeAll(async () => {
+  a = await makePerson("budget");
+  b = await makePerson("friend");
+  await call("PUT", `/people/${a.handle}/follow`, { headers: b.headers });
+  const ids: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    const r = await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: i % 2 ? "Place" : "Book", body: JSON.stringify({ name: `Thing ${i}` }), title: `Thing ${i}` } });
+    ids.push(r.json.id as string);
+  }
+  for (let c = 0; c < 8; c++) {
+    const r = await call("POST", "/collections", { headers: a.headers, body: { title: `List ${c}` } });
+    const id = r.json.id as string;
+    if (c === 0) collectionId = id;
+    await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { items: ids.slice(c * 3, c * 3 + 6).map((entity_id) => ({ entity_id })) } });
+  }
+  const saved = await call("GET", "/me/saved", { headers: a.headers });
+  await call("POST", `/collections/${saved.json.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
+  await call("PUT", `/entities/${ids[1]}/status`, { headers: a.headers, body: { status: "want" } });
+  await call("PUT", `/collections/${collectionId}/follow`, { headers: a.headers });
+  await call("POST", `/collections/${collectionId}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
+  entityId = ids[0]!;
+});
+
+// Ceilings in rounds (what a request waits on in sequence) and trips (what
+// it costs D1). The first round is the token lookup; its last-used write
+// runs in the background. Raise a ceiling only with a reason beside it.
+const BUDGET: [path: () => string, rounds: number, trips: number, as?: () => Record<string, string>][] = [
+  [() => "/me", 2, 3],
+  [() => "/me/nav", 2, 3],
+  [() => "/me/types", 2, 3],
+  [() => "/me/saved", 4, 10],
+  [() => "/me/saved?limit=0", 3, 4],
+  [() => "/collections", 3, 4],
+  [() => "/collections?shared=true", 2, 3],
+  [() => "/collections?followed=true", 3, 4],
+  [() => `/collections/${collectionId}`, 4, 10],
+  [() => `/collections/${collectionId}/activity?limit=10`, 4, 6],
+  [() => `/collections/${collectionId}/acl`, 5, 6],
+  [() => `/entities/${entityId}`, 3, 4],
+  [() => `/entities/${entityId}/status`, 3, 4],
+  [() => `/people/${a.handle}`, 2, 3],
+  [() => `/collections?owner=${a.handle}`, 4, 5],
+  // The feed checks the reader's role on each collection it mentions, in parallel: one round, several trips.
+  [() => "/me/feed", 7, 30, () => b.headers],
+  [() => "/me/notifications", 6, 7],
+];
+
+describe("read budget", () => {
+  it("keeps every read endpoint within its rounds and trips", async () => {
+    const rows: string[] = [];
+    const over: string[] = [];
+    for (const [path, rounds, trips, as] of BUDGET) {
+      const p = path();
+      const m = await measure("GET", p, as ? as() : a.headers);
+      expect(m.status, p).toBe(200);
+      const name = p.replace(collectionId, "{c}").replace(entityId, "{e}");
+      rows.push(`${String(m.rounds).padStart(4)} rounds ${String(m.trips).padStart(4)} trips ${String(m.statements).padStart(4)} stmts  ${name}`);
+      if (import.meta.env.VITE_BUDGET_LOG && p.includes(import.meta.env.VITE_BUDGET_LOG)) rows.push(...m.log.map((l) => `        ${l}`));
+      if (m.rounds > rounds || m.trips > trips) over.push(`${name}: ${m.rounds} rounds, ${m.trips} trips (budget ${rounds}, ${trips})`);
+    }
+    // VITE_BUDGET_PRINT=1 npx vitest run tests/budget.test.ts prints the table.
+    if (import.meta.env.VITE_BUDGET_PRINT) throw new Error(`\n${rows.join("\n")}`);
+    expect(over).toEqual([]);
+  });
+
+  it("costs the same rounds for a list of one collection as for a list of eight", async () => {
+    const solo = await makePerson("solo");
+    await call("POST", "/collections", { headers: solo.headers, body: { title: "Only" } });
+    const one = await measure("GET", "/collections", solo.headers);
+    const eight = await measure("GET", "/collections", a.headers);
+    expect(eight.rounds).toBe(one.rounds);
+  });
+});
