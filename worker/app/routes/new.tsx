@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AgentInvite } from "../components/AgentInvite";
 import { useAction } from "../lib/action";
 import { titleHead } from "../lib/meta";
 import { TYPE_OPTIONS } from "../lib/types";
@@ -61,6 +62,7 @@ function New() {
         {act.error && <p className="body-medium text-error">{act.error}</p>}
         <button className="btn btn-filled self-start" type="submit" disabled={act.busy}>Create</button>
       </act.Form>
+      <AgentInvite what="create" className="mt-8" />
     </main>
   );
 }

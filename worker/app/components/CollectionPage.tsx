@@ -13,6 +13,7 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { AgentInvite } from "./AgentInvite";
 import { Thread } from "./Comments";
 import { InlineEdit } from "./InlineEdit";
 import { Popover } from "./Popover";
@@ -337,6 +338,7 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
           <Link to="/import" className="btn btn-outlined"><Icon name="import" />Import</Link>
         </div>
       )}
+      {canEdit && !savedMode && <AgentInvite what="collection" className="mt-2 max-w-md" />}
     </div>
   );
 }

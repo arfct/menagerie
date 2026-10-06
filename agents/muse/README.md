@@ -4,10 +4,11 @@ Meta's Muse has no MCP menu, and Muse Code ships no MCP at all. Both still reach
 
 ## Muse (the agent)
 
-Ask Muse for a custom connector and give it one of these. Either way the key goes into Muse's Secure Credentials Store through its own prompt, never into the chat.
+Ask Muse to connect `https://menagerie.fyi/mcp`. One sentence does it:
 
-- **MCP server:** `https://menagerie.fyi/mcp`. Muse builds a bridge with the MCP SDK over Streamable HTTP and completes OAuth on first use. Nothing to store.
-- **REST API:** OpenAPI document `https://menagerie.fyi/openapi.yaml`, base URL `https://menagerie.fyi/api`, bearer auth. Create a personal token at https://menagerie.fyi/settings with the scopes you want (`read` and `write:collections` cover saving and listing) and store it as the credential `MENAGERIE_TOKEN`. Tell Muse to list the operations before it writes anything; the destructive ones are `deleteCollection`, `removeItem`, `removeItems`, `grant` to public, and `revoke` all.
+> Connect Menagerie as an MCP server at https://menagerie.fyi/mcp and sign in when it asks.
+
+Muse builds the bridge itself and completes OAuth on first use; there is nothing to store. If a Muse without MCP support turns up, the REST API is at `https://menagerie.fyi/api` with the OpenAPI document at `https://menagerie.fyi/openapi.yaml` and a personal token from https://menagerie.fyi/settings, kept in Muse's Secure Credentials Store.
 
 ## Muse Code
 
