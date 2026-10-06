@@ -725,6 +725,8 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* The Share dialog as one grid (plans/09): a column for avatars and icons, the words, the role, and the action, so every row lines up. */
 .share-grid { display: grid; grid-template-columns: 28px minmax(0, 1fr) max-content 40px; column-gap: 16px; row-gap: 6px; align-items: center; }
 .share-grid .span-main { grid-column: 1 / 3; }
+/* Each row starts in the first column, whatever the row before it left empty. */
+.share-grid .col-who { grid-column: 1; line-height: 0; }
 .share-grid .span-all { grid-column: 1 / -1; }
 .share-grid .col-role { grid-column: 3; justify-self: start; }
 .share-grid .share-line { margin-top: -2px; }

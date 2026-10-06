@@ -129,14 +129,15 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         </div>
 
         {label("People with access")}
-        <Avatar person={collection.owner} size={28} />
+        <span className="col-who"><Avatar person={collection.owner} size={28} /></span>
         <span className="body-medium min-w-0 truncate">{collection.owner.display_name} <span className="muted">@{collection.owner.handle}</span></span>
         <span className="col-role body-medium muted select-plain static">Owner</span>
+        <span className="col-action" />
         {named.map((g) => {
           const p = g.principal as { handle?: string; name?: string; id?: string; display_name?: string; avatar?: string | null } | null;
           const who = p?.handle ? `@${p.handle}` : p?.name ?? "someone";
           return [
-            p?.handle ? <Avatar key={`${who}-a`} person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <span key={`${who}-a`} className="general-access-icon"><Icon name="group" /></span>,
+            <span key={`${who}-a`} className={p?.handle ? "col-who" : "col-who general-access-icon"}>{p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}</span>,
             <span key={`${who}-n`} className="body-medium min-w-0 truncate">{p?.display_name ? <>{p.display_name} <span className="muted">{who}</span></> : who}</span>,
             <span key={`${who}-r`} className="col-role"><RoleSelect value={g.role as Role} options={ROLES} label={`Role for ${who}`} disabled={busy} onChange={(role) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role })} /></span>,
             <span key={`${who}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Remove ${who}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button></span>,
@@ -144,7 +145,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         })}
 
         {label("General access")}
-        <span className="general-access-icon"><Icon name={presetMeta.icon} /></span>
+        <span className="col-who general-access-icon"><Icon name={presetMeta.icon} /></span>
         <span className="select-plain on-surface justify-self-start">
           <select value={shownPreset} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
             {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
