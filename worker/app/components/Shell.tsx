@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
@@ -110,20 +110,18 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
     <>
       <RailSearch />
       {DESTINATIONS.map((d) => (
-        <Fragment key={d.key}>
-          <Link to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
-            <Icon name={d.icon} />
-            {d.label}
-          </Link>
-          {/* The person's own collections, under Collections, newest change first. */}
-          {d.key === "collections" && me && nav.length > 0 && (
-            <ul className="rail-sub" aria-label="Your collections">
-              {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} current={pathname.startsWith(navPath(c, me))} />)}
-              {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-sub-row muted" prefetch="intent">All {nav.length} collections</Link></li>}
-            </ul>
-          )}
-        </Fragment>
+        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
+          <Icon name={d.icon} />
+          {d.label}
+        </Link>
       ))}
+      {/* The person's own collections, below the destinations and the same size as them, newest change first. */}
+      {me && nav.length > 0 && (
+        <ul className="rail-collections" aria-label="Your collections">
+          {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} current={pathname.startsWith(navPath(c, me))} />)}
+          {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-row muted" prefetch="intent"><Icon name="more" />All {nav.length}</Link></li>}
+        </ul>
+      )}
       <AddPopover className="rail-row rail-reveal bg-transparent border-0 cursor-pointer" hint="Add" />
     </>
   );
@@ -144,9 +142,9 @@ function RailCollection({ c, me, current }: { c: NavCollection; me: Person; curr
   const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : c.kind === "ranked" ? "ranked" : "bookmarks";
   return (
     <li>
-      <Link to={path} className="rail-sub-row" aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
+      <Link to={path} className="rail-row" aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
         <Icon name={icon} />
-        <span className="truncate">{c.title}</span>
+        <span className="min-w-0 truncate">{c.title}</span>
       </Link>
     </li>
   );

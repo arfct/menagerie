@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useViewTransitionState } from "react-router";
 import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../root";
 import { Icon } from "./Icon";
@@ -13,9 +13,9 @@ import { collectionEntries } from "../lib/menus";
 export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId?: string | null }) {
   const own = viewerId === c.owner.id;
   // "12 recipes" when the collection has a type (plans/15), "12 things" otherwise;
-  // "shared with 3" for named grants, the preset's word for the rest.
+  // "shared" for named grants, the preset's word for the rest.
   const count = c.type ? `${c.item_count} ${(c.item_count === 1 ? typeMeta(c.type).label : typeMeta(c.type).plural).toLowerCase()}` : plural(c.item_count, "thing");
-  const audience = c.visibility === "private" || c.kind === "saved" ? null : c.visibility === "custom" ? `shared with ${c.shared_with}` : c.visibility;
+  const audience = c.visibility === "private" || c.kind === "saved" ? null : c.visibility === "custom" ? "shared" : c.visibility;
   const label = [c.kind === "ranked" ? "Ranked" : null, count, audience].filter(Boolean).join(" · ");
   const deps = useMenuDeps();
   const path = collectionPath(c, own);
@@ -39,13 +39,15 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 }
 
 /** An item as a card, for the Grid view. */
-export function ItemCard({ item, to, selected, onSelect, selecting, menu }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[] }) {
+export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none" }) {
   const e = item.entity;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
+  // Opening this item turns its picture into the dialog (ItemOverlay); closing turns it back.
+  const opening = useViewTransitionState(to);
   const body = (
     <>
-      <div className={`cover relative ${e.preview_url ? "has-image" : ""}`}>
+      <div className={`cover relative ${e.preview_url ? "has-image" : ""}`} style={hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined}>
         <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
         {selecting && (
           <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full ${selected ? "bg-primary text-on-primary" : "bg-surface-lowest/80 text-on-surface-variant"}`}>
@@ -87,12 +89,13 @@ function typeLine(item: Item): string {
  * 3): the type in tracked capitals, the name, then the person's note in the
  * margin voice, indented under the record. No boxes.
  */
-export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu }: {
-  item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[];
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero }: {
+  item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none";
 }) {
   const e = item.entity;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
+  const opening = useViewTransitionState(to);
   const content = (
     <>
       {selecting && (
@@ -102,7 +105,9 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
       )}
       {draggable && <Icon name="drag" className="muted mt-4 cursor-grab" />}
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
-      <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
+      <span className="flex-none" style={hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined}>
+        <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
+      </span>
       <div className="min-w-0 grow">
         <div className="type-label truncate">{typeLine(item)}</div>
         <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
