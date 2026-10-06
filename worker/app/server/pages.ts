@@ -1,0 +1,105 @@
+import { redirect } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import type { TypeCount } from "../components/Gallery";
+import { apiCall, env, errorOf } from "../lib/api.server";
+import type { Activity, CollectionSummary, Entity, Person, Token } from "../lib/types";
+
+// The remaining pages' reads and writes (plans/23): home, search, Following, settings, add, import, the share sheet.
+
+export const getHome = createServerFn().handler(async () => {
+  const types = await apiCall<{ types: TypeCount[] }>("/me/types");
+  if (types.status === 401) return { signedIn: false as const, types: [] as TypeCount[] };
+  return { signedIn: true as const, types: types.ok ? types.data.types : [] };
+});
+
+export const search = createServerFn()
+  .validator((d: { q: string }) => d)
+  .handler(async ({ data }) => {
+    const q = data.q.trim();
+    const me = await apiCall("/me");
+    if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(`/search?q=${q}`)}` });
+    if (!q) return { q, lists: [] as CollectionSummary[], entities: [] as Entity[], people: [] as Person[] };
+    const [mine, entities, people] = await Promise.all([
+      apiCall<{ items: CollectionSummary[] }>("/collections"),
+      apiCall<{ items: Entity[] }>(`/entities/search?q=${encodeURIComponent(q)}`),
+      apiCall<{ items: Person[] }>(`/people?q=${encodeURIComponent(q)}`),
+    ]);
+    const needle = q.toLowerCase();
+    return {
+      q,
+      lists: mine.ok ? mine.data.items.filter((c) => c.title.toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)) : [],
+      // Collections have their own section above; leave them out of the things.
+      entities: entities.ok ? entities.data.items.filter((e) => e.media_type !== "application/vnd.menagerie+json") : [],
+      people: people.ok ? people.data.items : [],
+    };
+  });
+
+export const getFeed = createServerFn().handler(async () => {
+  const res = await apiCall<{ items: Activity[] }>("/me/feed");
+  if (res.status === 401) throw redirect({ href: "/login?next=/following" });
+  return { items: res.ok ? res.data.items : [] };
+});
+
+export const getSettings = createServerFn().handler(async () => {
+  const me = await apiCall<Person>("/me");
+  if (!me.ok) throw redirect({ href: "/login?next=/settings" });
+  const tokens = await apiCall<{ items: Token[] }>("/me/tokens");
+  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], origin: env().PUBLIC_ORIGIN };
+});
+
+export const settingsWrite = createServerFn({ method: "POST" })
+  .validator((form: FormData) => form)
+  .handler(async ({ data: form }): Promise<{ saved?: boolean; secret?: string; name?: string | null; revoked?: boolean; error?: string }> => {
+    const intent = String(form.get("intent"));
+    if (intent === "profile") {
+      const res = await apiCall<Person>("/me", {
+        method: "PATCH",
+        json: { handle: String(form.get("handle") ?? "").trim(), display_name: String(form.get("display_name") ?? "").trim(), bio: String(form.get("bio") ?? "").trim() || null },
+      });
+      return res.ok ? { saved: true } : { error: errorOf(res, "Could not save") ?? "Could not save" };
+    }
+    if (intent === "token") {
+      const scopes = form.getAll("scopes").map(String);
+      const res = await apiCall<Token & { secret: string }>("/me/tokens", { method: "POST", json: { name: String(form.get("name") ?? "token").trim() || "token", scopes: scopes.length ? scopes : ["read"] } });
+      return res.ok ? { secret: res.data.secret, name: res.data.name } : { error: errorOf(res, "Could not create the token") ?? "Could not create the token" };
+    }
+    if (intent === "revoke") {
+      const res = await apiCall(`/me/tokens/${encodeURIComponent(String(form.get("id")))}`, { method: "DELETE" });
+      return res.ok ? { revoked: true } : { error: "Could not revoke" };
+    }
+    if (intent === "delete_account") return { error: "Account deletion arrives with the social step." };
+    return { error: "Unknown action" };
+  });
+
+/** /add: signed in, with Saved and the person's collections to choose from. */
+export const getAddPage = createServerFn()
+  .validator((d: { next: string }) => d)
+  .handler(async ({ data }) => {
+    const me = await apiCall("/me");
+    if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(data.next)}` });
+    const [saved, mine] = await Promise.all([apiCall<CollectionSummary>("/me/saved?limit=0"), apiCall<{ items: CollectionSummary[] }>("/collections")]);
+    return { collections: [...(saved.ok ? [saved.data] : []), ...(mine.ok ? mine.data.items : [])] };
+  });
+
+/** /new: signed in only. */
+export const getNewPage = createServerFn().handler(async () => {
+  const me = await apiCall("/me");
+  if (!me.ok) throw redirect({ href: "/login?next=/new" });
+  return { ok: true };
+});
+
+/** /import: whoever is here, with the collections they can add to. */
+export const getImportPage = createServerFn().handler(async () => {
+  const me = await apiCall("/me");
+  const mine = me.ok ? await apiCall<{ items: CollectionSummary[] }>("/collections") : null;
+  return { signedIn: me.ok, collections: mine?.ok ? mine.data.items.filter((c) => c.role === "admin" || c.role === "edit") : [] };
+});
+
+/** /share (plans/16): the share sheet's host hands over a token; until then the page may be signed out. */
+export const getSharePage = createServerFn().handler(async () => {
+  const me = await apiCall("/me");
+  const origin = env().PUBLIC_ORIGIN;
+  if (!me.ok) return { signedIn: false as const, collections: [] as CollectionSummary[], origin };
+  const [saved, mine] = await Promise.all([apiCall<CollectionSummary>("/me/saved?limit=0"), apiCall<{ items: CollectionSummary[] }>("/collections")]);
+  return { signedIn: true as const, collections: [...(saved.ok ? [saved.data] : []), ...(mine.ok ? mine.data.items : [])], origin };
+});

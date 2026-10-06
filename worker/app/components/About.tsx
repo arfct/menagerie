@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link } from "../lib/nav";
 import { Gallery } from "./Gallery";
 
 // The about page (plans/11): what signed-out visitors see at /, and what

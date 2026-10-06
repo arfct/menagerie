@@ -1,10 +1,15 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Link, useGo, useHere } from "../lib/nav";
+import { afterWrite, collectionsQuery } from "../lib/queries";
+import { logout } from "../server/auth";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
 import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
-import type { NavCollection } from "../root";
+import type { NavCollection } from "../server/session";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
@@ -25,7 +30,7 @@ const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconNam
 ];
 
 export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav?: NavCollection[]; bare: boolean; children: ReactNode }) {
-  const { pathname, search } = useLocation();
+  const { pathname, search } = useHere();
   // The menu is open for the address it was opened at, so any navigation closes it.
   const here = pathname + search;
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -136,7 +141,7 @@ function navPath(c: NavCollection, me: Person | null): string {
 
 function RailCollection({ c, me, current }: { c: NavCollection; me: Person; current: boolean }) {
   const deps = useMenuDeps();
-  const { pathname } = useLocation();
+  const { pathname } = useHere();
   const path = navPath(c, me);
   const menu = useContextMenu(() => collectionEntries({ c: { id: c.id, title: c.title, kind: c.kind as CollectionSummary["kind"] }, path, admin: true, signedIn: true, here: pathname }, deps));
   const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : c.kind === "ranked" ? "ranked" : "bookmarks";
@@ -157,8 +162,8 @@ function RailCollection({ c, me, current }: { c: NavCollection; me: Person; curr
  * because opening the page closes the menu.
  */
 function RailSearch() {
-  const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const navigate = useGo();
+  const { pathname, search } = useHere();
   const onSearch = pathname === "/search";
   const urlQ = onSearch ? new URLSearchParams(search).get("q") ?? "" : "";
   const [q, setQ] = useState(urlQ);
@@ -180,21 +185,18 @@ function RailSearch() {
     }, 160);
   };
   return (
-    <Form method="get" action="/search" role="search" className="rail-row rail-search">
+    <form role="search" className="rail-row rail-search" onSubmit={(e) => { e.preventDefault(); void navigate(q.trim() ? `/search?q=${encodeURIComponent(q)}` : "/search"); }}>
       {/* The icon is the field's label, so clicking it focuses the field. */}
       <label htmlFor={id} className="flex cursor-text" aria-hidden><Icon name="search" /></label>
       <input id={id} name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" value={q} onChange={(e) => onChange(e.target.value)} />
-    </Form>
+    </form>
   );
 }
 
 /** The phone menu lists the person's collections by title, loaded the first time it opens. */
 function MenuCollections({ open }: { open: boolean }) {
-  const fetcher = useFetcher<{ signedIn: boolean; own?: CollectionSummary[] }>();
-  useEffect(() => {
-    if (open && fetcher.state === "idle" && !fetcher.data) fetcher.load("/collections");
-  }, [open, fetcher]);
-  const own = fetcher.data?.own ?? [];
+  const { data } = useQuery({ ...collectionsQuery, enabled: open });
+  const own = (data?.collections ?? []).filter((c) => c.kind !== "saved");
   if (own.length === 0) return null;
   return (
     <div className="rail-section mt-7">
@@ -221,6 +223,15 @@ function RailAccount({ me }: { me: Person }) {
 
 /** Profile, settings, and support (which links the legal pages); sign out. The theme follows the system, with a choice in Settings. */
 function AccountMenu({ me }: { me: Person }) {
+  const signOut = useServerFn(logout);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const go = useGo();
+  const leave = async () => {
+    await signOut();
+    await afterWrite(queryClient, router, "all");
+    await go("/");
+  };
   return (
     <>
       <div className="menu-head">
@@ -231,7 +242,7 @@ function AccountMenu({ me }: { me: Person }) {
       <MenuLink icon="tune" to="/settings">Settings</MenuLink>
       <MenuLink icon="help" to="/support">Support</MenuLink>
       <hr className="menu-divider" />
-      <Form method="post" action="/logout"><MenuItem icon="logout" type="submit">Sign out</MenuItem></Form>
+      <MenuItem icon="logout" onClick={() => void leave()}>Sign out</MenuItem>
     </>
   );
 }

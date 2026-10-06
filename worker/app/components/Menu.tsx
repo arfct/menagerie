@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link } from "../lib/nav";
 import { Icon } from "./Icon";
 import type { IconName } from "../lib/types";
 

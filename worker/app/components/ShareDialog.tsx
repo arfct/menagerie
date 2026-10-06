@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useFetcher } from "react-router";
+import { useAction } from "../lib/action";
+import { collectionWrite } from "../server/collections";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
@@ -19,11 +20,11 @@ const PRESETS: { key: Preset; label: string; icon: "lock" | "link" | "group" | "
   { key: "public", label: "Public", icon: "globe", line: "Anyone can see this collection, and search engines may index it." },
 ];
 
-export function ShareDialog({ collection, acl, action, onClose }: { collection: Collection; acl: Acl; action: string; onClose: () => void }) {
-  const fetcher = useFetcher();
+export function ShareDialog({ collection, acl, onClose }: { collection: Collection; acl: Acl; onClose: () => void }) {
+  const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState<{ preset: Preset; text: string } | null>(null);
-  const busy = fetcher.state !== "idle";
+  const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
   const linkGrant = acl.grants.find((g) => g.principal_kind === "link");
   const named = acl.grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group");
@@ -31,11 +32,11 @@ export function ShareDialog({ collection, acl, action, onClose }: { collection: 
   const choose = (preset: Preset) => {
     if (preset === current) return;
     if (preset === "public") return setConfirm({ preset, text: "Anyone will be able to see this collection, and search engines may index it. Public is the change that cannot be unseen." });
-    fetcher.submit({ intent: "preset", preset, current }, { method: "post", action });
+    void act.submit({ intent: "preset", preset, current });
   };
   const setLinkRole = (role: string) => {
     if (role === "edit") return setConfirm({ preset: "link", text: "Anyone who opens the link will be able to add, change, and remove items." });
-    fetcher.submit({ intent: "link", role }, { method: "post", action });
+    void act.submit({ intent: "link", role });
   };
 
   return (
@@ -62,14 +63,14 @@ export function ShareDialog({ collection, acl, action, onClose }: { collection: 
               <option value="comment">comment</option>
               <option value="edit">edit</option>
             </select>
-            <button className="btn btn-text btn-sm" type="button" disabled={busy} onClick={() => fetcher.submit({ intent: "link", regenerate: "1", role: linkGrant?.role ?? "view" }, { method: "post", action })}>New link</button>
+            <button className="btn btn-text btn-sm" type="button" disabled={busy} onClick={() => void act.submit({ intent: "link", regenerate: "1", role: linkGrant?.role ?? "view" })}>New link</button>
           </div>
         </section>
       )}
 
       <section className="flex flex-col gap-2">
         <h3 className="title-small">People</h3>
-        <fetcher.Form method="post" action={action} className="flex gap-2" onSubmit={(e) => setTimeout(() => e.currentTarget.reset(), 0)}>
+        <act.Form className="flex gap-2" onSubmit={(e) => setTimeout(() => e.currentTarget.reset(), 0)}>
           <input type="hidden" name="intent" value="grant" />
           <input type="hidden" name="principal_kind" value="person" />
           <input className="field" name="principal_id" placeholder="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" />
@@ -80,7 +81,7 @@ export function ShareDialog({ collection, acl, action, onClose }: { collection: 
             <option value="admin">admin</option>
           </select>
           <button className="btn btn-tonal" disabled={busy} type="submit">Add</button>
-        </fetcher.Form>
+        </act.Form>
         {named.length > 0 && (
           <ul className="flex flex-col">
             {named.map((g) => {
@@ -90,28 +91,28 @@ export function ShareDialog({ collection, acl, action, onClose }: { collection: 
                 <li key={`${g.principal_kind}-${p?.id ?? label}`} className="row-item !px-2">
                   {p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}
                   <span className="grow body-medium">{label}</span>
-                  <select className="field !h-9 !w-auto" value={g.role} disabled={busy} aria-label={`Role for ${label}`} onChange={(e) => fetcher.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role: e.target.value }, { method: "post", action })}>
+                  <select className="field !h-9 !w-auto" value={g.role} disabled={busy} aria-label={`Role for ${label}`} onChange={(e) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role: e.target.value })}>
                     <option value="view">view</option>
                     <option value="comment">comment</option>
                     <option value="edit">edit</option>
                     <option value="admin">admin</option>
                   </select>
-                  <button className="btn btn-icon" type="button" aria-label={`Remove ${label}`} disabled={busy} onClick={() => fetcher.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" }, { method: "post", action })}><Icon name="close" /></button>
+                  <button className="btn btn-icon" type="button" aria-label={`Remove ${label}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button>
                 </li>
               );
             })}
           </ul>
         )}
       </section>
-      {fetcher.data && (fetcher.data as { error?: string }).error && <p className="body-medium text-error">{(fetcher.data as { error: string }).error}</p>}
+      {act.error && <p className="body-medium text-error">{act.error}</p>}
 
       {confirm && (
         <Dialog title="Are you sure?" onClose={() => setConfirm(null)} actions={
           <>
             <button type="button" className="btn btn-text" onClick={() => setConfirm(null)}>Cancel</button>
             <button type="button" className="btn btn-filled" onClick={() => {
-              if (confirm.preset === "link") fetcher.submit({ intent: "link", role: "edit" }, { method: "post", action });
-              else fetcher.submit({ intent: "preset", preset: confirm.preset, current }, { method: "post", action });
+              if (confirm.preset === "link") void act.submit({ intent: "link", role: "edit" });
+              else void act.submit({ intent: "preset", preset: confirm.preset, current });
               setConfirm(null);
             }}>Confirm</button>
           </>

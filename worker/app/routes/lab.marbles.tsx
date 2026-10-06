@@ -1,15 +1,17 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Route } from "./+types/lab.marbles";
 import { marbleParams, type MarbleSpec, type MarbleStyle } from "../lib/marble/params";
+import { titleHead } from "../lib/meta";
 
 // A lab page for the marble type: one marble up close, drawn from a color
 // and a seed, and a tray of its siblings (the same color, the next seeds).
 // Pick one from the tray to bring it up close. The spec under the controls
 // is all a saved marble would store.
 
-export function meta(_: Route.MetaArgs) {
-  return [{ title: "Marbles (lab) · Menagerie" }, { name: "robots", content: "noindex" }];
-}
+export const Route = createFileRoute("/lab/marbles")({
+  head: () => titleHead("Marbles (lab) · Menagerie", true),
+  component: LabMarbles,
+});
 
 const STYLES: ("auto" | MarbleStyle)[] = ["auto", "swirl", "catseye", "ribbon"];
 const CLASSICS = ["#1f5a3f", "#2563eb", "#dc2626", "#f59e0b", "#7c3aed", "#0891b2", "#111827", "#db2777", "#65a30d", "#ea580c"];
@@ -39,7 +41,7 @@ function useMarbles(specs: MarbleSpec[], opts: { columns?: number; drag?: boolea
   return ref;
 }
 
-export default function LabMarbles() {
+function LabMarbles() {
   const [color, setColor] = useState("#2563eb");
   const [seed, setSeed] = useState(7);
   const [style, setStyle] = useState<"auto" | MarbleStyle>("auto");

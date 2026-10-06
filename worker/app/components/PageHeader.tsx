@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
+import { useGo } from "../lib/nav";
 import { Icon } from "./Icon";
 
 // The page's part of the band (plans/11): a back button hanging just left of
@@ -38,7 +38,7 @@ export function PageHeader({ title, back, caption, actions }: { title?: ReactNod
 
 /** Back one step in history, or to `fallback` when the page was opened directly. */
 function BackButton({ fallback }: { fallback: string }) {
-  const navigate = useNavigate();
+  const navigate = useGo();
   const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate(fallback));
   return (
     <button type="button" className="band-back" aria-label="Back" title="Back" onClick={goBack}>

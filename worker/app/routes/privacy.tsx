@@ -1,10 +1,13 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "../components/LegalPage";
+import { titleHead } from "../lib/meta";
 
-export function meta() {
-  return [{ title: "Privacy · Menagerie" }];
-}
+export const Route = createFileRoute("/privacy")({
+  head: () => titleHead("Privacy · Menagerie"),
+  component: Privacy,
+});
 
-export default function Privacy() {
+function Privacy() {
   return (
     <LegalPage title="Privacy" updated="3 October 2026">
       <p>Menagerie is run by Artifact Creative Foundation. This page says what is stored, why, and who can see it.</p>

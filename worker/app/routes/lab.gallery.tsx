@@ -1,7 +1,8 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import type { Route } from "./+types/lab.gallery";
 import type { LabelPlacement } from "../lib/gallery/scene";
+import { titleHead } from "../lib/meta";
+import { Link } from "../lib/nav";
 
 // A side project, not a plan-07 step: a visual proposal for the entity-type
 // gallery, isometric objects on a mirrored floor, one per type from plans/04.
@@ -18,14 +19,14 @@ import type { LabelPlacement } from "../lib/gallery/scene";
 const LAYOUTS = ["grid", "infinite", "phyllotaxis"] as const;
 type Layout = (typeof LAYOUTS)[number];
 
-export function meta(_: Route.MetaArgs) {
-  return [{ title: "Type gallery (lab) · Menagerie" }, { name: "robots", content: "noindex" }];
-}
+export const Route = createFileRoute("/lab/gallery")({
+  validateSearch: (s: Record<string, unknown>) => ({ layout: (LAYOUTS as readonly string[]).includes(String(s.layout)) ? (s.layout as Layout) : ("grid" as Layout) }),
+  head: () => titleHead("Type gallery (lab) · Menagerie", true),
+  component: LabGallery,
+});
 
-export default function LabGallery() {
-  const [params] = useSearchParams();
-  const asked = params.get("layout");
-  const layout: Layout = (LAYOUTS as readonly string[]).includes(asked ?? "") ? (asked as Layout) : "grid";
+function LabGallery() {
+  const { layout } = Route.useSearch();
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [ready, setReady] = useState(false);
@@ -52,7 +53,7 @@ export default function LabGallery() {
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} aria-hidden={!ready} />
       <nav aria-label="Layout" style={{ position: "absolute", left: 24, top: 20, display: "flex", gap: 16, fontSize: 14, zIndex: 1 }}>
         {LAYOUTS.map((l) => (
-          <Link key={l} to={`?layout=${l}`} replace style={{ color: l === layout ? "#1f5a3f" : "#565a4f", fontWeight: l === layout ? 600 : 400, textTransform: "capitalize" }}>{l}</Link>
+          <Link key={l} to={`/lab/gallery?layout=${l}`} replace style={{ color: l === layout ? "#1f5a3f" : "#565a4f", fontWeight: l === layout ? 600 : 400, textTransform: "capitalize" }}>{l}</Link>
         ))}
       </nav>
 
