@@ -128,6 +128,12 @@
           "maximum": 100,
           "description": "Items per page; 0 for the collection alone, when only its name and count are needed."
         },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Only the items carrying this tag (plans/20)."
+        },
         "cursor": {
           "type": "string",
           "description": "Opaque page cursor from a previous response's `next`."
@@ -841,6 +847,54 @@
           "maxLength": 100,
           "description": "Ranking category, such as coffee."
         },
+        "display": {
+          "type": "object",
+          "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+          "additionalProperties": false,
+          "properties": {
+            "view": {
+              "type": "string",
+              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+              "enum": [
+                "list",
+                "grid",
+                "map",
+                "many",
+                "ranked"
+              ]
+            },
+            "preview": {
+              "type": "string",
+              "enum": [
+                "image",
+                "text",
+                "icon",
+                "none"
+              ],
+              "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+            },
+            "align": {
+              "type": "string",
+              "enum": [
+                "center",
+                "top-left"
+              ],
+              "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+            },
+            "frame": {
+              "type": "boolean",
+              "description": "Whether a card's picture sits on a tinted, rounded frame."
+            },
+            "caption": {
+              "type": "string",
+              "enum": [
+                "start",
+                "center"
+              ],
+              "description": "How a card's caption aligns."
+            }
+          }
+        },
         "visibility": {
           "type": "string",
           "enum": [
@@ -890,6 +944,12 @@
         "cursor": {
           "type": "string",
           "description": "Opaque page cursor from a previous response's `next`."
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Only the items carrying this tag (plans/20)."
         },
         "token": {
           "type": "string",
@@ -1004,6 +1064,62 @@
             "null"
           ],
           "maxLength": 100
+        },
+        "display": {
+          "oneOf": [
+            {
+              "type": "object",
+              "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+                  "enum": [
+                    "list",
+                    "grid",
+                    "map",
+                    "many",
+                    "ranked"
+                  ]
+                },
+                "preview": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "text",
+                    "icon",
+                    "none"
+                  ],
+                  "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "center",
+                    "top-left"
+                  ],
+                  "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+                },
+                "frame": {
+                  "type": "boolean",
+                  "description": "Whether a card's picture sits on a tinted, rounded frame."
+                },
+                "caption": {
+                  "type": "string",
+                  "enum": [
+                    "start",
+                    "center"
+                  ],
+                  "description": "How a card's caption aligns."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null returns to the type's defaults."
         }
       },
       "required": [
@@ -1158,6 +1274,16 @@
                 "type": "string",
                 "maxLength": 5000
               },
+              "tags": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -1302,7 +1428,7 @@
   {
     "name": "update_item",
     "operationId": "updateItem",
-    "description": "Change an item's note",
+    "description": "Change an item's note or tags\n\nFields left out stay as they are. Tags replace the item's tags; an empty list clears them.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1322,6 +1448,16 @@
             "null"
           ],
           "maxLength": 5000
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
         }
       },
       "required": [

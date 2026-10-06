@@ -11,7 +11,7 @@ import { currentContext } from "../api/context";
 
 export type Verb =
   | "created" | "renamed" | "deleted" | "duplicated"
-  | "added" | "removed" | "reordered" | "noted" | "changed"
+  | "added" | "removed" | "reordered" | "noted" | "tagged" | "changed"
   | "status" | "compared" | "commented" | "reacted"
   | "granted" | "revoked" | "linked" | "unlinked" | "invited"
   | "followed" | "unfollowed" | "friend_requested" | "befriended" | "requested_access" | "reported";

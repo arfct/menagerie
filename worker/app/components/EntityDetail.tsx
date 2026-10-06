@@ -90,6 +90,10 @@ export function EntityDetail({ entity: e, status, editable, item, collectionActi
         </section>
       )}
 
+      {item && ((item.tags ?? []).length > 0 || canEditNote) && (
+        <ItemTags tags={item.tags ?? []} itemId={item.id} actionPath={collectionActionPath} canEdit={Boolean(canEditNote && collectionActionPath)} />
+      )}
+
       {signedIn ? (
         <section className="flex flex-wrap items-center gap-2">
           <div className="segmented" role="group" aria-label="Status">
@@ -140,5 +144,33 @@ function AddToListButton({ entityId, editable }: { entityId: string; editable: C
         </fetcher.Form>
       ))}
     </Menu>
+  );
+}
+
+/** An item's tags (plans/20): each one filters its collection; whoever can edit the item can change them. */
+function ItemTags({ tags, itemId, actionPath, canEdit }: { tags: string[]; itemId: string; actionPath?: string; canEdit: boolean }) {
+  const fetcher = useFetcher();
+  const [editing, setEditing] = useState(false);
+  const pending = fetcher.formData?.get("tags");
+  const shown = typeof pending === "string" ? pending.split(",").map((t) => t.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-")).filter(Boolean) : tags;
+  if (editing) {
+    return (
+      <fetcher.Form method="post" action={actionPath} className="flex flex-col gap-2" onSubmit={() => setEditing(false)}>
+        <input type="hidden" name="intent" value="tags" />
+        <input type="hidden" name="item_id" value={itemId} />
+        <label className="field-label" htmlFor={`tags-${itemId}`}>Tags, separated by commas</label>
+        <input id={`tags-${itemId}`} className="field" name="tags" defaultValue={tags.join(", ")} placeholder="fantasy, to read, italy" autoFocus autoComplete="off" />
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button>
+          <button type="submit" className="btn btn-filled btn-sm">Save</button>
+        </div>
+      </fetcher.Form>
+    );
+  }
+  return (
+    <section className="flex flex-wrap items-center gap-2" aria-label="Tags">
+      {shown.map((t) => <Link key={t} to={`${actionPath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
+      {canEdit && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditing(true)}><Icon name="tag" />{shown.length ? "Edit tags" : "Add tags"}</button>}
+    </section>
   );
 }

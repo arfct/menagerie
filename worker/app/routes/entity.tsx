@@ -4,6 +4,7 @@ import { EntityDetail } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
 import { apiCall, envOf } from "../lib/api.server";
 import { cached } from "../lib/cache";
+import { entityMeta } from "../lib/meta";
 import { typeMeta, type Collection, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
 import { useRoot } from "../root";
 
@@ -31,7 +32,7 @@ clientLoader.hydrate = true as const;
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [{ title: "Not found" }];
-  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Menagerie` }, { name: "robots", content: "noindex" }];
+  return [...entityMeta(data.entity), { name: "robots", content: "noindex" }];
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {

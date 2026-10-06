@@ -18,8 +18,8 @@ import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS,
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setNote, setSlug, updateCollectionBody,
-  visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
+  memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setSlug, updateCollectionBody, updateMember,
+  normalizeTags, visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
 } from "./store";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -48,16 +48,23 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
 }
 
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: number) {
+  const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
   // The summary's batch runs alongside the items' two rounds.
   const [summary, rows, scores] = await Promise.all([
     serializeSummary(c.env, row, role),
-    members(c.env, row.id, { after, limit: PAGE }),
+    members(c.env, row.id, { after, limit: PAGE, tag }),
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
   const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
   return { ...summary, items, next };
 }
+
+/** What an item carries to another collection when moved or duplicated: its entity, note, and tags. */
+const carried = (m: { to_id: string | null; attrs: string | null }) => {
+  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[] };
+  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null };
+};
 
 function parseCursor(cursor: string | undefined): number | undefined {
   if (cursor === undefined) return undefined;
@@ -181,6 +188,7 @@ interface ItemInput {
   resolve?: { type: string; subtype?: string; hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } } };
   entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[]; image?: string };
   note?: string;
+  tags?: string[];
   status?: "been" | "want" | "recommend" | "own";
 }
 
@@ -237,11 +245,11 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   if (r instanceof Response) return r;
   const { items, after } = c.var.validated.body as { items: ItemInput[]; after?: string | null };
   const viewer = c.var.viewer!;
-  const settled: { entityId: string; note?: string | null; status?: ItemInput["status"] }[] = [];
+  const settled: { entityId: string; note?: string | null; tags?: string[] | null; status?: ItemInput["status"] }[] = [];
   const unresolved: { index: number; candidates: unknown[] }[] = [];
   for (const [index, item] of items.entries()) {
     const s = await settleItem(c.env, viewer, item, c.executionCtx);
-    if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, status: item.status });
+    if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, status: item.status });
     else unresolved.push({ index, candidates: s.candidates });
   }
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
@@ -261,9 +269,12 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const { note } = c.var.validated.body as { note?: string | null };
-  const updated = await setNote(c.env, item, note ?? null);
-  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "noted", targetKind: "entity", targetId: item.to_id! });
+  const body = c.var.validated.body as { note?: string | null; tags?: string[] };
+  // Only the fields sent change: tagging an item keeps its note, and the other way around.
+  const updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined });
+  const viewer = c.var.viewer!;
+  if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
+  if ("tags" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", targetKind: "entity", targetId: item.to_id!, attrs: { tags: normalizeTags(body.tags) } });
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
 });
 
@@ -308,7 +319,7 @@ collections.post("/:id/items/move", validated("moveItems"), requireScope("write:
     if (item) rows.push(item);
   }
   if (rows.length === 0) return c.json({ error: "not_found", message: "None of those items is in this collection" }, 404);
-  const { added, skipped } = await addMembers(c.env, viewer, target.id, rows.map((m) => ({ entityId: m.to_id!, note: (JSON.parse(m.attrs ?? "{}") as { note?: string }).note ?? null })), undefined, { unranked: target.subtype === "ranked" });
+  const { added, skipped } = await addMembers(c.env, viewer, target.id, rows.map(carried), undefined, { unranked: target.subtype === "ranked" });
   await removeMembers(c.env, r.row.id, rows.map((m) => m.id));
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "removed", attrs: { count: rows.length, moved_to: target.id } });
   if (added.length) await record(c.env, { resourceKind: "entity", resourceId: target.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id), moved_from: r.row.id } });
@@ -357,7 +368,7 @@ collections.post("/:id/duplicate", validated("duplicateCollection"), requireScop
   const body = parseBody(r.row);
   const copy = await createCollection(c.env, viewer, r.row.subtype === "saved" ? "list" : r.row.subtype, { ...body, title: title ?? body.title });
   const source = await members(c.env, r.row.id, { limit: 10_000 });
-  await addMembers(c.env, viewer, copy.id, source.map((m) => ({ entityId: m.to_id!, note: (JSON.parse(m.attrs ?? "{}") as { note?: string }).note ?? null })));
+  await addMembers(c.env, viewer, copy.id, source.map(carried));
   const now = nowIso();
   await c.env.DB.prepare(
     "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, visibility, created_at, updated_at) VALUES (?, 'derived_from', ?, ?, 'entity', ?, 'inherit', ?, ?)",
@@ -505,7 +516,8 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
   const row = await savedFor(c.env, viewer);
   const { type, status, cursor, limit } = c.var.validated.query as { type?: string; status?: string; cursor?: string; limit?: number };
-  let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE) });
+  const { tag } = c.var.validated.query as { tag?: string };
+  let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE), tag });
   if (type) {
     // A media type, or the chips' key media_type;Subtype (plans/15).
     const [mediaType, subtype] = type.split(";");

@@ -255,6 +255,18 @@
         }
       },
       {
+        "name": "tag",
+        "in": "query",
+        "required": false,
+        "description": "Only the items carrying this tag (plans/20).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "A free-form label, lowercased, with spaces as hyphens and no leading #."
+        }
+      },
+      {
         "name": "cursor",
         "in": "query",
         "required": false,
@@ -1558,6 +1570,54 @@
             "maxLength": 100,
             "description": "Ranking category, such as coffee."
           },
+          "display": {
+            "type": "object",
+            "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+            "additionalProperties": false,
+            "properties": {
+              "view": {
+                "type": "string",
+                "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+                "enum": [
+                  "list",
+                  "grid",
+                  "map",
+                  "many",
+                  "ranked"
+                ]
+              },
+              "preview": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "text",
+                  "icon",
+                  "none"
+                ],
+                "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "center",
+                  "top-left"
+                ],
+                "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+              },
+              "frame": {
+                "type": "boolean",
+                "description": "Whether a card's picture sits on a tinted, rounded frame."
+              },
+              "caption": {
+                "type": "string",
+                "enum": [
+                  "start",
+                  "center"
+                ],
+                "description": "How a card's caption aligns."
+              }
+            }
+          },
           "visibility": {
             "type": "string",
             "enum": [
@@ -1611,6 +1671,18 @@
         "description": "Opaque page cursor from a previous response's `next`.",
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "tag",
+        "in": "query",
+        "required": false,
+        "description": "Only the items carrying this tag (plans/20).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "A free-form label, lowercased, with spaces as hyphens and no leading #."
         }
       },
       {
@@ -1736,6 +1808,62 @@
               "null"
             ],
             "maxLength": 100
+          },
+          "display": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+                "additionalProperties": false,
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+                    "enum": [
+                      "list",
+                      "grid",
+                      "map",
+                      "many",
+                      "ranked"
+                    ]
+                  },
+                  "preview": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "text",
+                      "icon",
+                      "none"
+                    ],
+                    "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+                  },
+                  "align": {
+                    "type": "string",
+                    "enum": [
+                      "center",
+                      "top-left"
+                    ],
+                    "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+                  },
+                  "frame": {
+                    "type": "boolean",
+                    "description": "Whether a card's picture sits on a tinted, rounded frame."
+                  },
+                  "caption": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "center"
+                    ],
+                    "description": "How a card's caption aligns."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null returns to the type's defaults."
           }
         }
       }
@@ -1898,6 +2026,16 @@
                   "type": "string",
                   "maxLength": 5000
                 },
+                "tags": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -2045,8 +2183,8 @@
     "method": "PATCH",
     "path": "/collections/{id}/items/{item_id}",
     "mount": "api",
-    "summary": "Change an item's note",
-    "description": "",
+    "summary": "Change an item's note or tags",
+    "description": "Fields left out stay as they are. Tags replace the item's tags; an empty list clears them.",
     "tags": [
       "items"
     ],
@@ -2090,6 +2228,16 @@
               "null"
             ],
             "maxLength": 5000
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
           }
         }
       }
@@ -3415,6 +3563,18 @@
         "description": "Opaque page cursor from a previous response's `next`.",
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "tag",
+        "in": "query",
+        "required": false,
+        "description": "Only the items carrying this tag (plans/20).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "A free-form label, lowercased, with spaces as hyphens and no leading #."
         }
       },
       {

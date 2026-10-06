@@ -1,4 +1,4 @@
-import { listTypes, resolve as resolveType, sameType as catalogSameType } from "@menagerie/spec/catalog";
+import { DEFAULT_DISPLAY, describe, listTypes, resolve as resolveType, sameType as catalogSameType, type Display } from "@menagerie/spec/catalog";
 import type { components } from "@menagerie/spec/types";
 
 export type Person = components["schemas"]["Person"];
@@ -15,6 +15,29 @@ export type Activity = components["schemas"]["Activity"];
 export type Status = components["schemas"]["Status"];
 export type Role = components["schemas"]["Role"];
 export type TypeRef = components["schemas"]["TypeRef"];
+
+/** A collection's own display settings, over its type's defaults (plans/20). */
+export type DisplayOverride = components["schemas"]["Display"];
+export type { Display };
+
+/**
+ * How a collection's items show (plans/20): the defaults, then its type's
+ * display from the catalog, then the owner's settings, field by field.
+ */
+export function displayFor(c: { display?: DisplayOverride | null; type?: TypeRef | null }): Display {
+  const base = c.type ? resolveType(c.type).display : DEFAULT_DISPLAY;
+  return { ...base, ...(c.display ?? {}) } as Display;
+}
+
+/** The words that stand for an entity in lists, on cards, and in page descriptions (plans/20). */
+export function describeEntity(e: Pick<Entity, "media_type" | "subtype" | "title"> & { body?: string | null }) {
+  return describe({ media_type: e.media_type, subtype: e.subtype, title: e.title, body: e.body ?? null });
+}
+
+/** An icon name the interface bundles, or null. */
+export function iconName(name: unknown): IconName | null {
+  return typeof name === "string" && ICON_NAMES.has(name) ? (name as IconName) : null;
+}
 
 export const STATUS_LABEL: Record<Status, string> = { been: "Been", want: "Want", recommend: "Recommend", own: "Own" };
 

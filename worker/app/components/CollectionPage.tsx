@@ -17,7 +17,7 @@ import type { CollectionData } from "../lib/collection.server";
 import { plural, timeAgo } from "../lib/format";
 import { rememberItems } from "../lib/cache";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type IconName, type Item } from "../lib/types";
+import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type DisplayOverride, type IconName, type Item, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../root";
 
@@ -60,10 +60,13 @@ function manyEntryFor(items: Item[]): Entry | null {
   return withBytes.every((i) => entryFor(i.entity).script === first.script) ? first : null;
 }
 
-function defaultView(c: CollectionData["collection"], many: Entry | null): View {
+function defaultView(c: CollectionData["collection"], many: Entry | null, display: Display): View {
   const stored = asView(c.default_view);
   if (stored && (stored !== "many" || many)) return stored;
   if (c.kind === "ranked") return "ranked";
+  // The owner's display, else the type's (plans/20): marbles open as a grid, not their tray.
+  const typed = asView(display.view);
+  if (typed && (typed !== "many" || many)) return typed;
   if (many) return "many";
   if (c.items.length > 0 && c.items.every((i) => Boolean(i.entity.preview_url) || entryFor(i.entity).modes.includes("preview"))) return "grid";
   return "list";
@@ -109,12 +112,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
 
-  const items = useMemo(() => (typeFilter ? c.items.filter((i) => typeKey(i.entity) === typeFilter) : c.items), [c.items, typeFilter]);
+  // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
+  const tag = params.get("tag");
+  const items = useMemo(() => c.items.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [c.items, typeFilter, tag]);
+  const display = displayFor(c);
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
   const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
   const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items) : null), [items, root?.renderOrigin]);
-  const view: View = asView(params.get("view")) ?? defaultView(c, many);
+  const view: View = asView(params.get("view")) ?? defaultView(c, many, display);
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
   const own = me?.id === c.owner.id;
@@ -139,7 +145,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
   const setView = (v: View) => {
     const next = new URLSearchParams(params);
-    if (v === defaultView(c, many)) next.delete("view");
+    if (v === defaultView(c, many, display)) next.delete("view");
     else next.set("view", v);
     setParams(next, { replace: true });
   };
@@ -212,6 +218,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
       )}
 
       {chips}
+      {!selecting && !reordering && (c.tags ?? []).length > 0 && <TagChips tags={c.tags ?? []} current={tag} />}
 
       <div className="mt-6">
         <div className="min-w-0 grow">
@@ -222,7 +229,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} /></li>
               ))}
             </ul>
           ) : showsMany ? (
@@ -280,6 +287,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 {c.kind === "ranked" && <option value="ranked">Ranked</option>}
               </select>
             </div>
+            <DisplayFields current={c.display ?? null} base={displayFor({ type: c.type })} />
             {c.kind !== "saved" && (
               <div>
                 <label className="field-label" htmlFor="edit-type">Holds</label>
@@ -403,5 +411,51 @@ function ActivityPanel({ collectionId, token }: { collectionId: string; token: s
         </ul>
       )}
     </section>
+  );
+}
+
+/** The tags the collection's items carry, as filters (plans/20): the chosen one stands out, choosing it again clears it. */
+function TagChips({ tags, current }: { tags: { tag: string; count: number }[]; current: string | null }) {
+  const [params] = useSearchParams();
+  const to = (t: string | null) => {
+    const next = new URLSearchParams(params);
+    if (t) next.set("tag", t);
+    else next.delete("tag");
+    const q = next.toString();
+    return q ? `?${q}` : "?";
+  };
+  return (
+    <nav className="mt-4 flex flex-wrap gap-x-5 gap-y-2" aria-label="Tags">
+      {tags.slice(0, 24).map(({ tag, count }) => (
+        <Link key={tag} to={to(current === tag ? null : tag)} className="type-filter" aria-current={current === tag ? "true" : undefined} preventScrollReset>
+          #{tag} <span className="muted">{count}</span>
+        </Link>
+      ))}
+      {current && <Link to={to(null)} className="type-filter muted" preventScrollReset>Clear</Link>}
+    </nav>
+  );
+}
+
+const PREVIEW_LABEL = { image: "Pictures", text: "Names as type", icon: "Icons", none: "Nothing" } as const;
+
+/** The collection's display settings (plans/20); each starts at "the type's default", which leaves the field unset. */
+function DisplayFields({ current, base }: { current: DisplayOverride | null; base: Display }) {
+  const field = (name: string, label: string, value: string | undefined, options: [string, string][], fallback: string) => (
+    <div>
+      <label className="field-label" htmlFor={`edit-${name}`}>{label}</label>
+      <select id={`edit-${name}`} className="field" name={`display_${name}`} defaultValue={value ?? ""}>
+        <option value="">{`Type default (${fallback})`}</option>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
+  return (
+    <fieldset className="flex flex-col gap-4">
+      <input type="hidden" name="display_fields" value="1" />
+      {field("preview", "Cards show", current?.preview, Object.entries(PREVIEW_LABEL), PREVIEW_LABEL[base.preview].toLowerCase())}
+      {field("align", "Pictures sit", current?.align, [["center", "Centered"], ["top-left", "Top left"]], base.align === "top-left" ? "top left" : "centered")}
+      {field("frame", "Frames", current?.frame === undefined ? undefined : current.frame ? "on" : "off", [["on", "On"], ["off", "Off"]], base.frame ? "on" : "off")}
+      {field("caption", "Captions", current?.caption, [["start", "Left"], ["center", "Centered"]], base.caption === "center" ? "centered" : "left")}
+    </fieldset>
   );
 }

@@ -13,6 +13,19 @@ export const LD_JSON = "application/ld+json";
 const INHERITED = /** @type {const} */ (["key", "label", "plural", "icon", "about", "statuses", "card", "ranked"]);
 // `abstract` is never inherited: it marks the roots whose descendants are not things to collect on their own.
 
+/**
+ * How items show when nothing nearer says otherwise (plans/20). `display`
+ * merges field by field up the chain, so a type sets only what differs.
+ * @type {import("./index.d.ts").Display}
+ */
+export const DEFAULT_DISPLAY = Object.freeze({ view: null, preview: "image", align: "center", frame: true, caption: "start" });
+
+/** The `major/*` entry a media type falls back to, such as image/* or font/*. */
+function wildcard(mediaType) {
+  const w = `${mediaType.split("/")[0]}/*`;
+  return mediaType.includes("/") && w in entries ? w : null;
+}
+
 /** The entries and the parents table, as loaded; tests swap them. */
 export const entries = /** @type {Record<string, Entry>} */ (catalog.entries);
 export const parents = /** @type {Record<string, string>} */ (catalog.parents);
@@ -67,15 +80,18 @@ export function resolve(ref) {
   const mediaType = (ref.media_type || "").split(";")[0].trim().toLowerCase();
   const subtype = ref.subtype || null;
   const ld = mediaType === LD_JSON;
-  const types = ld && subtype ? chain(subtype) : mediaType in entries ? [mediaType] : mediaType.startsWith("image/") && entries["image/*"] ? ["image/*"] : [];
+  const types = ld && subtype ? chain(subtype) : mediaType in entries ? [mediaType] : wildcard(mediaType) ? [/** @type {string} */ (wildcard(mediaType))] : [];
   /** @type {Partial<Entry>} */
   const merged = {};
   /** @type {Identity[]} */
   const identity = [];
+  /** @type {Record<string, unknown>} */
+  const display = {};
   for (const t of types) {
     const e = entries[t];
     if (!e) continue;
     for (const k of INHERITED) if (merged[k] === undefined && e[k] !== undefined) merged[k] = e[k];
+    for (const [k, v] of Object.entries(e.display ?? {})) if (display[k] === undefined) display[k] = v;
     for (const id of e.identity ?? []) if (!identity.some((x) => x.scheme === id.scheme)) identity.push(id);
   }
   const fallbackLabel = ld && subtype ? subtype.replace(/([a-z])([A-Z])/g, "$1 $2") : mediaType.split("/")[1] || mediaType || "Thing";
@@ -92,10 +108,52 @@ export function resolve(ref) {
     statuses: merged.statuses ?? ["been", "want", "recommend"],
     card: merged.card ?? [],
     ranked: merged.ranked ?? false,
+    display: /** @type {import("./index.d.ts").Display} */ ({ ...DEFAULT_DISPLAY, ...display }),
     identity,
     chain: types,
-    known: ld && subtype ? isKnown(subtype) : (mediaType in entries && !entries[mediaType].abstract) || (mediaType.startsWith("image/") && "image/*" in entries),
+    known: ld && subtype ? isKnown(subtype) : (mediaType in entries && !entries[mediaType].abstract) || wildcard(mediaType) !== null,
   };
+}
+
+/** One JSON-LD value as text: a string, a number, a named thing, or the first few of a list. */
+function asText(v) {
+  if (v == null || v === "") return null;
+  if (Array.isArray(v)) return v.map(asText).filter(Boolean).slice(0, 3).join(", ") || null;
+  if (typeof v === "object") return asText(v.name ?? v.price ?? v["@id"] ?? null);
+  return String(v);
+}
+
+/**
+ * The words that stand for a thing wherever it is listed (plans/20): its
+ * name, a subtitle from the type's card fields ("Guy Gavriel Kay · 1990"),
+ * and its description. Lists, cards, the card renderer, and OpenGraph tags
+ * all read it, so a type's fields show the same way everywhere.
+ * @param {{ media_type: string; subtype?: string | null; title?: string | null; body?: string | null }} entity
+ * @returns {{ title: string | null; subtitle: string | null; description: string | null }}
+ */
+export function describe(entity) {
+  let data = null;
+  if (entity.body && /json/i.test(entity.media_type)) {
+    try {
+      const parsed = JSON.parse(entity.body);
+      data = Array.isArray(parsed) ? parsed[0] : parsed;
+    } catch {
+      data = null;
+    }
+  }
+  const ldType = data && (Array.isArray(data["@type"]) ? data["@type"][0] : data["@type"]);
+  const r = resolve({ media_type: entity.media_type, subtype: entity.subtype ?? ldType ?? null });
+  const title = entity.title ?? (data ? asText(data.name ?? data.headline) : null);
+  const subtitle = data
+    ? r.card
+        .map((f) => asText(data[f]))
+        .filter(Boolean)
+        // Dates read as their year.
+        .map((t) => (/^\d{4}-\d{2}-\d{2}/.test(/** @type {string} */ (t)) ? /** @type {string} */ (t).slice(0, 4) : t))
+        .join(" · ") || null
+    : null;
+  const description = data && typeof data.description === "string" ? data.description.trim() || null : null;
+  return { title, subtitle: /** @type {string | null} */ (subtitle), description };
 }
 
 /** The same kind of thing: one descends from the other, or they share a vocabulary key (notes and texts, every image). */

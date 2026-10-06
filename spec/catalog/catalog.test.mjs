@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { chain, checkAlias, isA, isKnown, listTypes, resolve, sameType, validate } from "./index.js";
+import { chain, checkAlias, describe as describeEntity, isA, isKnown, listTypes, resolve, sameType, validate } from "./index.js";
 
 const ld = (subtype) => ({ media_type: "application/ld+json", subtype });
 
@@ -83,5 +83,30 @@ describe("the catalog", () => {
     assert.equal(list[0].type, "Place", "the abstract roots are left out");
     assert.ok(list.some((t) => t.type === "VideoGame" && t.identity.length === 3));
     assert.ok(list.some((t) => t.type === "text/vnd.menagerie.colors"));
+  });
+
+  it("merges display field by field up the chain, over the defaults (plans/20)", () => {
+    assert.deepEqual(resolve(ld("Restaurant")).display, { view: null, preview: "image", align: "center", frame: true, caption: "start" });
+    const marble = resolve({ media_type: "application/vnd.menagerie.marble+json" }).display;
+    assert.equal(marble.view, "grid");
+    assert.equal(marble.frame, false);
+    assert.equal(marble.caption, "center");
+    assert.equal(marble.preview, "image", "unset fields fall back to the defaults");
+    assert.equal(resolve({ media_type: "text/markdown" }).display.preview, "text");
+  });
+
+  it("covers a whole major type through its wildcard entry, as fonts", () => {
+    const font = resolve({ media_type: "font/woff2" });
+    assert.equal(font.label, "Font");
+    assert.equal(font.display.align, "top-left");
+    assert.equal(font.known, true);
+  });
+
+  it("describes a thing by its name and its type's card fields", () => {
+    const book = { media_type: "application/ld+json", subtype: "Book", title: "Tigana", body: JSON.stringify({ "@type": "Book", name: "Tigana", author: { "@type": "Person", name: "Guy Gavriel Kay" }, datePublished: "1990-08-01", description: " A kingdom's name, stolen. " }) };
+    assert.deepEqual(describeEntity(book), { title: "Tigana", subtitle: "Guy Gavriel Kay · 1990", description: "A kingdom's name, stolen." });
+    const film = { media_type: "application/ld+json", subtype: "Movie", body: JSON.stringify({ name: "The Innocents", actor: [{ name: "Deborah Kerr" }, { name: "Peter Wyngarde" }], datePublished: "1961" }) };
+    assert.deepEqual(describeEntity(film), { title: "The Innocents", subtitle: "Deborah Kerr, Peter Wyngarde · 1961", description: null });
+    assert.deepEqual(describeEntity({ media_type: "text/plain", title: "dotfiles", body: "not json" }), { title: "dotfiles", subtitle: null, description: null });
   });
 });

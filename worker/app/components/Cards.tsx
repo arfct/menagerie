@@ -3,7 +3,8 @@ import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../root";
 import { Icon } from "./Icon";
 import { plural } from "../lib/format";
-import { STATUS_LABEL, typeLabel, typeMeta, type CollectionSummary, type Item } from "../lib/types";
+import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
+import { STATUS_LABEL, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
@@ -39,25 +40,41 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 }
 
 /** An item as a card, for the Grid view. */
-export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none" }) {
+export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display }) {
   const e = item.entity;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   // Opening this item turns its picture into the dialog (ItemOverlay); closing turns it back.
   const opening = useViewTransitionState(to);
+  const words = describeEntity(e);
+  const heroStyle = hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined;
+  // The type's display (plans/20): what the cover shows, where a picture sits, whether it has a frame.
+  const coverClass = ["cover relative", display.frame ? "" : "frameless", display.align === "top-left" ? "align-top-left" : "", display.preview === "image" && e.preview_url && display.frame ? "has-image" : ""].filter(Boolean).join(" ");
+  const tick = selecting && (
+    <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full ${selected ? "bg-primary text-on-primary" : "bg-surface-lowest/80 text-on-surface-variant"}`}>
+      <Icon name={selected ? "check" : "circle"} className="!h-5 !w-5" />
+    </span>
+  );
   const body = (
     <>
-      <div className={`cover relative ${e.preview_url ? "has-image" : ""}`} style={hero === "hero" || (opening && hero !== "none") ? { viewTransitionName: "item-hero" } : undefined}>
-        <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
-        {selecting && (
-          <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full ${selected ? "bg-primary text-on-primary" : "bg-surface-lowest/80 text-on-surface-variant"}`}>
-            <Icon name={selected ? "check" : "circle"} className="!h-5 !w-5" />
-          </span>
-        )}
-      </div>
-      <div className="mt-2">
+      {display.preview !== "none" && (
+        <div className={coverClass} style={heroStyle}>
+          {display.preview === "text" ? (
+            <div className="cover-text"><span className="title-large line-clamp-4">{words.title ?? typeLabel(e)}</span>{words.subtitle && <span className="body-small muted line-clamp-2">{words.subtitle}</span>}</div>
+          ) : display.preview === "icon" ? (
+            <div className="cover-icon"><Icon name={iconFor(e)} /></div>
+          ) : (
+            <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
+          )}
+          {tick}
+        </div>
+      )}
+      <div className={`${display.preview === "none" ? "relative" : "mt-2"} ${display.caption === "center" ? "text-center" : ""}`} style={display.preview === "none" ? heroStyle : undefined}>
+        {display.preview === "none" && tick}
         <div className="type-label truncate">{typeLine(item)}</div>
-        <div className="title-medium line-clamp-2">{e.title ?? typeLabel(e)}</div>
+        <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
+        {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
     </>
@@ -79,6 +96,21 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero }
   );
 }
 
+/** An item's tags, quietly, under its title (plans/20). */
+function TagLine({ tags }: { tags: string[] }) {
+  return <div className="tag-line label-medium muted truncate">{tags.map((t) => `#${t}`).join(" ")}</div>;
+}
+
+/** The icon an entity names for itself (a Material Symbols name in its body's `icon`), else its type's. */
+function iconFor(e: Item["entity"]): IconName {
+  try {
+    const named = e.body ? (JSON.parse(e.body) as { icon?: unknown }).icon : null;
+    return iconName(named) ?? typeMeta(e).icon;
+  } catch {
+    return typeMeta(e).icon;
+  }
+}
+
 /** The label line above an item's title, set as type: type, status, score. */
 function typeLine(item: Item): string {
   return [typeLabel(item.entity), item.status ? STATUS_LABEL[item.status] : null, typeof item.score === "number" ? item.score.toFixed(1) : null].filter(Boolean).join(" · ");
@@ -96,6 +128,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   const opening = useViewTransitionState(to);
+  const words = describeEntity(e);
   const content = (
     <>
       {selecting && (
@@ -110,7 +143,9 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
       </span>
       <div className="min-w-0 grow">
         <div className="type-label truncate">{typeLine(item)}</div>
-        <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
+        <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
+        {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
       </div>
       {trailing}
