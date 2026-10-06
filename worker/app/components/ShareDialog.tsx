@@ -33,6 +33,9 @@ const ROLES = ["view", "comment", "edit", "admin"] as const;
 export function ShareDialog({ collection, acl, onClose }: { collection: Collection; acl: Acl; onClose: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
   const [copied, setCopied] = useState(false);
+  // The role chosen beside the add line is what an invite link grants too; a link never grants admin.
+  const [addRole, setAddRole] = useState<(typeof ROLES)[number]>("view");
+  const linkRole: Level = addRole === "admin" ? "edit" : addRole;
   const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
   const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
@@ -50,10 +53,10 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
       // The link is in the field; the person can copy it from there.
     }
   };
-  // "Copy invite link" with no link yet makes one and copies it as it arrives.
+  // "Copy invite link" makes the link at the chosen role, or sets an existing link to it, and copies it.
   const inviteLink = async () => {
-    if (acl.link) return copy(acl.link);
-    const r = await act.submit({ intent: "link", role: "view" });
+    if (acl.link && linkGrant?.role === linkRole) return copy(acl.link);
+    const r = await act.submit({ intent: "link", role: linkRole });
     if (r?.url) await copy(r.url);
   };
 
@@ -79,7 +82,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         <input type="hidden" name="intent" value="grant" />
         <input type="hidden" name="principal_kind" value="person" />
         <input className="field" name="principal_id" placeholder="Add people by handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" />
-        <select className="field !w-auto" name="role" defaultValue="view" aria-label="Role">
+        <select className="field !w-auto" name="role" value={addRole} aria-label="Role" onChange={(e) => setAddRole(e.target.value as (typeof ROLES)[number])}>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
         <button className="btn btn-tonal" disabled={busy} type="submit">Add</button>
@@ -88,7 +91,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
       <section className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <h3 className="title-small grow">People with access</h3>
-          <button className="btn btn-outlined btn-sm" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : "Copy invite link"}</button>
+          <button className="btn btn-outlined btn-sm" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : `Copy invite link (${LEVELS.find((l) => l.key === linkRole)!.label.toLowerCase()})`}</button>
         </div>
         <ul className="flex flex-col">
           <li className="row-item !px-2">
