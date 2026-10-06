@@ -57,6 +57,12 @@ export interface Platform {
     /** A tab's URL or title changed, or it finished loading. */
     onUpdated(handler: (tab: Tab) => void): void;
   };
+  /** Permissions asked for only when needed (Chrome's optional permissions); elsewhere always refused. */
+  permissions: {
+    has(name: string): Promise<boolean>;
+    /** Asks the person; must run from their click. */
+    request(name: string): Promise<boolean>;
+  };
   windows: {
     /** The id of the window the calling page belongs to. */
     current(): Promise<number | undefined>;

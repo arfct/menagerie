@@ -62,6 +62,10 @@ export function createPlatform(api: Api): Platform {
         });
       },
     },
+    permissions: {
+      has: (name) => (api.permissions?.contains ? api.permissions.contains({ permissions: [name as chrome.runtime.ManifestPermission] }) : Promise.resolve(false)),
+      request: (name) => (api.permissions?.request ? api.permissions.request({ permissions: [name as chrome.runtime.ManifestPermission] }).catch(() => false) : Promise.resolve(false)),
+    },
     windows: {
       async current() {
         return (await api.windows.getCurrent()).id;
