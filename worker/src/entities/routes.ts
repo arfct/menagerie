@@ -4,7 +4,7 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, InvalidEntity, getAliases, getEntity, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
 import { isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
@@ -48,6 +48,7 @@ interface EntityInput {
   bytes_base64?: string;
   title?: string;
   aliases?: string[];
+  image?: string;
 }
 
 export function bytesFromInput(input: EntityInput): Uint8Array | null {
@@ -82,10 +83,11 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       const { addMembers } = await import("../collections/store");
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
-    if (result.created) schedulePreview(c.env, c.executionCtx, result.entity);
+    schedulePreview(c.env, c.executionCtx, result.entity, input.image);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
-    return c.json(body, result.created ? 201 : 200);
+    const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
+    return c.json(warning ? { ...body, warnings: [warning] } : body, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
     if (err instanceof InvalidEntity) return c.json({ error: "invalid", message: err.message }, 400);

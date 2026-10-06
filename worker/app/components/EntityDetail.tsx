@@ -117,11 +117,6 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
       )}
 
       <section className="flex flex-col gap-1">
-        {item && (
-          <p className="label-medium" style={{ color: "var(--md-tertiary)" }}>
-            added by <Link to={`/@${item.added_by.handle}`}>@{item.added_by.handle}</Link>{item.via ? ` via ${item.via}` : ""}, {timeAgo(item.created_at)}
-          </p>
-        )}
         <p className="label-medium muted">{typeLabel(e)}{source ? ` · ${hostOf(source)}` : ""} · stored {timeAgo(e.created_at)}</p>
       </section>
 

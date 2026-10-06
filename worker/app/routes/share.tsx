@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isKnown } from "@menagerie/spec/catalog";
 import { useRevalidator } from "react-router";
 import type { Route } from "./+types/share";
 import { AddFlow, type SaveResult } from "../components/AddFlow";
@@ -51,8 +52,7 @@ const BRIDGE = `window.menagerie = window.menagerie || {
   }
 };`;
 
-/** The schema.org types the product has renderers or resolvers for; the first such object in a page's JSON-LD is the thing. */
-const KNOWN = new Set(["Recipe", "Product", "Place", "LocalBusiness", "Restaurant", "Movie", "Book", "Event", "SoftwareApplication"]);
+/** The first object in a page's JSON-LD whose type the catalog knows (plans/18) is the thing. */
 
 function pickJsonLd(blocks: string[] | undefined): string | null {
   for (const text of blocks ?? []) {
@@ -69,7 +69,7 @@ function pickJsonLd(blocks: string[] | undefined): string | null {
       else if (node && typeof node === "object") {
         const o = node as Record<string, unknown>;
         const t = Array.isArray(o["@type"]) ? o["@type"][0] : o["@type"];
-        if (typeof t === "string" && KNOWN.has(t)) return JSON.stringify(o);
+        if (typeof t === "string" && isKnown(t)) return JSON.stringify(o);
         if (o["@graph"]) queue.push(o["@graph"]);
         if (o.mainEntity) queue.push(o.mainEntity);
       }
@@ -130,7 +130,10 @@ export default function Share({ loaderData }: Route.ComponentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, payload]);
 
-  const initial = useMemo(() => (payload ? (pickJsonLd(payload.jsonld) ?? payload.url ?? payload.text ?? "") : ""), [payload]);
+  // A URL goes to the server with the page the host read, so the server picks the thing, its identifiers, and its image;
+  // structured data with no URL is pasted as it is.
+  const initial = useMemo(() => (payload ? (payload.url ?? pickJsonLd(payload.jsonld) ?? payload.text ?? "") : ""), [payload]);
+  const page = useMemo(() => (payload?.url ? { url: payload.url, title: payload.title, og: payload.og, jsonld: payload.jsonld } : null), [payload]);
   const files = useMemo(() => {
     if (!payload) return [];
     const images = (payload.images ?? []).map((i) => toFile(i.name, i.media_type, i.base64));
@@ -173,7 +176,7 @@ export default function Share({ loaderData }: Route.ComponentProps) {
       </div>
     );
   } else {
-    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} initial={initial} initialFiles={files} onDone={setResult} />;
+    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
   }
 
   return (

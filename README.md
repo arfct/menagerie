@@ -35,7 +35,7 @@ Copy `worker/.dev.vars.example` to `worker/.dev.vars` for sign-in and Places key
 
 The MCP server is at `/mcp` (Streamable HTTP, protocol 2026-07-28 with fallback). Connect with a personal token from Settings, or over OAuth 2.1: the host discovers `/.well-known/oauth-protected-resource`, registers by Client ID Metadata Document or RFC 7591, and the person consents to four scopes. `.mcp.json` points Claude Code at a local server.
 
-Settings has an Agents panel with the setup for Claude, ChatGPT and Codex, Gemini, Cursor, VS Code, Muse, and any other client; the same instructions are at `/llms.txt` and at `/mcp` in a browser. Agents also fetch `/skill.md` (the Agent Skills file) and `/openapi.yaml`. `claude plugin marketplace add arfct/menagerie && claude plugin install menagerie@menagerie` installs the plugin; `gemini extensions install https://github.com/arfct/menagerie` the Gemini extension. The per-host instructions come from [arfct/agent-connection](https://github.com/arfct/agent-connection); `agents/` holds what is Menagerie's own (plans/14).
+Settings has an Agents panel with the setup for Claude, ChatGPT and Codex, Gemini, Cursor, VS Code, Muse, and any other client; the same instructions are at `/llms.txt` and at `/mcp` in a browser. Agents also fetch `/skill.md` (the Agent Skills file), `/openapi.yaml`, and `/api/types`, the type catalog with each type's identifiers (plans/18). `claude plugin marketplace add arfct/menagerie && claude plugin install menagerie@menagerie` installs the plugin; `gemini extensions install https://github.com/arfct/menagerie` the Gemini extension. The per-host instructions come from [arfct/agent-connection](https://github.com/arfct/agent-connection); `agents/` holds what is Menagerie's own (plans/14).
 
 ## Export
 

@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../root";
 import { Icon } from "./Icon";
-import { plural, timeAgo } from "../lib/format";
+import { plural } from "../lib/format";
 import { STATUS_LABEL, typeLabel, typeMeta, type CollectionSummary, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
@@ -35,7 +35,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting }: { item: It
   const me = useRoot()?.me;
   const body = (
     <>
-      <div className="cover relative">
+      <div className={`cover relative ${e.preview_url ? "has-image" : ""}`}>
         <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
         {selecting && (
           <span className={`absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full ${selected ? "bg-primary text-on-primary" : "bg-surface-lowest/80 text-on-surface-variant"}`}>
@@ -74,8 +74,8 @@ function typeLine(item: Item): string {
  * 3): the type in tracked capitals, the name, then the person's note in the
  * margin voice, indented under the record. No boxes.
  */
-export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting, trailing, draggable, position }: {
-  item: Item; to: string; showAdder?: boolean; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number;
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position }: {
+  item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number;
 }) {
   const e = item.entity;
   const me = useRoot()?.me;
@@ -93,11 +93,6 @@ export function ItemListRow({ item, to, showAdder, selected, onSelect, selecting
         <div className="type-label truncate">{typeLine(item)}</div>
         <div className="title-medium truncate">{e.title ?? typeLabel(e)}</div>
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
-        {showAdder && (
-          <p className="label-medium muted mt-1">
-            added by @{item.added_by.handle}{item.via ? ` via ${item.via}` : ""} · {timeAgo(item.created_at)}
-          </p>
-        )}
       </div>
       {trailing}
     </>

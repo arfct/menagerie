@@ -1,7 +1,8 @@
 import { sha256Hex } from "../db/ids";
 import { LD_JSON } from "../entities/types";
-import { canonicalLink, findLdType, jsonLdBlocks, metaTags, stripTags } from "./html";
-import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type Resolver } from "./types";
+import { pageAliases, snapshotFromHtml, type PageSnapshot } from "../pages/snapshot";
+import { findLdType, stripTags } from "./html";
+import { canonicalUrl, type Candidate, type Hint, type Resolver } from "./types";
 
 // Recipes by canonical URL plus a hash of the normalized ingredient list
 // (plans/02, Resolvers). The page is fetched from the Worker and its JSON-LD
@@ -53,14 +54,18 @@ export function cleanRecipe(r: Record<string, unknown>, pageUrl: string): Record
 }
 
 export async function recipeCandidateFromHtml(html: string, pageUrl: string): Promise<Candidate | null> {
-  const recipes = findLdType(jsonLdBlocks(html), "Recipe");
+  return recipeCandidateFromSnapshot(snapshotFromHtml(html, pageUrl));
+}
+
+export async function recipeCandidateFromSnapshot(snap: PageSnapshot): Promise<Candidate | null> {
+  const recipes = findLdType(snap.jsonld, "Recipe");
   if (recipes.length === 0) return null;
-  const recipe = cleanRecipe(recipes[0]!, pageUrl);
-  const canonical = canonicalUrl(canonicalLink(html) ?? metaTags(html).get("og:url") ?? pageUrl) ?? pageUrl;
+  const canonical = snap.canonical_url;
+  const recipe = cleanRecipe(recipes[0]!, canonical);
   recipe.url = canonical;
-  const aliases = [canonical];
   const hash = await ingredientsHash(recipe);
-  if (hash) aliases.push(hash);
+  const aliases = [canonical, ...(hash ? [hash] : []), ...pageAliases(snap).filter((a) => a !== canonical)];
+  const image = typeof recipe.image === "string" ? recipe.image : snap.images[0];
   const title = typeof recipe.name === "string" ? recipe.name : undefined;
   return {
     media_type: LD_JSON,
@@ -69,7 +74,7 @@ export async function recipeCandidateFromHtml(html: string, pageUrl: string): Pr
     subtitle: new URL(canonical).hostname,
     aliases,
     confidence: 0.95,
-    entity_input: { media_type: LD_JSON, subtype: "Recipe", body: JSON.stringify(recipe), title, aliases },
+    entity_input: { media_type: LD_JSON, subtype: "Recipe", body: JSON.stringify(recipe), title, aliases, ...(image ? { image } : {}) },
   };
 }
 
@@ -96,11 +101,9 @@ export const recipesResolver: Resolver = {
         /* not JSON */
       }
     }
-    if (!hint.url) return [];
-    const res = await fetchWithTimeout(ctx.fetcher, hint.url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
-    if (!res.ok) return [];
-    const html = await res.text();
-    const c = await recipeCandidateFromHtml(html, res.url || hint.url);
+    const snap = await ctx.snapshot();
+    if (!snap) return [];
+    const c = await recipeCandidateFromSnapshot(snap);
     return c ? [c] : [];
   },
 };

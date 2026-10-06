@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { PageHeader } from "./PageHeader";
 import { Link } from "react-router";
 import { Icon } from "./Icon";
+import { listTypes } from "@menagerie/spec/catalog";
 import type { LabelPlacement } from "../lib/gallery/scene";
 import { GALLERY_TYPES } from "../lib/gallery/types";
 import { plural } from "../lib/format";
@@ -50,6 +51,8 @@ const TYPES: Record<string, { plural: string; about: string }> = {
   search: { plural: "Searches", about: "Custom search engines for the browser." },
   marble: { plural: "Marbles", about: "Glass marbles drawn from a color and a seed: swirls, cat's eyes, and ribbon cores. Make one, then shuffle until it's yours." },
 };
+// The catalog's descriptions win where it has one (plans/18); the gallery keeps copy for the types it models that the catalog does not describe yet.
+for (const t of listTypes()) if (t.about && TYPES[t.key]) TYPES[t.key] = { plural: t.plural, about: t.about };
 
 const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
 const SUPPORTED = new Set(GALLERY_TYPES.filter((t) => t.supported).map((t) => t.key as string));

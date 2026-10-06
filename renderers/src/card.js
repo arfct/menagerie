@@ -1,6 +1,7 @@
 // OpenGraph-style card for products, bookmarks, and apps: JSON-LD with
 // name, image, url, description, brand, offers. Also accepts text/uri-list
 // (one URL per line) and shows the links. Preview: the image, or the name.
+import { resolve as resolveType } from "../../spec/catalog/index.js";
 import { el, ensureStyle, safeHref } from "./el.js";
 
 const CSS = `
@@ -32,6 +33,19 @@ const price = (o) => {
   return `${offer.priceCurrency ?? ""} ${offer.price}`.trim();
 };
 const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?? it.image);
+/** One JSON-LD value as text: a string, a number, a named thing, or the first of a list. */
+const asText = (v) => {
+  if (v == null) return null;
+  if (Array.isArray(v)) return v.map(asText).filter(Boolean).slice(0, 3).join(", ") || null;
+  if (typeof v === "object") return asText(v.name ?? v.price ?? v["@id"] ?? null);
+  return String(v);
+};
+/** The catalog's fields for the type (plans/18), as "Game Boy Advance · Nintendo · 2004". */
+const detailsOf = (it, p) => {
+  const type = Array.isArray(it["@type"]) ? it["@type"][0] : it["@type"];
+  const fields = resolveType({ media_type: p.media_type, subtype: p.subtype ?? type ?? null }).card;
+  return fields.map((f) => asText(it[f])).filter(Boolean).map((t) => (/^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 4) : t)).join(" · ") || null;
+};
 
 export default function mount(host, params) {
   ensureStyle("card", CSS);
@@ -47,7 +61,7 @@ export default function mount(host, params) {
           img ? el("img", { src: img, alt: "", loading: "lazy" }) : el("div.noimage", preview ? name : null),
           preview ? null : el("div.body", [
             el("h1", name),
-            it.brand ? el("p.brand", it.brand.name ?? String(it.brand)) : null,
+            detailsOf(it, p) ? el("p.brand", detailsOf(it, p)) : it.brand ? el("p.brand", it.brand.name ?? String(it.brand)) : null,
             it.description ? el("p", String(it.description).slice(0, 280)) : null,
             price(it.offers) ? el("p.price", price(it.offers)) : null,
             link ? el("p.url", new URL(link).hostname) : null,
