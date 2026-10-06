@@ -40,6 +40,21 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 });
 
 /** Distinct things across the collections the viewer owns, counted by kind, for the Gallery (plans/11). */
+// The rail's list of the viewer's own collections: one statement, no summaries, newest change first.
+me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT id, title, subtype AS kind, json_extract(body, '$.slug') AS slug, json_extract(body, '$.item_type') AS item_type,
+            json_extract(body, '$.item_subtype') AS item_subtype, updated_at
+       FROM entity
+      WHERE media_type = ? AND owner_id = ? AND subtype <> 'saved' AND deleted_at IS NULL
+      ORDER BY updated_at DESC
+      LIMIT 50`,
+  )
+    .bind(LIST_MEDIA_TYPE, c.var.viewer!.personId)
+    .all<{ id: string; title: string | null; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }>();
+  return c.json({ collections: rows.results.map((r) => ({ ...r, title: r.title ?? "Untitled" })) });
+});
+
 me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT e.media_type, e.subtype, count(DISTINCT e.id) AS count

@@ -293,6 +293,22 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     expect((ld.json.items as unknown[]).length).toBe(2);
   });
 
+  it("lists the viewer's own collections for the rail, newest change first, without Saved or anyone else's", async () => {
+    const a = await makePerson("railer");
+    const b = await makePerson("otherrailer");
+    const first = await call("POST", "/collections", { headers: a.headers, body: { title: "First" } });
+    await call("POST", "/collections", { headers: a.headers, body: { title: "Second", item_type: "application/ld+json", item_subtype: "Recipe" } });
+    await call("POST", "/collections", { headers: b.headers, body: { title: "Not mine" } });
+    await call("PATCH", `/collections/${first.json.id}`, { headers: a.headers, body: { title: "First, renamed" } });
+    const nav = await call("GET", "/me/nav", { headers: a.headers });
+    expect(nav.status).toBe(200);
+    const list = nav.json.collections as { title: string; kind: string; slug: string; item_subtype: string | null }[];
+    expect(list.map((c) => c.title)).toEqual(["First, renamed", "Second"]);
+    expect(list[1]).toMatchObject({ kind: "list", item_subtype: "Recipe" });
+    expect(list[0]!.slug).toBeTruthy();
+    expect((await call("GET", "/me/nav")).status).toBe(401);
+  });
+
   it("answers one thing's status without the whole Saved collection, and Saved alone with limit=0", async () => {
     const a = await makePerson("ada");
     const made = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/markdown", body: "# A note" } });

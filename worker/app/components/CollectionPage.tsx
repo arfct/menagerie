@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
 import { LAST_OPEN_KEY } from "./AddFlow";
+import { useMenuDeps } from "./ContextMenu";
+import { itemEntries } from "../lib/menus";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
@@ -94,7 +96,16 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   const { search } = useLocation();
   const fetcher = useFetcher();
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState(false);
+  // "Edit details" from a context menu arrives as ?edit=1.
+  const [editing, setEditing] = useState(() => params.get("edit") === "1");
+  const menuDeps = useMenuDeps();
+  // Closing the dialog drops ?edit=1, so a reload does not reopen it.
+  useEffect(() => {
+    if (editing || params.get("edit") !== "1") return;
+    const next = new URLSearchParams(params);
+    next.delete("edit");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }, [editing, params, setParams]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -126,6 +137,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
     setParams(next, { replace: true });
   };
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
+  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections }, menuDeps);
   const withSheet = mode === "item" && sheetMode === "standard";
   const selecting = mode === "select";
   const reordering = mode === "reorder";
@@ -204,7 +216,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} /></li>
               ))}
             </ul>
           ) : showsMany ? (
@@ -217,14 +229,14 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} />
               ))}
             </ol>
           )}

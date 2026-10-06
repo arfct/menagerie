@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useFetcher, useNavigate } from "react-router";
+import { Link, useFetcher, useNavigate, useSearchParams } from "react-router";
 import type { Draft } from "@menagerie/renderers/index";
 import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
@@ -34,7 +34,9 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
   const fetcher = useFetcher();
   const noteFetcher = useFetcher();
   const [editingNote, setEditingNote] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // "Edit" from a context menu arrives as ?edit=1.
+  const [params] = useSearchParams();
+  const [editing, setEditing] = useState(() => params.get("edit") === "1" && Boolean(canEditNote && item && collectionActionPath && canRender(e, "edit")));
   const [draft, setDraft] = useState<Draft | null>(null);
   const replaceFetcher = useFetcher<{ redirect?: string; error?: string }>();
   const navigate = useNavigate();
