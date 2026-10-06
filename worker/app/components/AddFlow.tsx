@@ -6,17 +6,18 @@ import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
-import { sameType, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type TypeRef } from "../lib/types";
+import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
-// The Add flow (plans/09, Add; plans/10, Structure; plans/11): one field for
-// a link, a place, or text, plus files by upload, drop, or paste; the
-// resolver's candidates; a picker when there are several; a collection step
-// unless the flow started inside one; a snackbar. The "composer" variant is
-// the Add page: a large field with icons for the less frequent actions
-// (upload, photo, paste, note, import), a Make button for every type whose
-// renderer has an edit mode (plans/13), and drops anywhere on the page. The
-// "inline" variant sits on a collection page.
+// The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
+// composer box wherever it appears: the popover behind every plus, the Add
+// page, and the share sheet. Like a message box, every control lives in it:
+// the type picker top left (anything, a note, a type to make, or a type to
+// look for), Add top right, the message in the middle, the less frequent
+// actions (upload, photo, paste, import) bottom left, and where the save
+// goes bottom right. Candidates, the picker for several, and the snackbar
+// follow as before. The "composer" variant also takes files dropped
+// anywhere on the page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
@@ -53,7 +54,7 @@ async function fileCandidate(f: File): Promise<Candidate> {
 
 /** The field's prompt, in the words of the type being added. */
 function placeholderFor(t: TypeRef | null): string {
-  if (!t) return "A link, some text, or a place";
+  if (!t) return "Paste a link, drop a photo, or type anything";
   const m = typeMeta(t);
   switch (m.key) {
     case "place": return "Type a place, or paste a map link";
@@ -70,7 +71,7 @@ function placeholderFor(t: TypeRef | null): string {
 /** Set by the collection page; the global Add defaults to the collection last open. */
 export const LAST_OPEN_KEY = "menagerie:last-collection";
 
-type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "list"; candidates: Candidate[] } | { kind: "saving" };
+type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "saving" };
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
@@ -110,7 +111,9 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
   const scope = inCollection?.kind === "saved" ? null : (inCollection?.type ?? null);
   const typeMaker = scope ? (MAKERS.find((m) => sameType({ media_type: m.media_type, subtype: m.subtype }, scope)) ?? null) : null;
   const [making, setMaking] = useState<string | null>(() => MAKERS.find((m) => m.key === make || m.media_type === make)?.key ?? (startWithMaker && !initial && !initialFiles?.length ? typeMaker?.key : null) ?? null);
-  const fieldHint = placeholderFor(scope);
+  // A type the person picked to look for, which biases what text resolves to; inside a typed collection it starts as that type.
+  const [picked, setPicked] = useState<TypeRef | null>(() => (scope && !typeMaker ? scope : null));
+  const fieldHint = placeholderFor(picked ?? scope);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -193,13 +196,13 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
 
   /** "New Recipes collection": declared with the type, then saved to in the same step (plans/15). */
   async function saveToNewTyped(chosen: Candidate[]) {
-    const t = typeOf(chosen);
+    const t = typeOf(chosen) ?? picked;
     if (!t) return;
     setPhase({ kind: "saving" });
     const meta = typeMeta(t);
     const res = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: meta.plural, item_type: t.media_type, ...(t.subtype ? { item_subtype: t.subtype } : {}) }) });
     if (!res.ok) {
-      setPhase({ kind: "list", candidates: chosen });
+      setPhase({ kind: "field" });
       setError(`Could not create the collection (${res.status})`);
       return;
     }
@@ -215,20 +218,20 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     return save(chosen, target);
   }
 
+  /** Where the save goes is chosen in the box before anything resolves, so a settled thing saves at once. */
   function next(chosen: Candidate[]) {
-    if (inCollection) return save(chosen, inCollection.id);
-    setPhase({ kind: "list", candidates: chosen });
+    return saveTo(chosen);
   }
 
   /** The target, as one select: Saved, the collections in order, and a new typed collection when none matches. */
   function targetSelect(cands: Candidate[]) {
-    const t = typeOf(cands);
+    const t = typeOf(cands) ?? picked;
     const offerNew = t && !editable.some((c) => c.kind !== "saved" && sameType(c.type, t));
     const value = target === NEW_TYPED && !offerNew ? (editable.find((c) => c.kind === "saved")?.id ?? "") : target;
     return (
-      <label className="flex min-w-0 items-center gap-2 body-medium">
+      <label className="add-box-target">
         <span className="muted">to</span>
-        <select className="field !h-10 min-w-0 max-w-[16rem]" aria-label="Collection" value={value} onChange={(e) => setTarget(e.target.value)}>
+        <select className="add-box-select" aria-label="Collection" value={value} onChange={(e) => setTarget(e.target.value)}>
           {ordered(t).map((c) => (
             <option key={c.id} value={c.id}>{c.title}{c.type && c.kind !== "saved" ? ` · ${typeMeta(c.type).plural.toLowerCase()}` : ""}</option>
           ))}
@@ -256,7 +259,7 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
       } else {
         // Text typed into a collection of places resolves as a place (plans/15);
         // a URL resolves by its page whatever the collection holds, with the host's page when it sent one (plans/10).
-        const bias = !isUrl ? targetCollection()?.type ?? null : null;
+        const bias = !isUrl ? (picked ?? targetCollection()?.type ?? null) : null;
         const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: bias?.media_type ?? "application/ld+json", ...(bias?.subtype ? { subtype: bias.subtype } : {}), hint: isUrl ? { url: hint, ...(initialPage && (initialPage.url === hint || initial === hint) ? { page: initialPage } : {}) } : { text: hint } }) });
         if (!res.ok) throw new Error(`Could not resolve (${res.status})`);
         candidates = ((await res.json()) as { candidates: Candidate[] }).candidates;
@@ -358,62 +361,68 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** The picker's value: a type to make, a note, a type to look for, or anything. */
+  const kind = making ? `make:${making}` : noteMode ? "note" : picked ? typeKey(picked) : "any";
+  const choose = (v: string) => {
+    setError(null);
+    setDraft(null);
+    setMaking(v.startsWith("make:") ? v.slice(5) : null);
+    setNoteMode(v === "note");
+    setPicked(v === "any" || v === "note" || v.startsWith("make:") ? null : typeFromKey(v));
+  };
+  const makerKeys = new Set(MAKERS.map((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key));
+  const kindIcon: IconName = making ? typeMeta(MAKERS.find((m) => m.key === making)!).icon : noteMode ? "note" : picked ? typeMeta(picked).icon : "add";
+  const candidatesInPlay = phase.kind === "pick" ? phase.candidates : [];
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`add-box add-box-${variant} ${dragging ? "dragging" : ""}`}>
       {pickers}
-      {variant === "composer" ? (
-        <div className={`add-composer rounded-squircle-xl ${dragging ? "dragging" : ""}`}>
-          {making ? (
-            <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => { setMaking(null); setDraft(null); }} onSave={saveDraft} />
-          ) : (
-          <>
-          <form className="flex items-start gap-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-            {noteMode ? (
-              <textarea ref={field} className="add-field min-h-[120px] resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a note. The first line is its title." aria-label="Note" disabled={busy} autoFocus />
-            ) : (
-              <input ref={field} className="add-field" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a link, drop a photo, or type a place" aria-label="What to add" disabled={busy} />
-            )}
-            <button type="submit" className="btn btn-filled flex-none" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : noteMode ? "Save" : "Add"}</button>
-          </form>
-          <div className="add-actions" role="group" aria-label="Other ways to add">
-            <button type="button" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="import" />Upload</button>
-            <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy}><Icon name="camera" />Photo</button>
-            <button type="button" onClick={() => void pasteClipboard()} disabled={busy}><Icon name="paste" />Paste</button>
-            <button type="button" onClick={() => { setNoteMode((v) => !v); setText(""); }} aria-pressed={noteMode} disabled={busy}><Icon name="note" />Note</button>
-            {MAKERS.map((m) => (
-              <button key={m.key} type="button" title={`${m.entry.make ?? "Make"} a ${(m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })).toLowerCase()}`} onClick={() => { setMaking(m.key); setNoteMode(false); }} disabled={busy}><Icon name={typeMeta({ media_type: m.media_type, subtype: m.subtype }).icon} />{m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })}</button>
-            ))}
-            <Link to="/import"><Icon name="takeout" />Import</Link>
-          </div>
-          <p className="add-hint">Or drop files anywhere on this page: photos, notes, routes, and map data.</p>
-          </>
-          )}
-        </div>
-      ) : making ? (
-        <div className="flex flex-col gap-2">
-          <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => { setMaking(null); setDraft(null); }} onSave={saveDraft} cancelLabel="Add something else" />
-        </div>
-      ) : (
-        <>
-        <form
-          className={`flex gap-2 ${dragging ? "rounded-squircle-md outline-2 outline-dashed outline-primary" : ""}`}
-          onSubmit={(e) => { e.preventDefault(); void resolve(text); }}
-          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
-        >
-          <input ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }} placeholder={fieldHint} aria-label="What to add" disabled={busy} />
-          <button type="button" className="btn btn-icon flex-none" aria-label="Upload a file" title="Upload a file" onClick={() => filePicker.current?.click()} disabled={busy}><Icon name="attach" /></button>
-          <button type="submit" className="btn btn-filled" disabled={busy || !text.trim()}>{phase.kind === "resolving" ? "Looking…" : "Add"}</button>
-        </form>
-        {typeMaker && phase.kind === "field" && (
-          <button type="button" className="btn btn-text btn-sm self-start" onClick={() => setMaking(typeMaker.key)} disabled={busy}>
-            <Icon name={typeMeta({ media_type: typeMaker.media_type, subtype: typeMaker.subtype }).icon} />{typeMaker.entry.make ?? "Make"} a {(typeMaker.entry.label ?? typeLabel({ media_type: typeMaker.media_type, subtype: typeMaker.subtype })).toLowerCase()}
-          </button>
+      <div className="add-box-top">
+        <label className="add-box-kind">
+          <Icon name={kindIcon} />
+          <select aria-label="Type" value={kind} onChange={(e) => choose(e.target.value)} disabled={busy}>
+            <option value="any">Anything</option>
+            <option value="note">Note</option>
+            {MAKERS.map((m) => <option key={m.key} value={`make:${m.key}`}>{m.entry.label ?? typeLabel({ media_type: m.media_type, subtype: m.subtype })}</option>)}
+            <optgroup label="Look for">
+              {TYPE_OPTIONS.filter((t) => t.meta.key !== "text" && !makerKeys.has(t.meta.key)).map((t) => <option key={t.key} value={t.key}>{t.meta.label}</option>)}
+            </optgroup>
+          </select>
+          <Icon name="down" className="add-box-chevron" />
+        </label>
+        <span className="grow" />
+        {!making && phase.kind !== "pick" && (
+          <button type="button" className="btn btn-filled btn-sm" disabled={busy || !text.trim()} onClick={submit}>{phase.kind === "resolving" ? "Looking…" : phase.kind === "saving" ? "Saving…" : noteMode ? "Save" : "Add"}</button>
         )}
-        </>
+      </div>
+
+      {making ? (
+        <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => choose("any")} onSave={saveDraft} cancelLabel="Add something else" />
+      ) : (
+        <textarea
+          ref={field}
+          className={`add-box-field ${noteMode ? "note" : ""}`}
+          value={text}
+          rows={noteMode ? 6 : 2}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // A message box: Enter adds, Shift+Enter breaks the line; a note keeps Enter and adds with Cmd or Ctrl+Enter.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (noteMode ? e.metaKey || e.ctrlKey : !e.shiftKey) {
+              e.preventDefault();
+              if (!busy && text.trim()) submit();
+            }
+          }}
+          onPaste={(e) => { const files = Array.from(e.clipboardData.files); if (files.length) { e.preventDefault(); void addFiles(files); } }}
+          onDragOver={(e) => { if (variant !== "composer" && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+          onDragLeave={() => { if (variant !== "composer") setDragging(false); }}
+          onDrop={(e) => { if (variant === "composer" || !e.dataTransfer.files.length) return; e.preventDefault(); setDragging(false); void addFiles(Array.from(e.dataTransfer.files)); }}
+          placeholder={noteMode ? "Write a note. The first line is its title." : fieldHint}
+          aria-label={noteMode ? "Note" : "What to add"}
+          disabled={busy}
+        />
       )}
-      {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
+
       {error && <p className="body-medium text-error">{error}</p>}
 
       {phase.kind === "pick" && (
@@ -435,25 +444,28 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
               );
             })}
           </ul>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {!inCollection && targetSelect(phase.candidates)}
+          <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "field" })}>Back</button>
             <button type="button" className="btn btn-filled" disabled={phase.chosen.size === 0} onClick={() => saveTo([...phase.chosen].sort().map((i) => phase.candidates[i]!))}>{`Save ${phase.chosen.size || ""}`.trim()}</button>
           </div>
         </section>
       )}
 
-      {phase.kind === "list" && (
-        <section className="flex flex-wrap items-center gap-3">
-          <p className="body-large min-w-0 grow truncate">Add {phase.candidates.length === 1 ? (phase.candidates[0]!.title ?? "it") : `${phase.candidates.length} things`}</p>
-          {targetSelect(phase.candidates)}
-          <div className="flex gap-2">
-            <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "pick", candidates: phase.candidates, chosen: new Set(phase.candidates.map((_, i) => i)) })}>Back</button>
-            <button type="button" className="btn btn-filled" onClick={() => saveTo(phase.candidates)}>Save</button>
-          </div>
-        </section>
-      )}
-      {phase.kind === "saving" && <p className="body-medium muted">Saving…</p>}
+      <div className="add-box-bottom">
+        <div className="add-actions" role="group" aria-label="Other ways to add">
+          <button type="button" onClick={() => filePicker.current?.click()} disabled={busy} title="Upload a file"><Icon name="import" />Upload</button>
+          <button type="button" onClick={() => cameraPicker.current?.click()} disabled={busy} title="Take a photo"><Icon name="camera" />Photo</button>
+          <button type="button" onClick={() => void pasteClipboard()} disabled={busy} title="Paste from the clipboard"><Icon name="paste" />Paste</button>
+          <Link to="/import" title="Import a list"><Icon name="takeout" />Import</Link>
+        </div>
+        <span className="grow" />
+        {inCollection ? (
+          <span className="add-box-target"><span className="muted">to</span> {inCollection.kind === "saved" ? "Saved" : inCollection.title}</span>
+        ) : (
+          targetSelect(candidatesInPlay)
+        )}
+      </div>
+      {dragging && variant === "composer" && <div className="drop-veil" aria-hidden><span className="title-serif">Drop to add</span></div>}
     </div>
   );
 }

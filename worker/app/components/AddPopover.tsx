@@ -11,8 +11,26 @@ import { Icon } from "./Icon";
 
 const MARGIN = 12;
 
-export function AddPopover({ collection, collections, className = "band-action" }: { collection?: CollectionSummary | null; collections: CollectionSummary[]; className?: string }) {
+export function AddPopover({ collection, collections, className = "band-action", hint }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; className?: string; hint?: string }) {
   const [open, setOpen] = useState(false);
+  // The global plus has no page data to lean on: Saved and the person's collections load on first open.
+  const [loaded, setLoaded] = useState<CollectionSummary[] | null>(null);
+  const lists = collections ?? loaded;
+  useEffect(() => {
+    if (!open || collections || loaded) return;
+    let cancelled = false;
+    Promise.all([fetch("/api/me/saved?limit=0", { credentials: "same-origin" }), fetch("/api/collections", { credentials: "same-origin" })])
+      .then(async ([saved, mine]) => {
+        const out: CollectionSummary[] = [];
+        if (saved.ok) out.push((await saved.json()) as CollectionSummary);
+        if (mine.ok) out.push(...((await mine.json()) as { items: CollectionSummary[] }).items);
+        if (!cancelled) setLoaded(out);
+      })
+      .catch(() => !cancelled && setLoaded([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [open, collections, loaded]);
   // Bumped on every open so the flow starts fresh each time.
   const [session, setSession] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -34,9 +52,12 @@ export function AddPopover({ collection, collections, className = "band-action" 
       const r = el.getBoundingClientRect();
       const vw = window.innerWidth;
       const vh = window.visualViewport?.height ?? window.innerHeight;
+      const clampTop = (t: number) => Math.max(MARGIN, Math.min(t, vh - r.height - MARGIN));
+      // A plus in the rail opens to its right, level with it; one in the band opens below, right-aligned.
+      if (b.right < vw * 0.3) return setAt({ left: Math.min(b.right + 8, vw - r.width - MARGIN), top: clampTop(b.top - 8) });
       const left = Math.max(MARGIN, Math.min(b.right - r.width, vw - r.width - MARGIN));
       const below = b.bottom + 8;
-      const top = below + r.height + MARGIN <= vh ? below : Math.max(MARGIN, vh - r.height - MARGIN);
+      const top = below + r.height + MARGIN <= vh ? below : clampTop(vh - r.height - MARGIN);
       setAt({ left, top });
     };
     place();
@@ -52,8 +73,8 @@ export function AddPopover({ collection, collections, className = "band-action" 
   // Focus the field once the popover is placed (a hidden element cannot take focus).
   useEffect(() => {
     if (!open || !at) return;
-    panel.current?.querySelector<HTMLInputElement>("input.field:not([type=file])")?.focus();
-  }, [open, at]);
+    panel.current?.querySelector<HTMLTextAreaElement>("textarea.add-box-field")?.focus();
+  }, [open, at, lists]);
 
   // Escape and a press outside close it; the trigger toggles.
   useEffect(() => {
@@ -87,6 +108,7 @@ export function AddPopover({ collection, collections, className = "band-action" 
     <>
       <button ref={button} type="button" className={className} aria-label={title ? `Add to ${title}` : "Add"} title="Add" aria-expanded={open} aria-haspopup="dialog" onClick={toggle}>
         <Icon name="add" />
+        {hint && <span className="rail-hint">{hint}</span>}
       </button>
       {open &&
         createPortal(
@@ -99,11 +121,11 @@ export function AddPopover({ collection, collections, className = "band-action" 
               className={`add-popover ${sheet ? "sheet" : ""}`}
               style={sheet ? undefined : at ? { left: at.left, top: at.top } : { left: MARGIN, top: MARGIN, visibility: "hidden" }}
             >
-              <div className="mb-3 flex items-center gap-2">
-                <p className="type-label grow truncate">{title ? `Add to ${title}` : "Add"}</p>
-                <button type="button" className="btn btn-icon -my-2 -mr-2" aria-label="Close" onClick={() => setOpen(false)}><Icon name="close" /></button>
-              </div>
-              <AddFlow key={session} collections={collections} inCollection={collection ?? null} onDone={() => setOpen(false)} startWithMaker />
+              {lists ? (
+                <AddFlow key={session} collections={lists} inCollection={collection ?? null} onDone={() => setOpen(false)} startWithMaker />
+              ) : (
+                <p className="body-medium muted p-5">Loading…</p>
+              )}
             </div>
           </>,
           document.body,
