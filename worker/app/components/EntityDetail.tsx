@@ -6,11 +6,10 @@ import { Menu, MenuItem } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Status } from "../lib/types";
-import { collectionPath } from "../lib/urls";
 import { useRoot } from "../root";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
-// renderer first, then the note, the status, "In your collections," provenance,
+// renderer first, then the note, the status, provenance,
 // the source link, and export. Writes go to /e/{id}'s action, or to the
 // collection's action for a note on a membership. When the type's renderer
 // edits and the viewer may edit the collection, Edit opens it in place and
@@ -19,7 +18,6 @@ import { useRoot } from "../root";
 export interface EntityDetailProps {
   entity: Entity;
   status: Status | null;
-  inLists: CollectionSummary[];
   editable: CollectionSummary[];
   item?: Item | null;
   collectionActionPath?: string;
@@ -29,7 +27,7 @@ export interface EntityDetailProps {
   onRemove?: () => void;
 }
 
-export function EntityDetail({ entity: e, status, inLists, editable, item, collectionActionPath, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
+export function EntityDetail({ entity: e, status, editable, item, collectionActionPath, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
   const root = useRoot();
   const fetcher = useFetcher();
   const noteFetcher = useFetcher();
@@ -107,15 +105,6 @@ export function EntityDetail({ entity: e, status, inLists, editable, item, colle
         </section>
       ) : (
         <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal self-start">Sign in to save</Link>
-      )}
-
-      {inLists.length > 0 && (
-        <section>
-          <h3 className="label-medium muted mb-2">In your collections</h3>
-          <div className="chip-row flex-wrap">
-            {inLists.map((c) => <Link key={c.id} to={collectionPath(c)} className="chip"><Icon name={c.kind === "saved" ? "bookmark" : "bookmarks"} />{c.title}</Link>)}
-          </div>
-        </section>
       )}
 
       <section className="flex flex-col gap-1">

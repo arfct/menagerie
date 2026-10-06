@@ -5,6 +5,7 @@ import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { TypeTile } from "../components/Cover";
 import { apiCall } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import { plural } from "../lib/format";
 import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
 import { Link } from "react-router";
@@ -18,15 +19,22 @@ export function meta() {
   return [{ title: "Collections · Menagerie" }];
 }
 
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("collections", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
+
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const me = await apiCall<{ id: string }>(context, request, "/me");
-  if (!me.ok) throw redirect("/login?next=/collections");
-  const [mine, shared, followed, saved] = await Promise.all([
+  // One parallel round; signed out, every call is a 401 and the page sends you to sign in.
+  const [me, mine, shared, followed, saved] = await Promise.all([
+    apiCall<{ id: string }>(context, request, "/me"),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?followed=true"),
     apiCall<CollectionSummary>(context, request, "/me/saved?limit=0"),
   ]);
+  if (!me.ok) throw redirect("/login?next=/collections");
   const own = (mine.ok ? mine.data.items : []).filter((c) => c.owner.id === me.data.id && c.kind !== "saved");
   // Saved's types are synthetic collections (plans/15): one card per type, opening the chip's view.
   const savedTypes = saved.ok ? saved.data.types : [];
