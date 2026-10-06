@@ -5,7 +5,7 @@
   "scripts": {
     "cf-typegen": "wrangler types",
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-build.mjs",
     "deploy": "npm run build && wrangler deploy",
     "typecheck": "npm run cf-typegen && tsc -b",
     "test": "vitest run",
