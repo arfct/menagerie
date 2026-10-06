@@ -79,6 +79,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/nav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The viewer's own collections, newest change first, for navigation
+         * @description One statement with no summaries, so the shell's column can list a person's collections on every page without the cost of the full collection list.
+         */
+        get: operations["getNav"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/types": {
         parameters: {
             query?: never;
@@ -2036,6 +2056,37 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getNav: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to fifty collections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        collections: {
+                            id: components["schemas"]["Id"];
+                            title: string;
+                            kind: components["schemas"]["CollectionKind"];
+                            slug: string | null;
+                            item_type: string | null;
+                            item_subtype: string | null;
+                            updated_at: components["schemas"]["Timestamp"];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     getTypes: {

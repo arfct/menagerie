@@ -332,6 +332,24 @@ select.field { appearance: auto; }
 .menu-item .icon { width: 20px; height: 20px; color: var(--md-on-surface-variant); }
 .menu-item.error { color: var(--md-error); } .menu-item.error .icon { color: var(--md-error); }
 .menu-head { padding: 8px 16px; }
+.menu-sep { height: 1px; margin: 6px 0; background: var(--md-outline-variant); }
+.menu-item:disabled { opacity: 0.45; cursor: default; }
+.menu-item:focus-visible { outline: none; background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
+/* The context menu (ContextMenu): one at a time, at the pointer, above everything. */
+.context-menu { position: fixed; z-index: 80; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
+.context-menu .menu-head { padding: 8px 16px 4px; }
+/* A "more" button that appears on hover or focus, for the same menu without a right click. */
+.has-more .more-button { position: absolute; opacity: 0; transition: opacity 120ms var(--ease-standard); background: color-mix(in srgb, var(--md-surface-container-lowest) 88%, transparent); box-shadow: var(--md-shadow-1); }
+.has-more:hover .more-button, .has-more:focus-within .more-button, .more-button[aria-expanded="true"] { opacity: 1; }
+.more-on-cover { top: 8px; right: 8px; width: 36px; height: 36px; }
+.more-on-row { top: 50%; right: 4px; transform: translateY(-50%); width: 36px; height: 36px; }
+@media (hover: none) { .has-more .more-button { opacity: 1; } .more-on-row { box-shadow: none; background: transparent; } }
+/* The rail's own collections, under Collections. */
+.rail-sub { display: flex; flex-direction: column; margin: -4px 0 6px; padding: 0; list-style: none; }
+.rail-sub-row { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 20px 0 52px; font-size: 14px; color: var(--md-on-surface-variant); transition: color 150ms var(--ease-standard); min-width: 0; }
+.rail-sub-row .icon { width: 18px; height: 18px; flex: none; }
+.rail-sub-row:hover, .rail-sub-row[aria-current="page"] { color: var(--md-on-surface); }
+.rail-sub-row[aria-current="page"] { font-weight: 600; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }

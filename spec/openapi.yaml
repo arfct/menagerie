@@ -148,6 +148,36 @@ paths:
                         make: { type: string }
                         many: { type: object, properties: { label: { type: string }, icon: { type: string } } }
                         inline: { type: boolean }
+  /me/nav:
+    get:
+      operationId: getNav
+      x-scope: read
+      tags: [me]
+      summary: The viewer's own collections, newest change first, for navigation
+      description: One statement with no summaries, so the shell's column can list a person's collections on every page without the cost of the full collection list.
+      responses:
+        "200":
+          description: Up to fifty collections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collections]
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, kind, slug, item_type, item_subtype, updated_at]
+                      properties:
+                        id: { $ref: "#/components/schemas/Id" }
+                        title: { type: string }
+                        kind: { $ref: "#/components/schemas/CollectionKind" }
+                        slug: { type: [string, "null"] }
+                        item_type: { type: [string, "null"] }
+                        item_subtype: { type: [string, "null"] }
+                        updated_at: { $ref: "#/components/schemas/Timestamp" }
+        "401": { $ref: "#/components/responses/Error" }
   /me/types:
     get:
       operationId: getTypes

@@ -1,0 +1,188 @@
+import type { MenuEntry } from "../components/ContextMenu";
+import { canRender } from "../components/Renderer";
+import { STATUS_LABEL, statusesFor, typeMeta, type CollectionSummary, type Item, type Status } from "./types";
+
+// The context menus' entries (ContextMenu), one builder per kind of thing.
+// Each entry talks to the API directly and revalidates, so a menu works the
+// same on any page a thing appears on.
+
+interface Ask {
+  prompt(o: { title: string; label: string; value?: string; multiline?: boolean; confirm?: string }): Promise<string | null>;
+  confirm(o: { title: string; body: string; confirm?: string; danger?: boolean }): Promise<boolean>;
+  choose(o: { title: string; options: { value: string; label: string; hint?: string }[] }): Promise<string | null>;
+}
+
+export interface MenuDeps {
+  ask: Ask;
+  snack: (message: string, action?: { label: string; onClick: () => void }) => void;
+  navigate: (to: string) => void;
+  revalidate: () => void;
+  origin: string;
+}
+
+async function call(method: string, path: string, json?: unknown): Promise<{ ok: boolean; data: unknown }> {
+  const res = await fetch(`/api${path}`, { method, credentials: "same-origin", headers: json === undefined ? undefined : { "content-type": "application/json" }, body: json === undefined ? undefined : JSON.stringify(json) });
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  return { ok: res.ok, data };
+}
+
+async function copy(text: string, deps: MenuDeps) {
+  try {
+    await navigator.clipboard.writeText(text);
+    deps.snack("Link copied");
+  } catch {
+    deps.snack("Could not copy the link");
+  }
+}
+
+const failed = (deps: MenuDeps, what: string, res: { data: unknown }) => deps.snack(`Could not ${what}${(res.data as { message?: string } | null)?.message ? `: ${(res.data as { message: string }).message}` : ""}`);
+
+/** Where a save can go: collections the viewer can add to, with their type as a hint. */
+function targets(collections: CollectionSummary[], except: string | null) {
+  return collections
+    .filter((c) => c.id !== except && (c.role === "admin" || c.role === "edit"))
+    .map((c) => ({ value: c.id, label: c.kind === "saved" ? "Saved" : c.title, hint: c.type && c.kind !== "saved" ? typeMeta(c.type).plural : undefined }));
+}
+
+/** An item in a collection: open, edit, note, status, move, add elsewhere, copy, remove. */
+export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary, "id" | "title" | "kind">; to: string; canEdit: boolean; signedIn: boolean; collections: CollectionSummary[] }, deps: MenuDeps): MenuEntry[] {
+  const { item, collection, to, canEdit, signedIn, collections } = o;
+  const e = item.entity;
+  const where = collection.kind === "saved" ? "Saved" : collection.title;
+  const out: MenuEntry[] = [{ label: "Open", icon: "open", onSelect: () => deps.navigate(to) }];
+  if (canEdit && canRender(e, "edit")) out.push({ label: "Edit", icon: "edit", onSelect: () => deps.navigate(`${to}${to.includes("?") ? "&" : "?"}edit=1`) });
+  if (canEdit)
+    out.push({
+      label: item.note ? "Edit note" : "Add a note",
+      icon: "note",
+      onSelect: async () => {
+        const note = await deps.ask.prompt({ title: item.note ? "Edit note" : "Add a note", label: `Your note on ${e.title ?? typeMeta(e).label}`, value: item.note ?? "", multiline: true });
+        if (note === null) return;
+        const res = await call("PATCH", `/collections/${collection.id}/items/${item.id}`, { note: note.trim() || null });
+        if (!res.ok) return failed(deps, "save the note", res);
+        deps.revalidate();
+      },
+    });
+  if (signedIn) {
+    out.push("separator");
+    for (const s of statusesFor(e) as Status[]) {
+      const on = item.status === s;
+      out.push({
+        label: STATUS_LABEL[s],
+        checked: on,
+        onSelect: async () => {
+          const res = await call("PUT", `/entities/${e.id}/status`, { status: on ? null : s });
+          if (!res.ok) return failed(deps, "set the status", res);
+          deps.revalidate();
+        },
+      });
+    }
+  }
+  out.push("separator");
+  if (canEdit && targets(collections, collection.id).length)
+    out.push({
+      label: "Move to…",
+      icon: "move",
+      onSelect: async () => {
+        const dest = await deps.ask.choose({ title: `Move ${e.title ?? "this"} to`, options: targets(collections, collection.id) });
+        if (!dest) return;
+        const res = await call("POST", `/collections/${collection.id}/items/move`, { item_ids: [item.id], to: dest });
+        if (!res.ok) return failed(deps, "move it", res);
+        deps.snack(`Moved to ${targets(collections, null).find((t) => t.value === dest)?.label ?? "the collection"}`);
+        deps.revalidate();
+      },
+    });
+  if (signedIn && targets(collections, collection.id).length)
+    out.push({
+      label: "Add to…",
+      icon: "bookmarks",
+      onSelect: async () => {
+        const dest = await deps.ask.choose({ title: `Add ${e.title ?? "this"} to`, options: targets(collections, collection.id) });
+        if (!dest) return;
+        const res = await call("POST", `/collections/${dest}/items`, { items: [{ entity_id: e.id }] });
+        if (!res.ok) return failed(deps, "add it", res);
+        const added = ((res.data as { added?: unknown[] }).added ?? []).length;
+        deps.snack(`${added ? "Added to" : "Already in"} ${targets(collections, null).find((t) => t.value === dest)?.label ?? "the collection"}`);
+      },
+    });
+  out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${to.split("?")[0]}`, deps) });
+  if (canEdit) {
+    out.push("separator");
+    out.push({
+      label: `Remove from ${where}`,
+      icon: "delete",
+      danger: true,
+      onSelect: async () => {
+        const res = await call("DELETE", `/collections/${collection.id}/items/${item.id}`);
+        if (!res.ok) return failed(deps, "remove it", res);
+        deps.revalidate();
+        deps.snack(`Removed from ${where}`, {
+          label: "Undo",
+          onClick: async () => {
+            await call("POST", `/collections/${collection.id}/items`, { items: [{ entity_id: e.id, ...(item.note ? { note: item.note } : {}) }] });
+            deps.revalidate();
+          },
+        });
+      },
+    });
+  }
+  return out;
+}
+
+/** A collection, wherever it appears: open, rename, edit, share, duplicate, copy, delete. */
+export function collectionEntries(o: { c: Pick<CollectionSummary, "id" | "title" | "kind">; path: string; admin: boolean; signedIn: boolean; here: string }, deps: MenuDeps): MenuEntry[] {
+  const { c, path, admin, signedIn, here } = o;
+  const saved = c.kind === "saved";
+  const out: MenuEntry[] = [{ label: "Open", icon: "open", onSelect: () => deps.navigate(path) }];
+  if (admin && !saved) {
+    out.push({
+      label: "Rename",
+      icon: "edit",
+      onSelect: async () => {
+        const title = await deps.ask.prompt({ title: "Rename collection", label: "Name", value: c.title, confirm: "Rename" });
+        if (!title?.trim() || title.trim() === c.title) return;
+        const res = await call("PATCH", `/collections/${c.id}`, { title: title.trim() });
+        if (!res.ok) return failed(deps, "rename it", res);
+        deps.revalidate();
+      },
+    });
+    out.push({ label: "Edit details", icon: "tune", onSelect: () => deps.navigate(`${path}?edit=1`) });
+    out.push({ label: "Share", icon: "share", onSelect: () => deps.navigate(`${path}/share`) });
+  }
+  if (signedIn && !saved)
+    out.push({
+      label: "Duplicate",
+      icon: "copy",
+      onSelect: async () => {
+        const res = await call("POST", `/collections/${c.id}/duplicate`, {});
+        if (!res.ok) return failed(deps, "duplicate it", res);
+        const copyOf = res.data as CollectionSummary;
+        deps.revalidate();
+        deps.snack(`Made ${copyOf.title}`, { label: "Open", onClick: () => deps.navigate(`/@${copyOf.owner.handle}/${copyOf.slug}`) });
+      },
+    });
+  out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${path}`, deps) });
+  if (admin && !saved) {
+    out.push("separator");
+    out.push({
+      label: "Delete",
+      icon: "delete",
+      danger: true,
+      onSelect: async () => {
+        const sure = await deps.ask.confirm({ title: `Delete ${c.title}?`, body: "The collection and its notes go for everyone who can see it. The things in it stay in Saved and in any other collection.", confirm: "Delete", danger: true });
+        if (!sure) return;
+        const res = await call("DELETE", `/collections/${c.id}`);
+        if (!res.ok) return failed(deps, "delete it", res);
+        if (here.startsWith(path)) deps.navigate("/collections");
+        deps.revalidate();
+        deps.snack(`Deleted ${c.title}`);
+      },
+    });
+  }
+  return out;
+}

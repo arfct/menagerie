@@ -161,6 +161,28 @@
     ]
   },
   {
+    "operationId": "getNav",
+    "method": "GET",
+    "path": "/me/nav",
+    "mount": "api",
+    "summary": "The viewer's own collections, newest change first, for navigation",
+    "description": "One statement with no summaries, so the shell's column can list a person's collections on every page without the cost of the full collection list.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200",
+      "401"
+    ]
+  },
+  {
     "operationId": "getTypes",
     "method": "GET",
     "path": "/me/types",

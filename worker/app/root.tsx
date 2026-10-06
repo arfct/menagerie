@@ -2,6 +2,8 @@ import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestora
 import type { Route } from "./+types/root";
 import { BackSwipe } from "./components/BackSwipe";
 import { Shell } from "./components/Shell";
+import { AskProvider } from "./components/Ask";
+import { ContextMenuProvider } from "./components/ContextMenu";
 import { SnackbarProvider } from "./components/Snackbar";
 import { apiCall, envOf } from "./lib/api.server";
 import { THEME_SCRIPT } from "./lib/theme";
@@ -10,10 +12,14 @@ import { isRootPath } from "./lib/urls";
 import "./app.css";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const me = await apiCall<Person>(context, request, "/me");
+  // The rail lists the person's own collections; /me/nav is one statement, so it rides along on every page.
+  const [me, nav] = await Promise.all([apiCall<Person>(context, request, "/me"), apiCall<{ collections: NavCollection[] }>(context, request, "/me/nav")]);
   const env = envOf(context);
-  return { me: me.ok ? me.data : null, origin: env.PUBLIC_ORIGIN, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], origin: env.PUBLIC_ORIGIN, renderOrigin: env.RENDER_ORIGIN, devLogin: env.DEV_LOGIN === "1" };
 }
+
+/** A collection as the rail lists it (GET /me/nav). */
+export interface NavCollection { id: string; title: string; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }
 
 export function useRoot() {
   return useRouteLoaderData<typeof loader>("root");
@@ -59,14 +65,18 @@ export default function App({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   return (
     <SnackbarProvider>
-      {pathname.startsWith("/lab/") || pathname === "/share" ? (
-        <Outlet />
-      ) : (
-        <Shell me={loaderData.me} bare={BARE.has(pathname)}>
-          <Outlet />
-        </Shell>
-      )}
-      <BackSwipe enabled={!isRootPath(pathname)} />
+      <AskProvider>
+        <ContextMenuProvider>
+          {pathname.startsWith("/lab/") || pathname === "/share" ? (
+            <Outlet />
+          ) : (
+            <Shell me={loaderData.me} nav={loaderData.nav} bare={BARE.has(pathname)}>
+              <Outlet />
+            </Shell>
+          )}
+          <BackSwipe enabled={!isRootPath(pathname)} />
+        </ContextMenuProvider>
+      </AskProvider>
     </SnackbarProvider>
   );
 }
