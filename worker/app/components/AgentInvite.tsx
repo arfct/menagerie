@@ -1,4 +1,4 @@
-import { Link } from "../lib/nav";
+import { useAgentDialog } from "./AgentDialog";
 import { Icon } from "./Icon";
 
 // A line that offers the agent's help where a person is about to do the
@@ -12,11 +12,12 @@ const LINES = {
 } as const;
 
 export function AgentInvite({ what, className = "" }: { what: keyof typeof LINES; className?: string }) {
+  const connect = useAgentDialog();
   return (
     <p className={`agent-invite margin-note medium muted ${className}`}>
       <Icon name="agent" />
       <span>
-        {LINES[what]} <Link to="/settings" className="link">Connect an agent</Link>
+        {LINES[what]} <button type="button" className="link-button" onClick={connect}>Connect an agent</button>
       </span>
     </p>
   );

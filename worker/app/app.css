@@ -751,3 +751,6 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .agent-invite { display: flex; align-items: flex-start; gap: 10px; }
 .agent-invite .icon { flex: none; width: 20px; height: 20px; margin-top: 3px; color: var(--md-primary); }
 .add-popover-invite { padding: 4px 16px 12px; }
+
+/* A link that acts, inside running text. */
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--md-primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
