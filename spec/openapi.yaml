@@ -1024,6 +1024,10 @@ paths:
       summary: Who changed what, newest first
       parameters:
         - $ref: "#/components/parameters/cursor"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50 }
+          description: Entries per page, 50 at most and by default.
       responses:
         "200": { $ref: "#/components/responses/ActivityPage" }
 

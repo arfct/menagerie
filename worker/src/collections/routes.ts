@@ -12,7 +12,7 @@ import { bytesFromInput } from "../entities/routes";
 import { schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
-import { clientName, serializeItems, serializeSummary } from "./serialize";
+import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
 import { rankedMembers, scoreFor } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
@@ -48,10 +48,15 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
 }
 
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: number) {
-  const rows = await members(c.env, row.id, { after, limit: PAGE });
-  const items = await serializeItems(c.env, c.var.viewer, rows, row.subtype === "ranked" ? await rankScores(c.env, row.id) : undefined);
+  // The summary's batch runs alongside the items' two rounds.
+  const [summary, rows, scores] = await Promise.all([
+    serializeSummary(c.env, row, role),
+    members(c.env, row.id, { after, limit: PAGE }),
+    row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
+  ]);
+  const items = await serializeItems(c.env, c.var.viewer, rows, scores);
   const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
-  return { ...(await serializeSummary(c.env, row, role)), items, next };
+  return { ...summary, items, next };
 }
 
 function parseCursor(cursor: string | undefined): number | undefined {
@@ -79,10 +84,11 @@ collections.get("/", validated("listCollections"), async (c) => {
     rows = res.results;
   } else if (followed) {
     if (!viewer) return c.json({ error: "unauthenticated" }, 401);
-    const ids = await followedCollections(c.env, viewer);
-    for (const id of ids) {
-      const row = await getCollection(c.env, id);
-      if (row) rows.push(row);
+    const ids = (await followedCollections(c.env, viewer)).slice(0, PAGE);
+    if (ids.length) {
+      const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE deleted_at IS NULL AND media_type = ? AND id IN (${ids.map(() => "?").join(", ")})`).bind(LIST_MEDIA_TYPE, ...ids).all<CollectionRow>();
+      const byId = new Map(res.results.map((r) => [r.id, r]));
+      rows = ids.map((id) => byId.get(id)).filter((r): r is CollectionRow => Boolean(r));
     }
   } else {
     let ownerId: string;
@@ -107,11 +113,11 @@ collections.get("/", validated("listCollections"), async (c) => {
     const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE ${conds.join(" AND ")} ORDER BY id DESC LIMIT ?`).bind(...binds, PAGE + 1).all<CollectionRow>();
     rows = res.results;
   }
-  const items = [];
-  for (const row of rows.slice(0, PAGE)) {
-    const role = await collectionRole(c.env, viewer, row);
-    if (role) items.push(await serializeSummary(c.env, row, role));
-  }
+  // Roles in parallel (the owner's are free), then every summary in one batch.
+  const page = rows.slice(0, PAGE);
+  const roles = await Promise.all(page.map((row) => collectionRole(c.env, viewer, row)));
+  const visible = page.map((row, i) => ({ row, role: roles[i] })).filter((x): x is { row: CollectionRow; role: Role } => Boolean(x.role));
+  const items = await summarize(c.env, visible.map((x) => x.row), visible.map((x) => x.role));
   return c.json({ items, next: rows.length > PAGE ? rows[PAGE - 1]!.id : null });
 });
 
@@ -447,24 +453,32 @@ collections.get("/:id/activity", validated("collectionActivity"), async (c) => {
   const r = await load(c, "view");
   if (r instanceof Response) return r;
   const { cursor } = c.var.validated.query as { cursor?: string };
-  const rows = await activityFor(c.env, r.row.id, { before: cursor ? Number(cursor) : undefined, limit: 50 });
-  const summary = await serializeSummary(c.env, r.row, r.role);
+  const { limit } = c.var.validated.query as { limit?: number };
+  const size = Math.min(50, limit ?? 50);
+  const [rows, summary] = await Promise.all([activityFor(c.env, r.row.id, { before: cursor ? Number(cursor) : undefined, limit: size }), serializeSummary(c.env, r.row, r.role)]);
+  // Actors and targets in one statement each, not one per entry.
+  const [actors, targets, vias] = await Promise.all([
+    peopleById(c.env, rows.map((a) => a.actor_id)),
+    entitiesById(c.env, rows.filter((a) => a.target_kind === "entity" && a.target_id).map((a) => a.target_id!)),
+    Promise.all(rows.map((a) => clientName(c.env, a.via_client_id))),
+  ]);
   const items = [];
-  for (const a of rows) {
-    const actor = await getPerson(c.env, a.actor_id);
-    const target = a.target_kind === "entity" && a.target_id ? await getEntity(c.env, a.target_id) : null;
+  for (const [i, a] of rows.entries()) {
+    const actor = actors.get(a.actor_id);
+    const t = a.target_kind === "entity" && a.target_id ? targets.get(a.target_id) : null;
+    const target = t && !t.deleted_at ? t : null;
     items.push({
       seq: a.seq,
       collection: summary,
       actor: actor ? serializePerson(actor) : null,
-      via: await clientName(c.env, a.via_client_id),
+      via: vias[i] ?? null,
       verb: a.verb,
       target: target ? { id: target.id, media_type: target.media_type, subtype: target.subtype, content_hash: target.content_hash, size: target.size, title: target.title, created_at: target.created_at } : null,
       attrs: a.attrs ? JSON.parse(a.attrs) : {},
       at: a.at,
     });
   }
-  return c.json({ items, next: rows.length === 50 ? String(rows[rows.length - 1]!.seq) : null });
+  return c.json({ items, next: rows.length === size ? String(rows[rows.length - 1]!.seq) : null });
 });
 
 // ---------------------------------------------------------------- /people/{handle}/collections/{slug}
@@ -495,15 +509,14 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   if (type) {
     // A media type, or the chips' key media_type;Subtype (plans/15).
     const [mediaType, subtype] = type.split(";");
-    const keep = new Set<string>();
-    for (const m of rows) {
-      const e = await getEntity(c.env, m.to_id!);
-      if (e && e.media_type === mediaType && (!subtype || e.subtype === subtype)) keep.add(m.id);
-    }
-    rows = rows.filter((m) => keep.has(m.id));
+    const found = await entitiesById(c.env, rows.map((m) => m.to_id!));
+    rows = rows.filter((m) => {
+      const e = found.get(m.to_id!);
+      return e && !e.deleted_at && e.media_type === mediaType && (!subtype || e.subtype === subtype);
+    });
   }
-  let items = await serializeItems(c.env, viewer, rows);
-  if (status) items = items.filter((i) => i.status === status);
+  const [all, summary] = await Promise.all([serializeItems(c.env, viewer, rows), serializeSummary(c.env, row, "admin")]);
+  const items = status ? all.filter((i) => i.status === status) : all;
   const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
-  return c.json({ ...(await serializeSummary(c.env, row, "admin")), items, next });
+  return c.json({ ...summary, items, next });
 });

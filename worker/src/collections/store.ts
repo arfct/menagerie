@@ -398,14 +398,20 @@ export async function setStatus(env: Env, viewer: Viewer, entityId: string, stat
 export async function statusesFor(env: Env, viewer: Viewer | null, entityIds: string[]): Promise<Map<string, Status>> {
   const out = new Map<string, Status>();
   if (!viewer || entityIds.length === 0) return out;
-  const saved = await env.DB.prepare("SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?").bind(LIST_MEDIA_TYPE, viewer.personId).first<{ id: string }>();
-  if (!saved) return out;
-  for (const batch of chunked(entityIds, 1)) {
-    const rows = await env.DB.prepare(`SELECT to_id, attrs FROM relation WHERE kind = 'status' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
-      .bind(saved.id, ...batch)
-      .all<{ to_id: string; attrs: string }>();
-    for (const r of rows.results) out.set(r.to_id, (JSON.parse(r.attrs) as { status: Status }).status);
+  // Saved is found inside the statement: one trip, not two.
+  const per = 90;
+  const stmts: D1PreparedStatement[] = [];
+  for (let i = 0; i < entityIds.length; i += per) {
+    const batch = entityIds.slice(i, i + per);
+    stmts.push(
+      env.DB.prepare(
+        `SELECT to_id, attrs FROM relation WHERE kind = 'status'
+            AND from_id = (SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?)
+            AND to_id IN (${batch.map(() => "?").join(", ")})`,
+      ).bind(LIST_MEDIA_TYPE, viewer.personId, ...batch),
+    );
   }
+  for (const res of await env.DB.batch(stmts)) for (const r of res.results as { to_id: string; attrs: string }[]) out.set(r.to_id, (JSON.parse(r.attrs) as { status: Status }).status);
   return out;
 }
 

@@ -5,8 +5,7 @@ import type { ActivityRow } from "../activity/log";
 import { getPerson, serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { collectionRole, getCollection, type CollectionRow } from "../collections/store";
-import { serializeSummary, clientName } from "../collections/serialize";
-import { getEntity } from "../entities/store";
+import { clientName, entitiesById, peopleById, summarize } from "../collections/serialize";
 import { followingOf, friendsOf } from "../social/edges";
 import { nowIso, ulid } from "../db/ids";
 import { LIST_MEDIA_TYPE } from "../entities/types";
@@ -21,37 +20,53 @@ export const notifications = new Hono<ApiEnv>();
 
 const PAGE = 50;
 
-export async function serializeActivity(env: ApiEnv["Bindings"], viewer: Viewer | null, a: ActivityRow, collectionCache = new Map<string, unknown>()) {
-  const actor = await getPerson(env, a.actor_id);
-  let collection: unknown = null;
-  if (!collectionCache.has(a.resource_id)) {
-    const row = await getCollection(env, a.resource_id);
-    let summary: unknown = null;
-    if (row && row.subtype !== "saved") {
-      const role = await collectionRole(env, viewer, row);
-      summary = role ? await serializeSummary(env, row, role) : null;
+type Role = NonNullable<Awaited<ReturnType<typeof collectionRole>>>;
+
+/**
+ * Activity entries in a fixed number of rounds however many there are
+ * (plans/17): the collections, then their roles in parallel, then the
+ * summaries, people, and targets together. `keep` filters on the
+ * collection and role before anything else loads.
+ */
+export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewer | null, rows: ActivityRow[], keep?: (a: ActivityRow, row: CollectionRow | null, role: Role | null) => boolean, max = Infinity) {
+  const collections = await entitiesById(env, [...new Set(rows.map((a) => a.resource_id))]);
+  const live = [...collections.values()].filter((r) => !r.deleted_at) as CollectionRow[];
+  const roles = new Map<string, Role | null>();
+  await Promise.all(live.map(async (r) => roles.set(r.id, await collectionRole(env, viewer, r))));
+  const kept = rows.filter((a) => {
+    const row = (collections.get(a.resource_id) as CollectionRow | undefined) ?? null;
+    const live = row && !row.deleted_at ? row : null;
+    return keep ? keep(a, live, live ? roles.get(live.id) ?? null : null) : true;
+  }).slice(0, max);
+  const summarized = live.filter((r) => r.subtype !== "saved" && roles.get(r.id) && kept.some((a) => a.resource_id === r.id));
+  const [summaries, people, targets, vias] = await Promise.all([
+    summarize(env, summarized, summarized.map((r) => roles.get(r.id)!)),
+    peopleById(env, kept.flatMap((a) => [a.actor_id, ...(a.target_kind === "person" && a.target_id ? [a.target_id] : [])])),
+    entitiesById(env, kept.filter((a) => a.target_kind === "entity" && a.target_id).map((a) => a.target_id!)),
+    Promise.all(kept.map((a) => clientName(env, a.via_client_id))),
+  ]);
+  const summaryOf = new Map(summarized.map((r, i) => [r.id, summaries[i]]));
+  return kept.map((a, i) => {
+    const actor = people.get(a.actor_id);
+    let target: unknown = null;
+    if (a.target_kind === "entity" && a.target_id) {
+      const e = targets.get(a.target_id);
+      if (e && !e.deleted_at) target = { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at };
+    } else if (a.target_kind === "person" && a.target_id) {
+      const p = people.get(a.target_id);
+      if (p) target = { person: serializePerson(p) };
     }
-    collectionCache.set(a.resource_id, summary);
-  }
-  collection = collectionCache.get(a.resource_id);
-  let target: unknown = null;
-  if (a.target_kind === "entity" && a.target_id) {
-    const e = await getEntity(env, a.target_id);
-    if (e) target = { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at };
-  } else if (a.target_kind === "person" && a.target_id) {
-    const p = await getPerson(env, a.target_id);
-    if (p) target = { person: serializePerson(p) };
-  }
-  return {
-    seq: a.seq,
-    collection,
-    actor: actor ? serializePerson(actor) : null,
-    via: await clientName(env, a.via_client_id),
-    verb: a.verb,
-    target,
-    attrs: a.attrs ? JSON.parse(a.attrs) : {},
-    at: a.at,
-  };
+    return {
+      seq: a.seq,
+      collection: summaryOf.get(a.resource_id) ?? null,
+      actor: actor ? serializePerson(actor) : null,
+      via: vias[i] ?? null,
+      verb: a.verb,
+      target,
+      attrs: a.attrs ? JSON.parse(a.attrs) : {},
+      at: a.at,
+    };
+  });
 }
 
 feed.get("/", validated("feed"), requireScope("read"), async (c) => {
@@ -66,22 +81,18 @@ feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   )
     .bind(...people, before, PAGE * 3)
     .all<ActivityRow>();
-  const cache = new Map<string, unknown>();
-  const visible = new Map<string, boolean>();
-  const items = [];
-  let last: number | null = null;
-  for (const a of rows.results) {
-    last = a.seq;
-    if (!visible.has(a.resource_id)) {
-      const row: CollectionRow | null = await getCollection(c.env, a.resource_id);
-      const ok = row ? row.subtype === "saved" ? row.owner_id === viewer.personId || ["followed", "friend_requested", "befriended", "status"].includes(a.verb) : Boolean(await collectionRole(c.env, viewer, row)) : false;
-      visible.set(a.resource_id, ok);
-    }
-    if (!visible.get(a.resource_id)) continue;
-    items.push(await serializeActivity(c.env, viewer, a, cache));
-    if (items.length >= PAGE) break;
-  }
-  return c.json({ items, next: rows.results.length === PAGE * 3 && last !== null ? String(last) : null });
+  const SOCIAL = ["followed", "friend_requested", "befriended", "status"];
+  const items = await serializeActivities(
+    c.env,
+    viewer,
+    rows.results,
+    (a, row, role) => (row ? (row.subtype === "saved" ? row.owner_id === viewer.personId || SOCIAL.includes(a.verb) : Boolean(role)) : false),
+    PAGE,
+  );
+  // A full page continues after its last entry; a short one after the window it read.
+  const full = items.length >= PAGE;
+  const last = full ? items[items.length - 1]!.seq : rows.results.length ? rows.results[rows.results.length - 1]!.seq : null;
+  return c.json({ items, next: (full || rows.results.length === PAGE * 3) && last !== null ? String(last) : null });
 });
 
 notifications.get("/", validated("notifications"), requireScope("read"), async (c) => {
@@ -97,11 +108,8 @@ notifications.get("/", validated("notifications"), requireScope("read"), async (
   const rows = await c.env.DB.prepare(`SELECT n.id, n.read_at, n.created_at, a.* FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE ${conds.join(" AND ")} ORDER BY n.id DESC LIMIT ?`)
     .bind(...binds, PAGE)
     .all<ActivityRow & { id: string; read_at: string | null; created_at: string }>();
-  const cache = new Map<string, unknown>();
-  const items = [];
-  for (const r of rows.results) {
-    items.push({ id: r.id, activity: await serializeActivity(c.env, viewer, r, cache), read: r.read_at !== null, created_at: r.created_at });
-  }
+  const activities = await serializeActivities(c.env, viewer, rows.results);
+  const items = rows.results.map((r, i) => ({ id: r.id, activity: activities[i]!, read: r.read_at !== null, created_at: r.created_at }));
   return c.json({ items, next: rows.results.length === PAGE ? rows.results[rows.results.length - 1]!.id : null });
 });
 

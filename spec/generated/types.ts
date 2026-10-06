@@ -3241,6 +3241,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description Entries per page, 50 at most and by default. */
+                limit?: number;
             };
             header?: never;
             path: {
