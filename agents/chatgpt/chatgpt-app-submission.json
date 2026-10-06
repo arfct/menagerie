@@ -440,7 +440,79 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "edit_comment": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:social scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "delete_comment": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:social scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
+      }
+    },
+    "like_comment": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:social scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "unlike_comment": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:social scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
+      }
+    },
+    "list_comments": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads the comments on a collection and on its items; it writes nothing.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "like_item": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:social scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "unlike_item": {
       "annotations": {
         "readOnlyHint": false,
         "openWorldHint": false,
