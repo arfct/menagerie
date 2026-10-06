@@ -7,14 +7,14 @@ import { getNewPage } from "../server/pages";
 
 export const Route = createFileRoute("/new")({
   // ?type= preselects what the collection holds (plans/15), as a chip key.
-  validateSearch: (s: Record<string, unknown>) => ({ type: typeof s.type === "string" ? s.type : "" }),
+  validateSearch: (s: Record<string, unknown>) => ({ type: typeof s.type === "string" && s.type ? s.type : undefined }),
   loader: () => getNewPage(),
   head: () => titleHead("New collection · Menagerie"),
   component: New,
 });
 
 function New() {
-  const { type } = Route.useSearch();
+  const type = Route.useSearch().type ?? "";
   const act = useAction(createCollection, { scope: "collections" });
   return (
     <main className="page max-w-lg">

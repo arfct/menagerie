@@ -13,8 +13,8 @@ import { useRoot } from "../lib/session";
 // then people. Everything shown passes roleFor on the API side.
 
 export const Route = createFileRoute("/search")({
-  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" ? s.q : "" }),
-  loaderDeps: ({ search }) => ({ q: search.q.trim() }),
+  validateSearch: (s: Record<string, unknown>) => ({ q: typeof s.q === "string" && s.q ? s.q : undefined }),
+  loaderDeps: ({ search }) => ({ q: (search.q ?? "").trim() }),
   loader: ({ context, deps }) => context.queryClient.fetchQuery(searchQuery(deps.q)),
   head: ({ loaderData }) => titleHead(loaderData?.q ? `${loaderData.q} · Search` : "Search · Menagerie"),
   component: Search,

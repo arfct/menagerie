@@ -6,8 +6,8 @@ import { Link } from "../lib/nav";
 import { getLoginPage, login } from "../server/auth";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (s: Record<string, unknown>) => ({ next: typeof s.next === "string" && s.next.startsWith("/") ? s.next : "/" }),
-  loaderDeps: ({ search }) => ({ next: search.next }),
+  validateSearch: (s: Record<string, unknown>) => ({ next: typeof s.next === "string" && s.next.startsWith("/") ? s.next : undefined }),
+  loaderDeps: ({ search }) => ({ next: search.next ?? "/" }),
   loader: ({ deps }) => getLoginPage({ data: { next: deps.next } }),
   head: () => titleHead("Sign in · Menagerie"),
   component: Login,

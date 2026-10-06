@@ -20,13 +20,13 @@ const LAYOUTS = ["grid", "infinite", "phyllotaxis"] as const;
 type Layout = (typeof LAYOUTS)[number];
 
 export const Route = createFileRoute("/lab/gallery")({
-  validateSearch: (s: Record<string, unknown>) => ({ layout: (LAYOUTS as readonly string[]).includes(String(s.layout)) ? (s.layout as Layout) : ("grid" as Layout) }),
+  validateSearch: (s: Record<string, unknown>) => ({ layout: (LAYOUTS as readonly string[]).includes(String(s.layout)) ? (s.layout as Layout) : undefined }),
   head: () => titleHead("Type gallery (lab) · Menagerie", true),
   component: LabGallery,
 });
 
 function LabGallery() {
-  const { layout } = Route.useSearch();
+  const layout: Layout = Route.useSearch().layout ?? "grid";
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [ready, setReady] = useState(false);
