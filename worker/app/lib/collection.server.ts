@@ -30,6 +30,12 @@ async function withAcl(context: Ctx, request: Request, collection: Collection, t
   };
 }
 
+/** The page's tag filter, passed on to the API so a long list filters on the server (plans/20). */
+function tagQuery(request: Request): string {
+  const tag = new URL(request.url).searchParams.get("tag");
+  return tag ? `?tag=${encodeURIComponent(tag)}` : "";
+}
+
 /** The ids of every collection this browser holds a link key for. */
 function keyedIds(request: Request): string[] {
   const header = request.headers.get("cookie") ?? "";
@@ -47,7 +53,7 @@ export async function loadBySlug(context: Ctx, request: Request, handleAt: strin
   if (!handleAt.startsWith("@")) throw new Response("Not found", { status: 404 });
   const handle = handleAt.slice(1);
   const url = new URL(request.url);
-  let res = await apiCall<Collection>(context, request, `/people/${encodeURIComponent(handle)}/collections/${encodeURIComponent(slug)}`);
+  let res = await apiCall<Collection>(context, request, `/people/${encodeURIComponent(handle)}/collections/${encodeURIComponent(slug)}${tagQuery(request)}`);
   let token: string | null = null;
   if (res.status === 404) {
     // A link grant's key is held per collection id; try each one this browser carries.
@@ -92,7 +98,7 @@ export async function redirectFromId(context: Ctx, request: Request, id: string,
 }
 
 export async function loadSaved(context: Ctx, request: Request): Promise<CollectionData> {
-  const res = await apiCall<Collection>(context, request, "/me/saved");
+  const res = await apiCall<Collection>(context, request, `/me/saved${tagQuery(request)}`);
   if (res.status === 401) throw redirect("/login?next=/saved");
   if (!res.ok) throw new Response("Error", { status: res.status });
   return withAcl(context, request, res.data, null, "/saved", true);
@@ -173,9 +179,25 @@ export async function collectionAction(context: Ctx, request: Request, id: strin
         json.item_type = type?.media_type ?? null;
         json.item_subtype = type?.subtype ?? null;
       }
+      if (form.has("display_fields")) {
+        // Each display field left at the type's default stays unset; none set clears the override (plans/20).
+        const display: Record<string, unknown> = {};
+        for (const k of ["preview", "align", "caption"]) {
+          const v = String(form.get(`display_${k}`) ?? "");
+          if (v) display[k] = v;
+        }
+        const frame = String(form.get("display_frame") ?? "");
+        if (frame) display.frame = frame === "on";
+        json.display = Object.keys(display).length ? display : null;
+      }
       const res = await apiCall<Collection>(context, request, `/collections/${id}`, { method: "PATCH", json });
       if (res.ok && slug && res.data.slug !== form.get("was_slug")) return { redirect: collectionPath(res.data) };
       return fail(res);
+    }
+    case "tags": {
+      // Comma-separated, as typed; the API normalizes them, so a space inside a tag becomes a hyphen (plans/20).
+      const tags = String(form.get("tags") ?? "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean);
+      return fail(await apiCall(context, request, `/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { tags } }));
     }
     case "delete": {
       const res = await apiCall(context, request, `/collections/${id}`, { method: "DELETE" });

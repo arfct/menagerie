@@ -6,6 +6,7 @@ import { ItemOverlay } from "../components/ItemOverlay";
 import type { CollectionContext } from "../components/CollectionPage";
 import { apiCall } from "../lib/api.server";
 import { knownItem } from "../lib/cache";
+import { entityMeta } from "../lib/meta";
 import { typeMeta, type Entity, type Status } from "../lib/types";
 import { useRoot } from "../root";
 import { useFetcher } from "react-router";
@@ -28,7 +29,7 @@ export async function clientLoader({ params, serverLoader }: Route.ClientLoaderA
 
 export function meta({ data }: Route.MetaArgs) {
   if (!data) return [];
-  return [{ title: `${data.entity.title ?? typeMeta(data.entity).label} · Menagerie` }];
+  return entityMeta(data.entity);
 }
 
 export default function CollectionItem({ loaderData }: Route.ComponentProps) {

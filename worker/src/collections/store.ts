@@ -13,6 +13,15 @@ import { LIST_MEDIA_TYPE } from "../entities/types";
 export type CollectionKind = "list" | "ranked" | "saved" | "setup";
 export type Status = "been" | "want" | "recommend" | "own";
 
+/** How the collection's items show, over the type's defaults (plans/20). */
+export interface DisplayOverride {
+  view?: "list" | "grid" | "many" | "ranked";
+  preview?: "image" | "text" | "icon" | "none";
+  align?: "center" | "top-left";
+  frame?: boolean;
+  caption?: "start" | "center";
+}
+
 export interface CollectionBody {
   title: string;
   /** Readable address under the owner's handle (plans/10). Always present after ensureSlug. */
@@ -25,6 +34,7 @@ export interface CollectionBody {
   /** The schema.org type for JSON-LD items when declared (plans/15). */
   item_subtype?: string | null;
   category?: string | null;
+  display?: DisplayOverride | null;
 }
 
 export interface CollectionRow extends EntityRow {
@@ -227,12 +237,20 @@ export async function memberCount(env: Env, collectionId: string): Promise<numbe
   return r?.n ?? 0;
 }
 
-export async function members(env: Env, collectionId: string, opts: { after?: number; limit: number }): Promise<RelationRow[]> {
+export async function members(env: Env, collectionId: string, opts: { after?: number; limit: number; tag?: string | null }): Promise<RelationRow[]> {
   // Ranked collections hold unslotted items with a null position; they list last.
-  const rows =
-    opts.after === undefined
-      ? await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY position IS NULL, position, id LIMIT ?").bind(collectionId, opts.limit).all<RelationRow>()
-      : await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? ORDER BY position IS NULL, position, id LIMIT ?").bind(collectionId, opts.after, opts.limit).all<RelationRow>();
+  const conds = ["kind = 'member'", "from_id = ?"];
+  const binds: unknown[] = [collectionId];
+  if (opts.after !== undefined) {
+    conds.push("position > ?");
+    binds.push(opts.after);
+  }
+  const tag = opts.tag ? normalizeTags([opts.tag])[0] : null;
+  if (tag) {
+    conds.push("EXISTS (SELECT 1 FROM json_each(relation.attrs, '$.tags') WHERE json_each.value = ?)");
+    binds.push(tag);
+  }
+  const rows = await env.DB.prepare(`SELECT * FROM relation WHERE ${conds.join(" AND ")} ORDER BY position IS NULL, position, id LIMIT ?`).bind(...binds, opts.limit).all<RelationRow>();
   return rows.results;
 }
 
@@ -265,6 +283,37 @@ export async function positionsAfter(env: Env, collectionId: string, afterItemId
 export interface NewMember {
   entityId: string;
   note?: string | null;
+  tags?: string[] | null;
+}
+
+/**
+ * Tags as stored (plans/20): trimmed, lowercased, without a leading #,
+ * spaces as hyphens, at most 40 characters, no duplicates, at most 20.
+ * Loose on purpose: two people's "sci fi" and "Sci-Fi" meet as "sci-fi".
+ */
+export function normalizeTags(tags: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of tags ?? []) {
+    const t = raw.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length === 20) break;
+  }
+  return out;
+}
+
+/** An item's attrs with the note and tags it carries, or null when it carries nothing. */
+function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined): string | null {
+  const attrs = { ...base };
+  if (note !== undefined) {
+    if (note) attrs.note = note;
+    else delete attrs.note;
+  }
+  if (tags !== undefined) {
+    const t = normalizeTags(tags);
+    if (t.length) attrs.tags = t;
+    else delete attrs.tags;
+  }
+  return Object.keys(attrs).length ? JSON.stringify(attrs) : null;
 }
 
 export interface AddOptions {
@@ -295,7 +344,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     author_id: viewer.personId,
     via_client_id: viaOf(viewer),
     position: positions[i] ?? null,
-    attrs: w.note ? JSON.stringify({ note: w.note }) : null,
+    attrs: memberAttrs({}, w.note ?? null, w.tags ?? null),
     visibility: "inherit",
     created_at: now,
     updated_at: now,
@@ -312,11 +361,9 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
   return { added: rows, skipped: [...existing] };
 }
 
-export async function setNote(env: Env, item: RelationRow, note: string | null): Promise<RelationRow> {
-  const attrs = { ...attrsOf(item) };
-  if (note) attrs.note = note;
-  else delete attrs.note;
-  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(Object.keys(attrs).length ? JSON.stringify(attrs) : null, nowIso(), item.id).run();
+/** Changes an item's note, its tags, or both; a field left undefined stays as it is. */
+export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null }): Promise<RelationRow> {
+  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags), nowIso(), item.id).run();
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 

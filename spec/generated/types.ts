@@ -692,7 +692,10 @@ export type paths = {
         delete: operations["removeItem"];
         options?: never;
         head?: never;
-        /** Change an item's note */
+        /**
+         * Change an item's note or tags
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them.
+         */
         patch: operations["updateItem"];
         trace?: never;
     };
@@ -1639,6 +1642,7 @@ export type components = {
             item_subtype?: string;
             /** @description Ranking category, such as coffee. */
             category?: string;
+            display?: components["schemas"]["Display"];
             /**
              * @description Preset written as grants.
              * @default private
@@ -1658,6 +1662,33 @@ export type components = {
             item_type?: string | null;
             item_subtype?: string | null;
             category?: string | null;
+            /** @description null returns to the type's defaults. */
+            display?: components["schemas"]["Display"] | null;
+        };
+        /** @description A free-form label, lowercased, with spaces as hyphens and no leading #. */
+        Tag: string;
+        /** @description Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop. */
+        Tags: string[];
+        /** @description How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field. */
+        Display: {
+            view?: components["schemas"]["View"];
+            /**
+             * @description What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing.
+             * @enum {string}
+             */
+            preview?: "image" | "text" | "icon" | "none";
+            /**
+             * @description Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens.
+             * @enum {string}
+             */
+            align?: "center" | "top-left";
+            /** @description Whether a card's picture sits on a tinted, rounded frame. */
+            frame?: boolean;
+            /**
+             * @description How a card's caption aligns.
+             * @enum {string}
+             */
+            caption?: "start" | "center";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */
@@ -1671,9 +1702,11 @@ export type components = {
             icon: string;
             about?: string | null;
             statuses: components["schemas"]["Status"][];
-            /** @description The JSON-LD fields the card shows under the name. */
+            /** @description The JSON-LD fields shown under the name, in lists, on cards, and as the page description (plans/20). */
             card: string[];
             ranked: boolean;
+            /** @description How items of the type show by default, every field filled. */
+            display: components["schemas"]["Display"];
             /** @description Identifiers the type may carry as aliases, nearest declared first. */
             identity: {
                 scheme: string;
@@ -1725,6 +1758,13 @@ export type components = {
             /** @description Named people and groups holding a grant. */
             shared_with: number;
             derived_from?: components["schemas"]["Id"] | null;
+            /** @description The owner's display settings, over the type's defaults (plans/20). */
+            display?: components["schemas"]["Display"] | null;
+            /** @description The tags its items carry, most used first. */
+            tags?: {
+                tag: components["schemas"]["Tag"];
+                count: number;
+            }[];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
         };
@@ -1742,6 +1782,7 @@ export type components = {
             };
             entity?: components["schemas"]["EntityInput"];
             note?: string;
+            tags?: components["schemas"]["Tags"];
             status?: components["schemas"]["Status"];
         };
         Item: {
@@ -1749,6 +1790,8 @@ export type components = {
             entity: components["schemas"]["Entity"];
             position: number;
             note?: string | null;
+            /** @description Free-form labels on this item in this collection, lowercased (plans/20). */
+            tags?: components["schemas"]["Tag"][];
             status?: components["schemas"]["Status"] | null;
             /** @description 0 to 10, one decimal, derived from rank. */
             score?: number | null;
@@ -1807,7 +1850,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             attrs?: Record<string, never>;
@@ -1907,6 +1950,8 @@ export type components = {
         handle: components["schemas"]["Handle"];
         /** @description Opaque page cursor from a previous response's `next`. */
         cursor: string;
+        /** @description Only the items carrying this tag (plans/20). */
+        tag: components["schemas"]["Tag"];
     };
     requestBodies: never;
     headers: never;
@@ -2123,6 +2168,8 @@ export interface operations {
                 status?: components["schemas"]["Status"];
                 /** @description Items per page; 0 for the collection alone, when only its name and count are needed. */
                 limit?: number;
+                /** @description Only the items carrying this tag (plans/20). */
+                tag?: components["parameters"]["tag"];
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };
@@ -2821,6 +2868,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description Only the items carrying this tag (plans/20). */
+                tag?: components["parameters"]["tag"];
                 /** @description Link token */
                 token?: string;
             };
@@ -3018,6 +3067,7 @@ export interface operations {
             content: {
                 "application/json": {
                     note?: string | null;
+                    tags?: components["schemas"]["Tags"];
                 };
             };
         };
@@ -3705,6 +3755,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description Only the items carrying this tag (plans/20). */
+                tag?: components["parameters"]["tag"];
                 /** @description Link token */
                 token?: string;
             };

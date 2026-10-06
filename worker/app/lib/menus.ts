@@ -68,6 +68,19 @@ export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary,
         deps.revalidate();
       },
     });
+  if (canEdit)
+    out.push({
+      label: item.tags?.length ? "Edit tags" : "Add tags",
+      icon: "tag",
+      onSelect: async () => {
+        const typed = await deps.ask.prompt({ title: item.tags?.length ? "Edit tags" : "Add tags", label: "Tags, separated by commas", value: (item.tags ?? []).join(", ") });
+        if (typed === null) return;
+        const tags = typed.split(",").map((t) => t.trim()).filter(Boolean);
+        const res = await call("PATCH", `/collections/${collection.id}/items/${item.id}`, { tags });
+        if (!res.ok) return failed(deps, "save the tags", res);
+        deps.revalidate();
+      },
+    });
   if (signedIn) {
     out.push("separator");
     for (const s of statusesFor(e) as Status[]) {

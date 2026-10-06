@@ -63,7 +63,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
 
   const stmts: D1PreparedStatement[] = [];
-  const kinds: ("grants" | "types" | "previews" | "derived" | "owners" | "covers")[] = [];
+  const kinds: ("grants" | "types" | "previews" | "derived" | "tags" | "owners" | "covers")[] = [];
   for (const c of chunks(ids)) {
     const list = inList(c.length);
     stmts.push(env.DB.prepare(`SELECT resource_id, principal_kind, principal_id, role, granted_by, created_at FROM access_grant WHERE resource_kind = 'entity' AND resource_id IN (${list}) ORDER BY created_at`).bind(...c));
@@ -92,6 +92,17 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     kinds.push("previews");
     stmts.push(env.DB.prepare(`SELECT from_id, to_id FROM relation WHERE kind = 'derived_from' AND from_id IN (${list})`).bind(...c));
     kinds.push("derived");
+    // The tags items carry, counted per collection (plans/20).
+    stmts.push(
+      env.DB.prepare(
+        `SELECT r.from_id, j.value AS tag, count(*) AS count
+           FROM relation r, json_each(r.attrs, '$.tags') j
+          WHERE r.kind = 'member' AND r.from_id IN (${list})
+          GROUP BY r.from_id, j.value
+          ORDER BY count DESC, tag`,
+      ).bind(...c),
+    );
+    kinds.push("tags");
   }
   for (const c of chunks(ownerIds)) {
     stmts.push(env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
@@ -107,6 +118,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const types = new Map<string, TypeCount[]>();
   const previews = new Map<string, Preview[]>();
   const derived = new Map<string, string>();
+  const tags = new Map<string, { tag: string; count: number }[]>();
   const owners = new Map<string, PersonRow>();
   const covers = new Map<string, string | null>();
   results.forEach((res, i) => {
@@ -125,6 +137,11 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       } else if (kind === "derived") {
         const d = r as { from_id: string; to_id: string };
         if (!derived.has(d.from_id)) derived.set(d.from_id, d.to_id);
+      } else if (kind === "tags") {
+        const t = r as { from_id: string; tag: string; count: number };
+        const list = tags.get(t.from_id) ?? [];
+        if (list.length < 50) list.push({ tag: t.tag, count: t.count });
+        tags.set(t.from_id, list);
       } else if (kind === "owners") {
         owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
       } else {
@@ -165,6 +182,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       visibility: visibilityPreset(g),
       shared_with: g.filter((x) => x.principal_kind === "person" || x.principal_kind === "group").length,
       derived_from: derived.get(row.id) ?? null,
+      display: body.display ?? null,
+      tags: tags.get(row.id) ?? [],
       created_at: row.created_at,
       updated_at: row.updated_at,
     };
@@ -192,6 +211,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
       position: r.position ?? 0,
       note: attrsOf<{ note?: string }>(r).note ?? null,
+      tags: attrsOf<{ tags?: string[] }>(r).tags ?? [],
       status: statuses.get(e.id) ?? null,
       score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
