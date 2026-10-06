@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AddFlow } from "../components/AddFlow";
+import { AgentInvite } from "../components/AgentInvite";
 import { PageHeader } from "../components/PageHeader";
 import { titleHead } from "../lib/meta";
 import { addPageQuery } from "../lib/queries";
@@ -28,6 +29,7 @@ function Add() {
       <h1 className="sr-only">Add</h1>
       <PageHeader caption="Links, places, photos, notes, and files. Menagerie saves each as the type of thing it is." />
       <div className="mt-4 expanded:mt-2"><AddFlow key={make ?? "field"} variant="composer" collections={collections} initial={prefill} make={make} /></div>
+      <AgentInvite what="add" className="mt-6 max-w-xl" />
     </main>
   );
 }

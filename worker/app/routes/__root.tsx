@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import appCss from "../app.css?url";
+import { AgentDialogProvider } from "../components/AgentDialog";
 import { AskProvider } from "../components/Ask";
 import { BackSwipe } from "../components/BackSwipe";
 import { ContextMenuProvider } from "../components/ContextMenu";
@@ -70,6 +71,7 @@ function App() {
     <SnackbarProvider>
       <AskProvider>
         <ContextMenuProvider>
+          <AgentDialogProvider>
           {pathname.startsWith("/lab/") || pathname === "/share" ? (
             <Outlet />
           ) : (
@@ -78,6 +80,7 @@ function App() {
             </Shell>
           )}
           <BackSwipe enabled={!isRootPath(pathname)} />
+          </AgentDialogProvider>
         </ContextMenuProvider>
       </AskProvider>
     </SnackbarProvider>

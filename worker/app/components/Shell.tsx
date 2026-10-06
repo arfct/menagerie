@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Link, useGo, useHere } from "../lib/nav";
 import { afterWrite, collectionsQuery } from "../lib/queries";
+import { useAgentDialog } from "./AgentDialog";
 import { logout } from "../server/auth";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
@@ -223,6 +224,7 @@ function RailAccount({ me }: { me: Person }) {
 
 /** Profile, settings, and support (which links the legal pages); sign out. The theme follows the system, with a choice in Settings. */
 function AccountMenu({ me }: { me: Person }) {
+  const connectAgent = useAgentDialog();
   const signOut = useServerFn(logout);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -240,6 +242,7 @@ function AccountMenu({ me }: { me: Person }) {
       </div>
       <MenuLink icon="person" to={personPath(me.handle)}>Profile</MenuLink>
       <MenuLink icon="tune" to="/settings">Settings</MenuLink>
+      <MenuItem icon="agent" onClick={connectAgent}>Connect an agent</MenuItem>
       <MenuLink icon="help" to="/support">Support</MenuLink>
       <hr className="menu-divider" />
       <MenuItem icon="logout" onClick={() => void leave()}>Sign out</MenuItem>
