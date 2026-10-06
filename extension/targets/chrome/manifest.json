@@ -22,7 +22,8 @@
     }
   },
   "background": { "service_worker": "worker.js", "type": "module" },
-  "permissions": ["storage", "identity", "activeTab", "contextMenus", "scripting"],
+  "side_panel": { "default_path": "sidepanel.html" },
+  "permissions": ["storage", "identity", "activeTab", "contextMenus", "scripting", "sidePanel", "tabs"],
   "host_permissions": ["https://menagerie.fyi/*"],
   "content_scripts": [
     { "matches": ["https://menagerie.fyi/oauth/app*"], "js": ["content.js"], "run_at": "document_idle" }

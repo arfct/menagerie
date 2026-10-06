@@ -1,18 +1,12 @@
-import { isClear, typeLabel } from "./candidates";
+import { isClear } from "./candidates";
 import { api } from "./client";
 import { entityUrl, ORIGIN } from "./config";
+import { busy, candidateCard, el, external } from "./dom";
+import { candidatesFor, errorText, saveCandidate, signIn as requestSignIn, signOut as requestSignOut, type Saved } from "./flow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
-import { findCandidates } from "./save";
 import { tokenStore } from "./tokens";
-import type { Candidate, Collection, PageData, SaveRequest } from "./types";
-
-interface Saved {
-  candidate: Candidate;
-  entityId?: string;
-  collection: Collection;
-  already: boolean;
-}
+import type { Candidate, Collection, SaveRequest } from "./types";
 
 type State =
   | { kind: "loading" }
@@ -27,32 +21,26 @@ type State =
 const app = document.getElementById("app")!;
 let state: State = { kind: "loading" };
 
+// Known before any click: opening the side panel has to happen inside the click's user gesture.
+let windowId: number | undefined;
+if (platform.sidePanel) void platform.windows.current().then((id) => (windowId = id));
+
 function set(next: State): void {
   state = next;
   app.replaceChildren(view(state));
 }
 
-type Props = Record<string, unknown> & { class?: string };
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  const { class: cls, ...rest } = props;
-  if (cls) node.className = cls;
-  Object.assign(node, rest);
-  node.append(...children);
-  return node;
+function openSidePanel(): void {
+  if (!platform.sidePanel || windowId === undefined) return;
+  platform.sidePanel.open(windowId).then(
+    () => window.close(),
+    (e: unknown) => set({ kind: "error", message: errorText(e) }),
+  );
 }
-
-const busy = (text: string) => el("p", { class: "note" }, el("span", { class: "spinner" }), text);
 
 function footer(): HTMLElement {
-  return el("footer", {}, el("a", { href: ORIGIN, target: "_blank", rel: "noopener" }, "Open Menagerie"), el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
-}
-
-function candidateCard(c: Candidate, onclick?: () => void): HTMLElement {
-  const meta = [typeLabel(c), c.subtitle].filter(Boolean).join(" · ");
-  const inner = [el("span", { class: "title", title: c.title ?? "" }, c.title ?? "Untitled"), el("span", { class: "meta" }, meta)];
-  return onclick ? el("button", { onclick }, ...inner) : el("div", { class: "card" }, ...inner);
+  const panel = platform.sidePanel ? [el("button", { class: "link", onclick: openSidePanel }, "Open side panel")] : [];
+  return el("footer", {}, external(ORIGIN, "Open Menagerie"), ...panel, el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
 }
 
 function view(s: State): HTMLElement {
@@ -75,7 +63,7 @@ function view(s: State): HTMLElement {
     case "saved": {
       const { saved } = s;
       const actions = el("div", { class: "actions" });
-      if (saved.entityId) actions.append(el("a", { href: entityUrl(saved.entityId), target: "_blank", rel: "noopener" }, "Open in Menagerie"));
+      if (saved.entityId) actions.append(external(entityUrl(saved.entityId), "Open in Menagerie"));
       actions.append(el("button", { class: "link", onclick: () => void chooseCollection(saved) }, "Add to a collection…"));
       return el("div", {}, el("h2", {}, saved.already ? `Already in ${saved.collection.title}` : `Saved to ${saved.collection.title}`), candidateCard(saved.candidate), actions, footer());
     }
@@ -96,7 +84,7 @@ function view(s: State): HTMLElement {
 
 function fail(e: unknown, retry?: () => void): void {
   if (e instanceof SignedOut) return set({ kind: "signedOut" });
-  set({ kind: "error", message: e instanceof Error ? e.message : String(e), retry });
+  set({ kind: "error", message: errorText(e), retry });
 }
 
 async function start(): Promise<void> {
@@ -116,8 +104,7 @@ async function pageRequest(): Promise<SaveRequest | null> {
 async function resolve(request: SaveRequest): Promise<void> {
   set({ kind: "resolving" });
   try {
-    const page = request.kind === "page" ? await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: request.tabId }) : undefined;
-    const candidates = await findCandidates(api, request, page);
+    const candidates = await candidatesFor(request);
     if (candidates.length === 0) return set({ kind: "error", message: "Nothing matched.", retry: () => void resolve(request) });
     if (isClear(candidates)) return save(candidates[0]!);
     set({ kind: "pick", candidates });
@@ -129,12 +116,7 @@ async function resolve(request: SaveRequest): Promise<void> {
 async function save(candidate: Candidate, collection?: Collection): Promise<void> {
   set({ kind: "saving" });
   try {
-    const target = collection ?? (await api.saved());
-    const result = await api.addItems(target.id, [candidate]);
-    const added = result.added[0];
-    const entityId = added?.entity.id ?? candidate.entity_id;
-    const saved: Saved = { candidate: entityId ? { ...candidate, entity_id: entityId } : candidate, entityId, collection: target, already: !added };
-    set({ kind: "saved", saved });
+    set({ kind: "saved", saved: await saveCandidate(candidate, collection) });
   } catch (e) {
     fail(e, () => void save(candidate, collection));
   }
@@ -154,7 +136,7 @@ async function signIn(): Promise<void> {
   set({ kind: "signedOut", started: true });
   // In Chrome the popup closes when the sign-in window takes focus; the worker finishes without it.
   try {
-    await platform.runtime.sendMessage({ type: "signIn" });
+    await requestSignIn();
     await start();
   } catch (e) {
     fail(e);
@@ -163,7 +145,7 @@ async function signIn(): Promise<void> {
 
 async function signOut(): Promise<void> {
   set({ kind: "loading" });
-  await platform.runtime.sendMessage({ type: "signOut" }).catch(() => undefined);
+  await requestSignOut();
   set({ kind: "signedOut" });
 }
 

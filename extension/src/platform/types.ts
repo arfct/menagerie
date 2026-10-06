@@ -2,15 +2,18 @@ export interface KeyValue {
   get<T>(key: string): Promise<T | undefined>;
   set(key: string, value: unknown): Promise<void>;
   remove(key: string): Promise<void>;
+  /** Calls the handler whenever the key is set or removed, from any extension page. */
+  watch(key: string, handler: () => void): void;
 }
 
 export interface Tab {
   id?: number;
+  windowId?: number;
   url?: string;
   title?: string;
 }
 
-export type MenuContext = "page" | "link" | "selection" | "image";
+export type MenuContext = "page" | "link" | "selection" | "image" | "action";
 
 export interface MenuItem {
   id: string;
@@ -42,11 +45,21 @@ export interface Platform {
   identity: { launchWebAuthFlow(url: string): Promise<string>; redirectUrl(path: string): string } | null;
   tabs: {
     active(): Promise<Tab | undefined>;
+    /** The active tab of one window. */
+    activeIn(windowId: number): Promise<Tab | undefined>;
     get(id: number): Promise<Tab | undefined>;
     create(url: string): Promise<Tab>;
     remove(id: number): Promise<void>;
     sendMessage<T>(tabId: number, message: unknown): Promise<T>;
     inject(tabId: number, file: string): Promise<void>;
+    /** The person switched to another tab. */
+    onActivated(handler: (tabId: number, windowId: number) => void): void;
+    /** A tab's URL or title changed, or it finished loading. */
+    onUpdated(handler: (tab: Tab) => void): void;
+  };
+  windows: {
+    /** The id of the window the calling page belongs to. */
+    current(): Promise<number | undefined>;
   };
   runtime: {
     sendMessage<T>(message: unknown): Promise<T>;
@@ -61,6 +74,11 @@ export interface Platform {
     openPopup(): Promise<boolean>;
     setBadge(text: string): Promise<void>;
   };
+  /**
+   * Null where the browser has no side panel (Safari). `open` needs a user
+   * gesture, so call it first in a click handler, before any await.
+   */
+  sidePanel: { open(windowId: number): Promise<void> } | null;
   onInstalled(handler: () => void): void;
   onStartup(handler: () => void): void;
 }

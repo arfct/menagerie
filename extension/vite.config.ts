@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
           popup: resolve(root, "src/popup.html"),
           worker: resolve(root, "src/worker.ts"),
           content: resolve(root, "src/content.ts"),
+          // Chrome only: Safari has no side panel API.
+          ...(target === "chrome" ? { sidepanel: resolve(root, "src/sidepanel.html") } : {}),
         },
         output: {
           entryFileNames: "[name].js",
