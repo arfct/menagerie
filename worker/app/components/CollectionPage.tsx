@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { AvatarGroup } from "./Avatar";
-import { AddFlow } from "./AddFlow";
+import { AddFlow, LAST_OPEN_KEY } from "./AddFlow";
+import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
@@ -73,6 +74,15 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
   chips?: ReactNode;
 }) {
   const { collection: c, basePath, savedMode } = data;
+  // The global Add defaults to the collection last open (AddFlow).
+  useEffect(() => {
+    if (savedMode) return;
+    try {
+      window.sessionStorage.setItem(LAST_OPEN_KEY, c.id);
+    } catch {
+      // Private mode or storage off: Add falls back to Saved.
+    }
+  }, [c.id, savedMode]);
   const root = useRoot();
   const me = root?.me ?? null;
   const navigate = useNavigate();
@@ -144,7 +154,7 @@ export function CollectionPage({ data, actionData, collections, typeFilter, chip
                 {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
               </>
             }
-            addTo={canEdit ? `${basePath}/add${search}` : undefined}
+            add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
           >
             {signedIn && !own && !savedMode && (
