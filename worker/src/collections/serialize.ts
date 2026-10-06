@@ -1,19 +1,35 @@
 import type { Env } from "../../workers/env";
 import { visibilityPreset, type Role } from "../access/roleFor";
-import { getPerson, serializePerson, type PersonRow } from "../auth/people";
+import { serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
-import { chunked } from "../db/d1";
 import { serializeEntity } from "../entities/routes";
-import { getEntity, type EntityRow, getAliasesFor } from "../entities/store";
-import { attrsOf, derivedFrom, ensureSlug, grantsFor, members, parseBody, statusesFor, typeCounts, type CollectionRow, type RelationRow } from "./store";
+import { type EntityRow, getAliasesFor } from "../entities/store";
+import { attrsOf, ensureSlug, parseBody, statusesFor, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
+//
+// Every read here costs a fixed number of trips however many rows it covers
+// (plans/17): summaries in one batch, items in one parallel round after
+// their member rows. tests/budget.test.ts holds the ceilings.
 
-const personCache = new Map<string, PersonRow | null>();
-async function person(env: Env, id: string): Promise<PersonRow | null> {
-  if (!personCache.has(id)) personCache.set(id, await getPerson(env, id));
-  return personCache.get(id)!;
+/** Ids per IN (...) list, under D1's 100 bound parameters with room for a few more. */
+const PER = 90;
+const inList = (n: number) => new Array(n).fill("?").join(", ");
+function chunks<T>(xs: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < xs.length; i += PER) out.push(xs.slice(i, i + PER));
+  return out;
+}
+
+/** People by id, in one statement per 90. */
+export async function peopleById(env: Env, ids: string[]): Promise<Map<string, PersonRow>> {
+  const out = new Map<string, PersonRow>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return out;
+  const res = await env.DB.batch(chunks(unique).map((c) => env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c)));
+  for (const r of res) for (const p of r.results as PersonRow[]) out.set(p.id, p);
+  return out;
 }
 
 const clientNames = new Map<string, Promise<string | null>>();
@@ -24,76 +40,153 @@ export async function clientName(env: Env, clientId: string | null): Promise<str
   return clientNames.get(clientId)!;
 }
 
+const deletedPerson = (id: string) => ({ id, handle: "deleted", display_name: "Deleted person" });
+
+type TypeCount = { media_type: string; subtype: string | null; count: number };
+type Preview = { entity_id: string; media_type: string; subtype: string | null; title: string | null; preview_url: string | null };
+
 export async function serializeSummary(env: Env, row: CollectionRow, role: Role) {
-  const body = parseBody(row);
-  const owner = await person(env, row.owner_id);
-  const grants = await grantsFor(env, row.id);
-  const cover = body.cover_entity_id ? await getEntity(env, body.cover_entity_id) : null;
-  const slug = await ensureSlug(env, row);
-  // The type (plans/15): declared, or the one type every item shares. The
-  // histogram is the member count, grouped, so it costs no extra statement.
-  const types = await typeCounts(env, row.id);
-  const declared = body.item_type ? { media_type: body.item_type, subtype: body.item_subtype ?? null } : null;
-  const inferred = types.length === 1 ? { media_type: types[0]!.media_type, subtype: types[0]!.subtype } : null;
-  return {
-    id: row.id,
-    owner: owner ? serializePerson(owner) : { id: row.owner_id, handle: "deleted", display_name: "Deleted person" },
-    kind: row.subtype,
-    title: body.title,
-    slug,
-    default_view: body.default_view ?? null,
-    description: body.description ?? null,
-    cover_url: cover?.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${cover.id}/preview` : null,
-    previews: await previewsFor(env, row.id),
-    region: body.region ?? null,
-    item_type: body.item_type ?? null,
-    item_subtype: body.item_subtype ?? null,
-    type: declared ?? inferred,
-    type_source: declared ? ("declared" as const) : inferred ? ("items" as const) : null,
-    types,
-    category: body.category ?? null,
-    item_count: types.reduce((n, t) => n + t.count, 0),
-    role,
-    visibility: visibilityPreset(grants),
-    shared_with: grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group").length,
-    derived_from: await derivedFrom(env, row.id),
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
+  return (await summarize(env, [row], [role]))[0]!;
 }
 
-/** The first four items, with a preview image when the entity has one, for a cover mosaic. */
-async function previewsFor(env: Env, collectionId: string) {
-  const rows = await members(env, collectionId, { limit: 4 });
-  const out = [];
-  for (const r of rows) {
-    const e = await getEntity(env, r.to_id!);
-    if (!e) continue;
-    out.push({
-      entity_id: e.id,
-      media_type: e.media_type,
-      subtype: e.subtype,
-      title: e.title,
-      preview_url: e.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null,
-    });
+/**
+ * Summaries for any number of collections in one batch: grants, type
+ * counts, the first four previews, provenance, owners, and covers.
+ */
+export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) {
+  if (rows.length === 0) return [];
+  // Collections made before slugs existed get one on first read; a write, so rare.
+  const slugs = await Promise.all(rows.map((r) => ensureSlug(env, r)));
+  const bodies = rows.map(parseBody);
+  const ids = rows.map((r) => r.id);
+  const coverIds = [...new Set(bodies.map((b) => b.cover_entity_id).filter((x): x is string => Boolean(x)))];
+  const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
+
+  const stmts: D1PreparedStatement[] = [];
+  const kinds: ("grants" | "types" | "previews" | "derived" | "owners" | "covers")[] = [];
+  for (const c of chunks(ids)) {
+    const list = inList(c.length);
+    stmts.push(env.DB.prepare(`SELECT resource_id, principal_kind, principal_id, role, granted_by, created_at FROM access_grant WHERE resource_kind = 'entity' AND resource_id IN (${list}) ORDER BY created_at`).bind(...c));
+    kinds.push("grants");
+    stmts.push(
+      env.DB.prepare(
+        `SELECT r.from_id, e.media_type, e.subtype, count(*) AS count
+           FROM relation r JOIN entity e ON e.id = r.to_id
+          WHERE r.kind = 'member' AND r.from_id IN (${list})
+          GROUP BY r.from_id, e.media_type, e.subtype
+          ORDER BY count DESC, e.media_type, e.subtype`,
+      ).bind(...c),
+    );
+    kinds.push("types");
+    // The first four members by list order, then the live ones among them, as previewsFor did one by one.
+    stmts.push(
+      env.DB.prepare(
+        `SELECT p.from_id, e.id, e.media_type, e.subtype, e.title, e.preview_key
+           FROM (SELECT from_id, to_id, ROW_NUMBER() OVER (PARTITION BY from_id ORDER BY position IS NULL, position, id) AS rn
+                   FROM relation WHERE kind = 'member' AND from_id IN (${list})) p
+           JOIN entity e ON e.id = p.to_id AND e.deleted_at IS NULL
+          WHERE p.rn <= 4
+          ORDER BY p.from_id, p.rn`,
+      ).bind(...c),
+    );
+    kinds.push("previews");
+    stmts.push(env.DB.prepare(`SELECT from_id, to_id FROM relation WHERE kind = 'derived_from' AND from_id IN (${list})`).bind(...c));
+    kinds.push("derived");
   }
-  return out;
+  for (const c of chunks(ownerIds)) {
+    stmts.push(env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
+    kinds.push("owners");
+  }
+  for (const c of chunks(coverIds)) {
+    stmts.push(env.DB.prepare(`SELECT id, preview_key FROM entity WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
+    kinds.push("covers");
+  }
+  const results = await env.DB.batch(stmts);
+
+  const grants = new Map<string, GrantRow[]>();
+  const types = new Map<string, TypeCount[]>();
+  const previews = new Map<string, Preview[]>();
+  const derived = new Map<string, string>();
+  const owners = new Map<string, PersonRow>();
+  const covers = new Map<string, string | null>();
+  results.forEach((res, i) => {
+    const kind = kinds[i]!;
+    for (const r of res.results as Record<string, unknown>[]) {
+      if (kind === "grants") {
+        const { resource_id, ...g } = r as unknown as GrantRow & { resource_id: string };
+        grants.set(resource_id, [...(grants.get(resource_id) ?? []), g as GrantRow]);
+      } else if (kind === "types") {
+        const { from_id, ...t } = r as unknown as TypeCount & { from_id: string };
+        types.set(from_id, [...(types.get(from_id) ?? []), t]);
+      } else if (kind === "previews") {
+        const e = r as { from_id: string; id: string; media_type: string; subtype: string | null; title: string | null; preview_key: string | null };
+        const preview: Preview = { entity_id: e.id, media_type: e.media_type, subtype: e.subtype, title: e.title, preview_url: e.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null };
+        previews.set(e.from_id, [...(previews.get(e.from_id) ?? []), preview]);
+      } else if (kind === "derived") {
+        const d = r as { from_id: string; to_id: string };
+        if (!derived.has(d.from_id)) derived.set(d.from_id, d.to_id);
+      } else if (kind === "owners") {
+        owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
+      } else {
+        const c = r as { id: string; preview_key: string | null };
+        covers.set(c.id, c.preview_key);
+      }
+    }
+  });
+
+  return rows.map((row, i) => {
+    const body = bodies[i]!;
+    const owner = owners.get(row.owner_id);
+    const g = grants.get(row.id) ?? [];
+    const t = types.get(row.id) ?? [];
+    const coverKey = body.cover_entity_id ? covers.get(body.cover_entity_id) : null;
+    // The type (plans/15): declared, or the one type every item shares.
+    const declared = body.item_type ? { media_type: body.item_type, subtype: body.item_subtype ?? null } : null;
+    const inferred = t.length === 1 ? { media_type: t[0]!.media_type, subtype: t[0]!.subtype } : null;
+    return {
+      id: row.id,
+      owner: owner ? serializePerson(owner) : { id: row.owner_id, handle: "deleted", display_name: "Deleted person" },
+      kind: row.subtype,
+      title: body.title,
+      slug: slugs[i]!,
+      default_view: body.default_view ?? null,
+      description: body.description ?? null,
+      cover_url: coverKey ? `${env.PUBLIC_ORIGIN}/api/entities/${body.cover_entity_id}/preview` : null,
+      previews: previews.get(row.id) ?? [],
+      region: body.region ?? null,
+      item_type: body.item_type ?? null,
+      item_subtype: body.item_subtype ?? null,
+      type: declared ?? inferred,
+      type_source: declared ? ("declared" as const) : inferred ? ("items" as const) : null,
+      types: t,
+      category: body.category ?? null,
+      item_count: t.reduce((n, x) => n + x.count, 0),
+      role: roles[i]!,
+      visibility: visibilityPreset(g),
+      shared_with: g.filter((x) => x.principal_kind === "person" || x.principal_kind === "group").length,
+      derived_from: derived.get(row.id) ?? null,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  });
 }
 
+/** Items for a page of member rows: one statement for the rows, then everything else in parallel. */
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
-  const entities = new Map<string, EntityRow>();
-  for (const batch of chunked(entityIds, 1)) {
-    const res = await env.DB.prepare(`SELECT * FROM entity WHERE id IN (${batch.map(() => "?").join(", ")})`).bind(...batch).all<EntityRow>();
-    for (const e of res.results) entities.set(e.id, e);
-  }
-  // Three statements for the page, not three per item.
-  const [statuses, reactions, aliases] = await Promise.all([statusesFor(env, viewer, entityIds), reactionsFor(env, rows.map((r) => r.id)), getAliasesFor(env, entityIds)]);
+  const [entities, statuses, reactions, aliases, adders, vias] = await Promise.all([
+    entitiesById(env, entityIds),
+    statusesFor(env, viewer, entityIds),
+    reactionsFor(env, rows.map((r) => r.id)),
+    getAliasesFor(env, entityIds),
+    peopleById(env, rows.map((r) => r.author_id)),
+    Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
+  ]);
   const out = [];
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     const e = entities.get(r.to_id!);
     if (!e) continue;
-    const adder = await person(env, r.author_id);
+    const adder = adders.get(r.author_id);
     out.push({
       id: r.id,
       entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
@@ -101,11 +194,21 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       note: attrsOf<{ note?: string }>(r).note ?? null,
       status: statuses.get(e.id) ?? null,
       score: scores?.get(e.id) ?? null,
-      added_by: adder ? serializePerson(adder) : { id: r.author_id, handle: "deleted", display_name: "Deleted person" },
-      via: await clientName(env, r.via_client_id),
+      added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
+      via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
       created_at: r.created_at,
     });
   }
+  return out;
+}
+
+/** Entities by id, deleted ones included as a member list has always shown them, in one statement per 90. */
+export async function entitiesById(env: Env, ids: string[]): Promise<Map<string, EntityRow>> {
+  const out = new Map<string, EntityRow>();
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return out;
+  const res = await env.DB.batch(chunks(unique).map((c) => env.DB.prepare(`SELECT * FROM entity WHERE id IN (${inList(c.length)})`).bind(...c)));
+  for (const r of res) for (const e of r.results as EntityRow[]) out.set(e.id, e);
   return out;
 }

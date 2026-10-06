@@ -4,6 +4,7 @@ import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { Avatar } from "../components/Avatar";
 import { apiCall } from "../lib/api.server";
+import { cached } from "../lib/cache";
 import { timeAgo } from "../lib/format";
 import type { Activity } from "../lib/types";
 import { collectionPath } from "../lib/urls";
@@ -14,6 +15,12 @@ import { collectionPath } from "../lib/urls";
 export function meta() {
   return [{ title: "Following · Menagerie" }];
 }
+
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return cached("following", request, serverLoader);
+}
+// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
+clientLoader.hydrate = true as const;
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const res = await apiCall<{ items: Activity[] }>(context, request, "/me/feed");
