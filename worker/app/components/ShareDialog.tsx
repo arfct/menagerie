@@ -1,108 +1,140 @@
 import { useState } from "react";
 import { useAction } from "../lib/action";
+import type { Collection, Grant } from "../lib/types";
 import { collectionWrite } from "../server/collections";
+import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { Avatar } from "./Avatar";
-import type { Collection, Grant } from "../lib/types";
 
-// The Share dialog (plans/09, Share): the preset first, as segmented buttons,
-// with Public styled error and a confirmation before any widening that lets
-// strangers read or write; the link with Copy; then the named grants.
+// The Share dialog (plans/09, Share), shaped like a document's: a line to
+// add people at the top, the people with access under it with their roles,
+// a button that copies an invite link carrying its key, and at the foot the
+// general access as a choice (private, friends, anyone with the link,
+// public) with the level it grants. Public asks once, the way a link that
+// grants editing asks once.
 
 interface Acl { grants: Grant[]; link: string | null }
-type Preset = "private" | "link" | "friends" | "public";
+type Preset = "private" | "friends" | "link" | "public";
+type Level = "view" | "comment" | "edit";
 
-const PRESETS: { key: Preset; label: string; icon: "lock" | "link" | "group" | "globe"; line: string }[] = [
-  { key: "private", label: "Private", icon: "lock", line: "Only you and the people you name can see this collection." },
-  { key: "link", label: "Link", icon: "link", line: "Anyone with the link can see this collection. It is not listed anywhere." },
-  { key: "friends", label: "Friends", icon: "group", line: "Your friends can see this collection." },
-  { key: "public", label: "Public", icon: "globe", line: "Anyone can see this collection, and search engines may index it." },
+const PRESETS: { key: Preset; label: string; icon: "lock" | "group" | "link" | "globe"; line: (level: string) => string }[] = [
+  { key: "private", label: "Private", icon: "lock", line: () => "Only you and the people named here." },
+  { key: "friends", label: "Friends", icon: "group", line: (l) => `Your friends can ${l}.` },
+  { key: "link", label: "Anyone with the link", icon: "link", line: (l) => `Anyone with the link can ${l}. It is not listed anywhere.` },
+  { key: "public", label: "Public", icon: "globe", line: (l) => `Anyone can ${l}, and search engines may index it.` },
 ];
+const LEVELS: { key: Level; label: string }[] = [
+  { key: "view", label: "Viewer" },
+  { key: "comment", label: "Commenter" },
+  { key: "edit", label: "Editor" },
+];
+const ROLES = ["view", "comment", "edit", "admin"] as const;
 
 export function ShareDialog({ collection, acl, onClose }: { collection: Collection; acl: Acl; onClose: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
   const [copied, setCopied] = useState(false);
-  const [confirm, setConfirm] = useState<{ preset: Preset; text: string } | null>(null);
+  const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
   const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
   const linkGrant = acl.grants.find((g) => g.principal_kind === "link");
+  const generalGrant = acl.grants.find((g) => g.principal_kind === current);
+  const level: Level = ((current === "link" ? linkGrant?.role : generalGrant?.role) as Level | undefined) ?? "view";
   const named = acl.grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group");
 
-  const choose = (preset: Preset) => {
-    if (preset === current) return;
-    if (preset === "public") return setConfirm({ preset, text: "Anyone will be able to see this collection, and search engines may index it. Public is the change that cannot be unseen." });
-    void act.submit({ intent: "preset", preset, current });
+  const copy = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // The link is in the field; the person can copy it from there.
+    }
   };
-  const setLinkRole = (role: string) => {
-    if (role === "edit") return setConfirm({ preset: "link", text: "Anyone who opens the link will be able to add, change, and remove items." });
-    void act.submit({ intent: "link", role });
+  // "Copy invite link" with no link yet makes one and copies it as it arrives.
+  const inviteLink = async () => {
+    if (acl.link) return copy(acl.link);
+    const r = await act.submit({ intent: "link", role: "view" });
+    if (r?.url) await copy(r.url);
   };
+
+  /** Changes the general access, or asks first when strangers would get in or get to edit. */
+  const setGeneral = (preset: Preset, next: Level) => {
+    if (preset === "public" && current !== "public") return setConfirm({ preset, level: next, text: "Anyone will be able to see this collection, and search engines may index it. Public is the change that cannot be unseen." });
+    if (preset !== "private" && next === "edit" && level !== "edit") return setConfirm({ preset, level: next, text: preset === "link" ? "Anyone who opens the link will be able to add, change, and remove items." : "Everyone this reaches will be able to add, change, and remove items." });
+    apply(preset, next);
+  };
+  const apply = (preset: Preset, next: Level) => {
+    if (preset !== current) void act.submit({ intent: "preset", preset, current });
+    if (preset === "private") return;
+    // The level: the link's role, or the friends' or public grant's.
+    if (preset === "link") void act.submit({ intent: "link", role: next });
+    else void act.submit({ intent: "grant", principal_kind: preset, role: next });
+  };
+  const presetMeta = PRESETS.find((p) => p.key === current)!;
+  const levelWord = LEVELS.find((l) => l.key === level)!.label.toLowerCase().replace("viewer", "view").replace("commenter", "comment").replace("editor", "edit");
 
   return (
     <Dialog title={`Share “${collection.title}”`} onClose={onClose}>
-      <p className="body-medium muted">{PRESETS.find((p) => p.key === current)?.line}</p>
-      <div className="segmented self-start" role="group" aria-label="Who can see it">
-        {PRESETS.map((p) => (
-          <button key={p.key} type="button" className={p.key === "public" ? "error" : ""} aria-pressed={current === p.key} disabled={busy} onClick={() => choose(p.key)}>
-            <Icon name={p.icon} />{p.label}
-          </button>
-        ))}
-      </div>
+      <act.Form className="flex gap-2" onSubmit={(e) => setTimeout(() => e.currentTarget.reset(), 0)}>
+        <input type="hidden" name="intent" value="grant" />
+        <input type="hidden" name="principal_kind" value="person" />
+        <input className="field" name="principal_id" placeholder="Add people by handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" />
+        <select className="field !w-auto" name="role" defaultValue="view" aria-label="Role">
+          {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+        <button className="btn btn-tonal" disabled={busy} type="submit">Add</button>
+      </act.Form>
 
-      {current === "link" && acl.link && (
-        <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <h3 className="title-small grow">People with access</h3>
+          <button className="btn btn-outlined btn-sm" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : "Copy invite link"}</button>
+        </div>
+        <ul className="flex flex-col">
+          <li className="row-item !px-2">
+            <Avatar person={collection.owner} size={28} />
+            <span className="grow body-medium">{collection.owner.display_name} <span className="muted">@{collection.owner.handle}</span></span>
+            <span className="body-medium muted">Owner</span>
+          </li>
+          {named.map((g) => {
+            const p = g.principal as { handle?: string; name?: string; id?: string; display_name?: string; avatar?: string | null } | null;
+            const label = p?.handle ? `@${p.handle}` : p?.name ?? "someone";
+            return (
+              <li key={`${g.principal_kind}-${p?.id ?? label}`} className="row-item !px-2">
+                {p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}
+                <span className="grow body-medium">{p?.display_name ? <>{p.display_name} <span className="muted">{label}</span></> : label}</span>
+                <select className="field !h-9 !w-auto" value={g.role} disabled={busy} aria-label={`Role for ${label}`} onChange={(e) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role: e.target.value })}>
+                  {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <button className="btn btn-icon" type="button" aria-label={`Remove ${label}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button>
+              </li>
+            );
+          })}
+        </ul>
+        {acl.link && (
           <div className="flex gap-2">
-            <input className="field" readOnly value={acl.link} onFocus={(e) => e.currentTarget.select()} aria-label="Link" />
-            <button className="btn btn-tonal" type="button" onClick={async () => { await navigator.clipboard.writeText(acl.link!); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Icon name={copied ? "check" : "copy"} />{copied ? "Copied" : "Copy"}</button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="label-medium muted" htmlFor="link-role">People with the link can</label>
-            <select id="link-role" className="field !h-9 !w-auto" value={linkGrant?.role ?? "view"} disabled={busy} onChange={(e) => setLinkRole(e.target.value)}>
-              <option value="view">view</option>
-              <option value="comment">comment</option>
-              <option value="edit">edit</option>
-            </select>
+            <input className="field" readOnly value={acl.link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
             <button className="btn btn-text btn-sm" type="button" disabled={busy} onClick={() => void act.submit({ intent: "link", regenerate: "1", role: linkGrant?.role ?? "view" })}>New link</button>
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="title-small">People</h3>
-        <act.Form className="flex gap-2" onSubmit={(e) => setTimeout(() => e.currentTarget.reset(), 0)}>
-          <input type="hidden" name="intent" value="grant" />
-          <input type="hidden" name="principal_kind" value="person" />
-          <input className="field" name="principal_id" placeholder="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" />
-          <select className="field !w-auto" name="role" defaultValue="view" aria-label="Role">
-            <option value="view">view</option>
-            <option value="comment">comment</option>
-            <option value="edit">edit</option>
-            <option value="admin">admin</option>
-          </select>
-          <button className="btn btn-tonal" disabled={busy} type="submit">Add</button>
-        </act.Form>
-        {named.length > 0 && (
-          <ul className="flex flex-col">
-            {named.map((g) => {
-              const p = g.principal as { handle?: string; name?: string; id?: string; display_name?: string; avatar?: string | null } | null;
-              const label = p?.handle ? `@${p.handle}` : p?.name ?? "someone";
-              return (
-                <li key={`${g.principal_kind}-${p?.id ?? label}`} className="row-item !px-2">
-                  {p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}
-                  <span className="grow body-medium">{label}</span>
-                  <select className="field !h-9 !w-auto" value={g.role} disabled={busy} aria-label={`Role for ${label}`} onChange={(e) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role: e.target.value })}>
-                    <option value="view">view</option>
-                    <option value="comment">comment</option>
-                    <option value="edit">edit</option>
-                    <option value="admin">admin</option>
-                  </select>
-                  <button className="btn btn-icon" type="button" aria-label={`Remove ${label}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <h3 className="title-small">General access</h3>
+        <div className="general-access">
+          <span className="general-access-icon"><Icon name={presetMeta.icon} /></span>
+          <div className="min-w-0 grow">
+            <select className="field !h-9 !w-auto" value={current} disabled={busy} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
+              {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            </select>
+            <p className="body-small muted mt-1">{presetMeta.line(levelWord)}</p>
+          </div>
+          {current !== "private" && (
+            <select className="field !h-9 !w-auto" value={level} disabled={busy} aria-label="Access level" onChange={(e) => setGeneral(current, e.target.value as Level)}>
+              {LEVELS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
+            </select>
+          )}
+        </div>
       </section>
       {act.error && <p className="body-medium text-error">{act.error}</p>}
 
@@ -110,11 +142,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         <Dialog title="Are you sure?" onClose={() => setConfirm(null)} actions={
           <>
             <button type="button" className="btn btn-text" onClick={() => setConfirm(null)}>Cancel</button>
-            <button type="button" className="btn btn-filled" onClick={() => {
-              if (confirm.preset === "link") void act.submit({ intent: "link", role: "edit" });
-              else void act.submit({ intent: "preset", preset: confirm.preset, current });
-              setConfirm(null);
-            }}>Confirm</button>
+            <button type="button" className="btn btn-filled" onClick={() => { apply(confirm.preset, confirm.level); setConfirm(null); }}>Confirm</button>
           </>
         }>
           <p className="body-large">{confirm.text}</p>

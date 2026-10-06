@@ -215,7 +215,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
         <h1 className="sr-only">Saved</h1>
       ) : (
         !selecting && !reordering && (
-          <InlineEdit as="h1" className="p-name title-serif mb-3 text-[34px] leading-[1.1] compact:text-[48px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void act.submit({ intent: "edit", title })} />
+          <InlineEdit as="h1" className="p-name title-sans mb-3 text-[34px] leading-[1.1] compact:text-[44px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void act.submit({ intent: "edit", title })} />
         )
       )}
 

@@ -57,7 +57,7 @@ export function ItemOverlay({ id, title, subtitle, icon, onClose, onPrev, onNext
           </div>
           {onPrev && <button type="button" className="btn btn-icon" aria-label="Previous item" onClick={onPrev}><Icon name="prev" /></button>}
           {onNext && <button type="button" className="btn btn-icon" aria-label="Next item" onClick={onNext}><Icon name="next" /></button>}
-          <button type="button" className="btn btn-icon" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+          <button type="button" className="btn btn-icon item-overlay-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
         </header>
         <div className="item-overlay-body">{children}</div>
       </div>
