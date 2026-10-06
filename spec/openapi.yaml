@@ -214,6 +214,7 @@ paths:
         - { name: type, in: query, schema: { type: string }, description: "A media type, or media type;Subtype, as the type chips use (plans/15)." }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
         - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 100 }, description: "Items per page; 0 for the collection alone, when only its name and count are needed." }
+        - $ref: "#/components/parameters/tag"
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/Collection" }
@@ -713,6 +714,7 @@ paths:
       summary: A collection with its items
       parameters:
         - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
         "200": { $ref: "#/components/responses/Collection" }
@@ -855,7 +857,8 @@ paths:
       x-mcp-tool: update_item
       x-scope: write:collections
       tags: [items]
-      summary: Change an item's note
+      summary: Change an item's note or tags
+      description: Fields left out stay as they are. Tags replace the item's tags; an empty list clears them.
       requestBody:
         required: true
         content:
@@ -864,6 +867,7 @@ paths:
               type: object
               properties:
                 note: { type: [string, "null"], maxLength: 5000 }
+                tags: { $ref: "#/components/schemas/Tags" }
       responses:
         "200":
           description: The item.
@@ -1388,6 +1392,7 @@ paths:
       description: Resolves old handles and old slugs through their redirect tables; the response carries the current ones.
       parameters:
         - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
         "200": { $ref: "#/components/responses/Collection" }
@@ -1777,6 +1782,11 @@ components:
       in: query
       schema: { type: string }
       description: Opaque page cursor from a previous response's `next`.
+    tag:
+      name: tag
+      in: query
+      schema: { $ref: "#/components/schemas/Tag" }
+      description: Only the items carrying this tag (plans/20).
   responses:
     Error:
       description: An error.
@@ -2011,6 +2021,7 @@ components:
         item_type: { $ref: "#/components/schemas/MediaType", description: "Declares what the collection holds (plans/15). Required for ranked collections." }
         item_subtype: { type: string, maxLength: 100, description: "The schema.org type for JSON-LD items, such as Place or Recipe." }
         category: { type: string, maxLength: 100, description: "Ranking category, such as coffee." }
+        display: { $ref: "#/components/schemas/Display" }
         visibility: { type: string, enum: [private, link, friends, public], default: private, description: Preset written as grants. }
     CollectionPatch:
       type: object
@@ -2024,9 +2035,30 @@ components:
         item_type: { type: [string, "null"], description: "null returns the collection to inference from its items (plans/15)." }
         item_subtype: { type: [string, "null"], maxLength: 100 }
         category: { type: [string, "null"], maxLength: 100 }
+        display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }], description: "null returns to the type's defaults." }
+    Tag:
+      type: string
+      minLength: 1
+      maxLength: 40
+      description: "A free-form label, lowercased, with spaces as hyphens and no leading #."
+    Tags:
+      type: array
+      maxItems: 20
+      items: { type: string, minLength: 1, maxLength: 60 }
+      description: "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+    Display:
+      type: object
+      description: "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field."
+      additionalProperties: false
+      properties:
+        view: { $ref: "#/components/schemas/View" }
+        preview: { type: string, enum: [image, text, icon, none], description: "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing." }
+        align: { type: string, enum: [center, top-left], description: "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens." }
+        frame: { type: boolean, description: "Whether a card's picture sits on a tinted, rounded frame." }
+        caption: { type: string, enum: [start, center], description: "How a card's caption aligns." }
     CatalogType:
       type: object
-      required: [type, media_type, subtype, key, label, plural, icon, statuses, card, ranked, identity, chain, known]
+      required: [type, media_type, subtype, key, label, plural, icon, statuses, card, ranked, display, identity, chain, known]
       properties:
         type: { type: string, description: "The schema.org type for JSON-LD, else the media type." }
         media_type: { $ref: "#/components/schemas/MediaType" }
@@ -2037,8 +2069,9 @@ components:
         icon: { type: string }
         about: { type: [string, "null"] }
         statuses: { type: array, items: { $ref: "#/components/schemas/Status" } }
-        card: { type: array, items: { type: string }, description: The JSON-LD fields the card shows under the name. }
+        card: { type: array, items: { type: string }, description: "The JSON-LD fields shown under the name, in lists, on cards, and as the page description (plans/20)." }
         ranked: { type: boolean }
+        display: { $ref: "#/components/schemas/Display", description: "How items of the type show by default, every field filled." }
         identity:
           type: array
           description: Identifiers the type may carry as aliases, nearest declared first.
@@ -2094,6 +2127,16 @@ components:
         visibility: { type: string, enum: [private, link, friends, public, custom] }
         shared_with: { type: integer, description: Named people and groups holding a grant. }
         derived_from: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+        display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }], description: "The owner's display settings, over the type's defaults (plans/20)." }
+        tags:
+          type: array
+          description: The tags its items carry, most used first.
+          items:
+            type: object
+            required: [tag, count]
+            properties:
+              tag: { $ref: "#/components/schemas/Tag" }
+              count: { type: integer }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         updated_at: { $ref: "#/components/schemas/Timestamp" }
     Collection:
@@ -2118,6 +2161,7 @@ components:
             hint: { type: object }
         entity: { $ref: "#/components/schemas/EntityInput" }
         note: { type: string, maxLength: 5000 }
+        tags: { $ref: "#/components/schemas/Tags" }
         status: { $ref: "#/components/schemas/Status" }
     Item:
       type: object
@@ -2127,6 +2171,7 @@ components:
         entity: { $ref: "#/components/schemas/Entity" }
         position: { type: number }
         note: { type: [string, "null"] }
+        tags: { type: array, items: { $ref: "#/components/schemas/Tag" }, description: "Free-form labels on this item in this collection, lowercased (plans/20)." }
         status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
         score: { type: [number, "null"], description: "0 to 10, one decimal, derived from rank." }
         added_by: { $ref: "#/components/schemas/Person" }
@@ -2191,7 +2236,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, commented, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         attrs: { type: object }
         at: { $ref: "#/components/schemas/Timestamp" }

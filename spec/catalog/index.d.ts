@@ -5,6 +5,15 @@ export interface Identity {
   example: string;
 }
 
+export interface Display {
+  /** The view a collection of this type opens in; null follows the collection. */
+  view: "list" | "grid" | "many" | "ranked" | null;
+  preview: "image" | "text" | "icon" | "none";
+  align: "center" | "top-left";
+  frame: boolean;
+  caption: "start" | "center";
+}
+
 export interface Entry {
   parent?: string;
   /** A root whose descendants are collected, not the root itself: Thing, CreativeWork. */
@@ -17,6 +26,7 @@ export interface Entry {
   statuses?: string[];
   card?: string[];
   ranked?: boolean;
+  display?: Partial<Display>;
   identity?: Identity[];
 }
 
@@ -38,6 +48,8 @@ export interface Resolved {
   statuses: string[];
   card: string[];
   ranked: boolean;
+  /** How items of the type show by default, every field filled (plans/20). */
+  display: Display;
   /** Identifiers the type may carry, nearest declared first. */
   identity: Identity[];
   /** The type and its ancestors, nearest first. */
@@ -58,4 +70,6 @@ export function resolve(ref: TypeRef): Resolved;
 export function sameType(a: TypeRef | null | undefined, b: TypeRef | null | undefined): boolean;
 export function checkAlias(ref: TypeRef, uri: string): string | null;
 export function listTypes(): Resolved[];
+export const DEFAULT_DISPLAY: Display;
+export function describe(entity: { media_type: string; subtype?: string | null; title?: string | null; body?: string | null }): { title: string | null; subtitle: string | null; description: string | null };
 export function validate(): string[];

@@ -639,3 +639,11 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 ::view-transition-group(item-hero) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 ::view-transition-old(item-hero), ::view-transition-new(item-hero) { height: 100%; width: 100%; object-fit: cover; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(item-hero) { animation-duration: 1ms; } }
+
+/* A type's display (plans/20): a cover without its frame, a picture held at its top left, a name set as type, an icon. */
+.cover.frameless { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.cover.align-top-left img { object-position: left top; }
+.cover-text { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px; height: 100%; box-sizing: border-box; font-family: var(--font-serif, inherit); font-style: italic; }
+.cover-icon { display: grid; place-items: center; height: 100%; color: var(--md-on-surface-variant); }
+.cover-icon .icon { width: 40%; height: 40%; }
+.tag-line { margin-top: 2px; letter-spacing: 0; }
