@@ -344,12 +344,9 @@ select.field { appearance: auto; }
 .more-on-cover { top: 8px; right: 8px; width: 36px; height: 36px; }
 .more-on-row { top: 50%; right: 4px; transform: translateY(-50%); width: 36px; height: 36px; }
 @media (hover: none) { .has-more .more-button { opacity: 1; } .more-on-row { box-shadow: none; background: transparent; } }
-/* The rail's own collections, under Collections. */
-.rail-sub { display: flex; flex-direction: column; margin: -4px 0 6px; padding: 0; list-style: none; }
-.rail-sub-row { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 20px 0 52px; font-size: 14px; color: var(--md-on-surface-variant); transition: color 150ms var(--ease-standard); min-width: 0; }
-.rail-sub-row .icon { width: 18px; height: 18px; flex: none; }
-.rail-sub-row:hover, .rail-sub-row[aria-current="page"] { color: var(--md-on-surface); }
-.rail-sub-row[aria-current="page"] { font-weight: 600; }
+/* The rail's own collections, below the destinations, as rail rows. */
+.rail-collections { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rail-collections .rail-row { min-width: 0; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }
@@ -361,7 +358,11 @@ select.field { appearance: auto; }
 .menu-rail { left: 18px !important; right: 18px; width: auto; min-width: 0; }
 .menu-divider { height: 1px; margin: 6px 0; border: 0; background: var(--md-outline-variant); }
 dialog.dialog { position: fixed; inset: 0; margin: auto; background: var(--md-surface-container-high); color: var(--md-on-surface); border: 0; border-radius: var(--radius-xl); padding: 24px; max-width: min(92vw, 560px); width: 100%; max-height: calc(100vh - 48px); overflow: auto; box-shadow: var(--md-shadow-3); }
-dialog.dialog::backdrop { background: var(--md-scrim); }
+dialog.dialog::backdrop { background: transparent; }
+/* While a dialog is open the page recedes instead of a scrim (lib/dim.ts). */
+.shell { transition: opacity 220ms var(--ease-standard), transform 220ms var(--ease-standard); transform-origin: 50% calc(var(--dim-scroll, 0px) + 50vh); }
+html[data-dimmed] .shell { opacity: 0.5; transform: scale(0.95); }
+@media (prefers-reduced-motion: reduce) { .shell { transition: opacity 120ms linear; } html[data-dimmed] .shell { transform: none; } }
 dialog.dialog-wide { max-width: min(96vw, 760px); }
 
 /* Snackbar */
@@ -546,7 +547,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
    anywhere on the page outlines it and lays a veil over the page. */
 .add-popover { position: fixed; z-index: 40; width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border-radius: 28px; background: var(--menu-surface); box-shadow: var(--elev-popover); }
 .add-popover.sheet { left: 0; right: 0; bottom: 0; top: auto; width: 100%; max-height: 85dvh; border-radius: 28px 28px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-.add-popover-scrim { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, 0.24); }
+.add-popover-backdrop { position: fixed; inset: 0; z-index: 39; background: transparent; }
 /* The composer: a message box with every control in it (AddFlow). */
 .add-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 8px 18px; }
 .add-box-composer { border-radius: 28px; background: var(--menu-surface); box-shadow: var(--md-shadow-2); transition: box-shadow 150ms var(--ease-standard); }
@@ -625,3 +626,16 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   dialog.dialog { corner-shape: var(--squircle-shape); border-radius: calc(var(--radius-xl) * var(--squircle-scale)); }
 }
 }
+
+/* The open item (ItemOverlay): a dialog over the list, grown from the clicked thumbnail. */
+.item-overlay-backdrop { position: fixed; inset: 0; z-index: 44; }
+.item-overlay { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 48px)); max-height: calc(100dvh - 64px); overflow: auto; border-radius: 28px; background: var(--md-surface-container-low); color: var(--md-on-surface); box-shadow: var(--elev-popover); outline: none; view-transition-name: item-hero; }
+.item-overlay-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 20px; background: inherit; }
+.item-overlay-body { padding: 4px 24px 24px; }
+@media (max-width: 599px) {
+  .item-overlay { left: 0; top: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
+  .item-overlay-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+}
+::view-transition-group(item-hero) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-old(item-hero), ::view-transition-new(item-hero) { height: 100%; width: 100%; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(item-hero) { animation-duration: 1ms; } }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CollectionSummary } from "../lib/types";
+import { useDimPage } from "../lib/dim";
 import { AddFlow } from "./AddFlow";
 import { Icon } from "./Icon";
 
@@ -37,6 +38,8 @@ export function AddPopover({ collection, collections, className = "band-action",
   const panel = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  // On a phone the popover is a sheet, and the page recedes behind it as it does for a dialog.
+  useDimPage(open && sheet);
 
   // Placed after it renders and again whenever its size changes (a maker opening, a pick list growing).
   useLayoutEffect(() => {
@@ -113,7 +116,7 @@ export function AddPopover({ collection, collections, className = "band-action",
       {open &&
         createPortal(
           <>
-            {sheet && <div className="add-popover-scrim" aria-hidden onClick={() => setOpen(false)} />}
+            {sheet && <div className="add-popover-backdrop" aria-hidden onClick={() => setOpen(false)} />}
             <div
               ref={panel}
               role="dialog"
