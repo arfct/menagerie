@@ -1,6 +1,6 @@
 # Moving the web app to TanStack Start
 
-_Plan 23. 2026-10-06. Decided: option C of [plan 19](19-tanstack-proposal.md), agreed by Justin. This is the implementation plan, built in one change. Siblings: [17](17-fast-by-default.md) (the client cache this replaces), [10](10-urls-layout-structure.md) (the addresses, which do not change)._
+_Plan 23. 2026-10-06. Decided: option C of [plan 19](19-tanstack-proposal.md), agreed by Justin. This is the implementation plan, built in one change the same day. Siblings: [17](17-fast-by-default.md) (the client cache this replaces), [10](10-urls-layout-structure.md) (the addresses, which do not change)._
 
 ## Summary
 
@@ -48,6 +48,15 @@ Nothing visible. Addresses, pages, dialogs, and the share sheet in the apps look
 4. The writes: the collection action, the entity actions, sign-in and sign-out, settings, person follow and friend.
 5. Remove React Router and the old cache. Typecheck, lint, test, and the browser pass.
 6. Deploy, pull request, merge.
+
+## What the build settled
+
+- **Request context.** `workers/app.ts` runs Start's handler inside an async-local store (`app/lib/cloudflare.server.ts`) holding the Worker's env, execution context, and request; `apiCall()` reads it on a page render and on a call from the browser alike.
+- **Addresses as strings.** `app/lib/nav.tsx` wraps the router's Link and navigate so the pages keep passing paths with their queries, as plan 10 names them. A query on its own names the current page.
+- **Writes.** `app/lib/action.tsx` turns a server function into a form and a submit; a result's `redirect` is followed, its `error` shown. Server functions take FormData and carry the collection or entity id as a field.
+- **The item in motion.** `app/lib/hero.ts` records which item is opening or closing, set in the click before the navigation, so each view-transition snapshot names one element.
+- **The open item reads from its list.** The dialog shows the entity and status from the list on screen, which is what refreshes after a write; the loader's copy serves an item opened by address.
+- **Hydration.** Drawable previews decide from the renderer registry on both sides; the module loads on mount.
 
 ## Risks
 
