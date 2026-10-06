@@ -1,50 +1,29 @@
-import { redirect } from "react-router";
-import type { Route } from "./+types/collections";
+import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
+import { TypeTile } from "../components/Cover";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
-import { TypeTile } from "../components/Cover";
-import { apiCall } from "../lib/api.server";
-import { cached } from "../lib/cache";
 import { plural } from "../lib/format";
-import { typeKey, typeMeta, type CollectionSummary } from "../lib/types";
-import { Link } from "react-router";
-import { useRoot } from "../root";
+import { titleHead } from "../lib/meta";
+import { Link } from "../lib/nav";
+import { collectionsPageQuery } from "../lib/queries";
+import { typeKey, typeMeta } from "../lib/types";
+import { useRoot } from "../lib/session";
 
 // Collections (plans/11): a person's collections as square covers, then the
 // ones shared with them and the ones they follow. The phone menu loads this
 // route's data to list the person's collections by title.
 
-export function meta() {
-  return [{ title: "Collections · Menagerie" }];
-}
+export const Route = createFileRoute("/collections")({
+  loader: ({ context }) => context.queryClient.fetchQuery(collectionsPageQuery),
+  head: () => titleHead("Collections · Menagerie"),
+  component: Collections,
+});
 
-export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
-  return cached("collections", request, serverLoader);
-}
-// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
-clientLoader.hydrate = true as const;
-
-export async function loader({ request, context }: Route.LoaderArgs) {
-  // One parallel round; signed out, every call is a 401 and the page sends you to sign in.
-  const [me, mine, shared, followed, saved] = await Promise.all([
-    apiCall<{ id: string }>(context, request, "/me"),
-    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections"),
-    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?shared=true"),
-    apiCall<{ items: CollectionSummary[] }>(context, request, "/collections?followed=true"),
-    apiCall<CollectionSummary>(context, request, "/me/saved?limit=0"),
-  ]);
-  if (!me.ok) throw redirect("/login?next=/collections");
-  const own = (mine.ok ? mine.data.items : []).filter((c) => c.owner.id === me.data.id && c.kind !== "saved");
-  // Saved's types are synthetic collections (plans/15): one card per type, opening the chip's view.
-  const savedTypes = saved.ok ? saved.data.types : [];
-  return { signedIn: true, own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes };
-}
-
-export default function Collections({ loaderData }: Route.ComponentProps) {
+function Collections() {
   const root = useRoot();
-  const me = root?.me ?? null;
-  const { own, shared, followed, savedTypes } = loaderData;
+  const me = root.me;
+  const { own, shared, followed, savedTypes } = Route.useLoaderData();
   const things = own.reduce((n, c) => n + c.item_count, 0);
   return (
     <main className="page">
@@ -70,7 +49,7 @@ export default function Collections({ loaderData }: Route.ComponentProps) {
               const m = typeMeta(t);
               return (
                 <li key={typeKey(t)}>
-                  <Link to={`/saved?type=${encodeURIComponent(typeKey(t))}`} className="group block" prefetch="intent" viewTransition>
+                  <Link to={`/saved?type=${encodeURIComponent(typeKey(t))}`} className="group block" viewTransition>
                     <div className="cover rounded-squircle-md transition-transform duration-200 group-hover:scale-[1.01]"><TypeTile entity={t} /></div>
                     <div className="mt-2.5 min-w-0">
                       <div className="type-label truncate">{plural(t.count, m.label.toLowerCase())}</div>

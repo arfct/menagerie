@@ -1,0 +1,23 @@
+import { createServerFn } from "@tanstack/react-start";
+import { apiCall, env } from "../lib/api.server";
+import type { Person } from "../lib/types";
+
+// The viewer and the rail (plans/23): what every page needs, loaded once
+// and kept until a write changes it.
+
+/** A collection as the rail lists it (GET /me/nav). */
+export interface NavCollection { id: string; title: string; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }
+
+export interface Session {
+  me: Person | null;
+  nav: NavCollection[];
+  origin: string;
+  renderOrigin: string;
+  devLogin: boolean;
+}
+
+export const getSession = createServerFn().handler(async (): Promise<Session> => {
+  const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[] }>("/me/nav")]);
+  const e = env();
+  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
+});

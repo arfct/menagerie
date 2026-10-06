@@ -23,4 +23,3 @@ export function useDimPage(active = true): void {
 }
 
 /** The item a list last opened, so the closing transition can land on its thumbnail (ItemOverlay). */
-export const hero: { id: string | null } = { id: null };

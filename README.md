@@ -8,7 +8,7 @@ The plans in [`plans/`](plans/00-summary.md) hold every decision. [`plans/07-imp
 
 ## Layout
 
-- `worker/`: the product Worker: API, web UI, and MCP server. React Router 7 on Cloudflare Workers, D1, R2.
+- `worker/`: the product Worker: API, web UI, and MCP server. TanStack Start on Cloudflare Workers, D1, R2.
 - `render/`: the render origin, a separate deployment that serves renderer scripts inside a sandboxed iframe.
 - `spec/`: the OpenAPI document. Types, validation, the UI client, and the MCP tool list are generated from it.
 - `renderers/`: the renderer registry and scripts, shared with the render origin.

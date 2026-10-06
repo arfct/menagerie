@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isKnown } from "@menagerie/spec/catalog";
-import { useRevalidator } from "react-router";
-import type { Route } from "./+types/share";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AddFlow, type SaveResult } from "../components/AddFlow";
 import { Icon } from "../components/Icon";
 import { Wordmark } from "../components/Wordmark";
-import { apiCall, envOf } from "../lib/api.server";
-import type { Collection, CollectionSummary } from "../lib/types";
+import { titleHead } from "../lib/meta";
+import { afterWrite, sharePageQuery } from "../lib/queries";
 
 // The share sheet (plans/16): the Add flow, hosted in a native web view that
 // hands the shared payload and the person's token over window.menagerie.
@@ -83,22 +83,16 @@ function toFile(name: string, mediaType: string, base64: string): File {
   return new File([bytes], name, { type: mediaType });
 }
 
-export function meta() {
-  return [{ title: "Save to Menagerie" }, { name: "robots", content: "noindex" }];
-}
+export const Route = createFileRoute("/share")({
+  loader: ({ context }) => context.queryClient.fetchQuery(sharePageQuery),
+  head: () => titleHead("Save to Menagerie", true),
+  component: Share,
+});
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const me = await apiCall(context, request, "/me");
-  const origin = envOf(context).PUBLIC_ORIGIN;
-  if (!me.ok) return { signedIn: false as const, collections: [] as CollectionSummary[], origin };
-  const [saved, mine] = await Promise.all([apiCall<Collection>(context, request, "/me/saved?limit=0"), apiCall<{ items: CollectionSummary[] }>(context, request, "/collections")]);
-  const collections: CollectionSummary[] = [...(saved.ok ? [saved.data as CollectionSummary] : []), ...(mine.ok ? mine.data.items : [])];
-  return { signedIn: true as const, collections, origin };
-}
-
-export default function Share({ loaderData }: Route.ComponentProps) {
-  const { signedIn, collections, origin } = loaderData;
-  const revalidator = useRevalidator();
+function Share() {
+  const { signedIn, collections, origin } = Route.useLoaderData();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   // A payload the host sent before React mounted is already on the bridge.
   const [payload, setPayload] = useState<Payload | null>(() => (typeof window !== "undefined" ? (window.menagerie?.payload ?? null) : null));
   const [exchangeFailed, setExchangeFailed] = useState(false);
@@ -124,7 +118,7 @@ export default function Share({ loaderData }: Route.ComponentProps) {
     fetch("/api/auth/session", { method: "POST", credentials: "same-origin", headers: { authorization: `Bearer ${payload.token}` } })
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
-        revalidator.revalidate();
+        void afterWrite(queryClient, router, "all");
       })
       .catch(() => setExchangeFailed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps

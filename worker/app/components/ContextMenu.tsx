@@ -1,9 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useRevalidator } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+import { useGo } from "../lib/nav";
+import { afterWrite } from "../lib/queries";
 import type { MenuDeps } from "../lib/menus";
 import type { IconName } from "../lib/types";
-import { useRoot } from "../root";
+import { useRoot } from "../lib/session";
 import { useAsk } from "./Ask";
 import { useSnackbar } from "./Snackbar";
 import { Icon } from "./Icon";
@@ -233,8 +236,9 @@ export function MoreButton({ entries, label = "More", className = "" }: { entrie
 export function useMenuDeps(): MenuDeps {
   const ask = useAsk();
   const snackbar = useSnackbar();
-  const navigate = useNavigate();
-  const revalidator = useRevalidator();
+  const go = useGo();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const root = useRoot();
-  return { ask, snack: (m, a) => snackbar.show(m, a), navigate: (to) => navigate(to), revalidate: () => void revalidator.revalidate(), origin: root?.origin ?? "" };
+  return { ask, snack: (m, a) => snackbar.show(m, a), navigate: (to) => void go(to), revalidate: () => void afterWrite(queryClient, router, "all"), origin: root.origin };
 }

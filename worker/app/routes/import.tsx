@@ -1,7 +1,8 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import type { Route } from "./+types/import";
-import { apiCall } from "../lib/api.server";
+import { titleHead } from "../lib/meta";
+import { Link, useGo } from "../lib/nav";
+import { importPageQuery } from "../lib/queries";
 import { parseTakeout, takeoutItems } from "../lib/takeout";
 import type { CollectionSummary, Entity } from "../lib/types";
 
@@ -9,20 +10,17 @@ import type { CollectionSummary, Entity } from "../lib/types";
 // bytes are stored through the API. The fragment never reaches a server
 // (plans/02, Ephemeral link).
 
-export function meta() {
-  return [{ title: "Import · Menagerie" }, { name: "robots", content: "noindex" }];
-}
+export const Route = createFileRoute("/import")({
+  loader: ({ context }) => context.queryClient.fetchQuery(importPageQuery),
+  head: () => titleHead("Import · Menagerie", true),
+  component: Import,
+});
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const me = await apiCall(context, request, "/me");
-  const mine = me.ok ? await apiCall<{ items: CollectionSummary[] }>(context, request, "/collections") : null;
-  return { signedIn: me.ok, collections: mine?.ok ? mine.data.items.filter((c) => c.role === "admin" || c.role === "edit") : [] };
-}
-
-export default function Import({ loaderData }: Route.ComponentProps) {
+function Import() {
+  const loaderData = Route.useLoaderData();
   const [state, setState] = useState<{ phase: "idle" | "decoding" | "preview" | "saving" | "done" | "error"; title?: string; mediaType?: string; subtype?: string | null; body?: string; error?: string; entity?: Entity }>({ phase: "idle" });
   const [input, setInput] = useState("");
-  const navigate = useNavigate();
+  const navigate = useGo();
 
   async function decode(fragment: string) {
     setState({ phase: "decoding" });

@@ -1,45 +1,35 @@
-import { Link, redirect } from "react-router";
-import type { Route } from "./+types/following";
+import { createFileRoute } from "@tanstack/react-router";
+import { Avatar } from "../components/Avatar";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { Avatar } from "../components/Avatar";
-import { apiCall } from "../lib/api.server";
-import { cached } from "../lib/cache";
 import { timeAgo } from "../lib/format";
-import type { Activity } from "../lib/types";
+import { titleHead } from "../lib/meta";
+import { Link } from "../lib/nav";
+import { feedQuery } from "../lib/queries";
 import { collectionPath } from "../lib/urls";
 
 // Following (plans/09): a reverse-chronological list of activity on lists the
 // viewer follows or holds a grant on. No grouping, no ranking, no badge.
 
-export function meta() {
-  return [{ title: "Following · Menagerie" }];
-}
+export const Route = createFileRoute("/following")({
+  loader: ({ context }) => context.queryClient.fetchQuery(feedQuery),
+  head: () => titleHead("Following · Menagerie"),
+  component: Following,
+});
 
-export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
-  return cached("following", request, serverLoader);
-}
-// During hydration serverLoader hands back the server-rendered data without a request, which seeds the memory.
-clientLoader.hydrate = true as const;
-
-export async function loader({ request, context }: Route.LoaderArgs) {
-  const res = await apiCall<{ items: Activity[] }>(context, request, "/me/feed");
-  if (res.status === 401) throw redirect("/login?next=/following");
-  return { items: res.ok ? res.data.items : [] };
-}
-
-export default function Following({ loaderData }: Route.ComponentProps) {
+function Following() {
+  const { items } = Route.useLoaderData();
   return (
     <main className="page max-w-3xl">
       <h1 className="sr-only">Following</h1>
-      {loaderData.items.length === 0 ? (
+      {items.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-16">
           <Icon name="rss" className="!h-12 !w-12 muted" />
           <p className="body-large">Nothing yet. Follow a collection or a person and their changes show here.</p>
         </div>
       ) : (
         <ul className="mt-4 flex flex-col">
-          {loaderData.items.map((a) => {
+          {items.map((a) => {
             const to = a.collection ? collectionPath(a.collection, false) : "/";
             return (
               <li key={a.seq}>

@@ -1,5 +1,6 @@
-import { createRequestHandler, RouterContextProvider } from "react-router";
-import { cloudflareContext } from "../app/lib/cloudflare.server";
+import { createStartHandler, defaultRenderHandler, defaultStreamHandler, defineHandlerCallback } from "@tanstack/react-start/server";
+import { isbot } from "isbot";
+import { runWithWorker } from "../app/lib/cloudflare.server";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
@@ -13,13 +14,42 @@ const mcp = mcpApp();
 const agents = agentsApp();
 const oauth = oauthApp();
 
-const requestHandler = createRequestHandler(
-  () => import("virtual:react-router/server-build"),
-  import.meta.env.MODE,
-);
+// The web app (plans/23): bots get the whole document, browsers stream.
+const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.request.headers.get("user-agent")) ? defaultRenderHandler(ctx) : defaultStreamHandler(ctx))));
 
 /** Domains the product used to live at; each answers with a permanent redirect to PUBLIC_ORIGIN, path and query kept. */
 const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi"]);
+
+/** The document's security headers, as plans/13 set them for page-trusted renderers. */
+function secure(res: Response, env: Env): Response {
+  if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
+  const out = new Response(res.body, res);
+  out.headers.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'self'",
+      // wasm-unsafe-eval lets the gallery's meshopt decoder compile its
+      // WebAssembly; it does not allow eval() of JavaScript.
+      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+      "style-src 'self' 'unsafe-inline'",
+      // GLTFLoader decodes a model's embedded textures through blob: URLs.
+      "img-src 'self' https: data: blob:",
+      // Page-trusted renderers (plans/13) fetch the map's basemap and tiles
+      // from the render origin and its glyphs and sprites from Protomaps, and
+      // MapLibre starts its worker from a blob.
+      `connect-src 'self' blob: ${env.RENDER_ORIGIN} https://protomaps.github.io`,
+      "worker-src 'self' blob:",
+      `frame-src ${env.RENDER_ORIGIN}`,
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://accounts.google.com https://appleid.apple.com",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  );
+  out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  return out;
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -43,8 +73,9 @@ export default {
     if (pathname === "/mcp" || pathname === "/mcp/") {
       return mcp.fetch(new Request(new URL("/", request.url), request), env, ctx);
     }
-    const context = new RouterContextProvider();
-    context.set(cloudflareContext, { env, ctx });
-    return requestHandler(request, context);
+    // Loaders and server functions read the Worker's env, context, and the
+    // request from this store (app/lib/cloudflare.server.ts).
+    const res = await runWithWorker({ env, ctx, request }, () => start(request));
+    return secure(res, env);
   },
 } satisfies ExportedHandler<Env>;
