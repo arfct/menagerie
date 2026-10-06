@@ -1,11 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useFetcher, useLocation, useNavigate } from "react-router";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
+import { useContextMenu, useMenuDeps } from "./ContextMenu";
+import { collectionEntries } from "../lib/menus";
+import type { NavCollection } from "../root";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
-import type { CollectionSummary, IconName, Person } from "../lib/types";
+import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
 import { collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
 
 // The shell (plans/11, The shell). Desktop: an 80-pixel band over a
@@ -21,7 +24,7 @@ const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconNam
   { key: "following", to: "/following", label: "Following", icon: "rss" },
 ];
 
-export function Shell({ me, bare, children }: { me: Person | null; bare: boolean; children: ReactNode }) {
+export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav?: NavCollection[]; bare: boolean; children: ReactNode }) {
   const { pathname, search } = useLocation();
   // The menu is open for the address it was opened at, so any navigation closes it.
   const here = pathname + search;
@@ -45,7 +48,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
       {withRail && (
         <aside className="push-menu" aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
           <div className="push-menu-head"><Link to="/" aria-label="Menagerie, gallery"><Wordmark size={26} /></Link></div>
-          <Rail pathname={pathname} />
+          <Rail pathname={pathname} me={me} nav={nav} />
           <MenuCollections open={menuOpen} />
           {me && <RailAccount me={me} />}
         </aside>
@@ -88,7 +91,7 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
           {withRail && (
             <nav className="rail" aria-label="Sections">
               {/* The destinations sit centered in the column; the account stays at its foot. */}
-              <div className="rail-group"><Rail pathname={pathname} /></div>
+              <div className="rail-group"><Rail pathname={pathname} me={me} nav={nav} /></div>
               {me && <RailAccount me={me} />}
             </nav>
           )}
@@ -101,19 +104,51 @@ export function Shell({ me, bare, children }: { me: Person | null; bare: boolean
 }
 
 /** Search first, then the destinations, then a plus for Add, all on the same rhythm. */
-function Rail({ pathname }: { pathname: string }) {
+function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav: NavCollection[] }) {
   const tab = tabFor(pathname);
   return (
     <>
       <RailSearch />
       {DESTINATIONS.map((d) => (
-        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key ? "page" : undefined} viewTransition prefetch="intent">
-          <Icon name={d.icon} />
-          {d.label}
-        </Link>
+        <Fragment key={d.key}>
+          <Link to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
+            <Icon name={d.icon} />
+            {d.label}
+          </Link>
+          {/* The person's own collections, under Collections, newest change first. */}
+          {d.key === "collections" && me && nav.length > 0 && (
+            <ul className="rail-sub" aria-label="Your collections">
+              {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} current={pathname.startsWith(navPath(c, me))} />)}
+              {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-sub-row muted" prefetch="intent">All {nav.length} collections</Link></li>}
+            </ul>
+          )}
+        </Fragment>
       ))}
       <AddPopover className="rail-row rail-reveal bg-transparent border-0 cursor-pointer" hint="Add" />
     </>
+  );
+}
+
+const RAIL_LIMIT = 12;
+
+/** A collection's address from the rail's light record: its readable path when it has a slug, its id otherwise. */
+function navPath(c: NavCollection, me: Person | null): string {
+  return c.slug && me ? `/@${me.handle}/${c.slug}` : `/c/${c.id}`;
+}
+
+function RailCollection({ c, me, current }: { c: NavCollection; me: Person; current: boolean }) {
+  const deps = useMenuDeps();
+  const { pathname } = useLocation();
+  const path = navPath(c, me);
+  const menu = useContextMenu(() => collectionEntries({ c: { id: c.id, title: c.title, kind: c.kind as CollectionSummary["kind"] }, path, admin: true, signedIn: true, here: pathname }, deps));
+  const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : c.kind === "ranked" ? "ranked" : "bookmarks";
+  return (
+    <li>
+      <Link to={path} className="rail-sub-row" aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
+        <Icon name={icon} />
+        <span className="truncate">{c.title}</span>
+      </Link>
+    </li>
   );
 }
 
