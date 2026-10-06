@@ -718,5 +718,6 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 600px) { .item-overlay-close { display: none; } }
 
 /* General access in the Share dialog: the icon, the choice with its line, the level. */
-.general-access { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--md-surface-container); }
-.general-access-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 999px; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
+.general-access { display: flex; align-items: flex-start; gap: 16px; padding: 8px 8px; }
+.general-access-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; margin-top: 4px; border-radius: 999px; background: var(--md-surface-container-high); color: var(--md-on-surface-variant); }
+.general-access-icon .icon { width: 18px; height: 18px; }

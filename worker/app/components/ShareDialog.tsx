@@ -17,11 +17,12 @@ interface Acl { grants: Grant[]; link: string | null }
 type Preset = "private" | "friends" | "link" | "public";
 type Level = "view" | "comment" | "edit";
 
+// The people listed always have access; the general access adds everyone who fits it.
 const PRESETS: { key: Preset; label: string; icon: "lock" | "group" | "link" | "globe"; line: (level: string) => string }[] = [
-  { key: "private", label: "Private", icon: "lock", line: () => "Only you and the people named here." },
-  { key: "friends", label: "Friends", icon: "group", line: (l) => `Your friends can ${l}.` },
-  { key: "link", label: "Anyone with the link", icon: "link", line: (l) => `Anyone with the link can ${l}. It is not listed anywhere.` },
-  { key: "public", label: "Public", icon: "globe", line: (l) => `Anyone can ${l}, and search engines may index it.` },
+  { key: "private", label: "Private", icon: "lock", line: () => "Only the people listed above." },
+  { key: "friends", label: "Friends", icon: "group", line: (l) => `The people listed above, and your friends can ${l}.` },
+  { key: "link", label: "Anyone with the link", icon: "link", line: (l) => `The people listed above, and anyone with the link can ${l}. It is not listed anywhere.` },
+  { key: "public", label: "Anyone on the web", icon: "globe", line: (l) => `The people listed above, and anyone can ${l}; search engines may index it.` },
 ];
 const LEVELS: { key: Level; label: string }[] = [
   { key: "view", label: "Viewer" },
@@ -33,12 +34,22 @@ const ROLES = ["view", "comment", "edit", "admin"] as const;
 export function ShareDialog({ collection, acl, onClose }: { collection: Collection; acl: Acl; onClose: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
   const [copied, setCopied] = useState(false);
+  // The role chosen beside the add line is what an invite link grants too; a link never grants admin.
+  const [addRole, setAddRole] = useState<(typeof ROLES)[number]>("view");
+  const linkRole: Level = addRole === "admin" ? "edit" : addRole;
   const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
   const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
+  // The choice shows at once; the collection's own state replaces it when the write lands.
+  const [chosen, setChosen] = useState<{ preset: Preset; level: Level; from: string } | null>(null);
+  if (chosen && chosen.from !== `${current}`) setChosen(null);
   const linkGrant = acl.grants.find((g) => g.principal_kind === "link");
   const generalGrant = acl.grants.find((g) => g.principal_kind === current);
-  const level: Level = ((current === "link" ? linkGrant?.role : generalGrant?.role) as Level | undefined) ?? "view";
+  const savedLevel: Level = ((current === "link" ? linkGrant?.role : generalGrant?.role) as Level | undefined) ?? "view";
+  const shownPreset = chosen?.preset ?? current;
+  const level = chosen?.level ?? savedLevel;
+  // Anyone on the web stays out of the choice for now; it shows only when a collection already has it.
+  const presets = PRESETS.filter((p) => p.key !== "public" || current === "public");
   const named = acl.grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group");
 
   const copy = async (url: string) => {
@@ -50,27 +61,28 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
       // The link is in the field; the person can copy it from there.
     }
   };
-  // "Copy invite link" with no link yet makes one and copies it as it arrives.
+  // "Copy invite link" makes the link at the chosen role, or sets an existing link to it, and copies it.
   const inviteLink = async () => {
-    if (acl.link) return copy(acl.link);
-    const r = await act.submit({ intent: "link", role: "view" });
+    if (acl.link && linkGrant?.role === linkRole) return copy(acl.link);
+    const r = await act.submit({ intent: "link", role: linkRole });
     if (r?.url) await copy(r.url);
   };
 
   /** Changes the general access, or asks first when strangers would get in or get to edit. */
   const setGeneral = (preset: Preset, next: Level) => {
-    if (preset === "public" && current !== "public") return setConfirm({ preset, level: next, text: "Anyone will be able to see this collection, and search engines may index it. Public is the change that cannot be unseen." });
-    if (preset !== "private" && next === "edit" && level !== "edit") return setConfirm({ preset, level: next, text: preset === "link" ? "Anyone who opens the link will be able to add, change, and remove items." : "Everyone this reaches will be able to add, change, and remove items." });
+    if (preset === "public" && current !== "public") return setConfirm({ preset, level: next, text: "Anyone on the web will be able to see this collection, and search engines may index it. That is the change that cannot be unseen." });
+    if (preset !== "private" && next === "edit" && savedLevel !== "edit") return setConfirm({ preset, level: next, text: preset === "link" ? "Anyone who opens the link will be able to add, change, and remove items." : "Everyone this reaches will be able to add, change, and remove items." });
     apply(preset, next);
   };
   const apply = (preset: Preset, next: Level) => {
+    setChosen({ preset, level: next, from: current });
     if (preset !== current) void act.submit({ intent: "preset", preset, current });
     if (preset === "private") return;
     // The level: the link's role, or the friends' or public grant's.
     if (preset === "link") void act.submit({ intent: "link", role: next });
     else void act.submit({ intent: "grant", principal_kind: preset, role: next });
   };
-  const presetMeta = PRESETS.find((p) => p.key === current)!;
+  const presetMeta = PRESETS.find((p) => p.key === shownPreset)!;
   const levelWord = LEVELS.find((l) => l.key === level)!.label.toLowerCase().replace("viewer", "view").replace("commenter", "comment").replace("editor", "edit");
 
   return (
@@ -79,7 +91,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         <input type="hidden" name="intent" value="grant" />
         <input type="hidden" name="principal_kind" value="person" />
         <input className="field" name="principal_id" placeholder="Add people by handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" />
-        <select className="field !w-auto" name="role" defaultValue="view" aria-label="Role">
+        <select className="field !w-auto" name="role" value={addRole} aria-label="Role" onChange={(e) => setAddRole(e.target.value as (typeof ROLES)[number])}>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
         <button className="btn btn-tonal" disabled={busy} type="submit">Add</button>
@@ -88,7 +100,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
       <section className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <h3 className="title-small grow">People with access</h3>
-          <button className="btn btn-outlined btn-sm" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : "Copy invite link"}</button>
+          <button className="btn btn-outlined btn-sm" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : `Copy invite link (${LEVELS.find((l) => l.key === linkRole)!.label.toLowerCase()})`}</button>
         </div>
         <ul className="flex flex-col">
           <li className="row-item !px-2">
@@ -124,13 +136,13 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
         <div className="general-access">
           <span className="general-access-icon"><Icon name={presetMeta.icon} /></span>
           <div className="min-w-0 grow">
-            <select className="field !h-9 !w-auto" value={current} disabled={busy} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
-              {PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+            <select className="field !h-9 !w-auto" value={shownPreset} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
+              {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
             <p className="body-small muted mt-1">{presetMeta.line(levelWord)}</p>
           </div>
-          {current !== "private" && (
-            <select className="field !h-9 !w-auto" value={level} disabled={busy} aria-label="Access level" onChange={(e) => setGeneral(current, e.target.value as Level)}>
+          {shownPreset !== "private" && (
+            <select className="field !h-9 !w-auto" value={level} aria-label="Access level" onChange={(e) => setGeneral(shownPreset, e.target.value as Level)}>
               {LEVELS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
             </select>
           )}
