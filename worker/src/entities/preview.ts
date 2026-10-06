@@ -1,4 +1,5 @@
 import type { Env } from "../../workers/env";
+import { BOT_UA } from "../pages/snapshot";
 import { fetchWithTimeout } from "../resolvers/types";
 import type { EntityRow } from "./store";
 
@@ -37,14 +38,15 @@ export function isInternalHost(hostname: string): boolean {
 }
 
 /** Fetches and stores the preview once; a second call is a no-op. */
-export async function fetchPreview(env: Env, row: EntityRow, fetcher: typeof fetch = fetch): Promise<string | null> {
+export async function fetchPreview(env: Env, row: EntityRow, fetcher: typeof fetch = fetch, image?: string | null): Promise<string | null> {
   if (row.preview_key) return row.preview_key;
   if (env.PREVIEW_FETCH === "0") return null;
-  const url = imageUrlOf(row);
+  // The image the bytes name wins; else the one the page or the client offered (a link's og:image, plans/10).
+  const url = imageUrlOf(row) ?? (image && /^https:\/\//i.test(image) ? image : null);
   if (!url) return null;
   const u = new URL(url);
   if (isInternalHost(u.hostname)) return null;
-  const res = await fetchWithTimeout(fetcher, url, { headers: { accept: "image/*", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
+  const res = await fetchWithTimeout(fetcher, url, { headers: { accept: "image/*", "user-agent": BOT_UA } });
   if (!res.ok) return null;
   const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!type.startsWith("image/") || type === "image/svg+xml") return null;
@@ -59,7 +61,7 @@ export async function fetchPreview(env: Env, row: EntityRow, fetcher: typeof fet
 }
 
 /** Queues the fetch behind the response. */
-export function schedulePreview(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow): void {
-  if (!ctx || row.preview_key || !imageUrlOf(row)) return;
-  ctx.waitUntil(fetchPreview(env, row).catch((err) => console.warn("preview", row.id, (err as Error).message)));
+export function schedulePreview(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow, image?: string | null): void {
+  if (!ctx || row.preview_key || (!imageUrlOf(row) && !image)) return;
+  ctx.waitUntil(fetchPreview(env, row, fetch, image).catch((err) => console.warn("preview", row.id, (err as Error).message)));
 }

@@ -1,5 +1,6 @@
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
+import type { PageHint, PageSnapshot } from "../pages/snapshot";
 
 // A resolver turns messy input into candidates (plans/02, Resolvers). It
 // never writes; add_items or create_entity store the chosen candidate's
@@ -11,6 +12,8 @@ export interface Hint {
   uri?: string;
   body?: string;
   near?: { lat: number; lng: number };
+  /** What the caller already has of the page at `url` (plans/10, step 3): the extension, the share sheet, an agent. */
+  page?: PageHint;
 }
 
 export interface EntityInput {
@@ -19,6 +22,8 @@ export interface EntityInput {
   body: string;
   title?: string;
   aliases?: string[];
+  /** An image to copy as the preview after the save; never stored as a hotlink. */
+  image?: string;
 }
 
 export interface Candidate {
@@ -36,6 +41,10 @@ export interface ResolveContext {
   env: Env;
   viewer: Viewer | null;
   fetcher: typeof fetch;
+  /** The page at hint.url, fetched once per resolve and shared by every resolver; null without a URL or a usable page. */
+  snapshot(): Promise<PageSnapshot | null>;
+  /** The JSON-LD type the caller asked for, sniffed when not given. */
+  wanted: string | null;
 }
 
 export interface Resolver {

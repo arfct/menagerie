@@ -130,7 +130,10 @@ export default function Share({ loaderData }: Route.ComponentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, payload]);
 
-  const initial = useMemo(() => (payload ? (pickJsonLd(payload.jsonld) ?? payload.url ?? payload.text ?? "") : ""), [payload]);
+  // A URL goes to the server with the page the host read, so the server picks the thing, its identifiers, and its image;
+  // structured data with no URL is pasted as it is.
+  const initial = useMemo(() => (payload ? (payload.url ?? pickJsonLd(payload.jsonld) ?? payload.text ?? "") : ""), [payload]);
+  const page = useMemo(() => (payload?.url ? { url: payload.url, title: payload.title, og: payload.og, jsonld: payload.jsonld } : null), [payload]);
   const files = useMemo(() => {
     if (!payload) return [];
     const images = (payload.images ?? []).map((i) => toFile(i.name, i.media_type, i.base64));
@@ -173,7 +176,7 @@ export default function Share({ loaderData }: Route.ComponentProps) {
       </div>
     );
   } else {
-    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} initial={initial} initialFiles={files} onDone={setResult} />;
+    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
   }
 
   return (

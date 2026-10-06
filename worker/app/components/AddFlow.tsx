@@ -58,7 +58,10 @@ const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" 
 /** What a save landed in, for a host that shows its own result (plans/16). */
 export interface SaveResult { added: number; name: string; path: string | null }
 
-export function AddFlow({ collections, inCollection, initial = "", initialFiles, onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null }) {
+/** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
+export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
+
+export function AddFlow({ collections, inCollection, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +149,7 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
         const subtype = Array.isArray(t) ? t[0] : t;
         candidates = [{ media_type: "application/ld+json", confidence: 1, title: name ?? "Pasted data", entity_input: { media_type: "application/ld+json", subtype, body: hint, title: name } }];
       } else {
-        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "application/ld+json", hint: isUrl ? { url: hint } : { text: hint } }) });
+        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "application/ld+json", hint: isUrl ? { url: hint, ...(initialPage && (initialPage.url === hint || initial === hint) ? { page: initialPage } : {}) } : { text: hint } }) });
         if (!res.ok) throw new Error(`Could not resolve (${res.status})`);
         candidates = ((await res.json()) as { candidates: Candidate[] }).candidates;
       }

@@ -10,11 +10,18 @@ export async function findCandidates(api: Api, request: SaveRequest, page?: Page
     request = { kind: "link", url: text };
   }
   const url = (request.kind === "page" && page?.url) || request.url;
-  if (request.kind === "page" && page) {
-    // Structured data the page carries needs no server fetch, which matters behind logins and bot walls.
-    const local = jsonLdCandidate(page.jsonld, { url, title: page.title || page.og["og:title"] });
+  // The page as the person sees it goes with the URL: behind a login or a bot wall the server cannot read it,
+  // and with it the server still picks the thing, its identifiers, and its image.
+  const pageHint = request.kind === "page" && page ? { url, title: page.title, og: page.og, jsonld: page.jsonld } : undefined;
+  try {
+    const found = await api.resolve(pageHint ? { url, page: pageHint } : { url });
+    if (found.length) return found;
+  } catch (err) {
+    // Offline or refused: what the page says is still enough to save it.
+    const local = pageHint ? jsonLdCandidate(page!.jsonld, { url, title: page!.title || page!.og["og:title"] }) : null;
     if (local) return [local];
+    throw err;
   }
-  const found = await api.resolve({ url });
-  return found.length ? found : [linkCandidate(url)];
+  const local = pageHint ? jsonLdCandidate(page!.jsonld, { url, title: page!.title || page!.og["og:title"] }) : null;
+  return local ? [local] : [linkCandidate(url)];
 }

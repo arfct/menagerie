@@ -48,6 +48,7 @@ interface EntityInput {
   bytes_base64?: string;
   title?: string;
   aliases?: string[];
+  image?: string;
 }
 
 export function bytesFromInput(input: EntityInput): Uint8Array | null {
@@ -82,7 +83,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       const { addMembers } = await import("../collections/store");
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
-    if (result.created) schedulePreview(c.env, c.executionCtx, result.entity);
+    schedulePreview(c.env, c.executionCtx, result.entity, input.image);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);

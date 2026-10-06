@@ -435,6 +435,7 @@ paths:
                     url: { type: string, format: uri }
                     uri: { type: string, description: "An identifier URI such as google-place:ChIJ..., isbn:978..., or nintendo:AGB-BPEE-USA; the schemes each type accepts are in GET /types." }
                     body: { type: string, description: "The bytes as text, for hash-identified types." }
+                    page: { $ref: "#/components/schemas/PageHint" }
                     near:
                       type: object
                       required: [lat, lng]
@@ -1900,6 +1901,19 @@ components:
         bytes_base64: { type: string, contentEncoding: base64 }
         title: { type: string, maxLength: 200 }
         aliases: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Alias" } }
+        image: { type: string, format: uri, maxLength: 2048, description: "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image." }
+    PageHint:
+      type: object
+      description: "What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others."
+      properties:
+        url: { type: string, format: uri }
+        title: { type: string, maxLength: 500 }
+        description: { type: string, maxLength: 2000 }
+        site_name: { type: string, maxLength: 200 }
+        canonical_url: { type: string, format: uri }
+        og: { type: object, additionalProperties: { type: string }, description: "og:, twitter:, product:, and article: meta fields by property." }
+        jsonld: { type: array, maxItems: 20, items: {}, description: "Each application/ld+json block, as text or parsed." }
+        image: { type: string, format: uri }
     Entity:
       type: object
       required: [id, media_type, content_hash, size, created_at]

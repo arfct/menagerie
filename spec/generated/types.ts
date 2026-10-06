@@ -1536,6 +1536,29 @@ export type components = {
             bytes_base64?: string;
             title?: string;
             aliases?: components["schemas"]["Alias"][];
+            /**
+             * Format: uri
+             * @description An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image.
+             */
+            image?: string;
+        };
+        /** @description What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others. */
+        PageHint: {
+            /** Format: uri */
+            url?: string;
+            title?: string;
+            description?: string;
+            site_name?: string;
+            /** Format: uri */
+            canonical_url?: string;
+            /** @description og:, twitter:, product:, and article: meta fields by property. */
+            og?: {
+                [key: string]: string;
+            };
+            /** @description Each application/ld+json block, as text or parsed. */
+            jsonld?: unknown[];
+            /** Format: uri */
+            image?: string;
         };
         Entity: {
             id: components["schemas"]["Id"];
@@ -2422,6 +2445,7 @@ export interface operations {
                         uri?: string;
                         /** @description The bytes as text, for hash-identified types. */
                         body?: string;
+                        page?: components["schemas"]["PageHint"];
                         near?: {
                             lat: number;
                             lng: number;

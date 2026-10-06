@@ -1,6 +1,7 @@
 import { LD_JSON } from "../entities/types";
-import { canonicalLink, findLdType, jsonLdBlocks, metaTags, titleTag } from "./html";
-import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type Resolver } from "./types";
+import { pageAliases, snapshotFromHtml, type PageSnapshot } from "../pages/snapshot";
+import { findLdType } from "./html";
+import { canonicalUrl, type Candidate, type Hint, type Resolver } from "./types";
 
 // Products by canonical URL, with GTIN or ASIN when the page or URL yields
 // one, OpenGraph fetched from the Worker (plans/02, Resolvers). When the
@@ -18,12 +19,26 @@ export function gtinOf(value: unknown): string | null {
 }
 
 export function productCandidateFromHtml(html: string, pageUrl: string): Candidate {
-  const meta = metaTags(html);
-  const ld = findLdType(jsonLdBlocks(html), "Product")[0];
-  const canonical = canonicalUrl(canonicalLink(html) ?? meta.get("og:url") ?? pageUrl) ?? pageUrl;
-  const name = (ld?.name as string | undefined) ?? meta.get("og:title") ?? titleTag(html) ?? new URL(canonical).hostname;
-  const image = (Array.isArray(ld?.image) ? ld!.image[0] : (ld?.image as { url?: string } | string | undefined)) ?? meta.get("og:image");
-  const description = (ld?.description as string | undefined) ?? meta.get("og:description") ?? meta.get("description");
+  return productCandidateFromSnapshot(snapshotFromHtml(html, pageUrl));
+}
+
+/** Whether a page is a product: Product JSON-LD, og:type product, product: price or identifiers, or an Amazon item URL. */
+export function isProductPage(snap: PageSnapshot): boolean {
+  if (findLdType(snap.jsonld, "Product").length) return true;
+  const m = snap.meta;
+  if ((m["og:type"] ?? "").toLowerCase().startsWith("product")) return true;
+  if (m["product:price:amount"] || m["product:gtin"] || m["product:upc"] || m["product:ean"] || m["og:price:amount"]) return true;
+  return Boolean(asinFromUrl(snap.final_url) ?? asinFromUrl(snap.url));
+}
+
+export function productCandidateFromSnapshot(snap: PageSnapshot): Candidate {
+  const meta = new Map(Object.entries(snap.meta));
+  const ld = findLdType(snap.jsonld, "Product")[0];
+  const canonical = snap.canonical_url;
+  const pageUrl = snap.url;
+  const name = (ld?.name as string | undefined) ?? snap.title ?? new URL(canonical).hostname;
+  const image = (Array.isArray(ld?.image) ? ld!.image[0] : (ld?.image as { url?: string } | string | undefined)) ?? snap.images[0];
+  const description = (ld?.description as string | undefined) ?? snap.description;
   const brand = ld?.brand ? ((ld.brand as { name?: string }).name ?? String(ld.brand)) : meta.get("product:brand") ?? meta.get("og:brand");
   const offers = ld?.offers as { price?: string | number; priceCurrency?: string } | { price?: string | number; priceCurrency?: string }[] | undefined;
   const offer = Array.isArray(offers) ? offers[0] : offers;
@@ -40,9 +55,10 @@ export function productCandidateFromHtml(html: string, pageUrl: string): Candida
   if (price) body.offers = { "@type": "Offer", price: String(price), ...(currency ? { priceCurrency: currency } : {}) };
   if (gtin) body.gtin = gtin;
   if (asin) body.sku = asin;
-  const aliases = [canonical];
+  const aliases = [...pageAliases(snap)];
   if (gtin) aliases.unshift(`gtin:${gtin}`);
   if (asin) aliases.unshift(`asin:${asin}`);
+  const preview = typeof body.image === "string" ? body.image : snap.images[0];
   return {
     media_type: LD_JSON,
     subtype: "Product",
@@ -50,7 +66,7 @@ export function productCandidateFromHtml(html: string, pageUrl: string): Candida
     subtitle: brand ?? new URL(canonical).hostname,
     aliases,
     confidence: ld ? 0.9 : meta.has("og:title") ? 0.8 : 0.6,
-    entity_input: { media_type: LD_JSON, subtype: "Product", body: JSON.stringify(body), title: name, aliases },
+    entity_input: { media_type: LD_JSON, subtype: "Product", body: JSON.stringify(body), title: name, aliases, ...(preview ? { image: preview } : {}) },
   };
 }
 
@@ -71,13 +87,15 @@ export const productsResolver: Resolver = {
   },
   async resolve(ctx, hint: Hint) {
     const url = hint.url!;
+    // Only pages that are products; everything else falls through to the JSON-LD and link resolvers.
     try {
-      const res = await fetchWithTimeout(ctx.fetcher, url, { headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (compatible; Menagerie/0.1; +https://menagerie.fyi)" } });
-      if (!res.ok) return [productCandidateFromUrl(url)];
-      const html = await res.text();
-      return [productCandidateFromHtml(html, res.url || url)];
+      const snap = await ctx.snapshot();
+      if (snap && (snap.title || snap.jsonld.length) && isProductPage(snap)) return [productCandidateFromSnapshot(snap)];
+      // A refused fetch of an Amazon item, or of anything asked for as a product, still yields a candidate to fill in.
+      if (!snap && (asinFromUrl(url) || ctx.wanted === "Product")) return [productCandidateFromUrl(url)];
+      return [];
     } catch {
-      return [productCandidateFromUrl(url)];
+      return asinFromUrl(url) ? [productCandidateFromUrl(url)] : [];
     }
   },
 };

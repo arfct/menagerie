@@ -16,7 +16,9 @@ export interface ApiOptions {
   now?: () => number;
 }
 
-export type ResolveHint = { url: string } | { text: string };
+/** What the page in front of the person says about itself, sent with its URL (plans/10, step 3). */
+export interface PageHint { url: string; title?: string; og?: Record<string, string>; jsonld?: string[] }
+export type ResolveHint = { url: string; page?: PageHint } | { text: string };
 
 // Refresh a minute early so a request never races the expiry.
 const EARLY_MS = 60_000;

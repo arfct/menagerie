@@ -806,6 +806,49 @@
                 "type": "string",
                 "description": "The bytes as text, for hash-identified types."
               },
+              "page": {
+                "type": "object",
+                "description": "What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others.",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "site_name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "canonical_url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "og": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "og:, twitter:, product:, and article: meta fields by property."
+                  },
+                  "jsonld": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {},
+                    "description": "Each application/ld+json block, as text or parsed."
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "uri"
+                  }
+                }
+              },
               "near": {
                 "type": "object",
                 "required": [
@@ -885,6 +928,12 @@
               "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
               "maxLength": 2048
             }
+          },
+          "image": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048,
+            "description": "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image."
           }
         }
       }
@@ -1814,6 +1863,12 @@
                         "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
                         "maxLength": 2048
                       }
+                    },
+                    "image": {
+                      "type": "string",
+                      "format": "uri",
+                      "maxLength": 2048,
+                      "description": "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image."
                     }
                   }
                 },
@@ -2148,6 +2203,12 @@
                   "description": "An identifier URI, scheme:value, or a canonical https URL. Which schemes a type may carry (google-place: for places, isbn: for books, nintendo: and igdb: for video games, wikidata: for anything) is in GET /types; an alias with a scheme the entity's type does not declare is refused with the valid ones named.",
                   "maxLength": 2048
                 }
+              },
+              "image": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048,
+                "description": "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image."
               }
             }
           }
