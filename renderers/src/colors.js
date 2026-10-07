@@ -2,7 +2,8 @@
 // per line, optionally followed by a tab or two spaces and a name. The
 // browser parses the color, so oklch(), color(display-p3 ...), and lab()
 // render where the display supports them. Preview: the swatches alone.
-import { el, ensureStyle } from "./el.js";
+import { el } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-palette { display: grid; grid-auto-rows: minmax(96px, 1fr); min-height: 100%; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); font: 13px/1.3 system-ui, sans-serif; }
@@ -44,9 +45,7 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export default function mount(host, params) {
-  ensureStyle("colors", CSS);
-  const draw = (p) => {
+function draw(host, p) {
     const preview = p.mode === "preview";
     const lines = (p.body || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#!") && !l.startsWith("//"));
     const swatches = lines.map(parse).map(({ color, name }) => {
@@ -64,7 +63,6 @@ export default function mount(host, params) {
       ]);
     });
     host.replaceChildren(el("div.r-palette", { class: `r-palette ${preview ? "preview" : ""}` }, swatches.length ? swatches : el("p", "No colors.")));
-  };
-  draw(params);
-  return { update: draw, unmount: () => host.replaceChildren() };
 }
+
+export default defineRenderer({ style: ["colors", CSS], one: draw, preview: draw });

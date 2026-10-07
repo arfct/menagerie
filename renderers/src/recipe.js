@@ -5,11 +5,11 @@
 // ingredient and step ticking, and the timers in steps. Dropped from there:
 // the share link, QR code, watch layout, wake lock, and sounds. Modes: one
 // (the full page), preview (image or title tile), many (a grid of cards).
-import { el, ensureStyle, safeHref, safeSrc } from "./el.js";
+import { el, safeHref, safeSrc } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-recipe { font-size: 15px; line-height: 1.5; color: inherit; }
-.r-recipe.one { height: 100%; overflow: auto; box-sizing: border-box; }
 .r-recipe .hero { height: 160px; background-size: cover; background-position: center; }
 .r-recipe.full .hero { height: 40vh; min-height: 200px; max-height: 420px; }
 .r-recipe .content { padding: 16px 20px 24px; max-width: 64em; margin: 0 auto; box-sizing: border-box; }
@@ -369,29 +369,28 @@ function timerSet() {
   };
 }
 
-export default function mount(host, params, port) {
-  ensureStyle("recipe", CSS);
-  const timers = timerSet();
-  const state = { focused: null };
-  const draw = (p) => {
-    timers.clear();
-    if (p.mode === "many") {
-      host.replaceChildren(manyView(p, port, state));
-    } else {
-      const r = parse(p.body ?? "");
-      if (!r) host.replaceChildren(el("p.r-recipe", { class: "r-recipe empty" }, "Not a recipe."));
-      else host.replaceChildren(p.mode === "preview" ? previewView(r, p) : oneView(r, p, timers));
-    }
-    port.post({ rendered: true });
-  };
-  draw(params);
-  return {
-    update: draw,
-    unmount: () => { timers.clear(); host.replaceChildren(); },
-    focus(id) {
-      state.focused = id;
-      for (const c of host.querySelectorAll(".card")) c.classList.toggle("focus", c.dataset.id === id);
-      if (id) host.querySelector(`.card[data-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    },
-  };
-}
+export default defineRenderer({
+  style: ["recipe", CSS],
+  one(host, p) {
+    const r = parse(p.body ?? "");
+    if (!r) return void host.replaceChildren(el("p.r-recipe", { class: "r-recipe empty" }, "Not a recipe."));
+    const timers = timerSet();
+    host.replaceChildren(oneView(r, p, timers));
+    return () => timers.clear();
+  },
+  preview(host, p) {
+    const r = parse(p.body ?? "");
+    host.replaceChildren(r ? previewView(r, p) : el("p.r-recipe", { class: "r-recipe empty" }, "Not a recipe."));
+  },
+  many(host, p, port) {
+    const state = { focused: null };
+    host.replaceChildren(manyView(p, port, state));
+    return {
+      focus(id) {
+        state.focused = id;
+        for (const c of host.querySelectorAll(".card")) c.classList.toggle("focus", c.dataset.id === id);
+        if (id) host.querySelector(`.card[data-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      },
+    };
+  },
+});

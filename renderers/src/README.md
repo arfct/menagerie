@@ -1,11 +1,24 @@
 # Renderers
 
-One module per type, in `src/`, drawing a thing in four modes (plans/13). Each is an ES module with one default export:
+One module per type, in `src/`, drawing a thing in four modes (plans/13). Each is an ES module whose default export comes from `defineRenderer` (plans/28):
+
+```js
+import { defineRenderer } from "./harness.js";
+export default defineRenderer({
+  style: ["recipe", CSS],
+  one(host, params, port) { /* draw into host */ return () => cleanup; },
+  preview(host, params, port) {},
+  many(host, params, port) { return { dispose, focus(id) {} }; },
+  edit(host, params, port) {},
+});
+```
+
+A mode function draws into `host` and returns nothing, a function to call before the next drawing, or `{ dispose, focus, update }`; it may return a promise of any of those when the drawing is async. The harness picks the mode (a missing one falls back to `one`), tears the last drawing down before the next, posts `rendered` when a drawing is up, posts `resize` with the drawing's height in `one` and `edit` so the product's box can fit it, and in `readonly` hands the module a port that drops `draft` and `reorder`. A handle with `update(params)` keeps its drawing across later params in the same mode (the map swaps data and style rather than rebuild); otherwise the harness draws again. The underlying contract, which `defineRenderer` returns, is:
 
 ```js
 export default function mount(host, params, port) {
   // draw into host; return a handle
-  return { update(params) {}, unmount() {} };
+  return { update(params) {}, unmount() {}, focus(id) {} };
 }
 ```
 
@@ -27,4 +40,4 @@ A frame-trusted entry answers `one` only. One iframe per grid tile is too much, 
 
 A classic itty-bitty renderer (`docs/render/*.js` upstream) is not a module: it reads `window.params` and the global `el` as it loads, or defines a global `render()` for its page to call. Vendor it under `vendor/<project>/` (served at `/r/<project>/<name>.js`), give its entry `source: "<project>"` and `trust: "frame"`, and the frame loads it with a script tag and calls `render()`. It runs only in the frame. `vendor/` is empty today; the recipe renderer lived there until plans/27 ported it.
 
-`index.js` lists the modules the product imports as lazy chunks; `build.mjs` bundles the same modules to `/r/<name>.js` on the render origin for frames and ephemeral links. `registry.js` is the lookup both sides and the API share.
+`index.js` lists the modules the product imports as lazy chunks; `build.mjs` bundles the same modules to `/r/<name>.js` on the render origin for frames and ephemeral links. `registry.js` is the lookup both sides and the API share. A renderer depends on nothing outside this package except `spec/`; what the product needs from a type (the marble's `marbleName`, `parseMarble`) it imports from here (`@menagerie/renderers/marble`), never the other way around.

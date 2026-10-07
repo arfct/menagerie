@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorName, marbleName, marbleParams, parseMarble, MARBLE_MEDIA_TYPE } from "../app/lib/marble/params";
+import { colorName, marbleName, marbleParams, parseMarble, MARBLE_MEDIA_TYPE } from "@menagerie/renderers/marble";
 import { call, makePerson, type Json } from "./helpers";
 
 // Marbles (plans/12): a record of a color and a seed, checked and put in

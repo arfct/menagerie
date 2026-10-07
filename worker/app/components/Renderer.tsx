@@ -109,6 +109,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   const handle = useRef<Handle | null>(null);
   const message = useLatest(onMessage);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // A renderer that says how tall its drawing is gets that much (plans/28); the given height stays the floor so a map or a marble keeps its box.
+  const [grown, setGrown] = useState<number | null>(null);
   const base = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
   const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
@@ -132,6 +134,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     if (!el || !load) return;
     let cancelled = false;
     setState("loading");
+    setGrown(null);
     (async () => {
       try {
         // Making a new thing has no bytes; everything else gets them from the caller or the API.
@@ -141,6 +144,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
         handle.current = mod.default(el, paramsOf(text ?? undefined, resolvedTheme()), {
           post: (m) => {
             if (m.rendered) setState("ready");
+            if (typeof m.resize === "number") setGrown(m.resize);
             message.current?.(m);
           },
         });
@@ -166,8 +170,9 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     if (handle.current && el) handle.current.update(paramsOf(el.dataset.body === "" && mode === "edit" ? undefined : el.dataset.body, theme));
   });
 
+  const boxHeight = height === undefined ? undefined : typeof height === "number" && grown !== null && grown > height ? grown : height;
   return (
-    <div className={`renderer ${className}`} style={height !== undefined ? { height } : undefined} data-state={state}>
+    <div className={`renderer ${className}`} style={boxHeight !== undefined ? { height: boxHeight } : undefined} data-state={state}>
       <div ref={host} className="renderer-host" />
       {state === "error" && <p className="body-medium muted p-4">Could not load this.</p>}
     </div>

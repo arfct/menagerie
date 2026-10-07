@@ -21,7 +21,9 @@
     "./link": {
       "types": "./scripts/link.d.ts",
       "default": "./scripts/link.js"
-    }
+    },
+    "./marble": "./src/marble/params.ts",
+    "./marble-scene": "./src/marble/scene.ts"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",

@@ -3,7 +3,7 @@ import type { Env } from "../../workers/env";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, sha256Hex, ulid } from "../db/ids";
 import { COLORS_MEDIA_TYPE, MARBLE_MEDIA_TYPE, isJsonMediaType, typeFor, type EntityType } from "./types";
-import { marbleName, parseMarble } from "../../app/lib/marble/params";
+import { marbleName, parseMarble } from "@menagerie/renderers/marble";
 import { normalizePalette } from "../resolvers/colors";
 
 // The entity store (plans/02, Storage). PUT is idempotent on
