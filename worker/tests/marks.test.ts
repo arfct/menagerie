@@ -150,8 +150,8 @@ describe("marks", () => {
     const marks = await env.DB.prepare("SELECT kind, from_id, to_id, attrs, visibility FROM relation WHERE from_id = ? AND kind IN ('want', 'done', 'own', 'like') ORDER BY kind, to_id").bind(a.id).all<{ kind: string; to_id: string; attrs: string; visibility: string }>();
     expect(marks.results.map((m) => [m.kind, m.to_id, JSON.parse(m.attrs), m.visibility])).toEqual(
       [
-        ["done", place, { times: 1, last_at: now }, "me"],
-        ["like", book, {}, "me"],
+        ["done", place, { times: 1, last_at: now }, "inherit"],
+        ["like", book, {}, "inherit"],
         ["like", place, { item_id: item }, "inherit"],
       ].sort((x, y) => `${x[0]}${x[1]}`.localeCompare(`${y[0]}${y[1]}`)),
     );

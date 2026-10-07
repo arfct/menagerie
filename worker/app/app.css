@@ -742,6 +742,14 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .activity-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .activity-more { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--md-surface-container-high); color: var(--md-on-surface-variant); font-size: 13px; }
 
+/* Where you stand with a thing (plans/25): toggles in the type's words, each on or off by itself, and a lock. */
+.mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.mark-chip { height: 36px; padding: 0 14px; gap: 6px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); }
+.btn.mark-chip[aria-pressed="true"], .mark-row .relative > .btn.mark-chip { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.btn.mark-chip .icon { width: 18px; height: 18px; }
+.btn.mark-lock { color: var(--md-on-surface-variant); }
+.btn.mark-lock[aria-pressed="true"] { color: var(--md-primary); }
+
 /* The comments sidebar (plans/22): the collection's thread at the page's right edge, the full height of the window; on a phone it fills the screen. */
 .side-panel { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--md-surface); }
 .side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 8px 24px; }

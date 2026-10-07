@@ -10,7 +10,8 @@ import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
-import { STATUS_LABEL, statusesFor, typeLabel, type CollectionSummary, type Entity, type Item, type Role, type Status } from "../lib/types";
+import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
+import { MarkToggles } from "./MarkToggles";
 import { useRoot } from "../lib/session";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
@@ -22,7 +23,10 @@ import { useRoot } from "../lib/session";
 
 export interface EntityDetailProps {
   entity: Entity;
-  status: Status | null;
+  /** The viewer's marks on the thing (plans/25); null signed out. */
+  marks: Marks | null;
+  /** Friends' marks the viewer may see, on the thing's own page. */
+  friends?: { person: Person; kinds: MarkKind[] }[];
   editable: CollectionSummary[];
   item?: Item | null;
   /** The collection the item is in, for its note, tags, and edits; none on a thing shown on its own. */
@@ -53,9 +57,8 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
   );
 }
 
-export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false }: EntityDetailProps) {
+export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false }: EntityDetailProps) {
   const root = useRoot();
-  const entityAct = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "status" });
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
@@ -69,9 +72,7 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
     void collectionAct.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: `${basePath}/e/` });
   };
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
-  const pendingStatus = entityAct.formData?.get("status");
   const canComment = Boolean(signedIn && role && role !== "view");
-  const current = (pendingStatus !== undefined && pendingStatus !== null ? (pendingStatus === "" ? null : (pendingStatus as Status)) : status) ?? null;
   const note = item?.note ?? null;
   // The thread opens on its own when there is talk; the comment button opens it and puts the caret in it.
   const [threadOpen, setThreadOpen] = useState(() => (item?.comment_count ?? 0) > 0);
@@ -140,21 +141,15 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
 
       {signedIn ? (
         <section className="flex flex-wrap items-center gap-2">
-          <div className="segmented" role="group" aria-label="Status">
-            {statusesFor(e).map((s) => (
-              <entityAct.Form key={s}>
-                <input type="hidden" name="intent" value="status" />
-                <input type="hidden" name="status" value={current === s ? "" : s} />
-                <button type="submit" aria-pressed={current === s}>{current === s && <Icon name="check" />}{STATUS_LABEL[s]}</button>
-              </entityAct.Form>
-            ))}
-          </div>
+          <MarkToggles entity={e} marks={marks} />
           <AddToListButton entityId={e.id} editable={editable} />
           {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
         </section>
       ) : (
         <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal self-start">Sign in to save</Link>
       )}
+
+      {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
 
       <section className="flex items-center gap-2">
         <p className="label-medium muted grow">{typeLabel(e)}{source ? ` · ${hostOf(source)}` : ""} · stored {timeAgo(e.created_at)}</p>
@@ -204,6 +199,27 @@ function ItemTags({ tags, itemId, collectionId, basePath, canEdit }: { tags: str
     <section className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tags">
       {shown.map((t) => <Link key={t} to={`${basePath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
       {canEdit && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditing(true)}><Icon name="tag" />{shown.length ? "Edit tags" : "Add tags"}</button>}
+    </section>
+  );
+}
+
+/** Friends by mark (plans/25): "Been: Ty, Sam · Want to go: Ana", in the type's words. */
+function FriendsMarks({ entity, friends }: { entity: Pick<Entity, "media_type" | "subtype">; friends: { person: Person; kinds: MarkKind[] }[] }) {
+  const words = markWordsFor(entity);
+  const label: Record<MarkKind, string | null> = { done: words.done?.label ?? null, want: words.want?.label ?? null, own: words.own?.label ?? null, like: "Liked" };
+  const groups = (["done", "want", "own", "like"] as MarkKind[])
+    .map((k) => ({ k, people: friends.filter((f) => f.kinds.includes(k)).map((f) => f.person) }))
+    .filter((g) => g.people.length > 0 && label[g.k]);
+  if (groups.length === 0) return null;
+  return (
+    <section className="body-medium" aria-label="Friends">
+      {groups.map((g, i) => (
+        <span key={g.k}>
+          {i > 0 && <span className="muted"> · </span>}
+          <span className="muted">{label[g.k]}: </span>
+          {g.people.map((p, j) => <span key={p.id}>{j > 0 && ", "}<Link to={`/@${p.handle}`} className="link">{p.display_name || `@${p.handle}`}</Link></span>)}
+        </span>
+      ))}
     </section>
   );
 }

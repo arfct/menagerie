@@ -2078,7 +2078,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */

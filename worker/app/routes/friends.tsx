@@ -11,7 +11,7 @@ import { titleHead } from "../lib/meta";
 import { Link } from "../lib/nav";
 import { friendsPageQuery } from "../lib/queries";
 import { useRoot } from "../lib/session";
-import { countOf, type Activity, type Entity, type Person } from "../lib/types";
+import { countOf, markWordsFor, type Activity, type Entity, type Person } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { personWrite } from "../server/people";
 
@@ -31,7 +31,7 @@ interface Run { key: number; actor: Activity["actor"]; via: string | null; verb:
 
 const SIX_HOURS = 6 * 3600_000;
 // The changes worth telling a friend about; sharing and housekeeping stay in the collection's own history.
-const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "created", "renamed", "followed", "befriended"]);
+const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "marked", "created", "renamed", "befriended"]);
 
 export function runsOf(items: Activity[]): Run[] {
   const out: Run[] = [];
@@ -42,13 +42,15 @@ export function runsOf(items: Activity[]): Run[] {
     const said = (a.attrs as unknown as { count?: unknown } | undefined)?.count;
     const count = typeof said === "number" ? said : one.length || many.length;
     const person = a.target && "person" in a.target ? ((a.target as { person: Person }).person) : null;
+    // A mark is its own kind of change: "read" runs with reads, not with wants.
+    const verb = a.verb === "marked" ? `marked:${(a.attrs as unknown as { kind?: string } | undefined)?.kind ?? ""}` : a.verb;
     const last = out[out.length - 1];
-    const same = last && last.actor?.id === a.actor?.id && last.verb === a.verb && (last.collection?.id ?? null) === (a.collection?.id ?? null) && Date.parse(last.at) - Date.parse(a.at) < SIX_HOURS;
+    const same = last && last.actor?.id === a.actor?.id && last.verb === verb && (last.collection?.id ?? null) === (a.collection?.id ?? null) && Date.parse(last.at) - Date.parse(a.at) < SIX_HOURS;
     if (same && last.verb !== "befriended") {
       last.count += count;
       last.targets.push(...one, ...many);
     } else {
-      out.push({ key: a.seq, actor: a.actor, via: a.via ?? null, verb: a.verb, collection: a.collection ?? null, person, count, targets: [...one, ...many], at: a.at });
+      out.push({ key: a.seq, actor: a.actor, via: a.via ?? null, verb, collection: a.verb === "marked" ? null : a.collection ?? null, person, count, targets: [...one, ...many], at: a.at });
     }
   }
   return out;
@@ -79,7 +81,17 @@ function sentence(r: Run, meId: string | null): string {
     case "renamed": return `renamed ${c}`;
     case "followed": return r.person ? `followed ${r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}` : `followed ${c}`;
     case "befriended": return `became friends with ${!r.person || r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}`;
-    default: return r.verb;
+    case "marked:like": return `likes ${what}`;
+    default: {
+      // A mark, in the type's words: "read Piranesi", "went to Canlis", "wants to try Kedai".
+      if (r.verb.startsWith("marked:") && r.targets[0]) {
+        const kind = r.verb.slice(7) as "want" | "done" | "own";
+        const w = markWordsFor(r.targets[0])[kind];
+        const many = r.count > 1 ? countOf({ type: { media_type: r.targets[0].media_type, subtype: r.targets[0].subtype ?? null } }, r.count) : what;
+        if (w) return `${w.verb} ${many}`;
+      }
+      return r.verb;
+    }
   }
 }
 

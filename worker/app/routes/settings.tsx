@@ -60,6 +60,12 @@ function Settings() {
             <label className="field-label" htmlFor="bio">Bio</label>
             <textarea id="bio" className="field" name="bio" defaultValue={me.bio ?? ""} rows={2} maxLength={500} />
           </div>
+          <fieldset>
+            <legend className="field-label">Who sees your marks</legend>
+            <p className="body-small muted mb-2">What you've been to, read, want, own, and like. A thing you keep private stays yours either way.</p>
+            <label className="flex items-center gap-2 body-medium"><input type="radio" name="marks_visibility" value="friends" defaultChecked={(me.marks_visibility ?? "friends") === "friends"} /> Your friends</label>
+            <label className="flex items-center gap-2 body-medium"><input type="radio" name="marks_visibility" value="me" defaultChecked={me.marks_visibility === "me"} /> Only you</label>
+          </fieldset>
           <div className="flex items-center gap-3">
             <button className="btn btn-filled" type="submit" disabled={act.busy}>Save</button>
             {act.data?.saved && <span className="body-medium muted">Saved.</span>}

@@ -1,6 +1,6 @@
 import type { MenuEntry } from "../components/ContextMenu";
 import { canRender } from "../components/Renderer";
-import { STATUS_LABEL, statusesFor, typeMeta, type CollectionSummary, type Item, type Status } from "./types";
+import { markWordsFor, typeMeta, type CollectionSummary, type Item } from "./types";
 
 // The context menus' entries (ContextMenu), one builder per kind of thing.
 // Each entry talks to the API directly and revalidates, so a menu works the
@@ -83,14 +83,18 @@ export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary,
     });
   if (signedIn) {
     out.push("separator");
-    for (const s of statusesFor(e) as Status[]) {
-      const on = item.status === s;
+    // The type's marks (plans/25), each on or off by itself.
+    const words = markWordsFor(e);
+    for (const kind of ["done", "want", "own"] as const) {
+      const w = words[kind];
+      if (!w) continue;
+      const on = Boolean(item.marks?.[kind]);
       out.push({
-        label: STATUS_LABEL[s],
+        label: kind === "want" && item.marks?.done ? words.want!.again : w.label,
         checked: on,
         onSelect: async () => {
-          const res = await call("PUT", `/entities/${e.id}/status`, { status: on ? null : s });
-          if (!res.ok) return failed(deps, "set the status", res);
+          const res = await call("PUT", `/entities/${e.id}/marks`, { [kind]: !on });
+          if (!res.ok) return failed(deps, "save that", res);
           deps.revalidate();
         },
       });
