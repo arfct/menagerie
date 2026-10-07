@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isClear, jsonLdCandidate, linkCandidate, linkTitle, typeLabel } from "./candidates";
+import { isClear, jsonLdCandidate, linkCandidate, linkTitle, mediaLabel, typeLabel } from "./candidates";
 import type { Candidate } from "./types";
 
 const page = { url: "https://example.com/recipes/pie", title: "Pie — Example" };
@@ -82,6 +82,19 @@ describe("typeLabel", () => {
   it("spaces the schema.org type and names bare media types", () => {
     expect(typeLabel({ media_type: "application/ld+json", confidence: 1, entity_input: { media_type: "application/ld+json", subtype: "LocalBusiness" } })).toBe("Local Business");
     expect(typeLabel({ media_type: "text/uri-list", confidence: 1 })).toBe("Link");
-    expect(typeLabel({ media_type: "image/png", confidence: 1 })).toBe("image/png");
+    expect(typeLabel({ media_type: "image/png", confidence: 1 })).toBe("Image");
+    expect(typeLabel({ media_type: "font/woff2", confidence: 1 })).toBe("font/woff2");
+  });
+});
+
+describe("mediaLabel", () => {
+  it("names an item's entity the way typeLabel names a candidate", () => {
+    expect(mediaLabel("application/ld+json", "Recipe")).toBe("Recipe");
+    expect(mediaLabel("text/markdown", null)).toBe("Note");
+    expect(mediaLabel("image/jpeg")).toBe("Image");
+  });
+
+  it("calls a collection inside a collection a collection, whatever its kind", () => {
+    expect(mediaLabel("application/vnd.menagerie+json", "ranked")).toBe("Collection");
   });
 });

@@ -72,8 +72,15 @@ export function isClear(candidates: Candidate[]): boolean {
 
 const MEDIA_LABELS: Record<string, string> = { "text/uri-list": "Link", "text/markdown": "Note", "application/ld+json": "Data" };
 
-export function typeLabel(c: Candidate): string {
-  const subtype = c.entity_input?.subtype;
+/** A type's name for people: the schema.org subtype spaced out, or the media type's plain name. */
+export function mediaLabel(mediaType: string, subtype?: string | null): string {
+  // A collection kept in a collection; its subtype is the kind (list, ranked), not a schema.org type.
+  if (mediaType === "application/vnd.menagerie+json") return "Collection";
   if (subtype) return subtype.replace(/([a-z])([A-Z])/g, "$1 $2");
-  return MEDIA_LABELS[c.media_type] ?? c.media_type;
+  if (mediaType.startsWith("image/")) return "Image";
+  return MEDIA_LABELS[mediaType] ?? mediaType;
+}
+
+export function typeLabel(c: Candidate): string {
+  return mediaLabel(c.media_type, c.entity_input?.subtype);
 }

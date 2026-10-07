@@ -13,6 +13,11 @@ function keyValue(area: chrome.storage.StorageArea): KeyValue {
     },
     set: (key, value) => area.set({ [key]: value }),
     remove: (key) => area.remove(key),
+    watch(key, handler) {
+      area.onChanged?.addListener((changes) => {
+        if (key in changes) handler();
+      });
+    },
   };
 }
 
@@ -37,12 +42,33 @@ export function createPlatform(api: Api): Platform {
         const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
         return tab;
       },
+      async activeIn(windowId) {
+        const [tab] = await api.tabs.query({ active: true, windowId });
+        return tab;
+      },
       get: (id) => api.tabs.get(id),
       create: (url) => api.tabs.create({ url }),
       remove: (id) => api.tabs.remove(id),
       sendMessage: <T>(tabId: number, message: unknown) => api.tabs.sendMessage(tabId, message) as Promise<T>,
       async inject(tabId, file) {
         await api.scripting.executeScript({ target: { tabId }, files: [file] });
+      },
+      onActivated(handler) {
+        api.tabs.onActivated.addListener((info) => handler(info.tabId, info.windowId));
+      },
+      onUpdated(handler) {
+        api.tabs.onUpdated.addListener((_id, change, tab) => {
+          if (change.url !== undefined || change.title !== undefined || change.status === "complete") handler(tab);
+        });
+      },
+    },
+    permissions: {
+      has: (name) => (api.permissions?.contains ? api.permissions.contains({ permissions: [name as chrome.runtime.ManifestPermission] }) : Promise.resolve(false)),
+      request: (name) => (api.permissions?.request ? api.permissions.request({ permissions: [name as chrome.runtime.ManifestPermission] }).catch(() => false) : Promise.resolve(false)),
+    },
+    windows: {
+      async current() {
+        return (await api.windows.getCurrent()).id;
       },
     },
     runtime: {
@@ -87,6 +113,8 @@ export function createPlatform(api: Api): Platform {
       },
       setBadge: (text) => api.action.setBadgeText({ text }),
     },
+    // No await before open: the browser checks for the user gesture when it is called.
+    sidePanel: api.sidePanel?.open ? { open: (windowId) => api.sidePanel.open({ windowId }) } : null,
     onInstalled: (handler) => api.runtime.onInstalled.addListener(() => handler()),
     onStartup: (handler) => api.runtime.onStartup.addListener(() => handler()),
   };
