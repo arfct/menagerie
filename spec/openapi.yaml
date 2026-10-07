@@ -1288,22 +1288,17 @@ paths:
       x-confirm: all
       tags: [sharing]
       summary: Remove one grant, or all of them
-      description: Confirmation is required when `all` is set.
+      description: "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set."
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              oneOf:
-                - type: object
-                  required: [principal_kind]
-                  properties:
-                    principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
-                    principal_id: { $ref: "#/components/schemas/Id" }
-                - type: object
-                  required: [all]
-                  properties:
-                    all: { type: boolean, const: true }
+              type: object
+              properties:
+                principal_kind: { $ref: "#/components/schemas/PrincipalKind" }
+                principal_id: { type: string, description: "Person id or handle, or group id." }
+                all: { type: boolean, description: "Remove every grant and the link." }
       responses:
         "204": { description: Revoked. }
   /collections/{id}/link:

@@ -1069,7 +1069,7 @@ export type paths = {
         post: operations["grant"];
         /**
          * Remove one grant, or all of them
-         * @description Confirmation is required when `all` is set.
+         * @description Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.
          */
         delete: operations["revoke"];
         options?: never;
@@ -3752,11 +3752,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    principal_kind: components["schemas"]["PrincipalKind"];
-                    principal_id?: components["schemas"]["Id"];
-                } | {
-                    /** @constant */
-                    all: true;
+                    principal_kind?: components["schemas"]["PrincipalKind"];
+                    /** @description Person id or handle, or group id. */
+                    principal_id?: string;
+                    /** @description Remove every grant and the link. */
+                    all?: boolean;
                 };
             };
         };

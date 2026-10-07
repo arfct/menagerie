@@ -1155,6 +1155,14 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
+        },
+        "requestState": {
+          "type": "string",
+          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -1400,6 +1408,14 @@
             "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
             "description": "ULID."
           }
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
+        },
+        "requestState": {
+          "type": "string",
+          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -1499,6 +1515,14 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
+        },
+        "requestState": {
+          "type": "string",
+          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -2393,6 +2417,14 @@
             "edit",
             "admin"
           ]
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
+        },
+        "requestState": {
+          "type": "string",
+          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -2422,7 +2454,7 @@
   {
     "name": "revoke",
     "operationId": "revoke",
-    "description": "Remove one grant, or all of them\n\nConfirmation is required when `all` is set.",
+    "description": "Remove one grant, or all of them\n\nGive `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2431,49 +2463,35 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         },
-        "body": {
-          "oneOf": [
-            {
-              "type": "object",
-              "required": [
-                "principal_kind"
-              ],
-              "properties": {
-                "principal_kind": {
-                  "type": "string",
-                  "enum": [
-                    "person",
-                    "group",
-                    "friends",
-                    "link",
-                    "public"
-                  ]
-                },
-                "principal_id": {
-                  "type": "string",
-                  "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-                  "description": "ULID."
-                }
-              }
-            },
-            {
-              "type": "object",
-              "required": [
-                "all"
-              ],
-              "properties": {
-                "all": {
-                  "type": "boolean",
-                  "const": true
-                }
-              }
-            }
+        "principal_kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "group",
+            "friends",
+            "link",
+            "public"
           ]
+        },
+        "principal_id": {
+          "type": "string",
+          "description": "Person id or handle, or group id."
+        },
+        "all": {
+          "type": "boolean",
+          "description": "Remove every grant and the link."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
+        },
+        "requestState": {
+          "type": "string",
+          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
-        "id",
-        "body"
+        "id"
       ],
       "additionalProperties": false
     },
