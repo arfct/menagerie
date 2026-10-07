@@ -1,7 +1,6 @@
 import { env } from "cloudflare:test";
 import { thumbHashToApproximateAspectRatio } from "thumbhash";
 import { describe, expect, it } from "vitest";
-import { adminPreviews } from "../src/admin/previews";
 import { fetchAndHash, hashPreview, previewSource } from "../src/entities/preview";
 import { putEntity, getEntity } from "../src/entities/store";
 import { guardedFetch, readCapped } from "../src/images/guard";
@@ -165,50 +164,5 @@ describe("a thing's preview", () => {
     const card = await call("GET", `/collections/${list.json.id}/og.png`, { headers: ada.headers });
     expect(card.status).toBe(302);
     expect(card.headers.get("location")).toBe("https://covers.openlibrary.org/b/id/1-L.jpg");
-  });
-});
-
-describe("the backfill", () => {
-  const token = { ...env, BACKFILL_TOKEN: "backfill-test-token" };
-  const admin = (method: string, path: string, e: typeof env = token) =>
-    adminPreviews.request(`https://menagerie.test/admin/previews/${path}`, { method, headers: { authorization: "Bearer backfill-test-token" } }, e);
-
-  it("answers only to the token, and not at all when none is set", async () => {
-    expect((await admin("GET", "report", env)).status).toBe(404);
-    expect((await adminPreviews.request("https://menagerie.test/admin/previews/report", { headers: { authorization: "Bearer wrong" } }, token)).status).toBe(404);
-  });
-
-  it("hashes stored copies, finds their sources, and deletes only fetched copies with a source", async () => {
-    const owner = await makePerson("backfill");
-    const put = async (body: string, subtype: string) => (await putEntity(env, { mediaType: LD, subtype, bytes: new TextEncoder().encode(body), ownerId: owner.id })).entity;
-    // A copy fetched before plan 29, its source named in the body.
-    const fetched = await put(JSON.stringify({ "@type": "Book", name: "Copied", image: "https://covers.openlibrary.org/b/id/2-L.jpg" }), "Book");
-    // A copy whose source can't be found again.
-    const orphan = await put(JSON.stringify({ "@type": "Product", name: "Orphan" }), "Product");
-    for (const row of [fetched, orphan]) {
-      await env.BYTES.put(`preview/${row.id}/card`, bytes(IMAGES.jpeg), { httpMetadata: { contentType: "image/jpeg" } });
-      await env.DB.prepare("UPDATE entity SET preview_key = ? WHERE id = ?").bind(`preview/${row.id}/card`, row.id).run();
-    }
-
-    let next: string | null = "";
-    while (next !== null) {
-      const res = await admin("POST", `hash?after=${next}&limit=2`);
-      expect(res.status).toBe(200);
-      next = ((await res.json()) as { next: string | null }).next;
-    }
-    expect(await getEntity(env, fetched.id)).toMatchObject({ preview_src: "https://covers.openlibrary.org/b/id/2-L.jpg", preview_width: 40 });
-    expect((await getEntity(env, fetched.id))!.preview_hash).toBeTruthy();
-    expect(await getEntity(env, orphan.id)).toMatchObject({ preview_src: null, preview_width: 40 });
-
-    const report = (await (await admin("GET", "report")).json()) as { kept_copies: { id: string }[] };
-    expect(report.kept_copies.map((k) => k.id)).toContain(orphan.id);
-
-    expect((await admin("POST", "delete")).status).toBe(400);
-    const deleted = (await (await admin("POST", "delete?confirm=yes&limit=50")).json()) as { ids: string[] };
-    expect(deleted.ids).toContain(fetched.id);
-    expect(deleted.ids).not.toContain(orphan.id);
-    expect(await env.BYTES.get(`preview/${fetched.id}/card`)).toBeNull();
-    expect(await env.BYTES.get(`preview/${orphan.id}/card`)).not.toBeNull();
-    expect(await getEntity(env, fetched.id)).toMatchObject({ preview_key: null });
   });
 });

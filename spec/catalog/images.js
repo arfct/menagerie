@@ -43,9 +43,27 @@ export function sizedImage(url, width) {
     u.searchParams.set("width", String(wikimediaStep(width)));
     return u.toString();
   }
+  if (host === "upload.wikimedia.org" && /^\/wikipedia\/commons\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+$/.test(u.pathname)) {
+    // A Commons original goes through FilePath, which sizes it, and sends back the original when that is narrower than asked.
+    return `https://commons.wikimedia.org/wiki/Special:FilePath/${u.pathname.split("/").pop()}?width=${wikimediaStep(width)}`;
+  }
   if (host === "upload.wikimedia.org" || host === "thumb.wikimedia.org") {
-    // Thumb paths fail when the original is narrower than asked, which non-free uploads often are; only the tracking goes.
+    // Thumb paths fail when the original is narrower than asked, which non-free uploads (/wikipedia/en/) often are; only the tracking goes.
     dropTracking(u);
+    return u.toString();
+  }
+  if (host === "res.cloudinary.com" && u.pathname.includes("/upload/")) {
+    // Cloudinary's transformations sit in the path after /upload/: a width larger than asked comes down; none at all gets a limit, which never enlarges.
+    const [before, after] = u.pathname.split("/upload/");
+    const first = after.split("/")[0];
+    if (/(^|,)w_\d+/.test(first)) u.pathname = `${before}/upload/${first.replace(/(^|,)w_(\d+)/, (m, sep, n) => (Number(n) > width ? `${sep}w_${width}` : m))}${after.slice(first.length)}`;
+    else if (!/^v\d+$/.test(first) || after.includes("/")) u.pathname = `${before}/upload/c_limit,w_${width}/${after}`;
+    return u.toString();
+  }
+  if (host === "images.ctfassets.net") {
+    // Contentful's image API takes a width; one already asked for that is smaller stays.
+    const w = Number(u.searchParams.get("w"));
+    if (!w || w > width) u.searchParams.set("w", String(width));
     return u.toString();
   }
   return url;

@@ -1,6 +1,6 @@
 # Image previews: reference the source, keep the hash
 
-_Plan 29. 2026-10-07. Built, deployed, and backfilled 2026-10-07; the backfill route's removal is left (step 8). Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
+_Plan 29. 2026-10-07. Built, deployed, and backfilled 2026-10-07; the backfill route was removed after the run. Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
 
 ## Summary
 
@@ -55,7 +55,10 @@ Some sources serve originals by default: IMDb's `._V1_.jpg` URLs are often sever
 
 - **IMDb and Amazon** (`m.media-amazon.com`): IMDb's `._V1_` URLs get `UX{width}_` after their modifiers, so `._V1_.jpg` becomes `._V1_UX{width}_.jpg` and a crop is scaled after it is cut; a URL that already names a size is left alone. Amazon product images' `._SL{n}_` becomes `._SL{width}_`.
 - **Wikimedia Commons** (`commons.wikimedia.org/wiki/Special:FilePath/...`): sets `width`.
-- **Wikipedia uploads** (`upload.wikimedia.org`, `thumb.wikimedia.org`): tracking parameters like `utm_source` are dropped; the path stays.
+- **Commons originals** (`upload.wikimedia.org/wikipedia/commons/…`): go through `Special:FilePath` with a width, which sends back the original when it is narrower than asked.
+- **Other Wikipedia uploads** (non-free files under `/wikipedia/en/` and the like, and `thumb.wikimedia.org`): tracking parameters like `utm_source` are dropped; the path stays.
+- **Cloudinary** (`res.cloudinary.com`): a `w_` in the first transformation larger than asked comes down; a URL with none gets `c_limit,w_{width}`, which never enlarges.
+- **Contentful** (`images.ctfassets.net`): `?w={width}`, unless a smaller width is already asked.
 
 The rewrite happens when a response is serialized, not when the URL is stored, so the stored URL is the source as named and a better rule applies to old rows without a migration. The serializer uses it rather than each client, because the web app, the extension, the native apps, and agents all read `preview_url`. The hash fetch uses the sized URL too, so it downloads a small image.
 
@@ -142,6 +145,7 @@ Proxying or caching outside images, Cloudflare's URL resizing, copying avatars f
 - **The placeholder matches on the server.** The server and the first client render paint the hash's average color; the blurred picture replaces it after hydration, so the HTML matches and a page of forty cards carries no data URLs.
 - **Large stored originals hash from their source.** 108 stored copies were originals over 8 megapixels, mostly IMDb portraits, so the hash phase falls back to fetching the sized source when the stored bytes are too large. That also showed IMDb URLs with a crop (`._V1_CR…_.jpg`, 53 in the data) loading at full size; the rule now adds a width after the crop, which IMDb applies in order.
 - **The backfill, 2026-10-07.** 1,462 rows hashed from their copies or sources; 1,457 have a hash. The five without one are originals over 8 megapixels on hosts with no size rule (Cloudinary, Contentful, a Wikipedia original, a 9600-pixel type specimen) and one 12-megapixel upload; they load with no placeholder. All 1,446 fetched copies found their source, 40 sampled sources all loaded (71 KB on average at card size), and all 1,446 copies were deleted. R2 keeps the 12 drawn marble covers and the 4 uploads. `BACKFILL_TOKEN` was deleted after the run, so the route answers 404 until it is removed.
+- **The last five hashes, and the route's removal.** The five previews the backfill couldn't hash were on hosts with no size rule: Cloudinary, Contentful, and a Commons original now have one, so viewers get them small too (a Cloudinary picture drops from 622 KB to 34 KB, a Contentful one from 329 KB to 9 KB). Those three, a 9600-pixel type specimen, and a 12-megapixel upload were hashed once by hand with the same ThumbHash library and written to the rows, so every preview has a hash. Then `/admin/previews` and its tests were removed (step 8). A new original over 8 megapixels on a host with no size rule still gets no hash; its picture loads with no placeholder.
 - **The spec's catalog tests weren't running.** `node --test catalog/` ran one test of sixteen; the script now names the test files.
 
 ## Reopens when

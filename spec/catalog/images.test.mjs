@@ -27,6 +27,22 @@ describe("sizedImage", () => {
     assert.equal(sizedImage("https://upload.wikimedia.org/wikipedia/en/6/61/Poster.png?utm_source=en.wikipedia.org", 640), "https://upload.wikimedia.org/wikipedia/en/6/61/Poster.png");
   });
 
+  it("sends a Commons original through FilePath, and leaves non-free uploads on their path", () => {
+    assert.equal(sizedImage("https://upload.wikimedia.org/wikipedia/commons/3/38/Gal_Gadot_by_Gage_Skidmore_3.jpg", 640), "https://commons.wikimedia.org/wiki/Special:FilePath/Gal_Gadot_by_Gage_Skidmore_3.jpg?width=500");
+    assert.equal(sizedImage("https://upload.wikimedia.org/wikipedia/en/6/61/Poster.png", 640), "https://upload.wikimedia.org/wikipedia/en/6/61/Poster.png");
+  });
+
+  it("brings a Cloudinary width down, and limits one that names none", () => {
+    assert.equal(sizedImage("https://res.cloudinary.com/acme/image/upload/c_fill,w_3840,ar_4:3,g_center,f_auto/images/IMG_0316", 640), "https://res.cloudinary.com/acme/image/upload/c_fill,w_640,ar_4:3,g_center,f_auto/images/IMG_0316");
+    assert.equal(sizedImage("https://res.cloudinary.com/acme/image/upload/w_300/a.jpg", 640), "https://res.cloudinary.com/acme/image/upload/w_300/a.jpg");
+    assert.equal(sizedImage("https://res.cloudinary.com/acme/image/upload/v1705002904/images/a.jpg", 640), "https://res.cloudinary.com/acme/image/upload/c_limit,w_640/v1705002904/images/a.jpg");
+  });
+
+  it("asks Contentful for a width unless a smaller one is already asked", () => {
+    assert.equal(sizedImage("https://images.ctfassets.net/space/asset/hash/Make-it-count.jpg", 640), "https://images.ctfassets.net/space/asset/hash/Make-it-count.jpg?w=640");
+    assert.equal(sizedImage("https://images.ctfassets.net/space/asset/hash/a.jpg?w=320&fm=webp", 640), "https://images.ctfassets.net/space/asset/hash/a.jpg?w=320&fm=webp");
+  });
+
   it("passes other hosts and unparseable strings through unchanged", () => {
     for (const url of ["https://covers.openlibrary.org/b/id/14647238-L.jpg", "https://example.com/a.jpg?utm_source=x", "not a url"]) assert.equal(sizedImage(url, 640), url);
   });
