@@ -4,7 +4,7 @@ _Plan 26. 2026-10-07. Proposed, not built. Siblings: [03](03-social-fabric.md) (
 
 ## Summary
 
-Plan 03 gave people two relationships: follow, one-way, and friend, symmetric. Plans 24 and 25 make friendship the one that matters: it unlocks the friends grant, friends-visible marks, the friends map, the overlap, and the Friends page. Follow adds a second button and a second question ("do I follow or friend?") for little in return, since what a person makes public is reachable anyway. This plan hides follow for people, keeps it for collections, and makes friendship easy to start: a friend link that works like a collection's invite link, and one place where requests wait.
+Plan 03 gave people two relationships: follow, one-way, and friend, symmetric. Plans 24 and 25 make friendship the one that matters: it unlocks the friends grant, friends-visible marks, the friends map, the overlap, and the Friends page. Follow adds a second button and a second question ("do I follow or friend?") for little in return, since what a person makes public is reachable anyway. This plan hides follow for people, keeps it for collections, and makes friendship easy to start: a friend link that works like a collection's invite link, turning into a request the opener accepts, and one place where requests wait.
 
 Nothing here needs a notification center. The API already writes notification rows for the things that need an answer; the app never read them. This plan reads them in two places and shows a count in one.
 
@@ -18,13 +18,14 @@ Nothing here needs a notification center. The API already writes notification ro
 
 ### A friend link
 
-The same shape as a collection's invite link (plan 24): a link whoever opens it accepts.
+The same shape as a collection's invite link (plan 24): a link that carries an invitation to whoever opens it.
 
 - **Make it** from your profile's share menu and from Friends: "Copy friend link". One link per person, kept until regenerated.
-- **Open it** signed in, and you're friends, both ways, at once, with no request step: the link *is* the invitation, and the opener accepting is the other half. Signed out, sign in first and come back. A block in either direction makes the link do nothing. Opening your own link does nothing.
-- It lands on the person's profile, which now shows Friends.
+- **Open it** signed in, and it becomes a friend request from the link's owner to you, as if they had found your profile and asked. You then see it on Friends under **Asking to be friends**, with Accept beside it, and the owner sees it as an outgoing request. Nothing is accepted on the opener's behalf: the link binds the request to the account that opened it, and the opener answers. Signed out, you sign in or sign up first and come back, which is how a request reaches an account that did not exist when the link was sent.
+- If a request already runs the other way (the opener had asked the owner), opening the link accepts it, as crossing requests do today. If they are already friends, or either blocks the other, the link does nothing. Opening your own link does nothing.
+- It lands on the owner's profile, which shows the request waiting, with Accept right there too.
 - It reuses the `invite_link` table: `resource_kind` `person`, the person's id, and `role` `friend`. The table is new and empty, so widening its role check is a rebuild of nothing.
-- `POST /people/me/friend-link` makes or regenerates it; `POST /invites/{token}` accepts it, as it accepts a collection's. The web route `/i/{token}` serves both.
+- `POST /people/me/friend-link` makes or regenerates it; `POST /invites/{token}` opens it, as it opens a collection's. The web route `/i/{token}` serves both.
 
 ### What waits for you, and where
 
@@ -46,14 +47,14 @@ And one count: **the number of requests waiting**, on **Friends in the rail** an
 
 - Migration: `invite_link.role` allows `friend`; `resource_kind` may be `person`.
 - `POST /people/me/friend-link` → `{ url }`; body `{ regenerate? }`. Scope `write:social`. Tool `create_friend_link`.
-- `POST /invites/{token}`: when the link is a person's, puts the two `friend` edges (dropping any request between them) unless either blocks the other, records `befriended` for both, and answers the person's profile with the relationship. When it's a collection's, as plan 24.
+- `POST /invites/{token}`: when the link is a person's, writes a `friend_request` edge from the link's owner to the opener (or accepts the opener's own earlier request), unless they are friends already or either blocks the other; records `friend_requested` with the owner as actor, which notifies the opener as any request does; and answers the owner's profile with the relationship. When it's a collection's, as plan 24.
 - `GET /me/notifications` is read as is; the app counts the unread ones whose verb is a question.
 - `GET /me/friends` already returns `incoming` and `outgoing`.
 
 ## Steps
 
 1. Hide Follow on the profile page; one button, three states. Friends gets Decline beside Accept and "withdraw" on outgoing requests.
-2. The friend link: migration, route, tool, the share menu entry on the profile and on Friends, and `/invites/{token}` accepting it. A test: make, open as another person, friends both ways; blocked, nothing; regenerate, the old one is dead.
+2. The friend link: migration, route, tool, the share menu entry on the profile and on Friends, and `/invites/{token}` opening it. A test: make, open as another person, a request from the owner waits and Accept makes them friends; open with a request already running the other way, friends at once; blocked or already friends, nothing; regenerate, the old one is dead.
 3. The counts: Friends in the rail, and the Share button on a collection with open requests.
 4. The Share dialog's two new rows: access requests with Approve and Decline, and pending email invites with withdraw.
 
