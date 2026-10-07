@@ -2138,6 +2138,7 @@ components:
         align: { type: string, enum: [center, top-left], description: "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens." }
         frame: { type: boolean, description: "Whether a card's picture sits on a tinted, rounded frame." }
         caption: { type: string, enum: [start, center], description: "How a card's caption aligns." }
+        ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2"], description: "The shape of a card's picture: square, portrait, or landscape (plans/24)." }
     CatalogType:
       type: object
       required: [type, media_type, subtype, key, label, plural, icon, statuses, card, ranked, display, identity, chain, known]

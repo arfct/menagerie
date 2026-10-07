@@ -1,6 +1,6 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { AnyRouter } from "@tanstack/react-router";
-import { getCollection, getCollectionsPage, getSaved, listCollections } from "../server/collections";
+import { getCollection, getCollectionPage, getCollectionsPage, getSaved, listCollections } from "../server/collections";
 import { getEntity, getItem } from "../server/entities";
 import { getAddPage, getFeed, getHome, getImportPage, getSettings, getSharePage, search } from "../server/pages";
 import { getPerson } from "../server/people";
@@ -16,6 +16,15 @@ export const collectionsQuery = queryOptions({ queryKey: ["collections"], queryF
 export const collectionsPageQuery = queryOptions({ queryKey: ["collections", "page"], queryFn: () => getCollectionsPage() });
 export const collectionQuery = (handleAt: string, slug: string, tag?: string | null, token?: string | null, rest = "") =>
   queryOptions({ queryKey: ["collection", handleAt, slug, tag ?? null, token ?? null], queryFn: () => getCollection({ data: { handleAt, slug, tag, token, rest } }) });
+/** The pages after a collection's first (plans/24); `first` is the first page's `next`. */
+export const collectionPagesQuery = (id: string, first: string | null, tag?: string | null, token?: string | null) =>
+  infiniteQueryOptions({
+    queryKey: ["collection", id, "pages", tag ?? null, token ?? null, first],
+    queryFn: ({ pageParam }) => getCollectionPage({ data: { id, cursor: pageParam, tag, token } }),
+    initialPageParam: first ?? "",
+    getNextPageParam: (last) => last.next,
+    enabled: first !== null,
+  });
 export const savedQuery = (tag?: string | null) => queryOptions({ queryKey: ["saved", tag ?? null], queryFn: () => getSaved({ data: { tag } }) });
 export const entityQuery = (id: string) => queryOptions({ queryKey: ["entity", id], queryFn: () => getEntity({ data: { id } }) });
 export const itemQuery = (id: string) => queryOptions({ queryKey: ["entity", id, "item"], queryFn: () => getItem({ data: { id } }) });

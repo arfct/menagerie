@@ -12,6 +12,8 @@ export interface Display {
   align: "center" | "top-left";
   frame: boolean;
   caption: "start" | "center";
+  /** The shape of a card's picture, as a CSS aspect ratio (plans/24). */
+  ratio: "1 / 1" | "4 / 5" | "3 / 2";
 }
 
 export interface Entry {

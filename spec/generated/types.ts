@@ -1759,6 +1759,11 @@ export type components = {
              * @enum {string}
              */
             caption?: "start" | "center";
+            /**
+             * @description The shape of a card's picture: square, portrait, or landscape (plans/24).
+             * @enum {string}
+             */
+            ratio?: "1 / 1" | "4 / 5" | "3 / 2";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */

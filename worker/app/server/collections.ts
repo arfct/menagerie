@@ -89,6 +89,16 @@ export const getCollection = createServerFn()
     return withAcl(c, token, canonicalPath);
   });
 
+/** One more page of a collection's items (plans/24): what the page asks for as the reader scrolls. */
+export const getCollectionPage = createServerFn()
+  .validator((d: { id: string; cursor: string; tag?: string | null; token?: string | null }) => d)
+  .handler(async ({ data: { id, cursor, tag, token } }): Promise<{ items: Item[]; next: string | null }> => {
+    const key = token ?? linkKeyFor(worker().request, id);
+    const res = await apiCall<Collection>(`/collections/${id}?cursor=${encodeURIComponent(cursor)}${tagQuery(tag, false)}${tokenQuery(key, false)}`);
+    if (!res.ok) throw new Error(`Could not load more (${res.status})`);
+    return { items: res.data.items, next: res.data.next ?? null };
+  });
+
 /** /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */
 export const resolveCollectionId = createServerFn()
   .validator((d: { id: string; rest: string; key?: string | null }) => d)
@@ -206,7 +216,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};
-          for (const k of ["preview", "align", "caption"]) {
+          for (const k of ["preview", "align", "caption", "ratio"]) {
             const v = String(form.get(`display_${k}`) ?? "");
             if (v) display[k] = v;
           }

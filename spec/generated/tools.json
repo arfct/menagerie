@@ -892,6 +892,15 @@
                 "center"
               ],
               "description": "How a card's caption aligns."
+            },
+            "ratio": {
+              "type": "string",
+              "enum": [
+                "1 / 1",
+                "4 / 5",
+                "3 / 2"
+              ],
+              "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
             }
           }
         },
@@ -1112,6 +1121,15 @@
                     "center"
                   ],
                   "description": "How a card's caption aligns."
+                },
+                "ratio": {
+                  "type": "string",
+                  "enum": [
+                    "1 / 1",
+                    "4 / 5",
+                    "3 / 2"
+                  ],
+                  "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
                 }
               }
             },

@@ -1,3 +1,4 @@
+import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { Hono, type Context } from "hono";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
@@ -20,7 +21,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setSlug, updateCollectionBody, updateMember,
-  normalizeTags, visibleThroughCollection, type CollectionBody, type CollectionKind, type CollectionRow,
+  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type MemberCursor,
 } from "./store";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -48,7 +49,7 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
   return { row, role };
 }
 
-async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: number) {
+async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: MemberCursor) {
   const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
   // The summary's batch runs alongside the items' two rounds.
   const [summary, rows, scores] = await Promise.all([
@@ -57,7 +58,7 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: nu
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
-  const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
   return { ...summary, items, next };
 }
 
@@ -67,11 +68,7 @@ const carried = (m: { to_id: string | null; attrs: string | null }) => {
   return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null };
 };
 
-function parseCursor(cursor: string | undefined): number | undefined {
-  if (cursor === undefined) return undefined;
-  const n = Number(cursor);
-  return Number.isFinite(n) ? n : undefined;
-}
+const parseCursor = decodeCursor;
 
 collections.get("/", validated("listCollections"), async (c) => {
   const { owner, kind, followed, shared, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; shared?: boolean; cursor?: string };
@@ -447,7 +444,9 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   }
   const owner = await getPerson(c.env, r.row.owner_id);
   const count = await memberCount(c.env, r.row.id);
-  const svg = cardSvg({ title: body.title, subtitle: `${count} ${count === 1 ? "thing" : "things"}${owner ? ` · @${owner.handle}` : ""}`, lines: titles, footer: new URL(c.env.PUBLIC_ORIGIN).host });
+  const words = body.item_type ? resolveType({ media_type: body.item_type, subtype: body.item_subtype ?? null }) : null;
+  const noun = words ? (count === 1 ? words.label : words.plural).toLowerCase() : count === 1 ? "thing" : "things";
+  const svg = cardSvg({ title: body.title, subtitle: `${count} ${noun}${owner ? ` · @${owner.handle}` : ""}`, lines: titles, footer: new URL(c.env.PUBLIC_ORIGIN).host });
   const out = await rasterize(svg);
   return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 });
@@ -538,6 +537,6 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   }
   const [all, summary] = await Promise.all([serializeItems(c.env, viewer, rows), serializeSummary(c.env, row, "admin")]);
   const items = status ? all.filter((i) => i.status === status) : all;
-  const next = rows.length === PAGE ? String(rows[rows.length - 1]!.position) : null;
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
   return c.json({ ...summary, items, next });
 });

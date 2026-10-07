@@ -15,6 +15,7 @@ const PREVIEWS: [Display["preview"], string][] = [["image", "Pictures"], ["text"
 const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left", "Top left"]];
 const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
 const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
+const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"]];
 
 export function ViewSettings({ view, views, onView, display, onDisplay, canSave, onSave, saved, onReset }: {
   view: ViewName;
@@ -46,6 +47,7 @@ export function ViewSettings({ view, views, onView, display, onDisplay, canSave,
     <div className="settings-rows">
       {row("view", "View", views.find((v) => v.value === view)?.label ?? view, choice(view, views.map((v) => [v.value, v.label] as [ViewName, string]), onView))}
       {row("preview", "Cards show", PREVIEWS.find((p) => p[0] === display.preview)?.[1] ?? "", choice(display.preview, PREVIEWS, (preview) => onDisplay({ preview })))}
+      {cards && display.preview !== "none" && row("ratio", "Shape", RATIOS.find((r) => r[0] === display.ratio)?.[1] ?? "", choice(display.ratio, RATIOS, (ratio) => onDisplay({ ratio })))}
       {cards && display.preview === "image" && row("align", "Pictures sit", ALIGNS.find((a) => a[0] === display.align)?.[1] ?? "", choice(display.align, ALIGNS, (align) => onDisplay({ align })))}
       {cards && display.preview !== "none" && row("frame", "Frames", display.frame ? "On" : "Off", choice(display.frame ? "on" : "off", FRAMES, (f) => onDisplay({ frame: f === "on" })))}
       {cards && row("caption", "Captions", CAPTIONS.find((c) => c[0] === display.caption)?.[1] ?? "", choice(display.caption, CAPTIONS, (caption) => onDisplay({ caption })))}

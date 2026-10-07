@@ -2,7 +2,7 @@
 // static preview in public/og.png, drawn by scripts/brand-images.mjs.
 // Collections carry their own card (routes/$handleAt.$slug.tsx).
 
-import { describeEntity, typeMeta, type Collection, type Entity } from "./types";
+import { countOf, describeEntity, typeMeta, type Collection, type Entity } from "./types";
 
 export const PITCH = "Collect anything. Curate together, with your friends and agents.";
 
@@ -45,7 +45,7 @@ export function titleHead(title: string, noindex = false): Head {
 export function collectionHead(data: { collection: Collection; canonical: string; token: string | null } | undefined): Head {
   if (!data) return { meta: [{ title: "Not found" }] };
   const c = data.collection;
-  const description = c.description ?? `${c.item_count} ${c.item_count === 1 ? "thing" : "things"} by @${c.owner.handle}`;
+  const description = c.description ?? `${countOf(c, c.item_count)} by @${c.owner.handle}`;
   const meta: Meta[] = [
     { title: `${c.title} · Menagerie` },
     { name: "description", content: description },

@@ -25,6 +25,13 @@ export type { Display };
  * How a collection's items show (plans/20): the defaults, then its type's
  * display from the catalog, then the owner's settings, field by field.
  */
+/** "12 people" when the collection has a type (plans/15, plans/24), "12 things" otherwise. */
+export function countOf(c: { type?: TypeRef | null }, n: number): string {
+  if (!c.type) return `${n} ${n === 1 ? "thing" : "things"}`;
+  const m = typeMeta(c.type);
+  return `${n} ${(n === 1 ? m.label : m.plural).toLowerCase()}`;
+}
+
 export function displayFor(c: { display?: DisplayOverride | null; type?: TypeRef | null }): Display {
   const base = c.type ? resolveType(c.type).display : DEFAULT_DISPLAY;
   return { ...base, ...(c.display ?? {}) } as Display;

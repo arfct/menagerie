@@ -1,4 +1,5 @@
 import { Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAction } from "../lib/action";
 import { hero, useHero } from "../lib/hero";
@@ -13,6 +14,7 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { LoadMore } from "./LoadMore";
 import { AgentInvite } from "./AgentInvite";
 import { Thread } from "./Comments";
 import { InlineEdit } from "./InlineEdit";
@@ -23,9 +25,10 @@ import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
 import { entryFor, Renderer } from "./Renderer";
 import { plural, timeAgo } from "../lib/format";
+import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Role, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Role, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 
@@ -110,7 +113,18 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
 
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
   const tag = params.tag ?? null;
-  const items = useMemo(() => c.items.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [c.items, typeFilter, tag]);
+  // The first page came with the route; the rest arrive as the reader scrolls (plans/24), one list for everything below.
+  const pages = useInfiniteQuery(collectionPagesQuery(c.id, c.next ?? null, tag, data.token));
+  const allItems = useMemo(() => {
+    const more = pages.data?.pages.flatMap((p) => p.items) ?? [];
+    if (more.length === 0) return c.items;
+    const seen = new Set(c.items.map((i) => i.id));
+    return [...c.items, ...more.filter((i) => !seen.has(i.id) && seen.add(i.id))];
+  }, [c.items, pages.data]);
+  const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
+  const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, tag]);
+  // The caption counts the collection; a filter counts what is loaded, open-ended while more may come.
+  const counted = typeFilter || tag ? `${countOf(c, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
   // The view settings (plans/20) change the page at once and last for this visit; the owner can keep them as the collection's own.
   const [override, setOverride] = useState<Partial<Display> | null>(null);
   const [forId, setForId] = useState(c.id);
@@ -182,7 +196,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
       <PageHeader
         caption={
           <>
-            {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
+            {savedMode ? counted : `${KIND_LABEL[c.kind] ?? "Collection"} · ${counted}`}
             <br />
             {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).map((bit) => `${bit} · `).join("")}
             {savedMode ? `Updated ${timeAgo(c.updated_at)}` : <ActivityPopover collectionId={c.id} token={data.token} label={`Updated ${timeAgo(c.updated_at)}`} />}
@@ -277,7 +291,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               ))}
             </ol>
           )}
-
+          {!reordering && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
         </div>
         {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>

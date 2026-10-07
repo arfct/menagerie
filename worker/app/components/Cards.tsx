@@ -4,9 +4,8 @@ import { Link } from "../lib/nav";
 import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../lib/session";
 import { Icon } from "./Icon";
-import { plural } from "../lib/format";
 import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
-import { STATUS_LABEL, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
+import { STATUS_LABEL, countOf, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
@@ -17,7 +16,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   const own = viewerId === c.owner.id;
   // "12 recipes" when the collection has a type (plans/15), "12 things" otherwise;
   // "shared" for named grants, the preset's word for the rest.
-  const count = c.type ? `${c.item_count} ${(c.item_count === 1 ? typeMeta(c.type).label : typeMeta(c.type).plural).toLowerCase()}` : plural(c.item_count, "thing");
+  const count = countOf(c, c.item_count);
   const audience = c.visibility === "private" || c.kind === "saved" ? null : c.visibility === "custom" ? "shared" : c.visibility;
   const label = [c.kind === "ranked" ? "Ranked" : null, count, audience].filter(Boolean).join(" · ");
   const deps = useMenuDeps();
@@ -61,7 +60,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   const body = (
     <>
       {display.preview !== "none" && (
-        <div className={coverClass} style={heroStyle}>
+        <div className={coverClass} style={{ ...heroStyle, aspectRatio: display.ratio }}>
           {display.preview === "text" ? (
             <div className="cover-text"><span className="title-large line-clamp-4">{words.title ?? typeLabel(e)}</span>{words.subtitle && <span className="body-small muted line-clamp-2">{words.subtitle}</span>}</div>
           ) : display.preview === "icon" ? (
