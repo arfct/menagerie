@@ -67,6 +67,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const root = useRoot();
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
+  const [editingTags, setEditingTags] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
   const search = useSearch({ strict: false }) as { edit?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
@@ -124,29 +125,32 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
 
-      {/* One row for everything you can do with the thing: your marks, the note and tags, where to add it, then the like and the way into the thread (plans/22, 25). */}
-      <section className="flex flex-wrap items-center gap-2" aria-label="Actions">
-        {signedIn ? (
-          <>
-            <MarkToggles entity={e} marks={marks} />
-            {canEditNote && !note && !editingNote && <button type="button" className="btn btn-outlined btn-sm" onClick={() => setEditingNote(true)}><Icon name="edit" />Add a note</button>}
-            {item && collectionId && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote)} />}
-            <AddToListButton entityId={e.id} editable={editable} />
-            {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
-          </>
-        ) : (
-          <>
-            {item && collectionId && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={false} />}
-            <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal btn-sm">Sign in to save</Link>
-          </>
-        )}
-        <span className="grow" />
+      {/* The tags, when there are any, and the editor when Tag was pressed (plans/20). */}
+      {item && collectionId && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={editingTags} onDone={() => setEditingTags(false)} />}
+
+      {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its view above. */}
+      <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
         {item && collectionId && (
           <>
             <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
-            <button type="button" className="btn btn-outlined btn-sm comment-like" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
+            <button type="button" className="btn item-action" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
               <Icon name="note" />{comments > 0 ? comments : "Comment"}
             </button>
+          </>
+        )}
+        {signedIn ? (
+          <>
+            {canEditNote && !note && <button type="button" className="btn item-action" aria-pressed={editingNote} onClick={() => setEditingNote((v) => !v)}><Icon name="edit" />Add a note</button>}
+            {canEditNote && item && collectionId && <button type="button" className="btn item-action" aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}><Icon name="tag" />Tag</button>}
+            <AddToListButton entityId={e.id} editable={editable} />
+            {canEditThing && !editing && <button type="button" className="btn item-action" onClick={() => setEditing(true)}><Icon name="tune" />Edit</button>}
+            <span className="grow" />
+            <MarkToggles entity={e} marks={marks} />
+          </>
+        ) : (
+          <>
+            <span className="grow" />
+            <Link to={`/login?next=/e/${e.id}`} className="btn item-action"><Icon name="person" />Sign in to save</Link>
           </>
         )}
         {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}
@@ -168,7 +172,7 @@ function AddToListButton({ entityId, editable }: { entityId: string; editable: C
   const act = useAction(entityWrite, { extra: { entity_id: entityId }, scope: "items" });
   if (editable.length === 0) return null;
   return (
-    <Menu trigger={<Icon name="add" />} label="Add to a collection">
+    <Menu trigger={<><Icon name="add" />Add to</>} label="Add to a collection" triggerClassName="btn item-action" align="start">
       {editable.map((c) => (
         <act.Form key={c.id}>
           <input type="hidden" name="intent" value="add" />
@@ -180,30 +184,29 @@ function AddToListButton({ entityId, editable }: { entityId: string; editable: C
   );
 }
 
-/** An item's tags (plans/20): each one filters its collection; whoever can edit the item can change them. */
-function ItemTags({ tags, itemId, collectionId, basePath, canEdit }: { tags: string[]; itemId: string; collectionId?: string; basePath?: string; canEdit: boolean }) {
+/** An item's tags (plans/20), above the action row: each one filters its collection; Tag in the row opens the editor here. */
+function ItemTags({ tags, itemId, collectionId, basePath, editing, onDone }: { tags: string[]; itemId: string; collectionId?: string; basePath?: string; editing: boolean; onDone: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
-  const [editing, setEditing] = useState(false);
   const pending = act.formData?.get("tags");
   const shown = typeof pending === "string" ? pending.split(",").map((t) => t.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-")).filter(Boolean) : tags;
   if (editing) {
     return (
-      <act.Form className="flex basis-full flex-col gap-2" onSubmit={() => setEditing(false)}>
+      <act.Form className="flex flex-col gap-2" onSubmit={onDone}>
         <input type="hidden" name="intent" value="tags" />
         <input type="hidden" name="item_id" value={itemId} />
         <label className="field-label" htmlFor={`tags-${itemId}`}>Tags, separated by commas</label>
         <input id={`tags-${itemId}`} className="field" name="tags" defaultValue={tags.join(", ")} placeholder="fantasy, to read, italy" autoFocus autoComplete="off" />
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button>
+          <button type="button" className="btn btn-text" onClick={onDone}>Cancel</button>
           <button type="submit" className="btn btn-filled btn-sm">Save</button>
         </div>
       </act.Form>
     );
   }
+  if (shown.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tags">
       {shown.map((t) => <Link key={t} to={`${basePath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
-      {canEdit && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditing(true)}><Icon name="tag" />{shown.length ? "Edit tags" : "Add tags"}</button>}
     </section>
   );
 }

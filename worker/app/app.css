@@ -743,10 +743,13 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .activity-more { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--md-surface-container-high); color: var(--md-on-surface-variant); font-size: 13px; }
 
 /* Where you stand with a thing (plans/25): toggles in the type's words, each on or off by itself, and a lock. */
-.mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.btn.mark-chip { height: 36px; padding: 0 14px; gap: 6px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); }
-.btn.mark-chip[aria-pressed="true"], .mark-row .relative > .btn.mark-chip { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
-.btn.mark-chip .icon { width: 18px; height: 18px; }
+.mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* The item's action row (plans/09): every button the same quiet shape, an icon and a word, no border; a pressed one (a mark that is on, a like) takes the tint. */
+.btn.item-action { height: 32px; padding: 0 10px; gap: 6px; font-size: 13px; background: transparent; color: var(--md-on-surface-variant); }
+.btn.item-action:hover { background: var(--md-surface-container-high); filter: none; }
+.btn.item-action .icon { width: 18px; height: 18px; margin-left: -2px; }
+.btn.item-action[aria-pressed="true"], .mark-row .relative > .btn.item-action { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.btn.item-action.on, .btn.item-action.on .icon { color: var(--md-primary); }
 .btn.mark-lock { color: var(--md-on-surface-variant); }
 .btn.mark-lock[aria-pressed="true"] { color: var(--md-primary); }
 
