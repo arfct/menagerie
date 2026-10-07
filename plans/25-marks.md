@@ -65,7 +65,7 @@ Where marks span types, the product uses the root words, **Want**, **Done**, **O
 
 ## The graph
 
-**A person is a node.** Each account gets one `Person` entity (the type plan 24 added), with **the same id as the account's `person` row**. Ids are ULIDs from one generator in one space, and nothing links the tables by key, so sharing the id is free, and it is what makes everything below a single lookup: a person's marks are the rows whose `from_id` is their id, with no mapping from account to node. The entity is personal scope (visible to its owner only) until the person publishes it, and its body is the profile's public part; the account, handle, avatar, and sign-ins stay in the social tables. That keeps plan 03's seam: no query joins a social table to an entity table, because the person's id is already in hand before the entity query runs.
+**A person is a node.** Each account gets one `Person` entity (the type plan 24 added), with **the same id as the account's `person` row**. Ids are ULIDs from one generator in one space, and nothing links the tables by key, so sharing the id is free, and it is what makes everything below a single lookup: a person's marks are the rows whose `from_id` is their id, with no mapping from account to node. The entity is visible to the person's friends by default (decided 2026-10-07), as a collection shared with friends is, and public only when the person publishes it; its body is the profile's public part; the account, handle, avatar, and sign-ins stay in the social tables. That keeps plan 03's seam: no query joins a social table to an entity table, because the person's id is already in hand before the entity query runs.
 
 **A mark is an edge.** A `relation` row with `kind` one of `want`, `done`, `own`, `love`, `from_id` the person, `to_id` the thing, `to_kind` entity, `author_id` the person, `via_client_id` the agent if one wrote it. `attrs` holds what the kind needs: done keeps `{ times, last_at }`; love keeps `{ item_id }`, the membership it was given on. A new partial unique index makes "one of each kind per person and thing" a rule of the table:
 
@@ -152,7 +152,7 @@ One migration, run once:
 ## Open questions
 
 1. **Love as the heart.** This plan merges recommend into the item heart. The alternative keeps a Recommend toggle and leaves the heart as applause for the person who added the item. Merging is simpler and matches how people use hearts; it does mean hearting a pick in a friend's list puts the thing on your own loved list.
-2. **The default visibility.** Friends is proposed, because "friends who've been here" is the point. Only-me by default would make the social reads empty until each person opts in. The per-row `me` and the one setting are the escape hatches either way.
+2. **The default visibility.** Decided 2026-10-07: friends. Only-me by default would make the social reads empty until each person opts in; the per-row `me` and the one setting are the escape hatches.
 3. **Done clears want.** Proposed everywhere; "again" covers the recipe you've made and want to make again.
 4. **Dates.** Times and last date only. A diary of visits is a feature of its own.
 5. **Progress.** "Reading", "Watching", "Playing" are a fifth fact, about now. Left out as the most-asked and least-kept thing in every tracker; if they come, as a done with a start and no end.
