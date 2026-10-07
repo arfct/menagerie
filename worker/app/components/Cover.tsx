@@ -21,20 +21,44 @@ async function storeCover(id: string, png: Blob) {
 type Drawable = Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body"> & Partial<Pick<Entity, "preview_hash">>;
 
 /**
- * A thing's picture (plans/27): the source loads over its ThumbHash, and
- * when the source fails the hash stays in its place. Outside sources are
- * asked without a referrer, so they don't learn which page asked.
+ * A thing's picture (plans/27): its ThumbHash paints the box, and the
+ * source fades in over it once it has loaded, so a card goes from a soft
+ * version of the picture to the picture. A source that fails leaves the
+ * hash in place. Outside sources are asked without a referrer, so they
+ * don't learn which page asked. A picture the browser already has shows
+ * at once, with no fade.
  */
-export function PreviewImage({ src, hash, className, style, width, height }: { src: string; hash?: string | null; className?: string; style?: CSSProperties; width?: number; height?: number }) {
+export function PreviewImage({ src, hash, className = "", style, width, height }: { src: string; hash?: string | null; className?: string; style?: CSSProperties; width?: number; height?: number }) {
   const placeholder = usePlaceholder(hash);
-  // The source that failed, so a new source gets its own try.
+  // The source still on its way, so it is held clear until it lands; and the one that failed, so a new source gets its own try.
+  const [loading, setLoading] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  // A failure before hydration fires no onError; a finished image with no pixels is one.
   const img = useCallback((el: HTMLImageElement | null) => {
-    if (el && el.complete && el.naturalWidth === 0) setFailedSrc(el.getAttribute("src"));
+    if (!el) return;
+    const at = el.getAttribute("src");
+    // A failure before hydration fires no onError; a finished image with no pixels is one.
+    if (el.complete) setFailedSrc(el.naturalWidth === 0 ? at : null);
+    else setLoading(at);
   }, []);
-  if (failedSrc === src) return <div className={className} style={{ ...style, ...placeholder }} aria-hidden />;
-  return <img ref={img} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={width} height={height} className={className} style={{ ...style, ...placeholder }} onError={() => setFailedSrc(src)} />;
+  return (
+    <span className={`preview-image ${className}`} style={{ ...style, ...placeholder }} aria-hidden>
+      {failedSrc !== src && (
+        <img
+          ref={img}
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          width={width}
+          height={height}
+          className={loading === src ? "is-loading" : undefined}
+          onLoad={() => setLoading(null)}
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+    </span>
+  );
 }
 
 /** The renderer's preview of a thing, when its type draws one and the bytes are at hand. */
@@ -63,7 +87,7 @@ export function EntityImage({ entity, mine }: { entity: Drawable; mine?: boolean
 
 export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title"> & Partial<Pick<Entity, "id" | "body" | "preview_hash">>; size?: number; rounded?: string; mine?: boolean }) {
   return entity.preview_url ? (
-    <PreviewImage src={entity.preview_url} hash={entity.preview_hash} width={size} height={size} className={`${rounded} object-cover flex-none`} style={{ width: size, height: size }} />
+    <PreviewImage src={entity.preview_url} hash={entity.preview_hash} width={size} height={size} className={`${rounded} flex-none`} style={{ width: size, height: size }} />
   ) : entity.id && drawable({ media_type: entity.media_type, subtype: entity.subtype, body: entity.body ?? null }) ? (
     <div className={`${rounded} flex-none overflow-hidden`} style={{ width: size, height: size }}><DrawnPreview entity={{ id: entity.id, media_type: entity.media_type, subtype: entity.subtype, preview_url: entity.preview_url, body: entity.body ?? null }} mine={mine} className="h-full w-full" /></div>
   ) : (
