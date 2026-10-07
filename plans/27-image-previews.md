@@ -1,6 +1,6 @@
 # Image previews: reference the source, keep the hash
 
-_Plan 27. 2026-10-07. Proposed, not built. Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
+_Plan 27. 2026-10-07. Built 2026-10-07; the backfill's delete phase waits on the owner. Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
 
 ## Summary
 
@@ -35,7 +35,7 @@ Only `https` sources are kept. An `http` source is tried once as `https`; if tha
 
 The Worker still fetches each image once, after the response, to compute the hash. It decodes the image, scales it to 100 pixels or less on the long side, runs `rgbaToThumbHash` from the `thumbhash` package, and stores the result as base64 with the image's width and height. Then the bytes are discarded.
 
-Decoding runs in the Worker with WASM decoders (jSquash for JPEG, PNG, and WebP; a small pure-JS decoder for the first frame of a GIF), not the Images binding. At today's volume either is free; at a million new images a month, the binding costs about $500 and WASM about $1 of CPU time. AVIF is decoded only if its decoder fits the bundle; without it, an AVIF source loads with no placeholder.
+Decoding runs in the Worker, not the Images binding: jSquash's WebAssembly decoders for JPEG and WebP, and plain JavaScript for PNG (`fast-png`) and the first frame of a GIF (`omggif`). At today's volume either is free; at a million new images a month, the binding costs about $500 and WASM about $1 of CPU time. AVIF is decoded only if its decoder fits the bundle; without it, an AVIF source loads with no placeholder.
 
 The fetch follows the [safety rules](#the-fetch) below. A fetch that fails leaves the source URL in place and the hash empty: the image can still load in the browser, it just has no placeholder.
 
@@ -55,7 +55,7 @@ Some sources serve originals by default: IMDb's `._V1_.jpg` URLs are often sever
 
 - **IMDb and Amazon** (`m.media-amazon.com`): `._V1_.jpg` becomes `._V1_UX{width}_.jpg`; Amazon product images' `._SL{n}_` becomes `._SL{width}_`. URLs that already carry other modifiers, such as a crop, are left alone.
 - **Wikimedia Commons** (`commons.wikimedia.org/wiki/Special:FilePath/...`): sets `width`.
-- **Wikipedia uploads** (`upload.wikimedia.org`): an original path becomes its `/thumb/.../{width}px-{name}` path; tracking parameters like `utm_source` are dropped.
+- **Wikipedia uploads** (`upload.wikimedia.org`, `thumb.wikimedia.org`): tracking parameters like `utm_source` are dropped; the path stays.
 
 The rewrite happens when a response is serialized, not when the URL is stored, so the stored URL is the source as named and a better rule applies to old rows without a migration. The serializer uses it rather than each client, because the web app, the extension, the native apps, and agents all read `preview_url`. The hash fetch uses the sized URL too, so it downloads a small image.
 
@@ -72,7 +72,7 @@ Because the Worker still fetches once per image, two gaps in today's fetch are f
 1. **Every redirect hop passes the address guard.** Today `fetchWithTimeout` follows redirects itself, so only the first URL is checked against `isInternalHost`. The image fetch uses the hop-by-hop loop that `guardedFetch` in `pages/snapshot.ts` already has; the two share it.
 2. **The cap and the deadline cover the body.** Today the 5 MB cap is checked after `arrayBuffer()` has read the whole body, and the 8-second timer stops when headers arrive. The body is read as a stream, counting bytes, and aborted past 5 MB or the deadline.
 
-Before decoding, the Worker reads the image's dimensions from its header and skips anything over 20 megapixels, so a decode can't exhaust the Worker's memory. The leading bytes must match the type the server declared (JPEG, PNG, GIF, WebP, AVIF); anything else is not an image to hash.
+Before decoding, the Worker reads the image's dimensions from its header and skips anything over 8 megapixels, so a decode can't exhaust the Worker's memory. The leading bytes must match the type the server declared (JPEG, PNG, GIF, WebP, AVIF); anything else is not an image to hash.
 
 ## Data and API
 
@@ -101,7 +101,7 @@ Renderer params (plan 13) gain `preview: { url, hash, width, height }` on `one`,
 
 ## Migration
 
-One backfill, run once, in three phases. It runs as an owner-only route, `POST /api/admin/previews/{phase}`, gated by a `BACKFILL_TOKEN` secret, processing a batch per call, so it uses the production decoder and reads R2 through the binding. The route is removed in the release after.
+One backfill, run once, in three phases. It runs as an owner-only route, `/admin/previews/{phase}` beside the API rather than in it, gated by a `BACKFILL_TOKEN` secret, processing a batch per call, so it uses the production decoder and reads R2 through the binding. The route is removed in the release after.
 
 1. **Hash.** For each row with a `preview_key`: read the object from R2, compute the hash and dimensions, and write them. Then find its source: the image `imageUrlOf` reads from the body, or the link's snapshot. Write `preview_src` when one is found. Drawn covers and uploads get a hash and keep their key.
 2. **Verify.** Report counts: rows hashed, rows with a source, rows with neither, and decode failures by type. Nothing changes in this phase.
@@ -114,7 +114,7 @@ Expected result: about 1,446 objects and 530 MB deleted, 12 drawn covers and 4 u
 1. **Fetch safety.** Share the hop-by-hop redirect loop; stream the body with the cap and the deadline. Tests: a redirect to an internal host is refused; a body past 5 MB with no `Content-Length` is aborted. This ships on its own first.
 2. **Schema.** The migration, the spec fields, generated types.
 3. **Sizing.** `sizedImage` in `spec/catalog` with a test per host rule and a test that unknown hosts pass through unchanged.
-4. **Hashing.** Header dimensions and the 20-megapixel cap, magic-byte check, WASM decoders, ThumbHash. `fetchPreview` becomes `hashPreview`: it writes `preview_src` and the hash, never R2. The drawn-cover `PUT` and image uploads hash on write. Tests decode fixtures of each format and check the hash round-trips to an image of the right aspect.
+4. **Hashing.** Header dimensions and the 8-megapixel cap, magic-byte check, WASM decoders, ThumbHash. `fetchPreview` becomes `hashPreview`: it writes `preview_src` and the hash, never R2. The drawn-cover `PUT` and image uploads hash on write. Tests decode fixtures of each format and check the hash round-trips to an image of the right aspect.
 5. **Serving.** The serializers in `entities/routes.ts`, `collections/serialize.ts`, and `feed/routes.ts` build `preview_url` from `preview_src` through `sizedImage`; the item `og:image` follows; the collection `og.png` redirects for fetched covers.
 6. **Interface.** `EntityImage`, `Thumb`, and the mosaic in `Cover.tsx` draw the hash and reserve the shape; `card.js` reads `params.preview`; `referrerpolicy="no-referrer"` on every outside image. The extension and native apps read the new fields; placeholders there can follow.
 7. **Backfill.** Deploy the route, run hash and verify, bring the report to the owner, run delete when told.
@@ -131,6 +131,16 @@ Expected result: about 1,446 objects and 530 MB deleted, 12 drawn covers and 4 u
 ## Not in this plan
 
 Proxying or caching outside images, Cloudflare's URL resizing, copying avatars from sign-in providers, retrying failed sources or switching to the next image candidate, and changes to the "Change image" picker from plan 10, which keeps offering candidates and now stores the chosen one's URL.
+
+## What the build settled
+
+- **Wikimedia rounds widths up.** Commons serves a fixed set of widths (250, 330, 500, 960, 1280, and so on) and rounds any other request up, so asking for 640 returned 960. `sizedImage` asks for the largest step at or under the width, 500 for a card. Building `/thumb/` paths for `upload.wikimedia.org` failed with a 400 whenever the original was narrower than the width asked, which non-free uploads such as film posters usually are, so that rule only drops tracking parameters.
+- **The decoders let go of their memory.** A WebAssembly decoder's memory grows to fit the largest image it has decoded and never shrinks, and this Worker serves every request. JPEG and WebP get a fresh decoder instance per image, and PNG decodes in plain JavaScript, so the garbage collector takes the memory back. The cap is 8 megapixels, not 20: a decode holds the pixels twice (in the decoder and in the copy handed back), and 20 megapixels would be 160 MB against the Worker's 128.
+- **Workers have no `ImageData`.** The WebAssembly decoders build their result as one; `images/thumbhash.ts` defines a minimal one when the runtime has none.
+- **The backfill route sits beside the API.** Every `/api` route must be an operation in `spec/openapi.yaml`, and a one-off owner tool is not one, so it mounts at `/admin/previews/` in `workers/app.ts` and answers 404 unless the token matches.
+- **The page snapshot shares the guarded fetch.** `pages/snapshot.ts` and the preview fetch both use `images/guard.ts`; the snapshot's per-hop timer became one deadline over the whole exchange, body included.
+- **The placeholder matches on the server.** The server and the first client render paint the hash's average color; the blurred picture replaces it after hydration, so the HTML matches and a page of forty cards carries no data URLs.
+- **The spec's catalog tests weren't running.** `node --test catalog/` ran one test of sixteen; the script now names the test files.
 
 ## Reopens when
 

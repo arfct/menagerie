@@ -10,7 +10,7 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import { bytesFromInput } from "../entities/routes";
-import { schedulePreview } from "../entities/preview";
+import { previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
@@ -427,10 +427,12 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   const body = parseBody(r.row);
   if (body.cover_entity_id) {
     const cover = await getEntity(c.env, body.cover_entity_id);
+    // A fetched cover is referenced at its source (plans/27); crawlers follow the redirect.
+    if (cover?.preview_src) return c.redirect(previewOf(c.env, cover).preview_url!, 302);
     if (cover?.preview_key) {
       const obj = await c.env.BYTES.get(cover.preview_key);
       // A drawn cover (plans/13) has a clear background, which social sites
-      // would fill with black; it goes on the card's paper. Fetched images are served as they are.
+      // would fill with black; it goes on the card's paper. An upload is served as it is.
       if (obj && obj.httpMetadata?.contentType === "image/png") {
         const out = await rasterize(coverSvg(await obj.arrayBuffer()));
         return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=86400" } });

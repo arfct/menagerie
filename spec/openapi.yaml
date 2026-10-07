@@ -2082,7 +2082,10 @@ components:
         media_type: { $ref: "#/components/schemas/MediaType" }
         subtype: { type: [string, "null"] }
         title: { type: [string, "null"] }
-        preview_url: { type: [string, "null"], format: uri }
+        preview_url: { type: [string, "null"], format: uri, description: "The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload." }
+        preview_hash: { type: [string, "null"], maxLength: 48, description: "A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27)." }
+        preview_width: { type: [integer, "null"], description: The preview image's width in pixels, when known. }
+        preview_height: { type: [integer, "null"], description: The preview image's height in pixels, when known. }
     Timestamp:
       type: string
       format: date-time
@@ -2223,7 +2226,10 @@ components:
         content_hash: { type: string }
         size: { type: integer }
         title: { type: [string, "null"] }
-        preview_url: { type: [string, "null"], format: uri }
+        preview_url: { type: [string, "null"], format: uri, description: "The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload." }
+        preview_hash: { type: [string, "null"], maxLength: 48, description: "A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27)." }
+        preview_width: { type: [integer, "null"], description: The preview image's width in pixels, when known. }
+        preview_height: { type: [integer, "null"], description: The preview image's height in pixels, when known. }
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         body: { type: [string, "null"], description: Present when the bytes are small JSON; otherwise fetch /bytes. }
         created_at: { $ref: "#/components/schemas/Timestamp" }

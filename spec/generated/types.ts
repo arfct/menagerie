@@ -1658,8 +1658,17 @@ export type components = {
             media_type: components["schemas"]["MediaType"];
             subtype?: string | null;
             title?: string | null;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
+             */
             preview_url?: string | null;
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27). */
+            preview_hash?: string | null;
+            /** @description The preview image's width in pixels */
+            preview_width?: number | null;
+            /** @description The preview image's height in pixels */
+            preview_height?: number | null;
         };
         /** Format: date-time */
         Timestamp: string;
@@ -1789,8 +1798,17 @@ export type components = {
             content_hash: string;
             size: number;
             title?: string | null;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
+             */
             preview_url?: string | null;
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27). */
+            preview_hash?: string | null;
+            /** @description The preview image's width in pixels */
+            preview_width?: number | null;
+            /** @description The preview image's height in pixels */
+            preview_height?: number | null;
             aliases?: components["schemas"]["Alias"][];
             /** @description Present when the bytes are small JSON; otherwise fetch /bytes. */
             body?: string | null;

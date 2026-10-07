@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { schedulePreview } from "./preview";
+import { hashStored, previewOf, schedulePreview } from "./preview";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
@@ -31,7 +31,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, a
     content_hash: row.content_hash,
     size: row.size,
     title: row.title,
-    preview_url: row.preview_key || row.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${row.id}/preview` : null,
+    ...previewOf(env, row),
     aliases: aliases ?? (await getAliases(env, row.id)),
     body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
     created_at: row.created_at,
@@ -171,6 +171,7 @@ entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:
   const key = `preview/${row.id}/card`;
   await c.env.BYTES.put(key, png as BufferSource, { httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=86400" } });
   await c.env.DB.prepare("UPDATE entity SET preview_key = ? WHERE id = ?").bind(key, row.id).run();
+  c.executionCtx.waitUntil(hashStored(c.env, row.id, png).catch((err) => console.warn("cover hash", row.id, (err as Error).message)));
   return c.body(null, 204);
 });
 

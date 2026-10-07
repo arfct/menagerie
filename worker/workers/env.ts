@@ -25,6 +25,8 @@ export interface Env {
   OPENAI_APPS_CHALLENGE?: string;
   /** "1" skips background webhook deliveries; tests only. */
   WEBHOOK_DRY_RUN?: string;
+  /** Set only while plan 27's preview backfill runs; unset, /admin/previews answers 404. */
+  BACKFILL_TOKEN?: string;
   /** "0" skips preview image fetches; tests only. */
   PREVIEW_FETCH?: string;
   /** Multiplies every rate limit; tests set it high. */

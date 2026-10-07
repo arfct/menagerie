@@ -1,6 +1,7 @@
 import { createStartHandler, defaultRenderHandler, defaultStreamHandler, defineHandlerCallback } from "@tanstack/react-start/server";
 import { isbot } from "isbot";
 import { runWithWorker } from "../app/lib/cloudflare.server";
+import { adminPreviews } from "../src/admin/previews";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
@@ -60,6 +61,9 @@ export default {
     const { pathname } = url;
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       return api.fetch(request, env, ctx);
+    }
+    if (pathname.startsWith("/admin/previews/")) {
+      return adminPreviews.fetch(request, env, ctx);
     }
     if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
       return oauth.fetch(request, env, ctx);

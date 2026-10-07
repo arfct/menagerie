@@ -1,5 +1,17 @@
 import type { Mode } from "./registry";
 
+/**
+ * A thing's picture as the product keeps it (plans/27): the URL to load,
+ * already sized for a card, and a ThumbHash to draw until it loads and in
+ * its place if it fails. A renderer prefers it to an image named in the body.
+ */
+export interface RenderPreview {
+  url: string;
+  hash: string | null;
+  width: number | null;
+  height: number | null;
+}
+
 /** One thing handed to a renderer in `many` mode. */
 export interface RenderItem {
   id: string;
@@ -7,6 +19,7 @@ export interface RenderItem {
   title: string | null;
   media_type: string;
   subtype: string | null;
+  preview?: RenderPreview;
 }
 
 export interface RenderParams {
@@ -17,6 +30,8 @@ export interface RenderParams {
   mode: Mode;
   /** The bytes as text, in modes one, preview, and edit (absent when making a new thing). */
   body?: string;
+  /** The thing's picture, in modes one and preview, when it has one. */
+  preview?: RenderPreview;
   /** The things, in collection order, in mode many. */
   items?: RenderItem[];
   next?: string | null;

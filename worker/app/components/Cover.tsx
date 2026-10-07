@@ -1,4 +1,6 @@
+import { useCallback, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
+import { usePlaceholder } from "../lib/placeholder";
 import { canRender, Renderer } from "./Renderer";
 import { displayFor, typeMeta, type Entity, type Preview } from "../lib/types";
 
@@ -16,7 +18,24 @@ async function storeCover(id: string, png: Blob) {
   await fetch(`/api/entities/${id}/preview`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ png_base64: btoa(bin) }) }).catch(() => undefined);
 }
 
-type Drawable = Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body">;
+type Drawable = Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body"> & Partial<Pick<Entity, "preview_hash">>;
+
+/**
+ * A thing's picture (plans/27): the source loads over its ThumbHash, and
+ * when the source fails the hash stays in its place. Outside sources are
+ * asked without a referrer, so they don't learn which page asked.
+ */
+export function PreviewImage({ src, hash, className, style, width, height }: { src: string; hash?: string | null; className?: string; style?: CSSProperties; width?: number; height?: number }) {
+  const placeholder = usePlaceholder(hash);
+  // The source that failed, so a new source gets its own try.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // A failure before hydration fires no onError; a finished image with no pixels is one.
+  const img = useCallback((el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth === 0) setFailedSrc(el.getAttribute("src"));
+  }, []);
+  if (failedSrc === src) return <div className={className} style={{ ...style, ...placeholder }} aria-hidden />;
+  return <img ref={img} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" width={width} height={height} className={className} style={{ ...style, ...placeholder }} onError={() => setFailedSrc(src)} />;
+}
 
 /** The renderer's preview of a thing, when its type draws one and the bytes are at hand. */
 function DrawnPreview({ entity, mine, className = "" }: { entity: Drawable; mine?: boolean; className?: string }) {
@@ -37,14 +56,14 @@ export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "med
 
 /** An item's picture in a card: its stored preview, its renderer's preview drawn in place, or its type's tile. */
 export function EntityImage({ entity, mine }: { entity: Drawable; mine?: boolean }) {
-  if (entity.preview_url) return <img src={entity.preview_url} alt="" loading="lazy" />;
+  if (entity.preview_url) return <PreviewImage src={entity.preview_url} hash={entity.preview_hash} />;
   if (drawable(entity)) return <DrawnPreview entity={entity} mine={mine} className="h-full w-full" />;
   return <TypeTile entity={entity} />;
 }
 
-export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title"> & Partial<Pick<Entity, "id" | "body">>; size?: number; rounded?: string; mine?: boolean }) {
+export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine }: { entity: Pick<Entity, "media_type" | "subtype" | "preview_url" | "title"> & Partial<Pick<Entity, "id" | "body" | "preview_hash">>; size?: number; rounded?: string; mine?: boolean }) {
   return entity.preview_url ? (
-    <img src={entity.preview_url} alt="" width={size} height={size} className={`${rounded} object-cover flex-none`} style={{ width: size, height: size }} loading="lazy" />
+    <PreviewImage src={entity.preview_url} hash={entity.preview_hash} width={size} height={size} className={`${rounded} object-cover flex-none`} style={{ width: size, height: size }} />
   ) : entity.id && drawable({ media_type: entity.media_type, subtype: entity.subtype, body: entity.body ?? null }) ? (
     <div className={`${rounded} flex-none overflow-hidden`} style={{ width: size, height: size }}><DrawnPreview entity={{ id: entity.id, media_type: entity.media_type, subtype: entity.subtype, preview_url: entity.preview_url, body: entity.body ?? null }} mine={mine} className="h-full w-full" /></div>
   ) : (
@@ -68,7 +87,7 @@ export function CoverMosaic({ previews, className = "" }: { previews: Preview[];
         // Each picture sits as its type sets pictures (plans/20): a type specimen from the top left, the rest centered.
         const align = displayFor({ type: { media_type: p.media_type, subtype: p.subtype ?? null } }).align;
         return p.preview_url
-          ? <img key={p.entity_id} src={p.preview_url} alt="" loading="lazy" className={align === "top-left" ? "align-top-left" : undefined} />
+          ? <PreviewImage key={p.entity_id} src={p.preview_url} hash={p.preview_hash} className={align === "top-left" ? "align-top-left" : undefined} />
           : <TypeTile key={p.entity_id} entity={p} />;
       })}
     </div>

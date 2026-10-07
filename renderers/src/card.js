@@ -1,7 +1,8 @@
 // OpenGraph-style card for products, bookmarks, and apps: JSON-LD with
 // name, image, url, description, brand, offers. Also accepts text/uri-list
 // (one URL per line) and shows the links. Preview: the image, or the name.
-import { describe } from "../../spec/catalog/index.js";
+import { thumbHashToAverageRGBA, thumbHashToDataURL } from "thumbhash";
+import { describe, sizedImage } from "../../spec/catalog/index.js";
 import { el, safeHref } from "./el.js";
 import { defineRenderer } from "./harness.js";
 
@@ -34,6 +35,37 @@ const price = (o) => {
   return `${offer.priceCurrency ?? ""} ${offer.price}`.trim();
 };
 const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?? it.image);
+const CARD_WIDTH = 640;
+
+/** The background a ThumbHash paints (plans/27): its blurred picture over its average color. */
+function placeholder(hash) {
+  if (!hash) return null;
+  try {
+    const bytes = Uint8Array.from(atob(hash), (c) => c.charCodeAt(0));
+    const { r, g, b } = thumbHashToAverageRGBA(bytes);
+    return { backgroundColor: `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`, backgroundImage: `url(${thumbHashToDataURL(bytes)})`, backgroundSize: "cover", backgroundPosition: "center" };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The card's picture: the product's copy of the thing's picture first, for
+ * the thing itself, else the image the body names, sized where its host
+ * allows. It loads over its placeholder without a referrer, and if it
+ * fails the placeholder stays in its place.
+ */
+function picture(src, hash, fallback) {
+  const style = placeholder(hash);
+  return el("img", {
+    src,
+    alt: "",
+    loading: "lazy",
+    referrerpolicy: "no-referrer",
+    style,
+    onerror: (e) => e.target.replaceWith(el("div.noimage", { style }, style ? null : fallback)),
+  });
+}
 /** The catalog's subtitle for the type (plans/18, plans/20), as "Guy Gavriel Kay · 1990". */
 const detailsOf = (it, p) => describe({ media_type: p.media_type, subtype: p.subtype ?? null, body: JSON.stringify(it) }).subtitle;
 
@@ -41,12 +73,14 @@ function draw(host, p) {
     const items = parse(p);
     const preview = p.mode === "preview";
     host.replaceChildren(
-      el("div.r-cards", { class: `r-cards ${preview ? "preview" : ""}` }, items.length ? items.slice(0, preview ? 1 : undefined).map((it) => {
-        const img = imageOf(it);
+      el("div.r-cards", { class: `r-cards ${preview ? "preview" : ""}` }, items.length ? items.slice(0, preview ? 1 : undefined).map((it, i) => {
+        const named = imageOf(it);
+        const kept = i === 0 ? p.preview : null;
+        const img = kept?.url ?? (typeof named === "string" ? sizedImage(named, CARD_WIDTH) : null);
         const name = it.name ?? it.headline ?? it.url ?? "Untitled";
         const link = safeHref(it.url);
         return el(preview ? "div.card" : "a.card", { href: link ?? undefined, target: "_top", rel: "noopener" }, [
-          img ? el("img", { src: img, alt: "", loading: "lazy" }) : el("div.noimage", preview ? name : null),
+          img ? picture(img, kept?.hash, preview ? name : null) : el("div.noimage", preview ? name : null),
           preview ? null : el("div.body", [
             el("h1", name),
             detailsOf(it, p) ? el("p.brand", detailsOf(it, p)) : it.brand ? el("p.brand", it.brand.name ?? String(it.brand)) : null,

@@ -1,11 +1,8 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { fetchPreview } from "../src/entities/preview";
-import { putEntity } from "../src/entities/store";
 import { BOT_UA, cachedSnapshot, fetchSnapshot, mergeSnapshots, pageAliases, siteOf, snapshotFromHtml, snapshotFromPage } from "../src/pages/snapshot";
 import { resolveHint } from "../src/resolvers";
 import { agentsApp } from "../src/agents/routes";
-import { makePerson } from "./helpers";
 
 // Plans/10, Fetching a URL: one snapshot per page, metadata only, cached
 // for everyone; the page a client already has fills a bot wall and is
@@ -154,19 +151,6 @@ describe("walls and error pages", () => {
     expect(c).toMatchObject({ subtype: "Product", title: "Keychron Q1 Pro" });
     expect(c!.aliases![0]).toBe("asin:B0CHX1W1XY");
     expect(c!.entity_input!.image).toBe("https://m.media-amazon.com/images/I/q1.jpg");
-  });
-});
-
-describe("previews from the page", () => {
-  it("copies the offered image for a link, which names none in its bytes", async () => {
-    const owner = await makePerson("linker");
-    const stored = await putEntity(env, { mediaType: "text/uri-list", bytes: new TextEncoder().encode("https://glass.example/why-marbles-roll"), title: "Why marbles roll", ownerId: owner.id });
-    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-    const fetcher: typeof fetch = async (input) => (String(input) === "https://glass.example/img/marbles.jpg" ? new Response(png, { headers: { "content-type": "image/png" } }) : new Response("no", { status: 404 }));
-    const key = await fetchPreview({ ...env, PREVIEW_FETCH: "1" }, stored.entity, fetcher, "https://glass.example/img/marbles.jpg");
-    expect(key).toBe(`preview/${stored.entity.id}/card`);
-    // Only https images are copied.
-    expect(await fetchPreview({ ...env, PREVIEW_FETCH: "1" }, { ...stored.entity, id: "other", preview_key: null }, fetcher, "http://glass.example/insecure.jpg")).toBeNull();
   });
 });
 

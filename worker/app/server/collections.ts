@@ -60,7 +60,7 @@ export const getCollectionsPage = createServerFn().handler(async () => {
   for (const i of saved.ok ? saved.data.items : []) {
     const key = `${i.entity.media_type};${i.entity.subtype ?? ""}`;
     const list = previews.get(key) ?? [];
-    if (list.length < 4) list.push({ entity_id: i.entity.id, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null, title: i.entity.title ?? null, preview_url: i.entity.preview_url ?? null });
+    if (list.length < 4) list.push({ entity_id: i.entity.id, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null, title: i.entity.title ?? null, preview_url: i.entity.preview_url ?? null, preview_hash: i.entity.preview_hash ?? null, preview_width: i.entity.preview_width ?? null, preview_height: i.entity.preview_height ?? null });
     previews.set(key, list);
   }
   const savedTypes = (saved.ok ? saved.data.types ?? [] : []).map((t) => ({ ...t, previews: previews.get(`${t.media_type};${t.subtype ?? ""}`) ?? [] }));
