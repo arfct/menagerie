@@ -153,7 +153,7 @@ One migration, run once:
 
 1. **Like as the heart.** This plan merges recommend into the item heart. The alternative keeps a Recommend toggle and leaves the heart as applause for the person who added the item. Merging is simpler and matches how people use hearts; it does mean hearting a pick in a friend's list puts the thing on your own liked list.
 2. **The default visibility.** Decided 2026-10-07: friends. Only-me by default would make the social reads empty until each person opts in; the per-row `me` and the one setting are the escape hatches.
-3. **Done clears want.** Proposed everywhere; "again" covers the recipe you've made and want to make again.
+3. **Done clears want.** Decided 2026-10-07: done clears want everywhere, and want can be set again afterwards; with both on it reads "again" (Want to make again). Clearing is the default on finishing, not a bar on wanting more.
 4. **Dates.** Times and last date only. A diary of visits is a feature of its own.
 5. **Progress.** "Reading", "Watching", "Playing" are a fifth fact, about now. Left out as the most-asked and least-kept thing in every tracker; if they come, as a done with a start and no end.
 6. **Publishing the Person entity.** Private until the person says otherwise. What publishing shows, and whether a published profile is the same page as `/@handle`, is plan 08 D's second half and waits.
