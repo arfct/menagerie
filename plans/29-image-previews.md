@@ -1,6 +1,6 @@
 # Image previews: reference the source, keep the hash
 
-_Plan 27. 2026-10-07. Built, deployed, and backfilled 2026-10-07; the backfill route's removal is left (step 8). Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
+_Plan 29. 2026-10-07. Built, deployed, and backfilled 2026-10-07; the backfill route's removal is left (step 8). Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
 
 ## Summary
 

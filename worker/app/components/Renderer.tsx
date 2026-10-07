@@ -81,7 +81,7 @@ async function fetchBody(id: string): Promise<string> {
 }
 
 /** A ref that always holds the latest value, updated after render as the hooks rules ask. */
-/** The picture the product keeps for a thing, as renderers take it (plans/27). */
+/** The picture the product keeps for a thing, as renderers take it (plans/29). */
 function previewFor(entity: RendererProps["entity"]): RenderPreview | undefined {
   return entity.preview_url ? { url: entity.preview_url, hash: entity.preview_hash ?? null, width: entity.preview_width ?? null, height: entity.preview_height ?? null } : undefined;
 }

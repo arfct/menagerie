@@ -41,7 +41,7 @@ const price = (o) => {
 const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?? it.image);
 const CARD_WIDTH = 640;
 
-/** What a ThumbHash paints (plans/27), as the custom properties the stylesheet lays under the picture at half strength. */
+/** What a ThumbHash paints (plans/29), as the custom properties the stylesheet lays under the picture at half strength. */
 function placeholder(hash) {
   if (!hash) return null;
   try {

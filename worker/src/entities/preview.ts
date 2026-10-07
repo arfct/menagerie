@@ -6,7 +6,7 @@ import { BOT_UA } from "../pages/snapshot";
 import { FETCH_TIMEOUT_MS } from "../resolvers/types";
 import { readBytes, type EntityRow } from "./store";
 
-// Previews (plans/27). A picture a thing's data names is referenced at its
+// Previews (plans/29). A picture a thing's data names is referenced at its
 // source, never copied: the row keeps the https URL, and every response
 // hands out that URL sized for a card. The Worker fetches it once, after
 // the response, only to keep a ThumbHash and the image's size, so the

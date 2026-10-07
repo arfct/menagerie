@@ -1,7 +1,7 @@
 import type { Mode } from "./registry";
 
 /**
- * A thing's picture as the product keeps it (plans/27): the URL to load,
+ * A thing's picture as the product keeps it (plans/29): the URL to load,
  * already sized for a card, and a ThumbHash to draw until it loads and in
  * its place if it fails. A renderer prefers it to an image named in the body.
  */

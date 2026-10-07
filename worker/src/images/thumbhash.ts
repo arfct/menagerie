@@ -7,7 +7,7 @@ import { GifReader } from "omggif";
 import { rgbaToThumbHash } from "thumbhash";
 import { probeImage, type ImageInfo } from "./probe";
 
-// A preview's placeholder (plans/27): the image decoded once, scaled to
+// A preview's placeholder (plans/29): the image decoded once, scaled to
 // 100 pixels or less on its long side, and kept as a ThumbHash of 17 to 25
 // bytes, base64. JPEG and WebP decode with WebAssembly; each decode gets a
 // fresh instance, so the memory one large image grows is let go with it

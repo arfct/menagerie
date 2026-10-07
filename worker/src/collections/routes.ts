@@ -427,7 +427,7 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   const body = parseBody(r.row);
   if (body.cover_entity_id) {
     const cover = await getEntity(c.env, body.cover_entity_id);
-    // A fetched cover is referenced at its source (plans/27); crawlers follow the redirect.
+    // A fetched cover is referenced at its source (plans/29); crawlers follow the redirect.
     if (cover?.preview_src) return c.redirect(previewOf(c.env, cover).preview_url!, 302);
     if (cover?.preview_key) {
       const obj = await c.env.BYTES.get(cover.preview_key);

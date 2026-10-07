@@ -21,7 +21,7 @@ async function storeCover(id: string, png: Blob) {
 type Drawable = Pick<Entity, "id" | "media_type" | "subtype" | "preview_url" | "body"> & Partial<Pick<Entity, "preview_hash">>;
 
 /**
- * A thing's picture (plans/27): its ThumbHash paints the box, and the
+ * A thing's picture (plans/29): its ThumbHash paints the box, and the
  * source fades in over it once it has loaded, so a card goes from a soft
  * version of the picture to the picture. A source that fails leaves the
  * hash in place. Outside sources are asked without a referrer, so they

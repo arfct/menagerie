@@ -10,7 +10,7 @@ import { hashImage } from "../src/images/thumbhash";
 import { IMAGES } from "./fixtures/images";
 import { call, makePerson, type Json } from "./helpers";
 
-// Plan 27: a fetched preview is referenced at its source and kept as a
+// Plan 29: a fetched preview is referenced at its source and kept as a
 // ThumbHash and a size; R2 keeps only drawn covers and uploads; the fetch
 // that makes the hash checks every redirect and caps the body.
 
@@ -181,7 +181,7 @@ describe("the backfill", () => {
   it("hashes stored copies, finds their sources, and deletes only fetched copies with a source", async () => {
     const owner = await makePerson("backfill");
     const put = async (body: string, subtype: string) => (await putEntity(env, { mediaType: LD, subtype, bytes: new TextEncoder().encode(body), ownerId: owner.id })).entity;
-    // A copy fetched before plan 27, its source named in the body.
+    // A copy fetched before plan 29, its source named in the body.
     const fetched = await put(JSON.stringify({ "@type": "Book", name: "Copied", image: "https://covers.openlibrary.org/b/id/2-L.jpg" }), "Book");
     // A copy whose source can't be found again.
     const orphan = await put(JSON.stringify({ "@type": "Product", name: "Orphan" }), "Product");

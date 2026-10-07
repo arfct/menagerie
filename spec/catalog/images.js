@@ -1,5 +1,5 @@
 /* global URL -- in every runtime that reads the catalog: browsers, Workers, and Node. */
-// Sized image URLs (plans/27, Sizing). A thing's picture loads from the
+// Sized image URLs (plans/29, Sizing). A thing's picture loads from the
 // source its data names; some sources serve originals of several megabytes
 // unless the URL asks for less. This rewrites URLs for hosts that take a
 // size in the URL and passes every other URL through unchanged. It runs

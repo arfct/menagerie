@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { thumbHashToAverageRGBA, thumbHashToDataURL } from "thumbhash";
 
-// The placeholder a preview's ThumbHash draws (plans/27). The server and the
+// The placeholder a preview's ThumbHash draws (plans/29). The server and the
 // first client render paint the hash's average color, which costs nothing
 // and matches on both sides; after mount the blurred picture replaces it.
 // Both sit at half strength over the surface, so a placeholder reads as a
@@ -48,7 +48,7 @@ function pictureOf(hash: string): string | null {
 
 /**
  * What a preview's hash paints, as custom properties the stylesheet lays
- * under the picture at half strength (plans/27): its average color at
+ * under the picture at half strength (plans/29): its average color at
  * first, then its blurred picture.
  */
 export function usePlaceholder(hash: string | null | undefined): CSSProperties {

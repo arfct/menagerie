@@ -5,7 +5,7 @@ import { readBytes, type EntityRow } from "../entities/store";
 import { hashImage } from "../images/thumbhash";
 import { fetchSnapshot } from "../pages/snapshot";
 
-// The one backfill plan 27 runs, in three phases, by the owner, then
+// The one backfill plan 29 runs, in three phases, by the owner, then
 // removed. Off the public API on purpose: it is not an operation anyone
 // else calls, and it answers only to BACKFILL_TOKEN, a secret set for the
 // run and deleted after.

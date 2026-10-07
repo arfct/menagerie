@@ -1,4 +1,4 @@
-// What an image is, read from its first bytes (plans/27, The fetch): the
+// What an image is, read from its first bytes (plans/29, The fetch): the
 // format from its signature rather than the server's word for it, and the
 // size from its header, so an image too large to decode is turned away
 // before any pixels are allocated.

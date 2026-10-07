@@ -22,7 +22,7 @@ export interface EntityRow {
   size: number;
   title: string | null;
   preview_key: string | null;
-  /** The https source a fetched preview loads from (plans/27). */
+  /** The https source a fetched preview loads from (plans/29). */
   preview_src?: string | null;
   /** The preview's ThumbHash, base64. */
   preview_hash?: string | null;

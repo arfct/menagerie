@@ -1667,7 +1667,7 @@ export type components = {
              * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
              */
             preview_url?: string | null;
-            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27). */
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29). */
             preview_hash?: string | null;
             /** @description The preview image's width in pixels */
             preview_width?: number | null;
@@ -1807,7 +1807,7 @@ export type components = {
              * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
              */
             preview_url?: string | null;
-            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/27). */
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29). */
             preview_hash?: string | null;
             /** @description The preview image's width in pixels */
             preview_width?: number | null;

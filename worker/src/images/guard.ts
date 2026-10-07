@@ -1,4 +1,4 @@
-// Fetching what someone else names (plans/10, Safety; plans/27, The fetch).
+// Fetching what someone else names (plans/10, Safety; plans/29, The fetch).
 // Every hop of a redirect passes the address guard, and the body is read
 // as a stream under a byte cap and the same deadline as the headers, so a
 // slow or endless response can't hold the Worker or fill its memory.
