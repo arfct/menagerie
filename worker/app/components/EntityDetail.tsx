@@ -57,6 +57,12 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
   );
 }
 
+/** The provenance line, for the second line under the title: "Recipe · example.com · stored 2 hours ago". */
+export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases" | "created_at">): string {
+  const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
+  return `${typeLabel(e)}${source ? ` · ${hostOf(source)}` : ""} · stored ${timeAgo(e.created_at)}`;
+}
+
 export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false }: EntityDetailProps) {
   const root = useRoot();
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
@@ -71,7 +77,6 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
     if (!draft || !item) return;
     void collectionAct.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: `${basePath}/e/` });
   };
-  const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   const canComment = Boolean(signedIn && role && role !== "view");
   const note = item?.note ?? null;
   // The thread opens on its own when there is talk; the comment button opens it and puts the caret in it.
@@ -100,7 +105,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         root?.renderOrigin && <Renderer entity={e} body={e.body} height={frameHeight} />
       )}
 
-      {(note || canEditNote) && (
+      {/* The note, when there is one; adding one starts from the action row. */}
+      {(note || editingNote) && (
         <section>
           {editingNote ? (
             <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingNote(false)}>
@@ -112,25 +118,39 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
                 <button type="submit" className="btn btn-filled btn-sm">Save</button>
               </div>
             </collectionAct.Form>
-          ) : note ? (
-            <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
           ) : (
-            <button type="button" className="btn btn-outlined btn-sm" onClick={() => setEditingNote(true)}><Icon name="edit" />Add a note</button>
+            <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
           )}
         </section>
       )}
 
-      {/* The tags, and at the row's end the like and the way into the thread (plans/22). */}
-      {item && collectionId && (
-        <div className="flex flex-wrap items-center gap-2">
-          <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote)} />
-          <span className="grow" />
-          <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
-          <button type="button" className="btn btn-outlined btn-sm comment-like" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
-            <Icon name="note" />{comments > 0 ? comments : "Comment"}
-          </button>
-        </div>
-      )}
+      {/* One row for everything you can do with the thing: your marks, the note and tags, where to add it, then the like and the way into the thread (plans/22, 25). */}
+      <section className="flex flex-wrap items-center gap-2" aria-label="Actions">
+        {signedIn ? (
+          <>
+            <MarkToggles entity={e} marks={marks} />
+            {canEditNote && !note && !editingNote && <button type="button" className="btn btn-outlined btn-sm" onClick={() => setEditingNote(true)}><Icon name="edit" />Add a note</button>}
+            {item && collectionId && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote)} />}
+            <AddToListButton entityId={e.id} editable={editable} />
+            {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
+          </>
+        ) : (
+          <>
+            {item && collectionId && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={false} />}
+            <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal btn-sm">Sign in to save</Link>
+          </>
+        )}
+        <span className="grow" />
+        {item && collectionId && (
+          <>
+            <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
+            <button type="button" className="btn btn-outlined btn-sm comment-like" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
+              <Icon name="note" />{comments > 0 ? comments : "Comment"}
+            </button>
+          </>
+        )}
+        {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}
+      </section>
 
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (
@@ -139,22 +159,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
 
-      {signedIn ? (
-        <section className="flex flex-wrap items-center gap-2">
-          <MarkToggles entity={e} marks={marks} />
-          <AddToListButton entityId={e.id} editable={editable} />
-          {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
-        </section>
-      ) : (
-        <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal self-start">Sign in to save</Link>
-      )}
-
       {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
-
-      <section className="flex items-center gap-2">
-        <p className="label-medium muted grow">{typeLabel(e)}{source ? ` · ${hostOf(source)}` : ""} · stored {timeAgo(e.created_at)}</p>
-        {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}
-      </section>
     </div>
   );
 }

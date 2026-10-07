@@ -9,7 +9,7 @@ import { useState } from "react";
 import { markWordsFor, typeMeta, type Entity, type Marks } from "../../lib/types";
 import { Dialog } from "../Dialog";
 import { collectionWrite } from "../../server/collections";
-import { EntityDetail, EntityMenuItems } from "../EntityDetail";
+import { EntityDetail, EntityMenuItems, provenanceOf } from "../EntityDetail";
 import { Icon } from "../Icon";
 import { ItemOverlay } from "../ItemOverlay";
 import { useCollectionContext } from "./context";
@@ -70,7 +70,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
     <ItemOverlay
       id={entity.id}
       title={entity.title ?? typeMeta(entity).label}
-      subtitle={`${ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title}${item ? ` · ${typeMeta(entity).label}` : ""}`}
+      subtitle={`${ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title} · ${provenanceOf(entity)}`}
       icon={<Icon name={typeMeta(entity).icon} className="muted" />}
       menu={<EntityMenuItems entity={entity} onRemove={remove} />}
       onClose={ctx.close}
