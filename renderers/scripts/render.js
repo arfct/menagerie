@@ -6,28 +6,11 @@
 // in the fragment.
 import { decodeLink, textOf } from "./link.js";
 import { lookup } from "../src/registry.js";
+import { el } from "../src/el.js";
 
-const el = (selector, ...args) => {
-  const attrs = args[0] && typeof args[0] === "object" && !Array.isArray(args[0]) && !(args[0] instanceof Node) ? args.shift() : {};
-  const [tagAndId, ...classes] = selector.split(".");
-  const [tag, id] = tagAndId.split("#");
-  const node = document.createElement(tag || "div");
-  if (id) node.id = id;
-  if (classes.length) node.className = classes.join(" ");
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null) continue;
-    if (k.startsWith("data-")) node.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v;
-    else if (typeof v === "function" || k === "className") node[k] = v;
-    else node.setAttribute(k, v);
-  }
-  const append = (child) => {
-    if (Array.isArray(child)) return child.forEach(append);
-    if (typeof child === "string") child = document.createTextNode(child);
-    if (child) node.appendChild(child);
-  };
-  args.forEach(append);
-  return node;
-};
+// The same `el` the page-trusted modules import, so a module draws the same
+// DOM in either host. `el.trust` exists only here: a frame renderer that runs
+// content may insert markup; a page renderer may not (the lint rule).
 el.trust = (html) => {
   if (!html?.length) return undefined;
   const t = document.createElement("template");
@@ -50,9 +33,15 @@ export async function rendererFor(mediaType, subtype) {
 function loadStyle(href) {
   return new Promise((resolve) => document.head.appendChild(el("link", { rel: "stylesheet", href, onload: resolve, onerror: resolve })));
 }
+function loadScript(src) {
+  return new Promise((resolve, reject) => document.head.appendChild(el("script", { src, onload: resolve, onerror: () => reject(new Error("script failed: " + src)) })));
+}
 // A module-shaped renderer (plans/13) mounts into the body and gets later
-// params through its handle; a legacy itty-bitty script reads window.params
-// as it loads, so a second render reloads the frame.
+// params through its handle. A legacy itty-bitty script has no default
+// export: it either drew itself as it loaded (reading window.params), or it
+// defines a global render() that its own page would have called after the
+// message (recipe.html upstream), so the frame calls it. Either way a
+// second render reloads the frame.
 let handle = null;
 let rendered = false;
 const port = { post: (message) => parent.postMessage(message, "*") };
@@ -83,8 +72,16 @@ export async function render(params) {
   else delete document.documentElement.dataset.theme;
   if (entry.style) await loadStyle(new URL(entry.style, location.origin).href);
   try {
-    const mod = await import(scriptUrl);
-    if (typeof mod.default === "function") handle = mod.default(document.body, window.params, port);
+    if (entry.source) {
+      // A classic script: its top-level functions are globals only when it
+      // loads by script tag, not by import(). It drew itself as it loaded,
+      // or defines render() for its page to call after the message.
+      await loadScript(scriptUrl);
+      if (typeof window.render === "function") window.render();
+    } else {
+      const mod = await import(scriptUrl);
+      if (typeof mod.default === "function") handle = mod.default(document.body, window.params, port);
+    }
   } catch (e) {
     console.error(e);
     showError("Renderer failed to load: " + scriptUrl);

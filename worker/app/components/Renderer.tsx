@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
 import type { Handle, Mount, RenderItem, RenderParams, RendererMessage } from "@menagerie/renderers/index";
@@ -47,7 +47,29 @@ export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode)
 
 export function Renderer(props: RendererProps) {
   const entry = entryFor(props.entity);
-  return entry.trust === "frame" ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+  const forced = useForcedFrame();
+  return entry.trust === "frame" || (forced && !props.image && props.mode !== "edit") ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+}
+
+/**
+ * Development: `?trust=frame` on the page (sticky for the tab) runs every
+ * page-trusted renderer in the render origin's frame instead, which is how
+ * a module is checked in both hosts without editing the registry (plans/27).
+ * The server snapshot is false so its markup and the first client render
+ * agree; `canRender` keeps answering from the registry. Preview images and
+ * the editor stay in the page: the frame answers neither.
+ */
+const noSubscribe = () => () => {};
+function forcedFrame(): boolean {
+  if (!import.meta.env.DEV) return false;
+  const key = "menagerie.trust";
+  const q = new URLSearchParams(window.location.search).get("trust");
+  if (q === "frame") sessionStorage.setItem(key, "frame");
+  else if (q === "page") sessionStorage.removeItem(key);
+  return sessionStorage.getItem(key) === "frame";
+}
+function useForcedFrame(): boolean {
+  return useSyncExternalStore(noSubscribe, forcedFrame, () => false);
 }
 
 const needsBody = (mode: Mode) => mode !== "many";

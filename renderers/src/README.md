@@ -17,4 +17,14 @@ export default function mount(host, params, port) {
 
 Build DOM with `el` from `./el.js`, which drops any `href` or `src` that isn't a web address, and add styles once with `ensureStyle(id, css)`, scoped under the module's root class (`.r-map`, `.r-marble`). Bytes become text nodes, attribute values, and numbers; a lint rule forbids `innerHTML` and its relatives here. A renderer that needs to run content belongs in `scripts/` with `trust: "frame"` in `renderers.json`.
 
+## One module, two hosts
+
+A module in `src/` is written once and runs wherever the registry says: `trust: "page"` mounts it into a `div` in the product; `trust: "frame"` serves the same file from the render origin's `/r/` and mounts it into `document.body` of a sandboxed iframe, with `params.frame` true and `params.base` the render origin. Trust is a registry decision, not a module property, so a module never reaches past its host: no `document.body`, no `document.head` (only `ensureStyle`), no listeners on `window` or `document` (the lint rule). In development, `?trust=frame` on any product page runs every page-trusted renderer in the frame for the rest of the tab (`?trust=page` ends it); that is the check for a new module.
+
+A frame-trusted entry answers `one` only. One iframe per grid tile is too much, so the product draws its own preview tile for those types, and a collection of them has no `many` view. A page-trusted module draws its own `preview` and `many`.
+
+## Legacy itty-bitty scripts
+
+A classic itty-bitty renderer (`docs/render/*.js` upstream) is not a module: it reads `window.params` and the global `el` as it loads, or defines a global `render()` for its page to call. Vendor it under `vendor/<project>/`, give its entry `source: "<project>"` and `trust: "frame"`, and the frame loads it with a script tag and calls `render()`. It runs only in the frame. The recipe renderer is the one there today, until plans/27 ports it to a module.
+
 `index.js` lists the modules the product imports as lazy chunks; `build.mjs` bundles the same modules to `/r/<name>.js` on the render origin for frames and ephemeral links. `registry.js` is the lookup both sides and the API share.
