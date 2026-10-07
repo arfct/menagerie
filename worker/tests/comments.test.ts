@@ -92,4 +92,21 @@ describe("comments", () => {
     const activity = await call("GET", `/collections/${collectionId}/activity`, { headers: a.headers });
     expect((activity.json.items as Json[]).filter((x) => x.verb === "liked").length).toBe(3);
   });
+
+  it("reads a page of more than a hundred items, their counts in lists under D1's cap", async () => {
+    const { a, collectionId } = await setup();
+    const made = await Promise.all(
+      Array.from({ length: 120 }, (_, i) => call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `Person ${i}` }), title: `Person ${i}` } })),
+    );
+    const added = await call("POST", `/collections/${collectionId}/items`, { headers: a.headers, body: { items: made.map((e) => ({ entity_id: e.json.id as string, tags: ["cast"] })) } });
+    expect(added.status).toBe(200);
+    const page = await call("GET", `/collections/${collectionId}`, { headers: a.headers });
+    expect(page.status).toBe(200);
+    expect((page.json.items as Json[]).length).toBe(100);
+    const tagged = await call("GET", `/collections/${collectionId}?tag=cast`, { headers: a.headers });
+    expect(tagged.status).toBe(200);
+    expect((tagged.json.items as Json[]).length).toBe(100);
+    const removed = await call("POST", `/collections/${collectionId}/items/remove`, { headers: a.headers, body: { item_ids: (added.json.added as Json[]).map((x) => x.id as string) } });
+    expect(removed.status).toBe(200);
+  });
 });

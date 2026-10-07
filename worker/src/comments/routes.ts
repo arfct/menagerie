@@ -7,6 +7,7 @@ import { serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { clientName, peopleById } from "../collections/serialize";
 import { collectionRole, getCollection, type CollectionRow, type RelationRow } from "../collections/store";
+import { chunked } from "../db/d1";
 import { nowIso, ulid } from "../db/ids";
 import { getEntity } from "../entities/store";
 import { friendsOf } from "../social/edges";
@@ -286,12 +287,23 @@ export async function threadsFor(env: ApiEnv["Bindings"], viewer: Viewer | null,
   return { collection, items };
 }
 
+// The counts below cover a page of items at a time, so the ids go to D1 in
+// lists under its bound-parameter cap (db/d1), one statement per list in
+// one batch.
+
+/** Rows for `ids` in IN (...) lists, `extra` other parameters bound ahead of each list. */
+async function inLists<T>(env: ApiEnv["Bindings"], ids: string[], extra: unknown[], sql: (list: string) => string): Promise<T[]> {
+  const stmts = chunked(ids, 1 + extra.length).map((c) => env.DB.prepare(sql(c.map(() => "?").join(", "))).bind(...extra, ...c));
+  const res = await env.DB.batch<T>(stmts);
+  return res.flatMap((r) => r.results);
+}
+
 /** Reaction counts per emoji for a set of items or comments. */
 export async function reactionsFor(env: ApiEnv["Bindings"], ids: string[]): Promise<Map<string, Record<string, number>>> {
   const out = new Map<string, Record<string, number>>();
   if (ids.length === 0) return out;
-  const rows = await env.DB.prepare(`SELECT from_id, json_extract(attrs, '$.emoji') AS emoji, count(*) AS n FROM relation WHERE kind = 'reaction' AND from_id IN (${ids.map(() => "?").join(", ")}) GROUP BY from_id, emoji`).bind(...ids).all<{ from_id: string; emoji: string; n: number }>();
-  for (const r of rows.results) {
+  const rows = await inLists<{ from_id: string; emoji: string; n: number }>(env, ids, [], (list) => `SELECT from_id, json_extract(attrs, '$.emoji') AS emoji, count(*) AS n FROM relation WHERE kind = 'reaction' AND from_id IN (${list}) GROUP BY from_id, emoji`);
+  for (const r of rows) {
     const m = out.get(r.from_id) ?? {};
     m[r.emoji] = r.n;
     out.set(r.from_id, m);
@@ -302,16 +314,16 @@ export async function reactionsFor(env: ApiEnv["Bindings"], ids: string[]): Prom
 /** Which of the ids the viewer has reacted to. */
 export async function likedBy(env: ApiEnv["Bindings"], viewer: Viewer | null, ids: string[]): Promise<Set<string>> {
   if (!viewer || ids.length === 0) return new Set();
-  const rows = await env.DB.prepare(`SELECT from_id FROM relation WHERE kind = 'reaction' AND author_id = ? AND from_id IN (${ids.map(() => "?").join(", ")})`).bind(viewer.personId, ...ids).all<{ from_id: string }>();
-  return new Set(rows.results.map((r) => r.from_id));
+  const rows = await inLists<{ from_id: string }>(env, ids, [viewer.personId], (list) => `SELECT from_id FROM relation WHERE kind = 'reaction' AND author_id = ? AND from_id IN (${list})`);
+  return new Set(rows.map((r) => r.from_id));
 }
 
 /** Comments per item, for the items' summaries. */
 export async function commentCounts(env: ApiEnv["Bindings"], itemIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (itemIds.length === 0) return out;
-  const rows = await env.DB.prepare(`SELECT from_id, count(*) AS n FROM relation WHERE kind = 'comment' AND to_kind = 'relation' AND from_id IN (${itemIds.map(() => "?").join(", ")}) GROUP BY from_id`).bind(...itemIds).all<{ from_id: string; n: number }>();
-  for (const r of rows.results) out.set(r.from_id, r.n);
+  const rows = await inLists<{ from_id: string; n: number }>(env, itemIds, [], (list) => `SELECT from_id, count(*) AS n FROM relation WHERE kind = 'comment' AND to_kind = 'relation' AND from_id IN (${list}) GROUP BY from_id`);
+  for (const r of rows) out.set(r.from_id, r.n);
   return out;
 }
 
