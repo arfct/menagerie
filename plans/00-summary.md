@@ -49,4 +49,17 @@ A project of Artifact (the full legal name, Artifact Creative Foundation, appear
 9. [Interface](09-interface.md): the shell, the pages, light and dark from one Material 3 token system, and the build order for the web UI.
 10. [URLs, layout, and structure](10-urls-layout-structure.md): what the signed-in look at the reference changes in addressing, layout, and structure; readable collection URLs, modes as routes, Saved as a collection, the Add picker, bulk select.
 11. [Brand and shell](11-brand-and-shell.md): the herbarium set in type, three typefaces, collection instead of list, a 240-pixel column under an 80-pixel band, the Gallery as the landing page, agents as curators, and the "collect anything" homepage.
+12. [Marbles](12-marbles.md)
+13. [Renderers for every type, in four modes](13-editors-and-renderers.md)
+14. [Apps and extensions: the share sheet, the browser, and the agent hosts](14-apps-and-extensions.md)
+15. [Typed collections: what a collection holds, said once](15-typed-collections.md)
+16. [The share sheet is a web page: one Add flow, hosted by whatever shares](16-web-share-sheet.md)
+17. [Fast by default: fewer trips, fewer calls, and a client that remembers](17-fast-by-default.md)
+18. [The type catalog: lightweight types, inherited, with their identifiers](18-type-catalog.md)
+19. [Proposal: move Menagerie's web app to TanStack Start and TanStack Query](19-tanstack-proposal.md)
+20. [Tags, type subtitles, and type display](20-tags-and-type-display.md)
+21. [Marbles as gifts and karma](21-marbles-as-currency.md)
+22. [Comments: marginalia on items, replies, and likes](22-comments.md)
+23. [Moving the web app to TanStack Start](23-tanstack-implementation.md)
+24. [Pages and people](24-pages-and-people.md)
 25. [Marks](25-marks.md): what a person has with a thing (want, done, own, love) as independent marks with fixed kinds and per-type words, replacing the one-of-four status; the heart becomes love.
