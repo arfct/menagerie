@@ -586,6 +586,7 @@ export async function dropAllGrants(env: Env, collectionId: string): Promise<voi
   await env.DB.batch([
     env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId),
     env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId),
+    env.DB.prepare("DELETE FROM invite_link WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId),
   ]);
 }
 

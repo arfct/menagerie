@@ -5,7 +5,9 @@ import { roleAtLeast, type Role } from "../access/roleFor";
 import { record } from "../activity/log";
 import { getPerson, getPersonByHandle, serializePerson } from "../auth/people";
 import { requireScope } from "../auth/viewer";
+import { serializeSummary } from "../collections/serialize";
 import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
+import { nowIso, secret } from "../db/ids";
 
 // Grants, links, and the ACL view on a collection. Invites and access
 // requests arrive in step 11. Confirmation for public grants and revoke-all
@@ -115,6 +117,51 @@ sharing.delete("/:id/link", validated("revokeLink"), requireScope("share"), asyn
   await c.env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(r.row.id).run();
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "unlinked" });
   return c.body(null, 204);
+});
+
+// ---------------------------------------------------------------- invite links (plans/24)
+
+type Level = "view" | "comment" | "edit";
+
+/** The collection's invite link at a role, made on first ask and kept until regenerated. */
+async function ensureInviteLink(env: ApiEnv["Bindings"], personId: string, collectionId: string, role: Level, regenerate: boolean): Promise<string> {
+  const existing = await env.DB.prepare("SELECT token FROM invite_link WHERE resource_kind = 'entity' AND resource_id = ? AND role = ?").bind(collectionId, role).first<{ token: string }>();
+  if (existing && !regenerate) return existing.token;
+  const token = secret(18);
+  await env.DB.prepare(
+    `INSERT INTO invite_link (resource_kind, resource_id, role, token, created_by, created_at) VALUES ('entity', ?, ?, ?, ?, ?)
+     ON CONFLICT (resource_kind, resource_id, role) DO UPDATE SET token = excluded.token, created_by = excluded.created_by, created_at = excluded.created_at`,
+  )
+    .bind(collectionId, role, token, personId, nowIso())
+    .run();
+  return token;
+}
+
+sharing.post("/:id/invite-link", validated("createInviteLink"), requireScope("share"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const { role = "view", regenerate } = (c.var.validated.body ?? {}) as { role?: Level; regenerate?: boolean };
+  const token = await ensureInviteLink(c.env, c.var.viewer!.personId, r.row.id, role, Boolean(regenerate));
+  return c.json({ url: `${c.env.PUBLIC_ORIGIN}/i/${token}`, role });
+});
+
+/** POST /invites/{token}: the opener joins the collection's people at the link's role, never lower than they had. */
+export const invites = new Hono<ApiEnv>();
+
+invites.post("/:token", validated("acceptInvite"), requireScope("write:social"), async (c) => {
+  const viewer = c.var.viewer;
+  if (!viewer) return c.json({ error: "unauthenticated" }, 401);
+  const link = await c.env.DB.prepare("SELECT resource_id, role, created_by FROM invite_link WHERE resource_kind = 'entity' AND token = ?").bind(c.req.param("token")).first<{ resource_id: string; role: Level; created_by: string }>();
+  const row = link ? await getCollection(c.env, link.resource_id) : null;
+  if (!link || !row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+  const held = await collectionRole(c.env, viewer, row, null);
+  if (row.owner_id !== viewer.personId && !(held && roleAtLeast(held, link.role))) {
+    // Granted in the name of whoever made the link, as if they had added the person by handle.
+    await putGrant(c.env, { ...viewer, personId: link.created_by }, row.id, "person", viewer.personId, link.role);
+    await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "granted", targetKind: "person", targetId: viewer.personId, attrs: { principal_kind: "person", role: link.role, by_invite_link: true } });
+  }
+  const role = (await collectionRole(c.env, viewer, row, null)) ?? link.role;
+  return c.json(await serializeSummary(c.env, row, role));
 });
 
 // ---------------------------------------------------------------- invites and requests

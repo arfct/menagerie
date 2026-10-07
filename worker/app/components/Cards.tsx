@@ -124,8 +124,10 @@ function typeLine(item: Item): string {
  * 3): the type in tracked capitals, the name, then the person's note in the
  * margin voice, indented under the record. No boxes.
  */
-export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero }: {
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint }: {
   item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none";
+  /** Called as the pointer comes onto the row, and with null as it leaves (the side map follows it). */
+  onPoint?: (id: string | null) => void;
 }) {
   const e = item.entity;
   const me = useRoot()?.me;
@@ -162,7 +164,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
     );
   }
   return (
-    <li className="h-entry relative">
+    <li className="h-entry relative" onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
       <Link to={to} className="row-item specimen" viewTransition prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
     </li>
   );

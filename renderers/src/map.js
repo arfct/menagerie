@@ -57,6 +57,7 @@ export default function mount(host, params, port) {
   let features = featuresOf(params).filter(valid);
   let map = null;
   let disposed = false;
+  let focused = null;
 
   const styleFor = async (isDarkNow) => {
     const style = await (await fetch(`${base}/vendor/basemap-${isDarkNow ? "dark" : "light"}.json`)).json();
@@ -76,6 +77,8 @@ export default function mount(host, params, port) {
     map.addSource("pins", { type: "geojson", data: { type: "FeatureCollection", features } });
     map.addLayer({ id: "pins-halo", type: "circle", source: "pins", paint: { "circle-radius": 9, "circle-color": "#fff", "circle-opacity": 0.9 } });
     map.addLayer({ id: "pins", type: "circle", source: "pins", paint: { "circle-radius": 6, "circle-color": ["coalesce", ["get", "color"], "#1f5a3f"] } });
+    // The pin the reader is pointing at in the list: a ring around it.
+    map.addLayer({ id: "pins-focus", type: "circle", source: "pins", filter: ["==", ["get", "entity_id"], focused ?? ""], paint: { "circle-radius": 12, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5, "circle-stroke-color": ["coalesce", ["get", "color"], "#1f5a3f"] } });
     map.addLayer({ id: "labels", type: "symbol", source: "pins", layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top", "text-font": ["Noto Sans Regular"] }, paint: { "text-color": dark ? "#f5f5f4" : "#1c1917", "text-halo-color": dark ? "#0c0a09" : "#fafaf9", "text-halo-width": 1.2 } });
   };
 
@@ -136,6 +139,13 @@ export default function mount(host, params, port) {
         map.getSource("pins")?.setData({ type: "FeatureCollection", features });
         frame(features);
       }
+    },
+    focus(id) {
+      focused = id;
+      if (!map?.getLayer("pins-focus")) return;
+      map.setFilter("pins-focus", ["==", ["get", "entity_id"], id ?? ""]);
+      const f = id ? features.find((x) => x.properties?.entity_id === id) : null;
+      if (f) map.easeTo({ center: f.geometry.coordinates, duration: 400 });
     },
     unmount() {
       disposed = true;

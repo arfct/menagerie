@@ -1,6 +1,6 @@
 import { Icon } from "./Icon";
 import { canRender, Renderer } from "./Renderer";
-import { typeMeta, type Entity, type Preview } from "../lib/types";
+import { displayFor, typeMeta, type Entity, type Preview } from "../lib/types";
 
 // A drawn cover (plans/13, Preview): the first time the owner sees a thing
 // whose renderer draws previews but has no stored picture, the preview is
@@ -55,17 +55,22 @@ export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine
 }
 
 /**
- * The cover mosaic (plans/10, Layout): one image fills alone; two split; three
- * are one large tile and two small; four are a two-by-two grid. Items without
- * an image contribute a typed tile.
+ * The cover mosaic (plans/10, Layout, plans/24): one image fills alone; two to
+ * four sit in square quarters, in reading order, so no picture is stretched
+ * into a strip. Items without an image contribute a typed tile.
  */
 export function CoverMosaic({ previews, className = "" }: { previews: Preview[]; className?: string }) {
   const n = Math.min(previews.length, 4);
-  const cls = n === 0 ? "" : n === 1 ? "" : n === 2 ? "mosaic-2" : n === 3 ? "mosaic-3" : "mosaic-4";
   return (
-    <div className={`cover rounded-squircle-md ${cls} ${previews.some((p) => p.preview_url) ? "has-image" : ""} ${className}`} aria-hidden>
+    <div className={`cover rounded-squircle-md ${n > 1 ? "mosaic" : ""} ${previews.some((p) => p.preview_url) ? "has-image" : ""} ${className}`} aria-hidden>
       {n === 0 && <div className="tile"><Icon name="bookmarks" /></div>}
-      {previews.slice(0, 4).map((p) => (p.preview_url ? <img key={p.entity_id} src={p.preview_url} alt="" loading="lazy" /> : <TypeTile key={p.entity_id} entity={p} />))}
+      {previews.slice(0, 4).map((p) => {
+        // Each picture sits as its type sets pictures (plans/20): a type specimen from the top left, the rest centered.
+        const align = displayFor({ type: { media_type: p.media_type, subtype: p.subtype ?? null } }).align;
+        return p.preview_url
+          ? <img key={p.entity_id} src={p.preview_url} alt="" loading="lazy" className={align === "top-left" ? "align-top-left" : undefined} />
+          : <TypeTile key={p.entity_id} entity={p} />;
+      })}
     </div>
   );
 }

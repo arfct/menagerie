@@ -21,18 +21,18 @@ export function collectionBase(pathname: string): string {
   return pathname.replace(/\/(e\/[0-9A-Z]{26}|select|reorder|add|share)\/?$/, "");
 }
 
-export type Destination = "gallery" | "collections" | "saved" | "following";
+export type Destination = "gallery" | "collections" | "saved" | "friends";
 
 /** The pages that sit at the root of the hierarchy: no back arrow, a destination selected. */
 export function isRootPath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/collections" || pathname === "/saved" || pathname === "/following";
+  return pathname === "/" || pathname === "/collections" || pathname === "/saved" || pathname === "/friends";
 }
 
 export function tabFor(pathname: string): Destination | null {
   if (pathname === "/") return "gallery";
   if (pathname.startsWith("/collections") || pathname.startsWith("/@") || pathname.startsWith("/c/")) return "collections";
   if (pathname.startsWith("/saved")) return "saved";
-  if (pathname.startsWith("/following")) return "following";
+  if (pathname.startsWith("/friends") || pathname.startsWith("/following")) return "friends";
   return null;
 }
 
@@ -49,7 +49,7 @@ export function viewTitle(pathname: string, search = ""): { label: string; to: s
   const tab = tabFor(pathname);
   if (tab === "gallery") return { label: "gallery", to: "/" };
   if (tab === "saved") return { label: "saved", to: "/saved" };
-  if (tab === "following") return { label: "following", to: "/following" };
+  if (tab === "friends") return { label: "friends", to: "/friends" };
   if (pathname.startsWith("/@") && !pathname.slice(2).includes("/")) return { label: pathname.slice(1).toLowerCase(), to: pathname };
   if (tab === "collections") return { label: "collections", to: "/collections" };
   const first = pathname.split("/")[1] ?? "";

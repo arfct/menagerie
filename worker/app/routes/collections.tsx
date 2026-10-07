@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
-import { TypeTile } from "../components/Cover";
+import { CoverMosaic, TypeTile } from "../components/Cover";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { plural } from "../lib/format";
@@ -50,7 +50,9 @@ function Collections() {
               return (
                 <li key={typeKey(t)}>
                   <Link to={`/saved?type=${encodeURIComponent(typeKey(t))}`} className="group block" viewTransition>
-                    <div className="cover rounded-squircle-md transition-transform duration-200 group-hover:scale-[1.01]"><TypeTile entity={t} /></div>
+                    {t.previews.some((p) => p.preview_url)
+                      ? <CoverMosaic previews={t.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
+                      : <div className="cover rounded-squircle-md transition-transform duration-200 group-hover:scale-[1.01]"><TypeTile entity={t} /></div>}
                     <div className="mt-2.5 min-w-0">
                       <div className="type-label truncate">{plural(t.count, m.label.toLowerCase())}</div>
                       <div className="title-serif mt-0.5 truncate text-[19px] leading-tight">{m.plural}</div>

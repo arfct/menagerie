@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useDimPage } from "../lib/dim";
 import { hero } from "../lib/hero";
 import { Icon } from "./Icon";
+import { Menu } from "./Menu";
 
 // An open item over its list (plans/10, URLs): a dialog in front of the
 // page, which recedes behind it. The clicked thumbnail turns into the dialog
@@ -12,8 +13,8 @@ import { Icon } from "./Icon";
 
 const noop = () => () => {};
 
-export function ItemOverlay({ id, title, subtitle, icon, onClose, onPrev, onNext, children }: {
-  id: string; title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; onClose: () => void; onPrev?: () => void; onNext?: () => void; children: ReactNode;
+export function ItemOverlay({ id, title, subtitle, icon, menu, onClose, onPrev, onNext, children }: {
+  id: string; title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; menu?: ReactNode; onClose: () => void; onPrev?: () => void; onNext?: () => void; children: ReactNode;
 }) {
   useDimPage();
   const host = useSyncExternalStore(noop, () => document.body, () => null);
@@ -57,6 +58,7 @@ export function ItemOverlay({ id, title, subtitle, icon, onClose, onPrev, onNext
           </div>
           {onPrev && <button type="button" className="btn btn-icon" aria-label="Previous item" onClick={onPrev}><Icon name="prev" /></button>}
           {onNext && <button type="button" className="btn btn-icon" aria-label="Next item" onClick={onNext}><Icon name="next" /></button>}
+          {menu && <Menu label="Item options">{menu}</Menu>}
           <button type="button" className="btn btn-icon item-overlay-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
         </header>
         <div className="item-overlay-body">{children}</div>

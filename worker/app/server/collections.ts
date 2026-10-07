@@ -4,7 +4,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { apiCall, env, errorOf, requestUrl } from "../lib/api.server";
 import { worker } from "../lib/cloudflare.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
-import { typeFromKey, type Collection, type CollectionSummary, type Grant, type Item } from "../lib/types";
+import { typeFromKey, type Collection, type CollectionSummary, type Grant, type Item, type Preview } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 // Collections, as the pages read and write them (plans/23): each call runs
@@ -47,12 +47,21 @@ export const getCollectionsPage = createServerFn().handler(async () => {
     apiCall<{ items: CollectionSummary[] }>("/collections"),
     apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
-    apiCall<CollectionSummary>("/me/saved?limit=0"),
+    apiCall<Collection>("/me/saved"),
   ]);
   if (!me.ok) throw redirect({ href: "/login?next=/collections" });
   const own = (mine.ok ? mine.data.items : []).filter((c) => c.owner.id === me.data.id && c.kind !== "saved");
-  // Saved's types are synthetic collections (plans/15): one card per type, opening the chip's view.
-  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes: saved.ok ? saved.data.types : [] };
+  // Saved's types are synthetic collections (plans/15): one card per type, opening the chip's view, with
+  // the first four of that type from Saved's first page as its cover.
+  const previews = new Map<string, Preview[]>();
+  for (const i of saved.ok ? saved.data.items : []) {
+    const key = `${i.entity.media_type};${i.entity.subtype ?? ""}`;
+    const list = previews.get(key) ?? [];
+    if (list.length < 4) list.push({ entity_id: i.entity.id, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null, title: i.entity.title ?? null, preview_url: i.entity.preview_url ?? null });
+    previews.set(key, list);
+  }
+  const savedTypes = (saved.ok ? saved.data.types ?? [] : []).map((t) => ({ ...t, previews: previews.get(`${t.media_type};${t.subtype ?? ""}`) ?? [] }));
+  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes };
 });
 
 /** /@{handle}/{slug}: resolves through the API's redirect tables and sends old addresses to the current one. */
@@ -99,6 +108,16 @@ export const getCollectionPage = createServerFn()
     return { items: res.data.items, next: res.data.next ?? null };
   });
 
+/** /i/{token}: the signed-in opener joins the collection's people (plans/24) and lands on it; signed out, they sign in first. */
+export const acceptInvite = createServerFn()
+  .validator((d: { token: string }) => d)
+  .handler(async ({ data: { token } }): Promise<{ error: string }> => {
+    const res = await apiCall<CollectionSummary>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(`/i/${token}`)}` });
+    if (res.ok) throw redirect({ href: collectionPath(res.data, false) });
+    return { error: res.status === 404 ? "This invite link is no longer valid. Ask whoever sent it for a new one." : "Could not open this invite." };
+  });
+
 /** /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */
 export const resolveCollectionId = createServerFn()
   .validator((d: { id: string; rest: string; key?: string | null }) => d)
@@ -142,6 +161,12 @@ export const collectionWrite = createServerFn({ method: "POST" })
     switch (intent) {
       case "link": {
         const res = await apiCall<{ url: string }>(`/collections/${id}/link`, { method: "POST", json: { regenerate: form.get("regenerate") === "1", role: String(form.get("role") ?? "view") } });
+        return res.ok ? { url: res.data.url } : fail(res);
+      }
+      case "invite_link": {
+        // A link that adds whoever opens it as a person (plans/24); a link never grants admin.
+        const role = String(form.get("role") ?? "view");
+        const res = await apiCall<{ url: string }>(`/collections/${id}/invite-link`, { method: "POST", json: { role: role === "admin" ? "edit" : role, regenerate: form.get("regenerate") === "1" } });
         return res.ok ? { url: res.data.url } : fail(res);
       }
       case "revoke_link":

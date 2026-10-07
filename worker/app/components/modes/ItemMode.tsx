@@ -7,7 +7,7 @@ import { itemQuery } from "../../lib/queries";
 import { useRoot } from "../../lib/session";
 import { typeMeta, type Entity, type Status } from "../../lib/types";
 import { collectionWrite } from "../../server/collections";
-import { EntityDetail } from "../EntityDetail";
+import { EntityDetail, EntityMenuItems } from "../EntityDetail";
 import { Icon } from "../Icon";
 import { ItemOverlay } from "../ItemOverlay";
 import { useCollectionContext } from "./context";
@@ -39,12 +39,14 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
   const status = item ? (item.status ?? null) : loadedStatus;
   const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
+  const remove = canEdit && item ? () => { void act.submit({ intent: "remove", item_id: item.id }); ctx.close(); } : undefined;
   return (
     <ItemOverlay
       id={entity.id}
       title={entity.title ?? typeMeta(entity).label}
       subtitle={`${ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title}${item ? ` · ${typeMeta(entity).label}` : ""}`}
       icon={<Icon name={typeMeta(entity).icon} className="muted" />}
+      menu={<EntityMenuItems entity={entity} onRemove={remove} />}
       onClose={ctx.close}
       onPrev={idx > 0 ? () => step(idx - 1) : undefined}
       onNext={idx >= 0 && idx < ctx.items.length - 1 ? () => step(idx + 1) : undefined}
@@ -62,7 +64,8 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
         canEditNote={canEdit}
         signedIn={Boolean(root.me)}
         frameHeight={360}
-        onRemove={canEdit && item ? () => { void act.submit({ intent: "remove", item_id: item.id }); ctx.close(); } : undefined}
+        onRemove={remove}
+        menuInHeader
       />
     </ItemOverlay>
   );

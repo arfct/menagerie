@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as CollectionsRouteImport } from './routes/collections'
 import { Route as FollowingRouteImport } from './routes/following'
+import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
@@ -28,6 +29,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as HandleAtIndexRouteImport } from './routes/$handleAt.index'
 import { Route as HandleAtSlugRouteImport } from './routes/$handleAt.$slug'
 import { Route as EIdRouteImport } from './routes/e.$id'
+import { Route as ITokenRouteImport } from './routes/i.$token'
 import { Route as LabGalleryRouteImport } from './routes/lab.gallery'
 import { Route as LabMarblesRouteImport } from './routes/lab.marbles'
 import { Route as PHandleRouteImport } from './routes/p.$handle'
@@ -66,6 +68,11 @@ const CollectionsRoute = CollectionsRouteImport.update({
 const FollowingRoute = FollowingRouteImport.update({
   id: '/following',
   path: '/following',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FriendsRoute = FriendsRouteImport.update({
+  id: '/friends',
+  path: '/friends',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImportRoute = ImportRouteImport.update({
@@ -136,6 +143,11 @@ const HandleAtSlugRoute = HandleAtSlugRouteImport.update({
 const EIdRoute = EIdRouteImport.update({
   id: '/e/$id',
   path: '/e/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ITokenRoute = ITokenRouteImport.update({
+  id: '/i/$token',
+  path: '/i/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LabGalleryRoute = LabGalleryRouteImport.update({
@@ -215,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
   '/following': typeof FollowingRoute
+  '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -228,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lab/gallery': typeof LabGalleryRoute
   '/lab/marbles': typeof LabMarblesRoute
   '/p/$handle': typeof PHandleRoute
@@ -250,6 +264,7 @@ export interface FileRoutesByTo {
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
   '/following': typeof FollowingRoute
+  '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -263,6 +278,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lab/gallery': typeof LabGalleryRoute
   '/lab/marbles': typeof LabMarblesRoute
   '/p/$handle': typeof PHandleRoute
@@ -286,6 +302,7 @@ export interface FileRoutesById {
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
   '/following': typeof FollowingRoute
+  '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
@@ -299,6 +316,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
+  '/i/$token': typeof ITokenRoute
   '/lab/gallery': typeof LabGalleryRoute
   '/lab/marbles': typeof LabMarblesRoute
   '/p/$handle': typeof PHandleRoute
@@ -323,6 +341,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/collections'
     | '/following'
+    | '/friends'
     | '/import'
     | '/login'
     | '/logout'
@@ -336,6 +355,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/$handleAt/$slug'
     | '/e/$id'
+    | '/i/$token'
     | '/lab/gallery'
     | '/lab/marbles'
     | '/p/$handle'
@@ -358,6 +378,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/collections'
     | '/following'
+    | '/friends'
     | '/import'
     | '/login'
     | '/logout'
@@ -371,6 +392,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/$handleAt/$slug'
     | '/e/$id'
+    | '/i/$token'
     | '/lab/gallery'
     | '/lab/marbles'
     | '/p/$handle'
@@ -393,6 +415,7 @@ export interface FileRouteTypes {
     | '/add'
     | '/collections'
     | '/following'
+    | '/friends'
     | '/import'
     | '/login'
     | '/logout'
@@ -406,6 +429,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/$handleAt/$slug'
     | '/e/$id'
+    | '/i/$token'
     | '/lab/gallery'
     | '/lab/marbles'
     | '/p/$handle'
@@ -429,6 +453,7 @@ export interface RootRouteChildren {
   AddRoute: typeof AddRoute
   CollectionsRoute: typeof CollectionsRoute
   FollowingRoute: typeof FollowingRoute
+  FriendsRoute: typeof FriendsRoute
   ImportRoute: typeof ImportRoute
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
@@ -442,6 +467,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   HandleAtSlugRoute: typeof HandleAtSlugRouteWithChildren
   EIdRoute: typeof EIdRoute
+  ITokenRoute: typeof ITokenRoute
   LabGalleryRoute: typeof LabGalleryRoute
   LabMarblesRoute: typeof LabMarblesRoute
   PHandleRoute: typeof PHandleRoute
@@ -484,6 +510,13 @@ declare module '@tanstack/react-router' {
       path: '/following'
       fullPath: '/following'
       preLoaderRoute: typeof FollowingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/friends': {
+      id: '/friends'
+      path: '/friends'
+      fullPath: '/friends'
+      preLoaderRoute: typeof FriendsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/import': {
@@ -582,6 +615,13 @@ declare module '@tanstack/react-router' {
       path: '/e/$id'
       fullPath: '/e/$id'
       preLoaderRoute: typeof EIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/i/$token': {
+      id: '/i/$token'
+      path: '/i/$token'
+      fullPath: '/i/$token'
+      preLoaderRoute: typeof ITokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lab/gallery': {
@@ -729,6 +769,7 @@ const rootRouteChildren: RootRouteChildren = {
   AddRoute: AddRoute,
   CollectionsRoute: CollectionsRoute,
   FollowingRoute: FollowingRoute,
+  FriendsRoute: FriendsRoute,
   ImportRoute: ImportRoute,
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
@@ -742,6 +783,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   HandleAtSlugRoute: HandleAtSlugRouteWithChildren,
   EIdRoute: EIdRoute,
+  ITokenRoute: ITokenRoute,
   LabGalleryRoute: LabGalleryRoute,
   LabMarblesRoute: LabMarblesRoute,
   PHandleRoute: PHandleRoute,
