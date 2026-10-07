@@ -12,7 +12,7 @@ const REQUIRED_TOOLS = [
   "compare", "next_comparison",
   "annotate", "comment", "react", "set_status",
   "get_acl", "grant", "revoke", "create_link", "invite",
-  "search_people", "follow", "friend_request", "list_friends", "create_group", "add_to_group",
+  "search_people", "friend_request", "list_friends", "create_group", "add_to_group",
   "friends_map", "place_page", "overlap", "feed", "notifications",
   "export_collection", "export_entity", "delete_collection",
 ];

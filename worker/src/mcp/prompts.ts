@@ -12,7 +12,7 @@ export const prompts = [
   },
   {
     name: "rank_my",
-    description: "Rank the places or things you have been to in one category by answering better-or-worse questions.",
+    description: "Rank the places or things you have done (been to, read, watched, played) in one category by answering better-or-worse questions.",
     arguments: [{ name: "category", description: "Such as coffee, dinner, keyboards.", required: true }],
   },
   {
@@ -37,7 +37,7 @@ export function promptMessages(name: string, args: Record<string, string>): { ro
         `. Report what was added, skipped as already present, and unresolved.` } }];
     case "rank_my":
       return [{ role: "user", content: { type: "text", text:
-        `Help me rank my ${args.category ?? "(missing category)"}. Read my Saved with get_saved and find the entities with status "been" in that category. ` +
+        `Help me rank my ${args.category ?? "(missing category)"}. Read my Saved with get_saved and find the things marked done in that category (get_saved with mark "done"). ` +
         `Create or find a ranked collection for it (kind "ranked", with item_type and category). For each entity not yet ranked, add it with add_items, then ` +
         `call next_comparison and ask me which is better, recording each answer with compare, until it reports done. Keep questions short: two names, one question.` } }];
     case "plan_trip":

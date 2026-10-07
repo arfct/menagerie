@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useRoot } from "../lib/session";
 import { Link, useGo, useHere } from "../lib/nav";
 import { afterWrite, collectionsQuery } from "../lib/queries";
 import { useAgentDialog } from "./AgentDialog";
@@ -112,6 +113,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
 /** Search first, then the destinations, then a plus for Add, all on the same rhythm. */
 function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav: NavCollection[] }) {
   const tab = tabFor(pathname);
+  const waiting = useRoot()?.waiting ?? 0;
   return (
     <>
       <RailSearch />
@@ -119,6 +121,7 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
         <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
           <Icon name={d.icon} />
           {d.label}
+          {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
         </Link>
       ))}
       {/* The person's own collections, below the destinations and the same size as them, newest change first. */}

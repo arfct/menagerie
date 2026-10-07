@@ -25,7 +25,8 @@ export interface Entry {
   plural?: string;
   icon?: string;
   about?: string;
-  statuses?: string[];
+  /** The words for each mark (plans/25), or null where the type doesn't have it. Merged per mark up the chain. */
+  marks?: Partial<Record<"want" | "done" | "own", MarkWords | null>>;
   card?: string[];
   ranked?: boolean;
   display?: Partial<Display>;
@@ -47,7 +48,10 @@ export interface Resolved {
   plural: string;
   icon: string;
   about: string | null;
+  /** Derived from `marks` for one release (plans/25). */
   statuses: string[];
+  /** Every mark the type has, with its words; null where it has none. */
+  marks: Marks;
   card: string[];
   ranked: boolean;
   /** How items of the type show by default, every field filled (plans/20). */
@@ -60,6 +64,21 @@ export interface Resolved {
   known: boolean;
 }
 
+/** How a type says one mark: the toggle and filter, and the past or present tense for activity ("went to", "owns"). */
+export interface MarkWords {
+  label: string;
+  verb?: string;
+  /** Want only: the label once done is on too. */
+  again?: string;
+}
+
+export interface Marks {
+  want: { label: string; verb: string; again: string } | null;
+  done: { label: string; verb: string } | null;
+  own: { label: string; verb: string } | null;
+}
+
+export const MARK_KINDS: readonly ["want", "done", "own"];
 export const LD_JSON: "application/ld+json";
 export const entries: Record<string, Entry>;
 export const parents: Record<string, string>;

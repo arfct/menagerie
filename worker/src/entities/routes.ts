@@ -9,8 +9,12 @@ import { resolveHint } from "../resolvers";
 import { isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup } from "@menagerie/renderers/registry";
-import { record } from "../activity/log";
-import { savedFor, setPrivateNote, setStatus, visibleThroughCollection, type Status } from "../collections/store";
+import { savedFor, setPrivateNote, visibleThroughCollection, type Status } from "../collections/store";
+import { peopleById } from "../collections/serialize";
+import { serializePerson } from "../auth/people";
+import { applyMarks } from "../marks/apply";
+import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
+import { resolve as resolveType } from "@menagerie/spec/catalog";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
@@ -188,12 +192,42 @@ entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
   });
 });
 
+entities.get("/:id/marks", validated("getMarks"), requireScope("read"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  // The thing is already visible to the viewer, so friends' marks on it reveal nothing new (plans/25, Privacy 1).
+  const [mine, sharing] = await Promise.all([marksFor(c.env, viewer, [row.id]), friendsSharingMarks(c.env, viewer.personId)]);
+  const theirs = await marksOnThing(c.env, row.id, sharing);
+  const people = await peopleById(c.env, [...theirs.keys()]);
+  const friends = [...theirs].flatMap(([id, kinds]) => (people.get(id) ? [{ person: serializePerson(people.get(id)!), kinds }] : []));
+  return c.json({ ...(mine.get(row.id) ?? NO_MARKS), friends });
+});
+
+entities.put("/:id/marks", validated("setMarks"), requireScope("write:collections"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const viewer = c.var.viewer!;
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const change = c.var.validated.body as MarkChange;
+  // A like given on an item names it; the item must hold this thing and be one the viewer may comment on.
+  let item: { id: string; collectionId: string; authorId: string } | null = null;
+  if (change.item_id) {
+    const m = await c.env.DB.prepare("SELECT id, from_id, author_id, to_id FROM relation WHERE kind = 'member' AND id = ?").bind(change.item_id).first<{ id: string; from_id: string; author_id: string; to_id: string }>();
+    if (!m || m.to_id !== row.id) return c.json({ error: "not_found", message: "No such item holds this thing" }, 404);
+    item = { id: m.id, collectionId: m.from_id, authorId: m.author_id };
+  }
+  const { marks } = await applyMarks(c.env, viewer, row.id, change, item);
+  return c.json({ ...marks, words: resolveType({ media_type: row.media_type, subtype: row.subtype }).marks });
+});
+
+// Kept for one release (plans/25): a status is the mark it stands for.
+const STATUS_MARK = { been: "done", want: "want", own: "own", recommend: "like" } as const;
+
 entities.get("/:id/status", validated("getStatus"), requireScope("read"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  const { statusesFor } = await import("../collections/store");
-  return c.json({ status: (await statusesFor(c.env, viewer, [row.id])).get(row.id) ?? null });
+  return c.json({ status: statusOf((await marksFor(c.env, viewer, [row.id])).get(row.id)) });
 });
 
 entities.put("/:id/status", validated("setStatus"), requireScope("write:collections"), async (c) => {
@@ -201,9 +235,8 @@ entities.put("/:id/status", validated("setStatus"), requireScope("write:collecti
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const { status } = c.var.validated.body as { status: Status | null };
-  await setStatus(c.env, viewer, row.id, status);
+  await applyMarks(c.env, viewer, row.id, status ? { [STATUS_MARK[status]]: true } : { want: false, done: false, own: false, like: false });
   const saved = await savedFor(c.env, viewer);
-  await record(c.env, { resourceKind: "entity", resourceId: saved.id, viewer, verb: "status", targetKind: "entity", targetId: row.id, attrs: { status } });
   const { memberOf } = await import("../collections/store");
   const { serializeItems } = await import("../collections/serialize");
   const member = await memberOf(c.env, saved.id, row.id);

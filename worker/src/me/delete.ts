@@ -17,6 +17,9 @@ export async function deleteAccount(env: Env, personId: string): Promise<void> {
     // Comments elsewhere become tombstones; every other authored relation goes.
     env.DB.prepare("UPDATE relation SET attrs = json_set(coalesce(attrs, '{}'), '$.tombstoned', json('true'), '$.body', ''), author_id = '' WHERE kind = 'comment' AND author_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM relation WHERE author_id = ?").bind(personId),
+    // Marks others set on their profile (plans/25), whose node goes with them.
+    env.DB.prepare("DELETE FROM relation WHERE to_id = ?").bind(personId),
+    env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(personId),
     // Personal-scope entities are theirs alone; shared ones lose their owner.
     env.DB.prepare("DELETE FROM entity_alias WHERE scope = ?").bind(personId),
     env.DB.prepare("DELETE FROM entity WHERE scope = ? OR (media_type = ? AND owner_id = ?)").bind(personId, LIST_MEDIA_TYPE, personId),

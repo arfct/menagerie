@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { useAction } from "../lib/action";
+import { markWordsFor, NO_MARKS, type Entity, type Marks } from "../lib/types";
+import { entityWrite } from "../server/entities";
+import { Icon } from "./Icon";
+import { Menu, MenuItem } from "./Menu";
+
+// Where you stand with a thing (plans/25): the type's marks as toggles, each
+// on or off by itself, in the type's words: [Want to read] [✓ Read] [Own].
+// Done a second time asks first and counts it. The lock keeps this thing's
+// marks to you. The heart lives with the tags; it is the like mark.
+
+export function MarkToggles({ entity, marks: given }: { entity: Pick<Entity, "id" | "media_type" | "subtype">; marks: Marks | null }) {
+  const act = useAction(entityWrite, { extra: { entity_id: entity.id }, scope: "status" });
+  const words = markWordsFor(entity);
+  // What the list says wins over what was shown while a write was in flight.
+  const [marks, setMarks] = useState<Marks>(given ?? NO_MARKS);
+  const [seen, setSeen] = useState(given);
+  if (seen !== given) {
+    setSeen(given);
+    setMarks(given ?? NO_MARKS);
+  }
+  const set = async (change: Partial<Record<"want" | "done" | "own" | "private", boolean>>) => {
+    const fields: Record<string, string> = { intent: "marks" };
+    for (const [k, v] of Object.entries(change)) fields[k] = v ? "1" : "0";
+    // Shown at once, the way the server will answer: done clears want unless want comes with it.
+    setMarks((m) => ({
+      ...m,
+      ...(change.want !== undefined ? { want: change.want } : {}),
+      ...(change.own !== undefined ? { own: change.own } : {}),
+      ...(change.private !== undefined ? { private: change.private } : {}),
+      ...(change.done === true ? { done: { times: (m.done?.times ?? 0) + 1, last_at: new Date().toISOString() }, want: change.want ?? false } : {}),
+      ...(change.done === false ? { done: null } : {}),
+    }));
+    const r = await act.submit(fields);
+    if (r?.marks) setMarks(r.marks);
+  };
+  if (!words.want && !words.done && !words.own) return null;
+  const doneLabel = words.done ? `${words.done.label}${marks.done && marks.done.times > 1 ? ` · ${marks.done.times}×` : ""}` : "";
+  return (
+    <div className="mark-row" role="group" aria-label="Your marks">
+      {words.done && (marks.done ? (
+        <Menu trigger={<><Icon name="check" />{doneLabel}</>} label={doneLabel} triggerClassName="btn btn-sm mark-chip" align="start">
+          <MenuItem icon="refresh" onClick={() => void set({ done: true })}>{words.done.label} again</MenuItem>
+          <MenuItem icon="close" onClick={() => void set({ done: false })}>Not {words.done.label.toLowerCase()}</MenuItem>
+        </Menu>
+      ) : (
+        <button type="button" className="btn btn-sm mark-chip" aria-pressed={false} disabled={act.busy} onClick={() => void set({ done: true })}>{words.done.label}</button>
+      ))}
+      {words.want && (
+        <button type="button" className="btn btn-sm mark-chip" aria-pressed={marks.want} disabled={act.busy} onClick={() => void set({ want: !marks.want })}>
+          {marks.want && <Icon name="check" />}{marks.done ? words.want.again : words.want.label}
+        </button>
+      )}
+      {words.own && (
+        <button type="button" className="btn btn-sm mark-chip" aria-pressed={marks.own} disabled={act.busy} onClick={() => void set({ own: !marks.own })}>
+          {marks.own && <Icon name="check" />}{words.own.label}
+        </button>
+      )}
+      <button type="button" className="btn btn-icon mark-lock" aria-pressed={marks.private} title={marks.private ? "Only you see your marks on this" : "Your friends see your marks on this"} aria-label={marks.private ? "Marks on this are yours only" : "Keep marks on this to yourself"} disabled={act.busy} onClick={() => void set({ private: !marks.private })}>
+        <Icon name={marks.private ? "lock" : "people"} />
+      </button>
+    </div>
+  );
+}

@@ -68,7 +68,8 @@ let entityId = "";
 beforeAll(async () => {
   a = await makePerson("budget");
   b = await makePerson("friend");
-  await call("PUT", `/people/${a.handle}/follow`, { headers: b.headers });
+  await call("POST", `/people/${a.handle}/friend`, { headers: b.headers });
+  await call("POST", `/people/${b.handle}/friend`, { headers: a.headers });
   const ids: string[] = [];
   for (let i = 0; i < 24; i++) {
     const r = await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: i % 2 ? "Place" : "Book", body: JSON.stringify({ name: `Thing ${i}` }), title: `Thing ${i}` } });

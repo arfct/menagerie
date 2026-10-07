@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
+import { FriendLinkButton } from "../components/FriendLinkButton";
+import { Icon } from "../components/Icon";
+import { Menu, MenuItem } from "../components/Menu";
 import { useAction } from "../lib/action";
 import { Link } from "../lib/nav";
 import { personQuery } from "../lib/queries";
@@ -31,15 +34,27 @@ function PersonPage() {
           <p className="p-nickname body-medium muted">@{p.handle}</p>
           {p.bio && <p className="p-note body-medium measure mt-2">{p.bio}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {own && <Link to="/settings" className="btn btn-outlined">Edit profile</Link>}
+          {own && <FriendLinkButton />}
+          {/* One relationship (plans/26): ask, accept, or see that you are friends. */}
           {me && !own && (
-            <>
-              {r.friend ? <span className="btn btn-tonal" aria-disabled>Friends</span> : r.friend_requested ? <span className="btn btn-outlined" aria-disabled>Requested</span> : (
-                <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}>Friend request</button>
-              )}
-              <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => act.submit({ intent: r.following ? "unfollow" : "follow" })}>{r.following ? "Following" : "Follow"}</button>
-            </>
+            r.friend ? (
+              <Menu trigger={<><Icon name="check" />Friends</>} label="Friends" triggerClassName="btn btn-tonal" align="start">
+                <MenuItem icon="close" onClick={() => void act.submit({ intent: "unfriend" })}>Unfriend</MenuItem>
+              </Menu>
+            ) : r.friend_request_received ? (
+              <>
+                <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}>Accept friend request</button>
+                <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => act.submit({ intent: "unfriend" })}>Decline</button>
+              </>
+            ) : r.friend_requested ? (
+              <Menu trigger={<>Requested</>} label="Requested" triggerClassName="btn btn-outlined" align="start">
+                <MenuItem icon="close" onClick={() => void act.submit({ intent: "unfriend" })}>Withdraw request</MenuItem>
+              </Menu>
+            ) : (
+              <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}><Icon name="add" />Add friend</button>
+            )
           )}
         </div>
         {act.error && <p className="body-medium text-error">{act.error}</p>}

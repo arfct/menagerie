@@ -6,14 +6,14 @@ import { getPerson, serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { collectionRole, getCollection, type CollectionRow } from "../collections/store";
 import { clientName, entitiesById, peopleById, summarize } from "../collections/serialize";
-import { followingOf, friendsOf } from "../social/edges";
+import { visibleThroughCollection } from "../collections/store";
 import { nowIso, ulid } from "../db/ids";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
-// feed is a reverse-chronological read of activity by people you follow or
-// are friends with, filtered by roleFor; notifications are rows written
-// alongside activity. No algorithm.
+// feed is a reverse-chronological read of activity by your friends
+// (plans/26), filtered by roleFor; notifications are rows written alongside
+// activity. No algorithm.
 
 export const feed = new Hono<ApiEnv>();
 export const notifications = new Hono<ApiEnv>();
@@ -83,7 +83,10 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
 
 feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
-  const people = [...new Set([...(await followingOf(c.env, viewer.personId)), ...(await friendsOf(c.env, viewer.personId))])];
+  // Friendship implies following (plans/26): the feed is your friends'. Whether each shares marks comes in the same read (plans/25).
+  const friends = await c.env.DB.prepare("SELECT e.to_id, p.marks_visibility FROM edge e JOIN person p ON p.id = e.to_id WHERE e.from_id = ? AND e.kind = 'friend' AND p.deleted_at IS NULL").bind(viewer.personId).all<{ to_id: string; marks_visibility: string }>();
+  const people = friends.results.map((f) => f.to_id);
+  const sharing = new Set(friends.results.filter((f) => f.marks_visibility === "friends").map((f) => f.to_id));
   if (people.length === 0) return c.json({ items: [], next: null });
   const { cursor } = c.var.validated.query as { cursor?: string };
   const before = cursor ? Number(cursor) : Number.MAX_SAFE_INTEGER;
@@ -93,12 +96,20 @@ feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   )
     .bind(...people, before, PAGE * 3)
     .all<ActivityRow>();
-  const SOCIAL = ["followed", "friend_requested", "befriended", "status"];
+  const SOCIAL = ["followed", "friend_requested", "befriended", "status", "marked"];
+  // A mark is told only when its person shares marks with friends, it isn't private, and the thing is global or the viewer can reach it.
+  const marked = rows.results.filter((a) => a.verb === "marked" && sharing.has(a.actor_id));
+  const reachable = new Set<string>();
+  const things = marked.length ? await entitiesById(c.env, [...new Set(marked.map((a) => a.target_id!).filter(Boolean))]) : new Map();
+  await Promise.all([...things.values()].map(async (e) => {
+    if (e.scope === "" || (await visibleThroughCollection(c.env, viewer, e.id))) reachable.add(e.id);
+  }));
+  const told = (a: ActivityRow) => a.verb !== "marked" || (sharing.has(a.actor_id) && !(a.attrs && (JSON.parse(a.attrs) as { private?: boolean }).private) && reachable.has(a.target_id ?? ""));
   const items = await serializeActivities(
     c.env,
     viewer,
     rows.results,
-    (a, row, role) => (row ? (row.subtype === "saved" ? row.owner_id === viewer.personId || SOCIAL.includes(a.verb) : Boolean(role)) : false),
+    (a, row, role) => told(a) && (row ? (row.subtype === "saved" ? row.owner_id === viewer.personId || SOCIAL.includes(a.verb) : Boolean(role)) : false),
     PAGE,
   );
   // A full page continues after its last entry; a short one after the window it read.

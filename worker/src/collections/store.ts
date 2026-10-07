@@ -452,48 +452,6 @@ export async function removeMembers(env: Env, collectionId: string, itemIds: str
 // ---------------------------------------------------------------- statuses, notes, follows
 
 /** The viewer's status on an entity lives on their Saved collection. */
-export async function setStatus(env: Env, viewer: Viewer, entityId: string, status: Status | null): Promise<RelationRow | null> {
-  const saved = await savedFor(env, viewer);
-  const existing = await env.DB.prepare("SELECT * FROM relation WHERE kind = 'status' AND from_id = ? AND to_id = ?").bind(saved.id, entityId).first<RelationRow>();
-  if (status === null) {
-    if (existing) await env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(existing.id).run();
-    return null;
-  }
-  const now = nowIso();
-  if (existing) {
-    await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ?, via_client_id = ? WHERE id = ?").bind(JSON.stringify({ status }), now, viaOf(viewer), existing.id).run();
-    return { ...existing, attrs: JSON.stringify({ status }), updated_at: now };
-  }
-  await addMembers(env, viewer, saved.id, [{ entityId }]);
-  const id = ulid();
-  await env.DB.prepare(
-    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'status', ?, ?, 'entity', ?, ?, ?, 'me', ?, ?)",
-  )
-    .bind(id, saved.id, entityId, viewer.personId, viaOf(viewer), JSON.stringify({ status }), now, now)
-    .run();
-  return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(id).first<RelationRow>())!;
-}
-
-export async function statusesFor(env: Env, viewer: Viewer | null, entityIds: string[]): Promise<Map<string, Status>> {
-  const out = new Map<string, Status>();
-  if (!viewer || entityIds.length === 0) return out;
-  // Saved is found inside the statement: one trip, not two.
-  const per = 90;
-  const stmts: D1PreparedStatement[] = [];
-  for (let i = 0; i < entityIds.length; i += per) {
-    const batch = entityIds.slice(i, i + per);
-    stmts.push(
-      env.DB.prepare(
-        `SELECT to_id, attrs FROM relation WHERE kind = 'status'
-            AND from_id = (SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?)
-            AND to_id IN (${batch.map(() => "?").join(", ")})`,
-      ).bind(LIST_MEDIA_TYPE, viewer.personId, ...batch),
-    );
-  }
-  for (const res of await env.DB.batch(stmts)) for (const r of res.results as { to_id: string; attrs: string }[]) out.set(r.to_id, (JSON.parse(r.attrs) as { status: Status }).status);
-  return out;
-}
-
 /** The viewer's private note on an entity, visibility me. */
 export async function setPrivateNote(env: Env, viewer: Viewer, entityId: string, body: string | null): Promise<void> {
   const saved = await savedFor(env, viewer);

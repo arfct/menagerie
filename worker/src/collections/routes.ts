@@ -253,8 +253,10 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
   const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked" });
   if (r.row.subtype === "saved") {
-    const { setStatus } = await import("./store");
-    for (const s of settled) if (s.status) await setStatus(c.env, viewer, s.entityId, s.status);
+    // A status given with the add is the mark it stands for (plans/25).
+    const { applyMarks } = await import("../marks/apply");
+    const MARK = { been: "done", want: "want", own: "own", recommend: "like" } as const;
+    for (const s of settled) if (s.status) await applyMarks(c.env, viewer, s.entityId, { [MARK[s.status]]: true });
   }
   if (added.length) {
     await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id) } });
@@ -523,7 +525,7 @@ export const saved = new Hono<ApiEnv>();
 saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
   const row = await savedFor(c.env, viewer);
-  const { type, status, cursor, limit } = c.var.validated.query as { type?: string; status?: string; cursor?: string; limit?: number };
+  const { type, status, mark, cursor, limit } = c.var.validated.query as { type?: string; status?: string; mark?: "want" | "done" | "own" | "like"; cursor?: string; limit?: number };
   const { tag } = c.var.validated.query as { tag?: string };
   let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE), tag });
   if (type) {
@@ -536,7 +538,8 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
     });
   }
   const [all, summary] = await Promise.all([serializeItems(c.env, viewer, rows), serializeSummary(c.env, row, "admin")]);
-  const items = status ? all.filter((i) => i.status === status) : all;
+  // The filters narrow the page; a short page still continues by its cursor.
+  const items = all.filter((i) => (!status || i.status === status) && (!mark || Boolean(i.marks?.[mark])));
   const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
   return c.json({ ...summary, items, next });
 });

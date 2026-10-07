@@ -1,6 +1,6 @@
 # Marks: what a person has with a thing
 
-_Plan 25. 2026-10-06, revised 2026-10-07. Proposed, not built. Replaces the per-type status of [04](04-entity-types.md) and [18](18-type-catalog.md). Takes up [08](08-design-notes-review.md) D (a person as an entity in the graph) and E (typed edges), from the owner's September design notes. Siblings: [03](03-social-fabric.md) (edges, grants, the seam), [15](15-typed-collections.md) (Saved), [17](17-fast-by-default.md) (the trip budget), [21](21-marbles-as-currency.md) (recommendations as earning), [22](22-comments.md) (likes), [24](24-pages-and-people.md) (Person as a type, Friends)._
+_Plan 25. 2026-10-06, revised 2026-10-07. Decided and built 2026-10-07. Replaces the per-type status of [04](04-entity-types.md) and [18](18-type-catalog.md). Takes up [08](08-design-notes-review.md) D (a person as an entity in the graph) and E (typed edges), from the owner's September design notes. Siblings: [03](03-social-fabric.md) (edges, grants, the seam), [15](15-typed-collections.md) (Saved), [17](17-fast-by-default.md) (the trip budget), [21](21-marbles-as-currency.md) (recommendations as earning), [22](22-comments.md) (likes), [24](24-pages-and-people.md) (Person as a type, Friends)._
 
 ## Summary
 
@@ -161,3 +161,14 @@ One migration, run once:
 ## Not in this plan
 
 Ratings or stars (ranking covers order), reviews (a note does that), shared wish lists for gifting (plan 21), marks on collections (following covers that), and the other typed edges from the notes (works-at, manufactured-by), which get the same rows when a resolver needs them.
+
+## What the build settled
+
+- **The profile is made when needed.** New accounts get theirs at sign-up (`findOrCreatePerson`); existing accounts get theirs the first time they set a mark. Marks never depend on it existing, because they key on the person's id either way, so no backfill of every account was needed. It is visible to friends through a `friends` view grant on the entity.
+- **Moved statuses follow the person's setting.** Every status row had been written with visibility `me` by the code, never by anyone's choice; carrying that over would have made all existing marks private and the friends default meaningless, so the migration sets them to `inherit`.
+- **Who shares marks is read with the friends.** The feed reads friends and their `marks_visibility` in one statement (both social tables), and the overlap and a thing's marks read the setting before any mark; the trip budget holds.
+- **A like has one home.** One like per person and thing, remembered with the item it was last given on; hearting the same thing in another list moves it there. An item's heart is filled when the viewer's like is on that item, and its count is the likes given on it that aren't private.
+- **Saved's mark filter** narrows the page it loaded, like its type filter; a short page continues by its cursor. The chips count what is loaded.
+- **The friends map and a thing's social page** are in the spec but have no routes yet; their schemas now speak of marks for when they're built.
+- **Comment likes stay reactions on comments.** Only likes on items became marks.
+

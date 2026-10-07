@@ -10,10 +10,16 @@ export type CollectionSummary = components["schemas"]["CollectionSummary"];
 export type Preview = components["schemas"]["Preview"];
 export type Candidate = components["schemas"]["Candidate"];
 export type Grant = components["schemas"]["Grant"];
+export type AccessRequest = components["schemas"]["AccessRequest"];
+export type PendingGrant = components["schemas"]["PendingGrant"];
 export type Token = components["schemas"]["Token"];
 export type Activity = components["schemas"]["Activity"];
 export type Comment = components["schemas"]["Comment"];
 export type Status = components["schemas"]["Status"];
+export type Marks = components["schemas"]["Marks"];
+export type MarkKind = components["schemas"]["MarkKind"];
+export type MarkWords = components["schemas"]["MarkWords"];
+export const NO_MARKS: Marks = { want: false, done: null, own: false, like: null, private: false };
 export type Role = components["schemas"]["Role"];
 export type TypeRef = components["schemas"]["TypeRef"];
 
@@ -47,7 +53,6 @@ export function iconName(name: unknown): IconName | null {
   return typeof name === "string" && ICON_NAMES.has(name) ? (name as IconName) : null;
 }
 
-export const STATUS_LABEL: Record<Status, string> = { been: "Been", want: "Want", recommend: "Recommend", own: "Own" };
 
 export type IconName =
   | "search" | "add" | "back" | "close" | "more" | "share" | "check" | "check-circle" | "circle" | "drag" | "grid" | "list" | "map" | "ranked"
@@ -110,6 +115,16 @@ export function typeKey(e: Pick<Entity, "media_type" | "subtype">): string {
   return e.subtype ? `${e.media_type};${e.subtype}` : e.media_type;
 }
 
-export function statusesFor(e: Pick<Entity, "media_type" | "subtype">): Status[] {
-  return typeMeta(e).statuses;
+/** How the thing's type says each mark (plans/25): Want to read, Read, Own; null where the type has no such mark. */
+export function markWordsFor(e: Pick<Entity, "media_type" | "subtype">): MarkWords {
+  return resolveType({ media_type: e.media_type, subtype: e.subtype ?? null }).marks as MarkWords;
+}
+
+/** The word for where the viewer stands with a thing, for its type line: done, else want. */
+export function markWord(e: Pick<Entity, "media_type" | "subtype">, m: Marks | null | undefined): string | null {
+  if (!m) return null;
+  const w = markWordsFor(e);
+  if (m.done && w.done) return w.done.label;
+  if (m.want && w.want) return w.want.label;
+  return null;
 }

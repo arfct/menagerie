@@ -79,7 +79,7 @@ export const settingsWrite = createServerFn({ method: "POST" })
     if (intent === "profile") {
       const res = await apiCall<Person>("/me", {
         method: "PATCH",
-        json: { handle: String(form.get("handle") ?? "").trim(), display_name: String(form.get("display_name") ?? "").trim(), bio: String(form.get("bio") ?? "").trim() || null },
+        json: { handle: String(form.get("handle") ?? "").trim(), display_name: String(form.get("display_name") ?? "").trim(), bio: String(form.get("bio") ?? "").trim() || null, ...(form.get("marks_visibility") ? { marks_visibility: String(form.get("marks_visibility")) } : {}) },
       });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not save") ?? "Could not save" };
     }

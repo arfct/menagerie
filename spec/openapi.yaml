@@ -86,6 +86,7 @@ paths:
                 display_name: { type: string, minLength: 1, maxLength: 80 }
                 avatar: { type: [string, "null"], format: uri, maxLength: 2048 }
                 bio: { type: [string, "null"], maxLength: 500 }
+                marks_visibility: { type: string, enum: [friends, me] }
       responses:
         "200": { $ref: "#/components/responses/Person" }
         "400": { $ref: "#/components/responses/Error" }
@@ -162,8 +163,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [collections]
+                required: [collections, waiting]
                 properties:
+                  waiting:
+                    type: object
+                    description: "What waits for an answer from the viewer (plans/26): friend requests received."
+                    required: [friends]
+                    properties:
+                      friends: { type: integer, minimum: 0 }
                   collections:
                     type: array
                     items:
@@ -209,10 +216,11 @@ paths:
       x-mcp-tool: get_saved
       x-scope: read
       tags: [me]
-      summary: The implicit Saved collection with statuses
+      summary: The implicit Saved collection, with the viewer's marks
       parameters:
         - { name: type, in: query, schema: { type: string }, description: "A media type, or media type;Subtype, as the type chips use (plans/15)." }
-        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
+        - { name: mark, in: query, schema: { $ref: "#/components/schemas/MarkKind" }, description: "Only the things the viewer has this mark on (plans/25)." }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" }, description: "Deprecated: use mark." }
         - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 100 }, description: "Items per page; 0 for the collection alone, when only its name and count are needed." }
         - $ref: "#/components/parameters/tag"
         - $ref: "#/components/parameters/cursor"
@@ -613,13 +621,74 @@ paths:
                 properties:
                   url: { type: string, format: uri }
             "*/*": { schema: { type: string, format: binary } }
+  /entities/{id}/marks:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getMarks
+      x-scope: read
+      tags: [annotations]
+      summary: The viewer's marks on a thing, and the friends' marks they may see
+      description: "Marks are what a person has with a thing (plans/25): want, done, own, like. The type's words for each are in the type catalog."
+      responses:
+        "200":
+          description: The marks.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Marks"
+                  - type: object
+                    required: [friends]
+                    properties:
+                      friends:
+                        type: array
+                        items:
+                          type: object
+                          required: [person, kinds]
+                          properties:
+                            person: { $ref: "#/components/schemas/Person" }
+                            kinds: { type: array, items: { $ref: "#/components/schemas/MarkKind" } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setMarks
+      x-mcp-tool: set_marks
+      x-scope: write:collections
+      tags: [annotations]
+      summary: Set or clear the viewer's marks on a thing
+      description: "Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                want: { type: boolean }
+                done: { type: boolean }
+                own: { type: boolean }
+                like: { type: boolean }
+                item_id: { $ref: "#/components/schemas/Id" }
+                private: { type: boolean }
+      responses:
+        "200":
+          description: The marks after the change.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Marks"
+                  - type: object
+                    required: [words]
+                    properties:
+                      words: { $ref: "#/components/schemas/MarkWords" }
+        "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/status:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getStatus
       x-scope: read
       tags: [entities]
-      summary: The viewer's status on a thing
+      summary: "Deprecated (plans/25): the viewer's status on a thing, read from their marks"
       description: One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.
       responses:
         "200":
@@ -637,8 +706,8 @@ paths:
       x-mcp-tool: set_status
       x-scope: write:collections
       tags: [annotations]
-      summary: Set or clear the viewer's status on an entity
-      description: Adds the entity to Saved when a status is set.
+      summary: "Deprecated: use set_marks. Sets the mark a status stands for"
+      description: "Kept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set."
       requestBody:
         required: true
         content:
@@ -1258,6 +1327,7 @@ paths:
                   grants: { type: array, items: { $ref: "#/components/schemas/Grant" } }
                   link: { type: [string, "null"], format: uri, description: The link URL when a link grant exists. }
                   pending: { type: array, items: { $ref: "#/components/schemas/PendingGrant" } }
+                  requests: { type: array, items: { $ref: "#/components/schemas/AccessRequest" }, description: "Open requests for access, oldest first (plans/26)." }
         "403": { $ref: "#/components/responses/Error" }
   /collections/{id}/grants:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -1335,6 +1405,43 @@ paths:
       summary: Remove the link grant and its token
       responses:
         "204": { description: Revoked. }
+  /collections/{id}/invites/{invite_id}:
+    parameters:
+      - { $ref: "#/components/parameters/id" }
+      - { name: invite_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    delete:
+      operationId: withdrawInvite
+      x-scope: share
+      tags: [sharing]
+      summary: Withdraw an email invite that has not been claimed
+      responses:
+        "204": { description: Withdrawn. }
+        "404": { $ref: "#/components/responses/Error" }
+  /me/friend-link:
+    post:
+      operationId: createFriendLink
+      x-mcp-tool: create_friend_link
+      x-scope: write:social
+      tags: [people]
+      summary: A link that asks whoever opens it to be your friend
+      description: "Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it."
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                regenerate: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The friend link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url]
+                properties:
+                  url: { type: string, format: uri }
   /collections/{id}/invites:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -1398,13 +1505,20 @@ paths:
       operationId: acceptInvite
       x-scope: write:social
       tags: [sharing]
-      summary: Accept an invite link, joining the collection's people
+      summary: Open an invite link
+      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26)."
       responses:
         "200":
-          description: The collection, as the viewer now sees it.
+          description: Where the link leads, as the viewer now sees it.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CollectionSummary" }
+              schema:
+                type: object
+                required: [kind]
+                properties:
+                  kind: { type: string, enum: [collection, person] }
+                  collection: { $ref: "#/components/schemas/CollectionSummary" }
+                  person: { $ref: "#/components/schemas/PersonWithRelationship" }
         "404": { $ref: "#/components/responses/Error" }
   /collections/{id}/requests:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -1522,24 +1636,6 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Collection" }
         "404": { $ref: "#/components/responses/Error" }
-  /people/{handle}/follow:
-    parameters: [{ $ref: "#/components/parameters/handle" }]
-    put:
-      operationId: follow
-      x-mcp-tool: follow
-      x-scope: write:social
-      tags: [people]
-      summary: Follow, one-way, no approval
-      responses:
-        "204": { description: Following. }
-    delete:
-      operationId: unfollow
-      x-mcp-tool: unfollow
-      x-scope: write:social
-      tags: [people]
-      summary: Unfollow
-      responses:
-        "204": { description: Not following. }
   /people/{handle}/friend:
     parameters: [{ $ref: "#/components/parameters/handle" }]
     post:
@@ -1589,7 +1685,7 @@ paths:
       x-mcp-tool: overlap
       x-scope: read
       tags: [aggregates]
-      summary: Entities you both saved, by status pair
+      summary: Things you have both marked, with each side's marks
       parameters:
         - { name: type, in: query, schema: { $ref: "#/components/schemas/MediaType" } }
       responses:
@@ -1608,8 +1704,8 @@ paths:
                       required: [entity, mine, theirs]
                       properties:
                         entity: { $ref: "#/components/schemas/Entity" }
-                        mine: { $ref: "#/components/schemas/Status" }
-                        theirs: { $ref: "#/components/schemas/Status" }
+                        mine: { type: array, items: { $ref: "#/components/schemas/MarkKind" } }
+                        theirs: { type: array, items: { $ref: "#/components/schemas/MarkKind" } }
         "403": { $ref: "#/components/responses/Error" }
 
   # ---------------------------------------------------------------- groups
@@ -2018,6 +2114,41 @@ components:
         error: { type: string, description: "A stable code such as not_found, forbidden, invalid, rate_limited." }
         message: { type: string }
         details: {}
+    MarkKind:
+      type: string
+      enum: [want, done, own, like]
+      description: "What a person has with a thing (plans/25): means to, has, has it, would vouch for it."
+    Marks:
+      type: object
+      description: "One person's marks on one thing (plans/25)."
+      required: [want, done, own, like, private]
+      properties:
+        want: { type: boolean }
+        done:
+          oneOf:
+            - type: object
+              required: [times, last_at]
+              properties:
+                times: { type: integer, minimum: 1 }
+                last_at: { $ref: "#/components/schemas/Timestamp" }
+            - type: "null"
+        own: { type: boolean }
+        like:
+          oneOf:
+            - type: object
+              required: [item_id]
+              properties:
+                item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The collection item it was given on. }
+            - type: "null"
+        private: { type: boolean, description: "Only the person sees these marks." }
+    MarkWords:
+      type: object
+      description: "How a type says each mark, or null where the type doesn't have it. `verb` tells it in activity; `again` is want's label once done is on too."
+      required: [want, done, own]
+      properties:
+        want: { oneOf: [{ type: object, required: [label, verb, again], properties: { label: { type: string }, verb: { type: string }, again: { type: string } } }, { type: "null" }] }
+        done: { oneOf: [{ type: object, required: [label, verb], properties: { label: { type: string }, verb: { type: string } } }, { type: "null" }] }
+        own: { oneOf: [{ type: object, required: [label, verb], properties: { label: { type: string }, verb: { type: string } } }, { type: "null" }] }
     Person:
       type: object
       required: [id, handle, display_name]
@@ -2027,12 +2158,11 @@ components:
         display_name: { type: string }
         avatar: { type: [string, "null"] }
         bio: { type: [string, "null"] }
+        marks_visibility: { type: string, enum: [friends, me], description: "Yours only: who sees your marks, friends (the default) or only you (plans/25)." }
     Relationship:
       type: object
-      required: [following, followed_by, friend, friend_requested, friend_request_received, blocked]
+      required: [friend, friend_requested, friend_request_received, blocked]
       properties:
-        following: { type: boolean }
-        followed_by: { type: boolean }
         friend: { type: boolean }
         friend_requested: { type: boolean }
         friend_request_received: { type: boolean }
@@ -2184,7 +2314,7 @@ components:
         ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2"], description: "The shape of a card's picture: square, portrait, or landscape (plans/24)." }
     CatalogType:
       type: object
-      required: [type, media_type, subtype, key, label, plural, icon, statuses, card, ranked, display, identity, chain, known]
+      required: [type, media_type, subtype, key, label, plural, icon, statuses, marks, card, ranked, display, identity, chain, known]
       properties:
         type: { type: string, description: "The schema.org type for JSON-LD, else the media type." }
         media_type: { $ref: "#/components/schemas/MediaType" }
@@ -2194,7 +2324,8 @@ components:
         plural: { type: string }
         icon: { type: string }
         about: { type: [string, "null"] }
-        statuses: { type: array, items: { $ref: "#/components/schemas/Status" } }
+        statuses: { type: array, items: { $ref: "#/components/schemas/Status" }, description: "Deprecated: derived from marks (plans/25)." }
+        marks: { $ref: "#/components/schemas/MarkWords" }
         card: { type: array, items: { type: string }, description: "The JSON-LD fields shown under the name, in lists, on cards, and as the page description (plans/20)." }
         ranked: { type: boolean }
         display: { $ref: "#/components/schemas/Display", description: "How items of the type show by default, every field filled." }
@@ -2299,13 +2430,14 @@ components:
         position: { type: number }
         note: { type: [string, "null"] }
         tags: { type: array, items: { $ref: "#/components/schemas/Tag" }, description: "Free-form labels on this item in this collection, lowercased (plans/20)." }
-        status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
+        status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }], description: "Deprecated: the status the viewer's marks stand for (plans/25)." }
+        marks: { oneOf: [{ $ref: "#/components/schemas/Marks" }, { type: "null" }], description: "The viewer's marks on the thing; null signed out (plans/25)." }
         score: { type: [number, "null"], description: "0 to 10, one decimal, derived from rank." }
         added_by: { $ref: "#/components/schemas/Person" }
         via: { type: [string, "null"], description: Client name when added by an agent. }
         reactions: { type: object, additionalProperties: { type: integer } }
-        likes: { type: integer, description: "Likes on this item in this collection (plans/22)." }
-        liked: { type: boolean, description: Whether the viewer likes it. }
+        likes: { type: integer, description: "Likes given on this item (plans/22, plans/25)." }
+        liked: { type: boolean, description: "Whether the viewer's like is on this item." }
         comment_count: { type: integer, description: Comments on this item in this collection. }
         created_at: { $ref: "#/components/schemas/Timestamp" }
     Comment:
@@ -2372,7 +2504,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         targets: { type: array, items: { $ref: "#/components/schemas/Entity" }, description: "For a change to many things at once, the first few of them (plans/24)." }
         attrs: { type: object }

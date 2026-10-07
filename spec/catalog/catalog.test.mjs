@@ -15,7 +15,22 @@ describe("the catalog", () => {
     assert.equal(game.key, "game");
     assert.equal(game.icon, "game");
     assert.equal(game.label, "Video game");
-    assert.deepEqual(game.statuses, ["own", "want", "recommend"]);
+    assert.deepEqual(game.marks, {
+      want: { label: "Want to play", verb: "wants to play", again: "Want to play again" },
+      done: { label: "Played", verb: "played" },
+      own: { label: "Own", verb: "owns" },
+    });
+    assert.deepEqual(game.statuses, ["been", "own", "want", "recommend"]);
+    // A mark's words merge per mark: a restaurant takes Want to try from food places and Been from places.
+    const restaurant = resolve(ld("Restaurant"));
+    assert.equal(restaurant.marks.want?.label, "Want to try");
+    assert.equal(restaurant.marks.done?.verb, "went to");
+    assert.equal(restaurant.marks.own, null);
+    // A type can take a mark away: a person is met, never wanted or owned.
+    assert.deepEqual(resolve(ld("Person")).marks, { want: null, done: { label: "Met", verb: "met" }, own: null });
+    // Types with no words of their own get the root's: want, nothing else.
+    assert.deepEqual(resolve({ media_type: "application/x-unknown" }).marks, { want: { label: "Want", verb: "wants", again: "Want again" }, done: null, own: null });
+    assert.equal(resolve({ media_type: "image/png" }).marks.want, null);
     assert.deepEqual(game.card, ["gamePlatform", "publisher", "datePublished"]);
     assert.deepEqual(game.identity.map((i) => i.scheme), ["nintendo", "igdb", "wikidata"]);
     assert.equal(game.ranked, true);

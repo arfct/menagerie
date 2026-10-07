@@ -353,6 +353,8 @@ select.field { appearance: auto; }
 /* The rail's own collections, below the destinations, as rail rows. */
 .rail-collections { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rail-collections .rail-row { min-width: 0; padding-right: 44px; }
+/* What waits for an answer (plans/26), at the end of its destination's row. */
+.rail-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font-size: 12px; font-weight: 600; line-height: 22px; text-align: center; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }
@@ -736,8 +738,17 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .friend-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; padding: 8px 4px; border-radius: var(--radius-md); text-align: center; }
 .friend-tile:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); }
 .friend-tile > span { max-width: 100%; }
+.friend-withdraw { display: block; margin: -4px auto 0; }
 .activity-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .activity-more { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--md-surface-container-high); color: var(--md-on-surface-variant); font-size: 13px; }
+
+/* Where you stand with a thing (plans/25): toggles in the type's words, each on or off by itself, and a lock. */
+.mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.mark-chip { height: 36px; padding: 0 14px; gap: 6px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); }
+.btn.mark-chip[aria-pressed="true"], .mark-row .relative > .btn.mark-chip { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.btn.mark-chip .icon { width: 18px; height: 18px; }
+.btn.mark-lock { color: var(--md-on-surface-variant); }
+.btn.mark-lock[aria-pressed="true"] { color: var(--md-primary); }
 
 /* The comments sidebar (plans/22): the collection's thread at the page's right edge, the full height of the window; on a phone it fills the screen. */
 .side-panel { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--md-surface); }
