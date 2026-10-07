@@ -6,9 +6,10 @@
 // forty costs forty pictures, not forty WebGL contexts. Edit: the maker,
 // a tray of random marbles to choose from (the options stay hidden for
 // now), posting the chosen one as the draft.
-import { MARBLE_VERSION, marbleName, marbleParams, parseMarble } from "../../worker/app/lib/marble/params.ts";
-import { drawMarbleStill, mountMarbles } from "../../worker/app/lib/marble/scene.ts";
-import { el, ensureStyle, isDark, tokenHex } from "./el.js";
+import { MARBLE_VERSION, marbleName, marbleParams, parseMarble } from "./marble/params.ts";
+import { drawMarbleStill, mountMarbles } from "./marble/scene.ts";
+import { el, isDark, tokenHex } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-marble { position: relative; width: 100%; height: 100%; min-height: 200px; font-family: inherit; color: inherit; }
@@ -47,102 +48,76 @@ function describe(spec) {
   return { p, glass, style };
 }
 
-export default function mount(host, params, port) {
-  ensureStyle("marble", CSS);
+const floorOf = (host, p) => tokenHex(host, "--md-surface", isDark(p) ? 0x121511 : 0xeceee4);
+
+function one(host, p) {
+  const spec = specOf(p.body);
+  if (!spec) return void host.replaceChildren(el("p.r-marble", "This marble's record could not be read."));
+  const { p: mp, glass, style } = describe(spec);
+  const stage = el("div.stage");
+  host.replaceChildren(el("div.r-marble", [stage, el("p.caption", `${style}, ${mp.swirls === 1 ? "one color" : "two colors"} in ${glass} · seed ${spec.seed}`)]));
+  const scene = mountMarbles(stage, [spec], { drag: true, transparent: true, floor: floorOf(host, p), margin: 0.72 });
+  return () => scene.dispose();
+}
+
+function many(host, p, port) {
+  const items = (p.items ?? []).map((it) => ({ id: it.id, spec: specOf(it.body) })).filter((it) => it.spec);
+  const stage = el("div.stage");
+  host.replaceChildren(el("div.r-marble", [stage]));
+  if (items.length === 0) return;
+  const scene = mountMarbles(stage, items.map((it) => it.spec), { columns: Math.ceil(Math.sqrt(items.length)), transparent: true, floor: floorOf(host, p), margin: 0.88, onSelect: (i) => port.post({ select: items[i].id }) });
+  return () => scene.dispose();
+}
+
+// A still through one shared context, so a grid of forty costs forty pictures, not forty WebGL contexts.
+async function preview(host, p, port) {
+  const spec = specOf(p.body);
+  const root = el("div.r-marble.preview");
+  host.replaceChildren(root);
+  if (!spec) return;
+  const blob = await drawMarbleStill(spec, 512);
+  if (!host.contains(root)) return;
+  const url = URL.createObjectURL(blob);
+  root.replaceChildren(el("img", { src: url, alt: "" }));
+  if (p.image) port.post({ image: blob });
+  return () => URL.revokeObjectURL(url);
+}
+
+/** A tray of fifteen marbles in mixed colors, each from its own seed. */
+const randomTray = (n) => Array.from({ length: n }, (_, i) => ({ color: STARTERS[(i + Math.floor(Math.random() * STARTERS.length)) % STARTERS.length], seed: randomSeed(), v: MARBLE_VERSION }));
+
+function edit(host, p, port) {
+  const start = specOf(p.body);
+  // Editing keeps the marble itself first in the tray; making starts from fifteen strangers.
+  let tray = start ? [{ ...start }, ...randomTray(14)] : randomTray(15);
+  let chosen = 0;
   let scene = null;
   let trayScene = null;
-  let objectUrl = null;
-
-  const floorOf = (p) => tokenHex(host, "--md-surface", isDark(p) ? 0x121511 : 0xeceee4);
-
-  const one = (p) => {
-    const spec = specOf(p.body);
-    if (!spec) return host.replaceChildren(el("p.r-marble", "This marble's record could not be read."));
-    const { p: mp, glass, style } = describe(spec);
-    const stage = el("div.stage");
-    host.replaceChildren(el("div.r-marble", [stage, el("p.caption", `${style}, ${mp.swirls === 1 ? "one color" : "two colors"} in ${glass} · seed ${spec.seed}`)]));
-    scene = mountMarbles(stage, [spec], { drag: true, transparent: true, floor: floorOf(p), margin: 0.72 });
-    port.post({ rendered: true });
-  };
-
-  const many = (p) => {
-    const items = (p.items ?? []).map((it) => ({ id: it.id, spec: specOf(it.body) })).filter((it) => it.spec);
-    const stage = el("div.stage");
-    host.replaceChildren(el("div.r-marble", [stage]));
-    if (items.length === 0) return;
-    scene = mountMarbles(stage, items.map((it) => it.spec), { columns: Math.ceil(Math.sqrt(items.length)), transparent: true, floor: floorOf(p), margin: 0.88, onSelect: (i) => port.post({ select: items[i].id }) });
-    port.post({ rendered: true });
-  };
-
-  const preview = (p) => {
-    const spec = specOf(p.body);
-    const root = el("div.r-marble.preview");
-    host.replaceChildren(root);
-    if (!spec) return;
-    drawMarbleStill(spec, 512).then((blob) => {
-      if (!host.contains(root)) return;
-      objectUrl = URL.createObjectURL(blob);
-      root.replaceChildren(el("img", { src: objectUrl, alt: "" }));
-      port.post({ rendered: true });
-      if (p.image) port.post({ image: blob });
-    }).catch(() => undefined);
-  };
-
-  /** A tray of fifteen marbles in mixed colors, each from its own seed. */
-  const randomTray = (n) => Array.from({ length: n }, (_, i) => ({ color: STARTERS[(i + Math.floor(Math.random() * STARTERS.length)) % STARTERS.length], seed: randomSeed(), v: MARBLE_VERSION }));
-
-  const edit = (p) => {
-    const start = specOf(p.body);
-    // Editing keeps the marble itself first in the tray; making starts from fifteen strangers.
-    let tray = start ? [{ ...start }, ...randomTray(14)] : randomTray(15);
-    let chosen = 0;
-    const view = el("div.view");
-    const name = el("p.name");
-    const about = el("p.about");
-    const grid = el("div.tray", { role: "listbox", "aria-label": "Marbles to choose from" });
-    const shuffle = el("button.shuffle", { type: "button", onclick: () => { if (p.readonly) return; tray = start ? [tray[chosen], ...randomTray(14)] : randomTray(15); chosen = 0; drawTray(); draw(); } }, "Shuffle");
-    host.replaceChildren(el("div.r-marble.edit", [
-      el("div.side", [el("p.kind", start ? "Marble" : "Choose a marble"), view, name, about]),
-      el("div.side", [grid, shuffle]),
-    ]));
-    const drawTray = () => {
-      trayScene?.dispose();
-      trayScene = mountMarbles(grid, tray, { columns: 5, transparent: true, floor: floorOf(p), margin: 0.9, onSelect: (i) => { if (p.readonly) return; chosen = i; draw(); } });
-    };
-    const draw = () => {
-      const s = tray[chosen];
-      const { p: mp } = describe(s);
-      name.textContent = marbleName(s);
-      about.textContent = `${mp.swirls === 1 ? "One color" : "Two colors"}, ${mp.baseKind === "milk" ? "on milky glass" : mp.baseKind === "clear" ? "in clear glass" : "on a pale base"}.`;
-      scene?.dispose();
-      scene = mountMarbles(view, [s], { drag: true, transparent: true, floor: floorOf(p), margin: 0.84 });
-      port.post({ draft: { body: JSON.stringify(s), title: marbleName(s) } });
-    };
-    drawTray();
-    draw();
-    port.post({ rendered: true });
-  };
-
-  const draw = (p) => {
-    scene?.dispose();
-    scene = null;
+  const view = el("div.view");
+  const name = el("p.name");
+  const about = el("p.about");
+  const grid = el("div.tray", { role: "listbox", "aria-label": "Marbles to choose from" });
+  const shuffle = el("button.shuffle", { type: "button", onclick: () => { if (p.readonly) return; tray = start ? [tray[chosen], ...randomTray(14)] : randomTray(15); chosen = 0; drawTray(); draw(); } }, "Shuffle");
+  host.replaceChildren(el("div.r-marble.edit", [
+    el("div.side", [el("p.kind", start ? "Marble" : "Choose a marble"), view, name, about]),
+    el("div.side", [grid, shuffle]),
+  ]));
+  const drawTray = () => {
     trayScene?.dispose();
-    trayScene = null;
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = null;
-    if (p.mode === "many") many(p);
-    else if (p.mode === "preview") preview(p);
-    else if (p.mode === "edit") edit(p);
-    else one(p);
+    trayScene = mountMarbles(grid, tray, { columns: 5, transparent: true, floor: floorOf(host, p), margin: 0.9, onSelect: (i) => { if (p.readonly) return; chosen = i; draw(); } });
   };
-  draw(params);
-  return {
-    update: draw,
-    unmount() {
-      scene?.dispose();
-      trayScene?.dispose();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      host.replaceChildren();
-    },
+  const draw = () => {
+    const s = tray[chosen];
+    const { p: mp } = describe(s);
+    name.textContent = marbleName(s);
+    about.textContent = `${mp.swirls === 1 ? "One color" : "Two colors"}, ${mp.baseKind === "milk" ? "on milky glass" : mp.baseKind === "clear" ? "in clear glass" : "on a pale base"}.`;
+    scene?.dispose();
+    scene = mountMarbles(view, [s], { drag: true, transparent: true, floor: floorOf(host, p), margin: 0.84 });
+    port.post({ draft: { body: JSON.stringify(s), title: marbleName(s) } });
   };
+  drawTray();
+  draw();
+  return () => { scene?.dispose(); trayScene?.dispose(); };
 }
+
+export default defineRenderer({ style: ["marble", CSS], one, many, preview, edit });

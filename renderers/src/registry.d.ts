@@ -14,6 +14,8 @@ export interface RawEntry {
 export interface Entry {
   script: string;
   style?: string;
+  /** Set on a classic itty-bitty script vendored from that project: not a module, loaded by script tag in the frame. */
+  source?: string;
   modes: Mode[];
   trust: "page" | "frame";
   label?: string;

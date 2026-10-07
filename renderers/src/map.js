@@ -7,6 +7,7 @@
 import * as maplibregl from "maplibre-gl";
 import MAPLIBRE_CSS from "./generated/maplibre-css.js";
 import { el, ensureStyle, isDark } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-map { position: relative; width: 100%; height: 100%; min-height: 240px; }
@@ -43,9 +44,10 @@ function featuresOf(p) {
 let workerReady = null;
 const valid = (f) => f.geometry?.type === "Point" && f.geometry.coordinates.every((n) => Number.isFinite(n));
 
-export default function mount(host, params, port) {
+// One and many draw the same way: pins on a map; the harness keeps this
+// drawing across updates since it answers `update` itself.
+function draw(host, params, port) {
   ensureStyle("map", MAPLIBRE_CSS);
-  ensureStyle("map-renderer", CSS);
   const base = (params.base ?? location.origin).replace(/\/$/, "");
   const root = el("div.r-map");
   const canvas = el("div.canvas");
@@ -147,10 +149,11 @@ export default function mount(host, params, port) {
       const f = id ? features.find((x) => x.properties?.entity_id === id) : null;
       if (f) map.easeTo({ center: f.geometry.coordinates, duration: 400 });
     },
-    unmount() {
+    dispose() {
       disposed = true;
       map?.remove();
-      host.replaceChildren();
     },
   };
 }
+
+export default defineRenderer({ style: ["map-renderer", CSS], one: draw, many: draw });

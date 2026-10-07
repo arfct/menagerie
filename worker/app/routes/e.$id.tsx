@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EntityDetail } from "../components/EntityDetail";
+import { EntityDetail, provenanceOf } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
 import { entityHead } from "../lib/meta";
 import { entityQuery } from "../lib/queries";
@@ -23,8 +23,8 @@ function EntityPage() {
         <div className="flex items-center gap-3">
           <Icon name={typeMeta(e).icon} className="muted" />
           <div>
-            <p className="label-medium muted">{typeMeta(e).label}</p>
             <h1 className="headline-medium">{e.title ?? typeMeta(e).label}</h1>
+            <p className="label-medium muted">{provenanceOf(e)}</p>
           </div>
         </div>
       </header>

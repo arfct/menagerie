@@ -1,11 +1,17 @@
 {
-  "$comment": "media type, or media type;schema.org sub-type, to a renderer and what it can do (plans/13). Lookup: exact type;subtype, then type, then application/json for +json types, then text/plain for text/*, then */*. Contract: src/README.md. modes: one (implied), many, preview, edit. trust: page (the default; the module runs in the product) or frame (it runs on the render origin in a sandboxed frame, for anything that runs content). label and make name the type and its verb on the Add composer. many labels the collection page's view.",
+  "$comment": "media type, or media type;schema.org sub-type, to a renderer and what it can do (plans/13). Lookup: exact type;subtype, then type, then application/json for +json types, then text/plain for text/*, then */*. Contract: src/README.md. modes: one (implied), many, preview, edit. trust: page (the default; the module runs in the product) or frame (it runs on the render origin in a sandboxed frame, for anything that runs content); a frame entry answers one only. source: a classic itty-bitty script under vendor/, loaded by script tag in the frame (plans/27). label and make name the type and its verb on the Add composer. many labels the collection page's view.",
   "renderers": {
     "application/ld+json;Recipe": {
       "script": "/r/recipe.js",
-      "style": "/r/recipe.css",
-      "source": "itty-bitty",
-      "trust": "frame"
+      "modes": [
+        "one",
+        "many",
+        "preview"
+      ],
+      "many": {
+        "label": "Recipes",
+        "icon": "recipe"
+      }
     },
     "application/ld+json;Product": {
       "script": "/r/card.js",

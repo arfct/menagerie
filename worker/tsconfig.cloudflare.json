@@ -7,7 +7,8 @@
     "workers/**/*",
     "src/**/*",
     "tests/**/*",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "../renderers/src/marble/**/*"
   ],
   "compilerOptions": {
     "composite": true,

@@ -1,4 +1,4 @@
-import { MARBLE_MEDIA_TYPE } from "../../app/lib/marble/params";
+import { MARBLE_MEDIA_TYPE } from "@menagerie/renderers/marble";
 
 // The type registry: which media types the project knows, how each is
 // identified, and its registry mode (plans/04). Anything not listed is

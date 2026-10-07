@@ -11,6 +11,7 @@
  * @property {string} [style]
  * @property {Mode[]} modes
  * @property {"page" | "frame"} trust
+ * @property {string} [source] A classic itty-bitty script vendored from that project, not a module: the frame loads it with a script tag and calls its global render().
  * @property {string} [label]
  * @property {string} [make]
  * @property {{ label: string; icon: string }} [many]
@@ -21,8 +22,7 @@
 export function normalize(entry) {
   if (!entry) return null;
   const modes = Array.isArray(entry.modes) ? entry.modes : [];
-  const { source: _source, ...rest } = entry;
-  return { ...rest, modes: modes.includes("one") ? modes : ["one", ...modes], trust: entry.trust === "frame" ? "frame" : "page" };
+  return { ...entry, modes: modes.includes("one") ? modes : ["one", ...modes], trust: entry.trust === "frame" ? "frame" : "page" };
 }
 
 /** The entry for a media type and subtype, or the generic fallback. */

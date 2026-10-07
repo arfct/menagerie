@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorName, marbleName, marbleParams, parseMarble, MARBLE_MEDIA_TYPE } from "../app/lib/marble/params";
+import { colorName, marbleName, marbleParams, parseMarble, MARBLE_MEDIA_TYPE } from "@menagerie/renderers/marble";
 import { call, makePerson, type Json } from "./helpers";
 
 // Marbles (plans/12): a record of a color and a seed, checked and put in
@@ -89,7 +89,12 @@ describe("marbles through the API", () => {
     expect(marble.trust).toBe("page");
     expect(marble.many?.label).toBe("Tray");
     const recipe = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/ld+json;Recipe"]!;
-    expect(recipe).toMatchObject({ modes: ["one"], trust: "frame" });
+    expect(recipe).toMatchObject({ modes: ["one", "many", "preview"], trust: "page" });
+    // An entry that names neither: one mode, page trust.
+    const json = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/json"]!;
+    expect(json).toMatchObject({ modes: ["one"], trust: "page" });
+    const html = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["text/html"]!;
+    expect(html).toMatchObject({ modes: ["one"], trust: "frame" });
   });
 
   it("keeps drawn covers to the types that draw previews", async () => {
