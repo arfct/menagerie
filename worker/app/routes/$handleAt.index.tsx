@@ -5,6 +5,7 @@ import { FriendLinkButton } from "../components/FriendLinkButton";
 import { Icon } from "../components/Icon";
 import { Menu, MenuItem } from "../components/Menu";
 import { useAction } from "../lib/action";
+import { friendLinkHead, originOf } from "../lib/meta";
 import { Link } from "../lib/nav";
 import { personQuery } from "../lib/queries";
 import { openFriendLink, personWrite } from "../server/people";
@@ -18,16 +19,19 @@ export const Route = createFileRoute("/$handleAt/")({
   validateSearch: (s: Record<string, unknown>) => ({ friend: typeof s.friend === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(s.friend) ? s.friend : undefined }),
   loaderDeps: ({ search }) => ({ friend: search.friend }),
   loader: ({ context, params, deps }) => (deps.friend ? openFriendLink({ data: { handleAt: params.handleAt, token: deps.friend } }) : context.queryClient.fetchQuery(personQuery(params.handleAt))),
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: `@${loaderData.person.handle} · Menagerie` },
-          { property: "og:title", content: loaderData.person.display_name },
-          { property: "og:description", content: loaderData.person.bio ?? `@${loaderData.person.handle} on Menagerie` },
-          ...(loaderData.person.avatar ? [{ property: "og:image", content: loaderData.person.avatar }] : []),
-        ]
-      : [{ title: "Not found" }],
-  }),
+  head: ({ loaderData, matches }) => {
+    if (!loaderData) return { meta: [{ title: "Not found" }] };
+    // The friend link unfurls as an invitation from the person, on the site's own image.
+    if ("invite" in loaderData) return friendLinkHead(originOf(matches), loaderData.person);
+    return {
+      meta: [
+        { title: `@${loaderData.person.handle} · Menagerie` },
+        { property: "og:title", content: loaderData.person.display_name },
+        { property: "og:description", content: loaderData.person.bio ?? `@${loaderData.person.handle} on Menagerie` },
+        ...(loaderData.person.avatar ? [{ property: "og:image", content: loaderData.person.avatar }] : []),
+      ],
+    };
+  },
   component: PersonPage,
 });
 

@@ -65,7 +65,7 @@ A notification center or page, email or push for any of this, groups as a way to
 
 ## What the build settled
 
-- **The friend link is the profile's address** (`/@handle?friend=token`, 2026-10-07), not `/i/{token}`: it unfurls as the person, and signed out it lands on their profile with who is asking and what friends get, then sign-in comes back to it. Signed in, it makes the request and shows the clean profile with Accept waiting. `GET /invites/{token}` says what a link is for without opening it. Older `/i/{token}` links still open.
+- **The friend link is the profile's address** (`/@handle?friend=token`, 2026-10-07), not `/i/{token}`: it unfurls as the person, and signed out it lands on their profile with who is asking and what friends get, then sign-in comes back to it. Signed in, it makes the request and shows the clean profile with Accept waiting. `GET /invites/{token}` says what a link is for without opening it. It unfurls on the site's own share image with text naming the person, not their avatar. Links made in the `/i/{token}` form were retired by migration 0010 rather than kept working; `/i/{token}` opens only a collection's link.
 
 - The friend link lives at `POST /me/friend-link`, not under `/people/me`, where `me` could be someone's handle.
 - The counts read the open questions directly, not unread notifications: a request you have seen but not answered still waits. Friends in the rail counts friend requests received from anyone not blocked either way (`waiting.friends` on `GET /me/nav`, in the same trip as the rail's collections). The Share button counts the collection's open requests, which come with the grant list (`requests` on `GET /collections/{id}/acl`, in the same trip as the pending invites). The budget test holds for both.

@@ -115,9 +115,9 @@ export const getCollectionPage = createServerFn()
 export const acceptInvite = createServerFn()
   .validator((d: { token: string }) => d)
   .handler(async ({ data: { token } }): Promise<{ error: string }> => {
-    const res = await apiCall<{ kind: "collection" | "person"; collection?: CollectionSummary; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    // Friend links live at the person's profile (plans/26); only a collection's link opens here.
+    const res = await apiCall<{ kind: "collection" | "person"; collection?: CollectionSummary }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
     if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(`/i/${token}`)}` });
-    if (res.ok && res.data.kind === "person" && res.data.person) throw redirect({ href: `/@${res.data.person.handle}` });
     if (res.ok && res.data.collection) throw redirect({ href: collectionPath(res.data.collection, false) });
     return { error: res.status === 404 ? "This invite link is no longer valid. Ask whoever sent it for a new one." : "Could not open this invite." };
   });
