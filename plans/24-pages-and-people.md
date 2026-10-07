@@ -34,3 +34,12 @@ Two things a 1,943-person collection showed. The page loads 100 items and stops,
 - `countOf(c, n)` in `lib/types.ts` is the one place for "12 people" / "12 things"; the page caption, the collection cards, the OpenGraph description, and the share-card SVG use the type's words.
 - The variable heights with frames off were the cover itself, not the captions: a box with an `aspect-ratio` and visible overflow takes its content's minimum height, so a tall picture stretched it. `.cover` has `min-height: 0`, and keeps its ratio framed or not.
 - Saved still loads its first page only; it has no `next` of its own in the page, and it is the one list a person prunes. Left for when it needs it.
+
+## Share, Friends, and the October 6 design pass
+
+- **Invite links.** Copy invite in the Share dialog makes a link that adds whoever opens it as a named person at the role chosen beside it (`invite_link`, migration 0006; `POST /collections/{id}/invite-link`, `POST /invites/{token}`, the web route `/i/{token}`). One link per collection and role, kept until regenerated, capped at edit, never lowering a role someone holds; revoke-all clears them. The general access row keeps its own Copy link: the key link for "anyone with the link", the collection's address for friends and the public.
+- **Roles** read as verbs: View, Comment, Edit, Admin, Owner. Every choice in the dialog is as wide as the word chosen: the words are a span and the native select lies over them unseen.
+- **Friends** replaces Following at `/friends` (`/following` redirects). The people first, with requests to accept; then each friend's collections you can see, what is shared with you, and what you follow; then what happened lately, by day, with a run of the same change to one collection told once ("added 12 people to Hot or Not") and its first six pictures. Sharing and housekeeping changes stay in the collection's own history. The feed carries `targets` for a bulk add so the pictures come with it.
+- **Renderers** may answer `focus(id)` in many mode; the map centers the pin and rings it, and the collection page calls it as the pointer moves over the list beside the map.
+- **Dimming.** With a pane fixed to the page's edge (the map, the comments), the page recedes behind a dialog by opacity alone; a transform would carry the pane with it.
+

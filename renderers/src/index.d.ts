@@ -53,6 +53,8 @@ export interface Port {
 export interface Handle {
   update(params: RenderParams): void;
   unmount(): void;
+  /** Many mode: bring one item into view, as when the reader points at it in the list beside; null lets go. Optional. */
+  focus?(id: string | null): void;
 }
 
 export type Mount = (host: HTMLElement, params: RenderParams, port: Port) => Handle;

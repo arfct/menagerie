@@ -2665,6 +2665,54 @@
     ]
   },
   {
+    "name": "create_invite_link",
+    "operationId": "createInviteLink",
+    "description": "A link that adds whoever opens it as a person with access\n\nOpening the link while signed in gives the opener a named grant at `role`, so they join the people listed (plans/24). It never lowers a role they already hold. One link per role, kept until `regenerate` replaces it. Unlike the collection's general link (create_link), it does not let anyone look without being listed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "view",
+            "comment",
+            "edit"
+          ],
+          "default": "view"
+        },
+        "regenerate": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "share",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "share"
+        ]
+      }
+    ]
+  },
+  {
     "name": "request_access",
     "operationId": "requestAccess",
     "description": "Ask for a role, or for a named grant when you hold a link",

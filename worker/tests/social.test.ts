@@ -229,4 +229,35 @@ describe("account deletion", () => {
     const { handleTaken } = await import("../src/auth/people");
     expect(await handleTaken(env, handle)).toBe(false);
   });
+
+  it("adds whoever opens an invite link as a person at its role, never lowering one", async () => {
+    const owner = await makePerson("inviter");
+    const guest = await makePerson("guest");
+    const c = (await call("POST", "/collections", { headers: owner.headers, body: { title: "Supper club" } })).json;
+    const made = await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "comment" } });
+    expect(made.status).toBe(200);
+    const token = String(made.json.url).split("/i/")[1]!;
+    // The same link comes back until it is regenerated.
+    expect((await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "comment" } })).json.url).toBe(made.json.url);
+    expect((await call("GET", `/collections/${c.id}`, { headers: guest.headers })).status).toBe(404);
+
+    const accepted = await call("POST", `/invites/${token}`, { headers: guest.headers });
+    expect(accepted.status).toBe(200);
+    expect(accepted.json).toMatchObject({ id: c.id, role: "comment" });
+    const acl = await call("GET", `/collections/${c.id}/acl`, { headers: owner.headers });
+    expect((acl.json.grants as Json[]).filter((g) => g.principal_kind === "person").map((g) => [(g.principal as Json).handle, g.role])).toEqual([[guest.handle, "comment"]]);
+
+    // An editor who opens a view link stays an editor.
+    const view = String((await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "view" } })).json.url).split("/i/")[1]!;
+    await call("POST", `/collections/${c.id}/grants`, { headers: owner.headers, body: { principal_kind: "person", principal_id: guest.handle, role: "edit" } });
+    expect((await call("POST", `/invites/${view}`, { headers: guest.headers })).json.role).toBe("edit");
+    // The owner opening their own link changes nothing.
+    expect((await call("POST", `/invites/${token}`, { headers: owner.headers })).json.role).toBe("admin");
+
+    // Regenerating retires the old link.
+    await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "comment", regenerate: true } });
+    expect((await call("POST", `/invites/${token}`, { headers: guest.headers })).status).toBe(404);
+    // Signed out, it asks who you are.
+    expect((await call("POST", `/invites/${view}`)).status).toBe(401);
+  });
 });

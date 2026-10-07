@@ -352,7 +352,7 @@ select.field { appearance: auto; }
 @media (hover: none) { .has-more .more-button { opacity: 1; } .more-on-row { box-shadow: none; background: transparent; } }
 /* The rail's own collections, below the destinations, as rail rows. */
 .rail-collections { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.rail-collections .rail-row { min-width: 0; }
+.rail-collections .rail-row { min-width: 0; padding-right: 44px; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }
@@ -373,6 +373,8 @@ dialog.dialog[open] { animation: dialog-in 220ms var(--ease-standard); }
 /* While a dialog is open the page recedes instead of a scrim (lib/dim.ts). */
 .shell { transition: opacity 220ms var(--ease-standard), transform 220ms var(--ease-standard); transform-origin: 50% calc(var(--dim-scroll, 0px) + 50vh); }
 html[data-dimmed] .shell { opacity: 0.5; transform: scale(0.98); }
+/* A transformed page carries its fixed panes (the side map, the comments) with it and shifts them; with a pane open the page recedes by opacity alone. */
+html[data-dimmed].has-side-pane .shell { transform: none; }
 @media (prefers-reduced-motion: reduce) { .shell { transition: opacity 120ms linear; } html[data-dimmed] .shell { transform: none; } }
 dialog.dialog-wide { max-width: min(96vw, 760px); }
 
@@ -486,10 +488,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .cover.has-image { box-shadow: var(--elev-card); }
 .tile { display: grid; place-items: center; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); overflow: hidden; }
 .tile .icon { width: 28%; height: 28%; opacity: 0.7; }
-.cover.mosaic-3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
-.cover.mosaic-3 > :first-child { grid-row: 1 / 3; }
-.cover.mosaic-2 { grid-template-columns: 1fr 1fr; }
-.cover.mosaic-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+/* Quarters: every cell square, and no picture's own size may stretch its row. */
+.cover.mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.cover.mosaic > * { min-width: 0; min-height: 0; aspect-ratio: 1 / 1; width: 100%; height: 100%; }
+.cover img.align-top-left { object-position: left top; }
 
 /* The gallery field (plans/11): the endless hex field of kinds fills the
    window behind the page and fogs out under the band and the column, so the
@@ -525,7 +527,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* The view's title holds a 240-pixel column, like the sidebar, so a caption
    starts on the next column line (the extra 0.22em offsets the title's
    negative margin). */
-@media (min-width: 640px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); } .band-caption { margin-left: 0; } }
+@media (min-width: 640px) { .band-view { gap: 0; } .view-title { min-width: calc(240px + 0.22em); margin-right: 40px; } .band-caption { margin-left: 0; } }
 .band-caption:empty { display: none; }
 /* A page's own title replaces the view's; it keeps its case. The back
    button hangs left of it, in the column's gutter, so the title holds the
@@ -642,7 +644,10 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 
 /* The open item (ItemOverlay): a dialog over the list, grown from the clicked thumbnail. */
 .item-overlay-backdrop { position: fixed; inset: 0; z-index: 44; }
-.item-overlay { position: fixed; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(720px, calc(100vw - 48px)); max-height: calc(100dvh - 64px); overflow: auto; border-radius: 28px; background: var(--dialog-surface); color: var(--md-on-surface); box-shadow: var(--elev-popover); outline: none; view-transition-name: item-hero; }
+/* The open item hangs from just under the band, so its top stays put as items of different heights come and go. The band's height is set on the root for this, since the dialog renders outside the shell. */
+:root { --band-top: 80px; }
+@media (max-width: 639px) { :root { --band-top: 64px; } }
+.item-overlay { position: fixed; z-index: 45; left: 50%; top: var(--band-top); transform: translateX(-50%); width: min(720px, calc(100vw - 48px)); max-height: calc(100dvh - var(--band-top) - 24px); overflow: auto; border-radius: 28px; background: var(--dialog-surface); color: var(--md-on-surface); box-shadow: var(--elev-popover); outline: none; view-transition-name: item-hero; }
 .item-overlay-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 20px; background: inherit; }
 .item-overlay-body { padding: 4px 24px 24px; }
 @media (max-width: 599px) {
@@ -682,11 +687,12 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .caption-button:hover { color: var(--md-primary); }
 
 /* Text edited where it stands: the same type, the same room. */
-.inline-editable { cursor: text; border-radius: 6px; outline: 2px solid transparent; outline-offset: 4px; transition: outline-color 150ms var(--ease-standard); }
-.inline-editable:hover, .inline-editable:focus-visible { outline-color: var(--md-outline-variant); }
-.inline-empty { color: var(--md-on-surface-variant); }
-/* The field keeps the text's own classes for its type; only the browser's control styling is cleared. */
-.inline-edit { display: block; width: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 6px; outline: 2px solid var(--md-primary); outline-offset: 4px; resize: none; overflow: hidden; color: inherit; }
+/* Text edited where it stands (InlineEdit): the words and the field are the same box with the same type, and the border is an outline that takes no room, transparent until hovered or editing, so nothing moves or changes when it is focused. */
+.inline-editable, .inline-edit { border-radius: 6px; outline: 1px solid transparent; outline-offset: 4px; transition: outline-color 150ms var(--ease-standard); }
+.inline-editable { cursor: text; }
+.inline-editable:hover, .inline-editable:focus-visible, .inline-edit:hover, .inline-edit:focus, .inline-edit:focus-visible { outline: 1px solid var(--md-outline-variant); outline-offset: 4px; }
+.inline-empty, .inline-edit::placeholder { color: var(--md-on-surface-variant); opacity: 1; }
+.inline-edit { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; resize: none; overflow: hidden; color: inherit; field-sizing: content; }
 
 /* Comments in the margin voice (plans/22). */
 .thread { display: flex; flex-direction: column; gap: 14px; }
@@ -709,6 +715,8 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 768px) {
   html.has-side-pane { --side-pane: clamp(320px, 38vw, 640px); }
   html.has-side-pane.side-pane-wide { --side-pane: clamp(480px, 60vw, 1100px); }
+  /* The comments sidebar is half the map's width: a column of talk beside the list. */
+  html.has-side-pane.side-pane-narrow { --side-pane: clamp(280px, 19vw, 360px); }
   html.has-side-pane .band-view { padding-right: calc(var(--side-pane) + 24px); }
   /* With the pane open the band is short on room: the view's title gives up its minimum so the actions stay clear of the pane. */
   html.has-side-pane .view-title { min-width: 0; }
@@ -722,6 +730,14 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 @media (min-width: 768px) and (max-width: 1279px) {
   html.has-side-pane .band-caption { display: none; }
 }
+
+/* Friends (plans/24): the people as a row of tiles, and a run of changes with its pictures. */
+.friend-row { display: flex; flex-wrap: wrap; gap: 20px 12px; margin: 0; padding: 0; list-style: none; }
+.friend-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; padding: 8px 4px; border-radius: var(--radius-md); text-align: center; }
+.friend-tile:hover { background: color-mix(in srgb, var(--md-on-surface) 5%, transparent); }
+.friend-tile > span { max-width: 100%; }
+.activity-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.activity-more { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--md-surface-container-high); color: var(--md-on-surface-variant); font-size: 13px; }
 
 /* The comments sidebar (plans/22): the collection's thread at the page's right edge, the full height of the window; on a phone it fills the screen. */
 .side-panel { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--md-surface); }
@@ -758,11 +774,13 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .share-add .btn-tonal { flex: none; gap: 6px; }
 .share-add .btn-tonal .icon { width: 18px; height: 18px; }
 /* A role as plain words with a chevron, no box. */
-.select-plain { position: relative; display: inline-flex; align-items: center; color: var(--md-on-surface-variant); }
-.select-plain select { appearance: none; -webkit-appearance: none; margin: 0; padding: 6px 20px 6px 6px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
-.select-plain select:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
-.select-plain select:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; }
-.select-plain .icon { position: absolute; right: 2px; width: 18px; height: 18px; pointer-events: none; }
+/* A choice as plain words with a chevron, no box, as wide as the word chosen: the span draws it and the select lies over it unseen (ShareDialog). */
+.select-plain { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 6px 4px 6px 6px; border-radius: 8px; font-size: 14px; color: var(--md-on-surface-variant); white-space: nowrap; }
+.select-plain:hover:not(.static):not(.disabled) { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
+.select-plain:focus-within { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.select-plain select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.select-plain select:disabled { cursor: default; }
+.select-plain .icon { width: 18px; height: 18px; flex: none; pointer-events: none; }
 .select-plain.static { padding: 6px 6px; }
 .general-access-icon { margin-top: 0; }
 .select-plain.on-surface { color: var(--md-on-surface); }

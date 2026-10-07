@@ -1116,6 +1116,47 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/invite-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A link that adds whoever opens it as a person with access
+         * @description Opening the link while signed in gives the opener a named grant at `role`, so they join the people listed (plans/24). It never lowers a role they already hold. One link per role, kept until `regenerate` replaces it. Unlike the collection's general link (create_link), it does not let anyone look without being listed.
+         */
+        post: operations["createInviteLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an invite link, joining the collection's people */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/requests": {
         parameters: {
             query?: never;
@@ -1947,6 +1988,8 @@ export type components = {
             /** @description added, removed, reordered, noted, tagged, commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
+            /** @description For a change to many things at once, the first few of them (plans/24). */
+            targets?: components["schemas"]["Entity"][];
             attrs?: Record<string, never>;
             at: components["schemas"]["Timestamp"];
         };
@@ -3858,6 +3901,68 @@ export interface operations {
                 };
             };
             429: components["responses"]["Error"];
+        };
+    };
+    createInviteLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default view
+                     * @enum {string}
+                     */
+                    role?: "view" | "comment" | "edit";
+                    /** @default false */
+                    regenerate?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The invite link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                        /** @enum {string} */
+                        role: "view" | "comment" | "edit";
+                    };
+                };
+            };
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection, as the viewer now sees it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     listAccessRequests: {

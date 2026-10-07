@@ -27,7 +27,7 @@ const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconNam
   { key: "gallery", to: "/", label: "Gallery", icon: "gallery" },
   { key: "collections", to: "/collections", label: "Collections", icon: "collections" },
   { key: "saved", to: "/saved", label: "Saved", icon: "bookmark" },
-  { key: "following", to: "/following", label: "Following", icon: "rss" },
+  { key: "friends", to: "/friends", label: "Friends", icon: "people" },
 ];
 
 export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav?: NavCollection[]; bare: boolean; children: ReactNode }) {

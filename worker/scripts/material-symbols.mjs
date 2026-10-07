@@ -19,13 +19,16 @@ const ICONS = {
   agent: "smart_toy", down: "expand_more", gavel: "gavel", policy: "policy", tune: "tune", help: "help",
   camera: "photo_camera", paste: "content_paste", note: "edit_note", takeout: "move_to_inbox", attach: "attach_file",
   marble: "cyclone", shuffle: "shuffle", game: "stadia_controller", refresh: "refresh",
+  heart: "favorite", "heart-filled": "favorite:fill1",
 };
 
 const WEIGHT = 100;
 const BASE = "https://raw.githubusercontent.com/google/material-design-icons/master/symbols/web";
 const out = {};
-for (const [name, symbol] of Object.entries(ICONS)) {
-  const url = `${BASE}/${symbol}/materialsymbolsoutlined/${symbol}_wght${WEIGHT}_24px.svg`;
+for (const [name, spec] of Object.entries(ICONS)) {
+  // "name:fill1" asks for the filled glyph, for a state that is on.
+  const [symbol, fill = ""] = spec.split(":");
+  const url = `${BASE}/${symbol}/materialsymbolsoutlined/${symbol}_wght${WEIGHT}${fill}_24px.svg`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${symbol}: ${res.status} ${url}`);
   const svg = await res.text();

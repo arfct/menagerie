@@ -2,7 +2,7 @@ import { infiniteQueryOptions, queryOptions, type QueryClient } from "@tanstack/
 import type { AnyRouter } from "@tanstack/react-router";
 import { getCollection, getCollectionPage, getCollectionsPage, getSaved, listCollections } from "../server/collections";
 import { getEntity, getItem } from "../server/entities";
-import { getAddPage, getFeed, getHome, getImportPage, getSettings, getSharePage, search } from "../server/pages";
+import { getAddPage, getFeed, getFriendsPage, getHome, getImportPage, getSettings, getSharePage, search } from "../server/pages";
 import { getPerson } from "../server/people";
 import { getSession } from "../server/session";
 
@@ -32,6 +32,7 @@ export const personQuery = (handleAt: string) => queryOptions({ queryKey: ["pers
 export const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome() });
 export const searchQuery = (q: string) => queryOptions({ queryKey: ["search", q], queryFn: () => search({ data: { q } }) });
 export const feedQuery = queryOptions({ queryKey: ["feed"], queryFn: () => getFeed() });
+export const friendsPageQuery = queryOptions({ queryKey: ["feed", "friends"], queryFn: () => getFriendsPage() });
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), staleTime: 0 });
 export const addPageQuery = (next: string) => queryOptions({ queryKey: ["collections", "add", next], queryFn: () => getAddPage({ data: { next } }) });
 export const importPageQuery = queryOptions({ queryKey: ["collections", "import"], queryFn: () => getImportPage() });

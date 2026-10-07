@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ElementType, type ReactNode } from "react";
 
 // Text edited where it stands (plans/09): a collection's name and its
-// description. Clicking the text turns it into a field with the same type
-// and the same room, so nothing around it moves. Enter or leaving the
-// field saves; Escape puts the words back.
+// description. Clicking the text turns it into a field with the same type,
+// the same room, and the same faint border, so nothing changes but the
+// caret. Enter or leaving the field saves; Escape puts the words back.
 
 export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label }: {
   as?: ElementType;
@@ -23,15 +23,18 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
   // The field grows to its words, so the page keeps its shape.
   const fit = () => {
     const el = field.current;
-    if (!el) return;
+    // field-sizing: content sizes the field to its words exactly; measuring is the fallback, and a pixel or two taller.
+    if (!el || CSS.supports("field-sizing", "content")) return;
     el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
   };
   useEffect(() => {
     if (!editing) return;
     fit();
-    field.current?.focus();
-    field.current?.select();
+    const el = field.current;
+    // The caret lands at the end of the words, as if the text had been a field all along.
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
   }, [editing]);
 
   const commit = () => {
@@ -52,6 +55,7 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
         value={draft}
         rows={1}
         maxLength={maxLength}
+        placeholder={typeof placeholder === "string" ? placeholder : undefined}
         aria-label={label}
         onChange={(e) => {
           setDraft(e.target.value);
