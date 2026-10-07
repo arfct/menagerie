@@ -325,7 +325,8 @@ export interface AddOptions {
 export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null, opts: AddOptions = {}): Promise<{ added: RelationRow[]; skipped: string[] }> {
   const wanted = [...new Map(items.map((i) => [i.entityId, i])).values()];
   const existing = new Set<string>();
-  for (const batch of chunked(wanted, 1)) {
+  // The collection id is bound ahead of each list, so each list has room for one less.
+  for (const batch of chunked(wanted, 2)) {
     const rows = await env.DB.prepare(`SELECT to_id FROM relation WHERE kind = 'member' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
       .bind(collectionId, ...batch.map((b) => b.entityId))
       .all<{ to_id: string }>();
@@ -405,7 +406,8 @@ export async function removeMember(env: Env, item: RelationRow): Promise<void> {
 export async function removeMembers(env: Env, collectionId: string, itemIds: string[]): Promise<number> {
   if (itemIds.length === 0) return 0;
   let removed = 0;
-  for (const batch of chunked(itemIds, 1)) {
+  // The collection id is bound ahead of each list.
+  for (const batch of chunked(itemIds, 2)) {
     const marks = batch.map(() => "?").join(", ");
     const res = await env.DB.batch([
       env.DB.prepare(`DELETE FROM relation WHERE to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks}))`).bind(collectionId, ...batch),
