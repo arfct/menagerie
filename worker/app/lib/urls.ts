@@ -49,7 +49,7 @@ export function viewTitle(pathname: string, search = ""): { label: string; to: s
   const tab = tabFor(pathname);
   if (tab === "gallery") return { label: "gallery", to: "/" };
   if (tab === "saved") return { label: "saved", to: "/saved" };
-  if (tab === "friends") return { label: "shared", to: "/friends" };
+  if (tab === "friends") return { label: "sharing", to: "/friends" };
   if (pathname.startsWith("/@") && !pathname.slice(2).includes("/")) return { label: pathname.slice(1).toLowerCase(), to: pathname };
   if (tab === "collections") return { label: "collections", to: "/collections" };
   const first = pathname.split("/")[1] ?? "";

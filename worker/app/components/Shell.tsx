@@ -26,8 +26,8 @@ import { collectionPath, personPath, tabFor, viewTitle, type Destination } from 
 
 const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconName }[] = [
   { key: "gallery", to: "/", label: "Gallery", icon: "gallery" },
-  // Shared: friends, what they share, and requests waiting. Its address stays /friends.
-  { key: "friends", to: "/friends", label: "Shared", icon: "people" },
+  // Sharing: friends, what they share, and requests waiting. Its address stays /friends.
+  { key: "friends", to: "/friends", label: "Sharing", icon: "people" },
   { key: "saved", to: "/saved", label: "Saved", icon: "bookmark" },
   { key: "collections", to: "/collections", label: "Collections", icon: "collections" },
 ];

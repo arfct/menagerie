@@ -22,7 +22,7 @@ import { personWrite } from "../server/people";
 
 export const Route = createFileRoute("/friends")({
   loader: ({ context }) => context.queryClient.fetchQuery(friendsPageQuery),
-  head: () => titleHead("Shared · Menagerie"),
+  head: () => titleHead("Sharing · Menagerie"),
   component: Friends,
 });
 
@@ -107,7 +107,7 @@ function Friends() {
   }
   return (
     <main className="page">
-      <h1 className="sr-only">Shared</h1>
+      <h1 className="sr-only">Sharing</h1>
       <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
 
       {incoming.length > 0 && (
