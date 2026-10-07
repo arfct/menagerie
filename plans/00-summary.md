@@ -49,3 +49,4 @@ A project of Artifact (the full legal name, Artifact Creative Foundation, appear
 9. [Interface](09-interface.md): the shell, the pages, light and dark from one Material 3 token system, and the build order for the web UI.
 10. [URLs, layout, and structure](10-urls-layout-structure.md): what the signed-in look at the reference changes in addressing, layout, and structure; readable collection URLs, modes as routes, Saved as a collection, the Add picker, bulk select.
 11. [Brand and shell](11-brand-and-shell.md): the herbarium set in type, three typefaces, collection instead of list, a 240-pixel column under an 80-pixel band, the Gallery as the landing page, agents as curators, and the "collect anything" homepage.
+25. [Marks](25-marks.md): what a person has with a thing (want, done, own, love) as independent marks with fixed kinds and per-type words, replacing the one-of-four status; the heart becomes love.
