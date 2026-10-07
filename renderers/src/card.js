@@ -9,8 +9,9 @@ import { defineRenderer } from "./harness.js";
 const CSS = `
 .r-cards { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); font-size: 15px; line-height: 1.5; }
 .r-cards .card { display: grid; grid-template-rows: 160px 1fr; text-decoration: none; color: inherit; border-radius: 12px; overflow: hidden; background: rgba(127,127,127,0.08); }
-.r-cards .card .picture, .r-cards .card .noimage { width: 100%; height: 160px; background: rgba(127,127,127,0.15); background-size: cover; background-position: center; overflow: hidden; }
-.r-cards .card .picture img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.45s ease-out; }
+.r-cards .card .picture, .r-cards .card .noimage { width: 100%; height: 160px; background: rgba(127,127,127,0.15); position: relative; overflow: hidden; }
+.r-cards .card .picture::before { content: ""; position: absolute; inset: 0; background: var(--placeholder, none) center / cover var(--placeholder-color, transparent); opacity: 0.5; }
+.r-cards .card .picture img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
 .r-cards .card .picture img.is-loading { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .r-cards .card .picture img { transition: none; } }
 .r-cards .card .body { padding: 12px; } .r-cards .card h1 { font-size: 1.05em; margin: 0 0 4px; } .r-cards .card p { margin: 2px 0; font-size: 0.9em; }
@@ -40,13 +41,13 @@ const price = (o) => {
 const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?? it.image);
 const CARD_WIDTH = 640;
 
-/** The background a ThumbHash paints (plans/27): its blurred picture over its average color. */
+/** What a ThumbHash paints (plans/27), as the custom properties the stylesheet lays under the picture at half strength. */
 function placeholder(hash) {
   if (!hash) return null;
   try {
     const bytes = Uint8Array.from(atob(hash), (c) => c.charCodeAt(0));
     const { r, g, b } = thumbHashToAverageRGBA(bytes);
-    return { backgroundColor: `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`, backgroundImage: `url(${thumbHashToDataURL(bytes)})`, backgroundSize: "cover", backgroundPosition: "center" };
+    return { "--placeholder-color": `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`, "--placeholder": `url(${thumbHashToDataURL(bytes)})` };
   } catch {
     return null;
   }
@@ -59,10 +60,12 @@ function placeholder(hash) {
  * once loaded, without a referrer; if it fails, the hash stays.
  */
 function picture(src, hash, fallback) {
-  const style = placeholder(hash);
-  const img = el("img", { src, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onload: () => img.classList.remove("is-loading"), onerror: () => img.replaceWith(style ? el("span") : el("div.noimage", fallback)) });
+  const tint = placeholder(hash);
+  const img = el("img", { src, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onload: () => img.classList.remove("is-loading"), onerror: () => img.replaceWith(tint ? el("span") : el("div.noimage", fallback)) });
   if (!img.complete) img.classList.add("is-loading");
-  return el("div.picture", { style }, img);
+  const box = el("div.picture", img);
+  for (const [k, v] of Object.entries(tint ?? {})) box.style.setProperty(k, v);
+  return box;
 }
 
 /** The catalog's subtitle for the type (plans/18, plans/20), as "Guy Gavriel Kay · 1990". */

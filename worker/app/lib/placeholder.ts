@@ -4,7 +4,9 @@ import { thumbHashToAverageRGBA, thumbHashToDataURL } from "thumbhash";
 // The placeholder a preview's ThumbHash draws (plans/27). The server and the
 // first client render paint the hash's average color, which costs nothing
 // and matches on both sides; after mount the blurred picture replaces it.
-// Pictures are cached by hash, so a grid of forty decodes each hash once.
+// Both sit at half strength over the surface, so a placeholder reads as a
+// tint of the picture rather than a picture. Pictures are cached by hash,
+// so a grid of forty decodes each hash once.
 
 const pictures = new Map<string, string>();
 
@@ -44,7 +46,11 @@ function pictureOf(hash: string): string | null {
   }
 }
 
-/** The background a preview's hash paints: its average color at first, then its blurred picture. */
+/**
+ * What a preview's hash paints, as custom properties the stylesheet lays
+ * under the picture at half strength (plans/27): its average color at
+ * first, then its blurred picture.
+ */
 export function usePlaceholder(hash: string | null | undefined): CSSProperties {
   const [picture, setPicture] = useState<string | null>(() => (hash ? (pictures.get(hash) ?? null) : null));
   useEffect(() => {
@@ -53,7 +59,7 @@ export function usePlaceholder(hash: string | null | undefined): CSSProperties {
   if (!hash) return {};
   const color = averageOf(hash);
   return {
-    ...(color ? { backgroundColor: color } : {}),
-    ...(picture ? { backgroundImage: `url(${picture})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
-  };
+    ...(color ? { "--placeholder-color": color } : {}),
+    ...(picture ? { "--placeholder": `url(${picture})` } : {}),
+  } as CSSProperties;
 }
