@@ -1,68 +1,46 @@
 # Marks: what a person has with a thing
 
-_Plan 25. 2026-10-06. Proposed, not built. Replaces the per-type status of [04](04-entity-types.md) and [18](18-type-catalog.md). Siblings: [03](03-social-fabric.md) (who sees what, the friend score), [15](15-typed-collections.md) (Saved and its type chips), [21](21-marbles-as-currency.md) (recommendations as earning), [22](22-comments.md) (likes on items), [24](24-pages-and-people.md) (Person as a type, Friends)._
+_Plan 25. 2026-10-06, revised 2026-10-07. Proposed, not built. Replaces the per-type status of [04](04-entity-types.md) and [18](18-type-catalog.md). Takes up [08](08-design-notes-review.md) D (a person as an entity in the graph) and E (typed edges), from the owner's September design notes. Siblings: [03](03-social-fabric.md) (edges, grants, the seam), [15](15-typed-collections.md) (Saved), [17](17-fast-by-default.md) (the trip budget), [21](21-marbles-as-currency.md) (recommendations as earning), [22](22-comments.md) (likes), [24](24-pages-and-people.md) (Person as a type, Friends)._
 
 ## Summary
 
-Today a person holds one status on a thing: been, want, recommend, or own, picked from a set the type allows. It reads oddly for three reasons. The four aren't one question: you can have been somewhere, want to go again, and recommend it, all at once. The words don't fit most types: a book you've read shows as "own", a recipe you've made as "been", a person as "want". And recommend says the same thing the heart on an item now says.
+Today a person holds one status on a thing, picked from been, want, recommend, and own. It reads oddly for three reasons. The four aren't one question: you can have been somewhere, want to go again, and recommend it, all at once. The words don't fit most types: a book you've read shows as "own", a recipe you've made as "been", a person as "want". And recommend says what the heart on an item now says.
 
-The fix is to stop treating these as one choice and treat them as what they are: a few separate relationships a person can have with a thing. Each is a yes or no, on or off independently. The product, the API, and agents know a small fixed set of them, so "everything I want" and "everything I've done" work across every type. Each type supplies only the words: a place says Been and Want to go, a book says Read and Want to read, a recipe says Made and Want to make.
+The design notes describe the product as "a graph of typed things" where "relationships connect them", and make a person a node in that graph. A status is exactly such a relationship: a person, a thing, and a kind. So this plan stops treating the four as one choice and makes them **marks**: typed edges from a person to a thing, each on or off by itself, in the `relation` table beside membership, comparisons, and comments. There are four kinds, **want**, **done**, **own**, and **love**, and the kinds are fixed so that "everything I want" is one question across every type. Each type supplies only the words: a place says Been and Want to go, a book says Read and Want to read, a recipe says Made.
 
-This plan calls them **marks**. Four kinds: **want**, **done**, **own**, and **love**. Love is the heart.
+The first version of this plan proposed a side table. The graph is the better home, and this revision shows it costs nothing in trips, needs no join, and gives marks a privacy rule the side table would have had to invent.
 
 ## What a status is today
 
-- One row per person and thing, `relation` kind `status`, from the person's Saved collection to the entity, with `attrs.status` holding one of four words. Setting it adds the thing to Saved. Clearing it removes the row.
-- The catalog's `statuses` field picks which words a type offers: places and events `been, want, recommend`; works, products, and games `own, want, recommend`; people `want, recommend`.
-- Friends read it in three places: the overlap between two friends (pairs of statuses), the friends map (who saved a place, with what status), and the thing's social summary.
-- The ranking prompt uses `been` to decide what a person can rank.
-- Separately, a like on an item (plan 22) is a `reaction` row on the membership, counted per item.
-
-The Saved collection stands in for the person in the `status` row because a relation's `from_id` must be an entity and a person isn't one. That stand-in is why setting a status forces the thing into Saved.
+- One row per person and thing, `relation` kind `status`, from the person's Saved collection to the entity, `attrs.status` one of four words. Setting it adds the thing to Saved; clearing it deletes the row. The Saved collection stands in for the person because a relation has to start at an entity and a person isn't one. That stand-in is why a status drags the thing into Saved, and why the overlap, the friends map, and the thing's social summary each start by finding a friend's Saved collection.
+- The catalog's `statuses` field picks which words a type offers.
+- A like on an item (plan 22) is a `reaction` row on the membership row, counted per item. Recommend and the like say the same thing twice.
 
 ## The four marks
 
-Each answers a different question, which is why they're independent.
-
-| Mark | The question | Kind of fact | Typical words |
+| Mark | The question | About | Typical words |
 |---|---|---|---|
-| **want** | Do you mean to? | Intent, about the future | Want to go, Want to read, Want to make |
-| **done** | Have you? | Experience, about the past | Been, Read, Watched, Made, Played |
-| **own** | Do you have it? | Possession, about the present | Own, Have, Use |
-| **love** | Would you vouch for it? | Endorsement, for others | the heart |
+| **want** | Do you mean to? | the future | Want to go, Want to read, Want to make |
+| **done** | Have you? | the past | Been, Read, Watched, Made, Played, Met |
+| **own** | Do you have it? | the present | Own, Have, Use |
+| **love** | Would you vouch for it? | others | the heart |
 
-What they have in common, and what the code relies on:
+- **The kinds are fixed.** Code, filters, the API, and agents speak `want`, `done`, `own`, `love`. A type can't add a fifth. That keeps "everything I want" one query and one tool argument.
+- **The words are the type's.** The catalog says what each kind is called for the type, or that the type doesn't have it. A place has no own; an image has none at all.
+- **Each is on or off by itself.** One convenience: marking something done clears want, because finishing is how a want usually ends. Want set again afterwards reads as "again".
+- **They belong to the person, not to a list.** A mark follows the thing wherever it appears. A note, a tag, or a comment belongs to an item in one collection.
 
-- **The kinds are fixed.** Code, filters, the API, and agents speak `want`, `done`, `own`, `love`. A type can't invent a fifth. That keeps "everything I want" one query and one tool argument across books, places, and fonts.
-- **The words are the type's.** The catalog says what each kind is called for the type, and whether the type has it at all. A place has no `own`; an image has no `done`.
-- **Each is on or off by itself.** No mark excludes another, with one convenience: marking something done clears want, because finishing is usually how a want ends. Want can be set again afterwards, and want together with done reads as "again": Want to go again, Want to read again.
-- **They belong to the person, not to a list.** A mark follows the thing everywhere it appears. A note, a tag, or a comment belongs to an item in one collection. That's the line between marks and the other layers.
-
-### Why not tags, comments, or likes
-
-- **Not tags.** Tags are shared by everyone who edits a collection and describe the item in that collection: "fantasy", "brunch". "Read" is about you, not the book, and it shouldn't change when someone else edits the list.
-- **Not comments.** Comments are conversation anchored in a list. A mark is a fact about you that friends can filter and count.
-- **Love is the like.** The heart on an item and "recommend" both say "this is good, I'd send you here". Two controls for one meaning is the confusion the owner noticed. The heart becomes the love mark: a person-to-thing relationship, remembered with the item it was given on so the person who added it gets the credit plan 21 wants. An item's count shows the loves given on that item. A thing's own page shows all of a person's friends who love it. Likes on comments stay reactions on comments: they're about the remark, not the thing.
+**Why not tags, comments, or likes.** Tags are shared by everyone who edits a collection and describe the item there. Comments are conversation. A mark is a fact about you that friends can filter and count. The heart *is* a mark: "recommend" and "like" both mean "this is good, I'd send you here"; two controls for one meaning is the confusion the owner noticed. Love is remembered with the item it was given on, so the person who added that item keeps the credit plan 21 wants. Likes on comments stay reactions on comments; they're about the remark.
 
 ## Words, per type
 
-The catalog's `statuses` list becomes a `marks` object. For each kind it gives the words, or `null` when the type doesn't have it. Fields merge up the schema.org chain like `display` does (plan 20): a type sets only what differs from its parent.
+The catalog's `statuses` list becomes a `marks` object, merged up the schema.org chain like `display` (plan 20).
 
 ```json
-"Book": {
-  "marks": {
-    "want": { "label": "Want to read" },
-    "done": { "label": "Read", "verb": "read" },
-    "own":  { "label": "Own" }
-  }
-}
+"Book": { "marks": { "want": { "label": "Want to read" }, "done": { "label": "Read", "verb": "read" }, "own": { "label": "Own" } } }
 ```
 
-- `label`: the toggle's text and the filter's name ("Read · 14").
-- `verb`: how Friends and activity say it, past tense: "Ty read Tigana". Defaults to the label in lower case.
-- `again`: the label when want and done are both on, defaulting to the want label plus "again".
-
-The proposed words, as a starting point:
+`label` is the toggle and the filter; `verb` is how Friends tells it in the past tense ("Ty read Tigana"), defaulting to the label in lower case; `again` is the label with want and done both on, defaulting to the want label plus "again".
 
 | Type | want | done | own |
 |---|---|---|---|
@@ -78,94 +56,108 @@ The proposed words, as a starting point:
 | Recipe | Want to make | Made | none |
 | Product | Want | none | Own |
 | Software | Want to try | none | Use |
-| Font | Want | none | Own |
-| Marble | Want | none | Own |
+| Font, Marble | Want | none | Own |
 | Person | none | Met | none |
 | Link | Read later | Read | none |
 | Image | none | none | none |
 
-Two follow from the table. A person gets Met and the heart, and nothing else: "want" a person reads badly, and owning one worse. Software's own reads "Use", which is what a setup collection (plan 04) is made of: the tools you use.
+Where marks span types, the product uses the root words, **Want**, **Done**, **Own**: Saved's chips read "Want · 31", "Done · 112". With a type chosen, the type's words take over. Friends and activity always use the type's verb, so a mixed feed still reads: "Ty went to Canlis", "Ty read Piranesi".
 
-## The cross-type words
+## The graph
 
-Where marks span types, the product uses the root words: **Want**, **Done**, **Own**. Saved's filter row reads "Want · 31", "Done · 112". Once a type chip narrows it, the type's words take over: Books, then "Want to read · 9", "Read · 40". Friends and activity always use the type's verb, so a mixed feed still reads naturally: "Ty went to Canlis", "Ty read Piranesi".
+**A person is a node.** Each account gets one `Person` entity (the type plan 24 added), with **the same id as the account's `person` row**. Ids are ULIDs from one generator in one space, and nothing links the tables by key, so sharing the id is free, and it is what makes everything below a single lookup: a person's marks are the rows whose `from_id` is their id, with no mapping from account to node. The entity is personal scope (visible to its owner only) until the person publishes it, and its body is the profile's public part; the account, handle, avatar, and sign-ins stay in the social tables. That keeps plan 03's seam: no query joins a social table to an entity table, because the person's id is already in hand before the entity query runs.
 
-## Data
-
-A new table, because a mark is a relationship between a person and a thing, and the `relation` table can only start at an entity.
+**A mark is an edge.** A `relation` row with `kind` one of `want`, `done`, `own`, `love`, `from_id` the person, `to_id` the thing, `to_kind` entity, `author_id` the person, `via_client_id` the agent if one wrote it. `attrs` holds what the kind needs: done keeps `{ times, last_at }`; love keeps `{ item_id }`, the membership it was given on. A new partial unique index makes "one of each kind per person and thing" a rule of the table:
 
 ```sql
-CREATE TABLE mark (
-  person_id      TEXT NOT NULL,
-  entity_id      TEXT NOT NULL,
-  kind           TEXT NOT NULL CHECK (kind IN ('want', 'done', 'own', 'love')),
-  attrs          TEXT,            -- done: { times, last_at }; love: { item_id }
-  via_client_id  TEXT,
-  created_at     TEXT NOT NULL,
-  updated_at     TEXT NOT NULL,
-  PRIMARY KEY (person_id, entity_id, kind)
-);
-CREATE INDEX mark_entity ON mark (entity_id, kind);
+CREATE UNIQUE INDEX relation_mark_unique ON relation(from_id, to_id, kind) WHERE kind IN ('want', 'done', 'own', 'love');
+CREATE INDEX relation_love_item ON relation(json_extract(attrs, '$.item_id')) WHERE kind = 'love';
 ```
 
-- The primary key makes "one of each kind per person and thing" a rule of the table, not of the code.
-- The entity index serves the friend questions: which friends have been here, who loves this.
-- **done** remembers how often and when: `times` and `last_at`. The first version shows "Been 3 times, last in May" and offers "Again". Full dates per visit wait for a reason.
-- **love** remembers the item it was given on, for the count on that item and the credit to whoever added it.
+**People can be things.** Because a person is a node, "met" is a mark on a person, and a person's page can be loved like anything else. Later relationships from the notes, works-at, manufactured-by, inspired-by, are more rows of the same shape, which is what plan 08 E said: the vocabulary grows as something needs a kind.
 
-The `status` relation rows and the item `reaction` rows (likes) move into marks once, in the migration: been becomes done, want stays want, own stays own, recommend becomes love, and an item like becomes love with that item. The old rows go.
+### Performance
 
-### Saved
+The reads that matter, against the indexes the table already has (`relation_from (from_id, kind, position)`, `relation_to (to_id, kind)`, `relation_author`) plus the two above:
 
-Saved stops being where statuses live and becomes only what it looks like: the things you've kept. Marking a thing still keeps it in Saved, so everything you've marked is findable in one place, as today. Removing a thing from Saved asks whether to forget its marks too, and says which ("You've been here and love it").
+| Read | Statement | Index | Trips |
+|---|---|---|---|
+| The viewer's marks on a page of items | `from_id = me AND to_id IN (…)`, one per 90 ids, in one batch | `relation_from` | the same one round `statusesFor` takes today; the four kinds come back together |
+| Love counts per item on a page | `kind = 'love' AND json_extract(attrs,'$.item_id') IN (…)` grouped, in the same batch | `relation_love_item` | replaces today's reaction count, same round |
+| Friends who marked a thing | `to_id = X AND kind IN (…) AND from_id IN (friends)` | `relation_to` | one, after the friend list (which is social, read first, as the overlap does today) |
+| A friend's wants or dones (the friends map, the overlap) | `from_id IN (friends) AND kind = ?` | `relation_from` | one per 90 friends; today's version first finds each friend's Saved collection |
+| Everything I want, across types | `from_id = me AND kind = 'want'` | `relation_from` | one |
 
-## Who sees marks
+So the per-page budget in `tests/budget.test.ts` doesn't move: a mark read is the status read, and a love count is the like count. The friend reads lose a step, because there is no Saved collection to find. Writes are one upsert and one activity row, as today. The side table would have needed the same two indexes and the same statements, and either a join or a second lookup to turn a friend's account into their marks; the shared id removes that.
 
-Marks are about you, so they follow your choice, not a collection's grants:
+Two things to keep an eye on:
 
-- **Friends see them by default.** That's what makes "friends who've been here" and a wish list work.
-- **One setting, "Who sees your marks": friends, or only you.** No per-mark switch in the first version.
-- **Loves shown on an item** are visible to whoever can see the item: the count, and the names of people the viewer may see. A love given inside a private collection stays inside it.
-- Agents read and write marks with the `read` and `write:collections` scopes, as statuses today.
+- Marks can accumulate: a person with thousands of dones still reads by `(from_id, kind)`, which is indexed, and the filters page by cursor like everything else (plan 24).
+- The expression index on `attrs` is new here. SQLite supports it and D1 runs SQLite; the test for the migration checks the query plan uses it.
+
+### Privacy
+
+Three rules, and they come from the design notes' line that discovery never implies access.
+
+1. **A mark never reveals a thing.** A friend sees your mark on a thing only where they can already see the thing: on its page, in a collection they can open, on the friends map among global places. The query that lists "friends who've been here" runs on a page the viewer has already been allowed to open, so it adds no new check. The feed is the one place a mark could surface a thing on its own, so a `marked` activity entry shows only if the thing is global or the viewer can reach it through a collection they can see (`visibleThroughCollection`, which `resolve` already uses); the feed caps what it checks at a page.
+2. **Your marks are yours to show.** Each row carries `visibility`, the column the table already has: `inherit` means "as my setting says", `me` means only you. One setting, "Who sees your marks", friends or only you, is the default every `inherit` row follows, so changing it later changes everything at once with no rewrite, and a single mark can be narrowed to `me` from the thing's page. (The column's check allows exactly these two values today, so no table rebuild.) Friends see the fact of a done, never `times` or `last_at`; those are yours.
+3. **Love is as visible as the item.** A heart given on an item in a collection shows to whoever can see that collection: the count and, among the names, only people the viewer may see. A heart given with `me` doesn't count. A thing's own page sums the loves the viewer may see across the items they can see, which is the same visibility-filtered backlink the notes describe, and the count the notes warn about (a global count leaking private existence) is never shown.
+
+Agents read and write marks as the person, with the `read` and `write:collections` scopes, as statuses today; the mark's visibility is the person's default unless the call says `me`.
+
+## Saved
+
+Saved stops being where statuses live and becomes what it looks like: the things you've kept. Marking a thing still keeps it in Saved, so everything you've marked is findable in one place. Removing a thing from Saved asks whether to forget its marks too, and says which ("You've been here and love it").
+
+## Migration
+
+One migration, run once:
+
+1. For every account, a `Person` entity with the account's id, personal scope, body `{ "@type": "Person", "name": display_name }`. New accounts get theirs in `findOrCreatePerson`.
+2. Status rows: `from_id` becomes the Saved collection's owner, `kind` becomes the mark (been → done, want → want, own → own, recommend → love), `attrs` becomes `{}` or `{ times: 1 }`, `visibility` stays as it is (`me` rows stay private).
+3. Item likes: each `reaction` row on a membership becomes a `love` from its author to the membership's entity with `attrs.item_id`, `visibility` inherit. Duplicate loves on the same thing from two items keep the first and drop the rest, and the test counts them.
+4. The two indexes.
+5. The old `status` rows and item `reaction` rows are gone after 2 and 3; reaction rows on comments stay.
 
 ## API and tools
 
-- `GET /entities/{id}/marks`: the viewer's marks on a thing, `{ want, done: { times, last_at } | null, own, love }`.
-- `PUT /entities/{id}/marks`: set any of them, `{ want?: boolean, done?: boolean, own?: boolean, love?: boolean, item_id? }`. Done set while already done adds a time; `item_id` names the item a love was given on. Answers the marks after the change.
-- Items, Saved, and the thing's page carry the viewer's `marks`, read in the same single round as statuses are today (plan 17's budget doesn't move).
-- The catalog's type carries `marks` with every field filled, so a client or agent never guesses the words.
-- **One MCP tool, `set_marks`,** with the same arguments as the PUT. The tool's reply gives the type's words, so an agent can say "Marked Tigana as read".
-- `get_saved` gains a `mark` filter, which replaces `status`.
-- `set_status` and `PUT /entities/{id}/status` stay for one release as aliases that map to marks: been to done, recommend to love. Then they go.
-- The activity verb `marked`, with `attrs.kind`, replaces `status`. Friends tells it with the type's verb.
+- `GET /entities/{id}/marks`: the viewer's marks, `{ want, done: { times, last_at } | null, own, love: { item_id } | null, visibility }`, and `friends: [{ person, kinds }]` for the marks the viewer may see.
+- `PUT /entities/{id}/marks`: `{ want?, done?, own?, love?, item_id?, visibility? }`, each a boolean to set or clear; done while already done adds a time. Answers the marks after the change.
+- Items, Saved, and the thing's page carry the viewer's `marks` in the one round statuses take today.
+- The catalog's type carries `marks` with every field filled, so clients and agents never guess the words.
+- **One MCP tool, `set_marks`**, the PUT's arguments; its reply gives the type's words so an agent can say "Marked Tigana as read". `get_saved` gains a `mark` filter replacing `status`. `set_status` and the status route stay for one release as aliases (been → done, recommend → love), then go.
+- The activity verb `marked`, with `attrs.kind` and the resource the thing, replaces `status`. Friends tells it with the type's verb.
 
 ## How it reads
 
-- **Item dialog.** Under the picture, the type's marks as toggles in one row: [✓ Read] [Want to read] [Own]. The heart and the comment button stay at the end of the tags row, as now. Turning done on a second time asks "Again?" and counts it.
-- **Lists.** A row or card shows the viewer's done and want marks as a small word in the type line: "BOOK · READ". Nothing for own or love, to keep the line short.
-- **Saved.** Filter chips across the top: Want, Done, Own, Loved, each with a count. With a type chosen, the chips take the type's words.
-- **Collections page.** The synthetic Saved cards (plan 15) can include the obvious wish lists, "Want to read", "Want to go", when they have at least three things in them.
+- **Item dialog.** Under the picture, the type's marks as toggles in one row: [✓ Read] [Want to read] [Own]. The heart and the comment button stay at the end of the tags row. Done a second time asks "Again?" and counts it. A small lock on the row sets "only me" for that thing.
+- **Lists.** A row or card shows done and want as a word in the type line: "BOOK · READ". Nothing for own or love, to keep the line short.
+- **Saved.** Chips: Want, Done, Own, Loved, each with a count; with a type chosen, the chips take the type's words.
+- **Collections page.** The synthetic Saved cards can include the wish lists, "Want to read", "Want to go", once they hold three things.
 - **Friends.** "Ty read Piranesi" and "Ty wants to go to Canlis" join the runs. A thing's page lists friends by mark: "Been: Ty, Sam · Wants to go: Ana".
-- **Ranking.** The ranked-list prompt picks from what you've done, as it picks `been` today, and now works for books, films, and games too.
+- **People.** A person's page shows Met and the heart, and the people who've met them that the viewer may see.
+- **Settings.** "Who sees your marks": Friends (the default) or Only me.
+- **Ranking.** The ranked-list prompt picks from what you've done, as it picks been today, and so works for books, films, and games.
 
 ## Steps
 
-1. **Catalog.** Add `marks` to the catalog schema, the resolver (merging up the chain), and the words in the table. Keep `statuses` derived from it for one release. Tests for the merge and for every listed type.
-2. **Table and migration.** The `mark` table, the move of status and like rows, and the removal of the old rows. A test runs the migration against seeded statuses and likes.
-3. **API.** The marks routes, `marks` on items, Saved, and thing pages, the aliases, the `mark` filter, the `marked` activity, and the friend reads (overlap, friends map, social summary) on the new table. The budget test holds.
-4. **Tools.** `set_marks`, the `get_saved` filter, and the alias for `set_status`. The skill and the ChatGPT submission name the new tool.
-5. **Interface.** The toggles in the item dialog, the heart as love, Saved's chips, the type-line word, and the Friends sentences.
-6. **Settings.** "Who sees your marks", and the question when something leaves Saved.
+1. **Catalog.** `marks` in the schema and the resolver, the words in the table, `statuses` derived from it for one release. Tests for the merge and for every listed type.
+2. **People as nodes.** The Person entity at sign-up and the backfill; `GET /people/{handle}` says whether the profile is published.
+3. **Migration and store.** The index, the moves, the removal; `marksFor` replacing `statusesFor` in the same round; the migration test runs against seeded statuses and likes and checks the plans of the two new queries.
+4. **API.** The marks routes, `marks` on items, Saved, and thing pages, the friend reads (overlap, friends map, social summary) on the graph, the aliases, the `mark` filter, the `marked` activity with its visibility check in the feed. The budget test holds.
+5. **Tools.** `set_marks`, the `get_saved` filter, the alias. The skill and the ChatGPT submission name the new tool.
+6. **Interface.** The toggles, the heart as love, Saved's chips, the type-line word, the Friends sentences, the lock, the setting, and the question when something leaves Saved.
 7. **Remove** the aliases and `statuses` after a release.
 
 ## Open questions
 
-1. **Love as the heart.** This plan merges recommend into the item heart. The alternative keeps a separate Recommend toggle and leaves the heart as applause for the person who added the item. Merging is simpler and matches how people use hearts. It does mean hearting a pick in a friend's list puts the thing on your own loved list.
-2. **Done clears want.** Proposed as the default. Some types might not want it: a recipe you've made and want to make again. The "again" label covers that case, so the rule holds everywhere.
-3. **Dates.** Only times and last date in the first version. A full diary of visits, reads, and plays is a feature of its own.
-4. **Progress states.** "Reading", "Watching", "Playing" are a fifth kind of fact, about now. Left out: they're the most-asked and least-kept thing in every tracker. If they come, they come as a done with a start date and no end.
-5. **People.** Met and the heart only. Should a public figure get "Seen" (live, in person) instead of Met? The catalog could tell them apart by a `Person` subtype, but there isn't one yet.
+1. **Love as the heart.** This plan merges recommend into the item heart. The alternative keeps a Recommend toggle and leaves the heart as applause for the person who added the item. Merging is simpler and matches how people use hearts; it does mean hearting a pick in a friend's list puts the thing on your own loved list.
+2. **The default visibility.** Friends is proposed, because "friends who've been here" is the point. Only-me by default would make the social reads empty until each person opts in. The per-row `me` and the one setting are the escape hatches either way.
+3. **Done clears want.** Proposed everywhere; "again" covers the recipe you've made and want to make again.
+4. **Dates.** Times and last date only. A diary of visits is a feature of its own.
+5. **Progress.** "Reading", "Watching", "Playing" are a fifth fact, about now. Left out as the most-asked and least-kept thing in every tracker; if they come, as a done with a start and no end.
+6. **Publishing the Person entity.** Private until the person says otherwise. What publishing shows, and whether a published profile is the same page as `/@handle`, is plan 08 D's second half and waits.
 
 ## Not in this plan
 
-Ratings or stars (ranking covers order), reviews (a note does that), shared wish lists for gifting (plan 21 covers gifting marbles; gifting things is later), and marks on collections themselves (following covers that).
+Ratings or stars (ranking covers order), reviews (a note does that), shared wish lists for gifting (plan 21), marks on collections (following covers that), and the other typed edges from the notes (works-at, manufactured-by), which get the same rows when a resolver needs them.

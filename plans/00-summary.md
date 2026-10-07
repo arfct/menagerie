@@ -62,4 +62,4 @@ A project of Artifact (the full legal name, Artifact Creative Foundation, appear
 22. [Comments: marginalia on items, replies, and likes](22-comments.md)
 23. [Moving the web app to TanStack Start](23-tanstack-implementation.md)
 24. [Pages and people](24-pages-and-people.md)
-25. [Marks](25-marks.md): what a person has with a thing (want, done, own, love) as independent marks with fixed kinds and per-type words, replacing the one-of-four status; the heart becomes love.
+25. [Marks](25-marks.md): want, done, own, and love as typed edges from a person to a thing in the graph, with fixed kinds, per-type words, row-level visibility, and the heart as love; replaces the one-of-four status.
