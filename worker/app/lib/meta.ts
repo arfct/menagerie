@@ -41,8 +41,8 @@ export function siteHead(origin: string, path: string, title: string): Head {
  * that names who is asking. The address carries a token, so it is not indexed.
  */
 export function friendLinkHead(origin: string, person: { display_name: string; handle: string }): Head {
-  const title = `${person.display_name} invites you to be friends on Menagerie`;
-  const description = `Friends see the collections ${person.display_name} shares with friends, and what they want, have done, and own.`;
+  const title = `${person.display_name} invites you to join their Menagerie`;
+  const description = "See their collections and make your own.";
   return {
     meta: [
       { title: `${person.display_name} · Menagerie` },

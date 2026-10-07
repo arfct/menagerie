@@ -80,8 +80,8 @@ function PersonPage() {
         {/* The friend link's landing (plans/26): who is asking and what friends get, then sign in and come back to answer. */}
         {invite === "waiting" && !me && (
           <aside className="rounded-squircle-md flex max-w-xl flex-col items-start gap-2 p-4" style={{ background: "var(--md-surface-container-high)" }}>
-            <p className="title-medium">{p.display_name} wants to be friends</p>
-            <p className="body-medium muted">Friends see the collections {p.display_name} shares with friends, and what they want, have done, and own. Sign in to accept.</p>
+            <p className="title-medium">{p.display_name} invites you to join their Menagerie</p>
+            <p className="body-medium muted">See their collections and make your own. Sign in to accept.</p>
             <a href={`/login?next=${encodeURIComponent(next ?? `/@${p.handle}`)}`} className="btn btn-filled">Sign in to accept</a>
           </aside>
         )}
