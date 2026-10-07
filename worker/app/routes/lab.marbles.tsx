@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { marbleParams, type MarbleSpec, type MarbleStyle } from "../lib/marble/params";
+import { marbleParams, type MarbleSpec, type MarbleStyle } from "@menagerie/renderers/marble";
 import { titleHead } from "../lib/meta";
 
 // A lab page for the marble type: one marble up close, drawn from a color
@@ -29,7 +29,7 @@ function useMarbles(specs: MarbleSpec[], opts: { columns?: number; drag?: boolea
     let cancelled = false;
     let handle: { dispose(): void } | undefined;
     if (import.meta.env.SSR) return;
-    import("../lib/marble/scene").then(({ mountMarbles }) => {
+    import("@menagerie/renderers/marble-scene").then(({ mountMarbles }) => {
       if (cancelled) return;
       handle = mountMarbles(container, JSON.parse(key) as MarbleSpec[], { columns: opts.columns, drag: opts.drag, onSelect: (i) => select.current?.(i) });
     });

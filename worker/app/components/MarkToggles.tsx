@@ -6,7 +6,9 @@ import { Icon } from "./Icon";
 import { Menu, MenuItem } from "./Menu";
 
 // Where you stand with a thing (plans/25): the type's marks as toggles, each
-// on or off by itself, in the type's words: [Want to read] [✓ Read] [Own].
+// on or off by itself, in the type's words: [○ Read] [Want to read] [Own],
+// an icon each (the circle fills when done), the same quiet shape as the
+// rest of the item's action row.
 // Done a second time asks first and counts it. The lock keeps this thing's
 // marks to you. The heart lives with the tags; it is the like mark.
 
@@ -40,21 +42,21 @@ export function MarkToggles({ entity, marks: given }: { entity: Pick<Entity, "id
   return (
     <div className="mark-row" role="group" aria-label="Your marks">
       {words.done && (marks.done ? (
-        <Menu trigger={<><Icon name="check" />{doneLabel}</>} label={doneLabel} triggerClassName="btn btn-sm mark-chip" align="start">
+        <Menu trigger={<><Icon name="check-circle" />{doneLabel}</>} label={doneLabel} triggerClassName="btn item-action" align="end">
           <MenuItem icon="refresh" onClick={() => void set({ done: true })}>{words.done.label} again</MenuItem>
           <MenuItem icon="close" onClick={() => void set({ done: false })}>Not {words.done.label.toLowerCase()}</MenuItem>
         </Menu>
       ) : (
-        <button type="button" className="btn btn-sm mark-chip" aria-pressed={false} disabled={act.busy} onClick={() => void set({ done: true })}>{words.done.label}</button>
+        <button type="button" className="btn item-action" aria-pressed={false} disabled={act.busy} onClick={() => void set({ done: true })}><Icon name="circle" />{words.done.label}</button>
       ))}
       {words.want && (
-        <button type="button" className="btn btn-sm mark-chip" aria-pressed={marks.want} disabled={act.busy} onClick={() => void set({ want: !marks.want })}>
-          {marks.want && <Icon name="check" />}{marks.done ? words.want.again : words.want.label}
+        <button type="button" className="btn item-action" aria-pressed={marks.want} disabled={act.busy} onClick={() => void set({ want: !marks.want })}>
+          <Icon name="bookmark" />{marks.done ? words.want.again : words.want.label}
         </button>
       )}
       {words.own && (
-        <button type="button" className="btn btn-sm mark-chip" aria-pressed={marks.own} disabled={act.busy} onClick={() => void set({ own: !marks.own })}>
-          {marks.own && <Icon name="check" />}{words.own.label}
+        <button type="button" className="btn item-action" aria-pressed={marks.own} disabled={act.busy} onClick={() => void set({ own: !marks.own })}>
+          <Icon name="home" />{words.own.label}
         </button>
       )}
       <button type="button" className="btn btn-icon mark-lock" aria-pressed={marks.private} title={marks.private ? "Only you see your marks on this" : "Your friends see your marks on this"} aria-label={marks.private ? "Marks on this are yours only" : "Keep marks on this to yourself"} disabled={act.busy} onClick={() => void set({ private: !marks.private })}>

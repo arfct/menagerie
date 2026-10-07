@@ -218,7 +218,7 @@ export function LikeButton({ collectionId, itemId, likes, liked, canLike }: { co
     void afterWrite(queryClient, router, "status");
   };
   return (
-    <button type="button" className={`btn btn-outlined btn-sm comment-like ${state.liked ? "on" : ""}`} aria-pressed={state.liked} aria-label={state.liked ? "Unlike" : "Like"} disabled={!canLike} onClick={() => void toggle()}>
+    <button type="button" className={`btn item-action ${state.liked ? "on" : ""}`} aria-pressed={state.liked} aria-label={state.liked ? "Unlike" : "Like"} disabled={!canLike} onClick={() => void toggle()}>
       <Icon name={state.liked ? "heart-filled" : "heart"} />{state.likes > 0 ? state.likes : "Like"}
     </button>
   );

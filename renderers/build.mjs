@@ -2,7 +2,7 @@
 // page, render.js and link.js, the registry, the module renderers from src/
 // bundled under /r/ (each with what it imports, so the frame loads nothing
 // else), the frame-only scripts, and the vendored itty-bitty renderers.
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,8 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, "r"), { recursive: true });
 
 cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/render\.js$|link\.d\.ts$/.test(src) });
-cpSync(path.join(here, "vendor/itty-bitty"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$/.test(src) });
+// Classic itty-bitty scripts, when any are vendored (src/README.md, Legacy itty-bitty scripts).
+if (existsSync(path.join(here, "vendor"))) cpSync(path.join(here, "vendor"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$|README\.md$/.test(src) });
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
 writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
 const { buildSync } = require("esbuild");
@@ -54,7 +55,7 @@ writeFileSync(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Menagerie</title>
-<style>html,body{margin:0;min-height:100%;background:#fafaf9;color:#1c1917}@media(prefers-color-scheme:dark){html,body{background:#0c0a09;color:#f5f5f4}}</style>
+<style>html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#fafaf9;color:#1c1917}@media(prefers-color-scheme:dark){html,body{background:#0c0a09;color:#f5f5f4}}</style>
 <body>
 <script type="module" src="/render.js"></script>
 `,

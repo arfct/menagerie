@@ -2,7 +2,8 @@
 // name, image, url, description, brand, offers. Also accepts text/uri-list
 // (one URL per line) and shows the links. Preview: the image, or the name.
 import { describe } from "../../spec/catalog/index.js";
-import { el, ensureStyle, safeHref } from "./el.js";
+import { el, safeHref } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-cards { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); font-size: 15px; line-height: 1.5; }
@@ -36,9 +37,7 @@ const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?
 /** The catalog's subtitle for the type (plans/18, plans/20), as "Guy Gavriel Kay · 1990". */
 const detailsOf = (it, p) => describe({ media_type: p.media_type, subtype: p.subtype ?? null, body: JSON.stringify(it) }).subtitle;
 
-export default function mount(host, params) {
-  ensureStyle("card", CSS);
-  const draw = (p) => {
+function draw(host, p) {
     const items = parse(p);
     const preview = p.mode === "preview";
     host.replaceChildren(
@@ -58,7 +57,6 @@ export default function mount(host, params) {
         ]);
       }) : el("p", "Nothing to show.")),
     );
-  };
-  draw(params);
-  return { update: draw, unmount: () => host.replaceChildren() };
 }
+
+export default defineRenderer({ style: ["card", CSS], one: draw, preview: draw });

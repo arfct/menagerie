@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
 import type { Handle, Mount, RenderItem, RenderParams, RendererMessage } from "@menagerie/renderers/index";
@@ -47,7 +47,29 @@ export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode)
 
 export function Renderer(props: RendererProps) {
   const entry = entryFor(props.entity);
-  return entry.trust === "frame" ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+  const forced = useForcedFrame();
+  return entry.trust === "frame" || (forced && !props.image && props.mode !== "edit") ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+}
+
+/**
+ * Development: `?trust=frame` on the page (sticky for the tab) runs every
+ * page-trusted renderer in the render origin's frame instead, which is how
+ * a module is checked in both hosts without editing the registry (plans/27).
+ * The server snapshot is false so its markup and the first client render
+ * agree; `canRender` keeps answering from the registry. Preview images and
+ * the editor stay in the page: the frame answers neither.
+ */
+const noSubscribe = () => () => {};
+function forcedFrame(): boolean {
+  if (!import.meta.env.DEV) return false;
+  const key = "menagerie.trust";
+  const q = new URLSearchParams(window.location.search).get("trust");
+  if (q === "frame") sessionStorage.setItem(key, "frame");
+  else if (q === "page") sessionStorage.removeItem(key);
+  return sessionStorage.getItem(key) === "frame";
+}
+function useForcedFrame(): boolean {
+  return useSyncExternalStore(noSubscribe, forcedFrame, () => false);
 }
 
 const needsBody = (mode: Mode) => mode !== "many";
@@ -87,6 +109,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   const handle = useRef<Handle | null>(null);
   const message = useLatest(onMessage);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  // A renderer that says how tall its drawing is gets that much (plans/28); the given height stays the floor so a map or a marble keeps its box.
+  const [grown, setGrown] = useState<number | null>(null);
   const base = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
   const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
@@ -100,6 +124,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
     ...(readonly ? { readonly: true } : {}),
+    // The product always draws a renderer inside its own page: the item view has the title and the actions.
+    display: "inline",
   });
 
   useEffect(() => {
@@ -108,6 +134,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     if (!el || !load) return;
     let cancelled = false;
     setState("loading");
+    setGrown(null);
     (async () => {
       try {
         // Making a new thing has no bytes; everything else gets them from the caller or the API.
@@ -117,6 +144,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
         handle.current = mod.default(el, paramsOf(text ?? undefined, resolvedTheme()), {
           post: (m) => {
             if (m.rendered) setState("ready");
+            if (typeof m.resize === "number") setGrown(m.resize);
             message.current?.(m);
           },
         });
@@ -142,8 +170,9 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     if (handle.current && el) handle.current.update(paramsOf(el.dataset.body === "" && mode === "edit" ? undefined : el.dataset.body, theme));
   });
 
+  const boxHeight = height === undefined ? undefined : typeof height === "number" && grown !== null && grown > height ? grown : height;
   return (
-    <div className={`renderer ${className}`} style={height !== undefined ? { height } : undefined} data-state={state}>
+    <div className={`renderer ${className}`} style={boxHeight !== undefined ? { height: boxHeight } : undefined} data-state={state}>
       <div ref={host} className="renderer-host" />
       {state === "error" && <p className="body-medium muted p-4">Could not load this.</p>}
     </div>
@@ -166,7 +195,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
     let sent = false;
     let lastText: string | undefined;
     const post = (text: string | undefined) =>
-      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme() }, "*");
+      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
       if (e.data?.ready && !sent) send();

@@ -1,7 +1,8 @@
 // Generic JSON and JSON-LD: a definition list of the top-level fields, with
 // nested values pretty-printed. Types with their own renderer never reach
 // this; it is what a new type looks like before its renderer exists.
-import { el, ensureStyle } from "./el.js";
+import { el } from "./el.js";
+import { defineRenderer } from "./harness.js";
 
 const CSS = `
 .r-json { padding: 16px; max-width: 48em; margin: 0 auto; font-size: 15px; line-height: 1.5; }
@@ -19,26 +20,23 @@ function value(v) {
   return el("pre", JSON.stringify(v, null, 2));
 }
 
-export default function mount(host, params) {
-  ensureStyle("json", CSS);
-  const draw = (p) => {
-    let data;
-    try {
-      data = JSON.parse(p.body);
-    } catch {
-      host.replaceChildren(el("pre.r-json", p.body ?? ""));
-      return;
-    }
-    const title = data?.name ?? data?.title ?? p.title ?? null;
-    const entries = Object.entries(data && typeof data === "object" && !Array.isArray(data) ? data : { value: data }).filter(([k]) => !SKIP.has(k));
-    host.replaceChildren(
-      el("article.r-json", [
-        title ? el("h1", String(title)) : null,
-        data?.["@type"] ? el("p.type", String(data["@type"])) : null,
-        el("dl", entries.flatMap(([k, v]) => [el("dt", k), el("dd", value(v))])),
-      ]),
-    );
-  };
-  draw(params);
-  return { update: draw, unmount: () => host.replaceChildren() };
+function one(host, p) {
+  let data;
+  try {
+    data = JSON.parse(p.body);
+  } catch {
+    host.replaceChildren(el("pre.r-json", p.body ?? ""));
+    return;
+  }
+  const title = data?.name ?? data?.title ?? p.title ?? null;
+  const entries = Object.entries(data && typeof data === "object" && !Array.isArray(data) ? data : { value: data }).filter(([k]) => !SKIP.has(k));
+  host.replaceChildren(
+    el("article.r-json", [
+      title ? el("h1", String(title)) : null,
+      data?.["@type"] ? el("p.type", String(data["@type"])) : null,
+      el("dl", entries.flatMap(([k, v]) => [el("dt", k), el("dd", value(v))])),
+    ]),
+  );
 }
+
+export default defineRenderer({ style: ["json", CSS], one });

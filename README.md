@@ -29,7 +29,7 @@ npm test
 npm run dev
 ```
 
-Copy `worker/.dev.vars.example` to `worker/.dev.vars` for sign-in and Places keys; it also enables the localhost-only dev sign-in. Local D1 and R2 need no account. Run `npm run dev -w render` alongside for previews and the map.
+Copy `worker/.dev.vars.example` to `worker/.dev.vars` for sign-in and Places keys; it also enables the localhost-only dev sign-in. Copy `render/.dev.vars.example` to `render/.dev.vars` so the render frame may be embedded from localhost. Local D1 and R2 need no account. Run `npm run dev -w render` alongside for previews and the map.
 
 ## Agents
 
