@@ -30,6 +30,8 @@ export type RendererProps = {
   image?: boolean;
   readonly?: boolean;
   onMessage?: (message: RendererMessage) => void;
+  /** Many mode: the item the reader is pointing at, for the view to bring forward (Handle.focus). Page renderers only. */
+  focus?: string | null;
 };
 
 export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
@@ -79,7 +81,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
   }, [cb]);
 }
 
-function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, entry }: RendererProps & { entry: Entry }) {
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
@@ -130,6 +132,10 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base]);
+
+  useEffect(() => {
+    handle.current?.focus?.(focus ?? null);
+  }, [focus, state]);
 
   useTheme((theme) => {
     const el = host.current;

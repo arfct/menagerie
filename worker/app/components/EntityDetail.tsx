@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { useAction } from "../lib/action";
 import { Link } from "../lib/nav";
@@ -36,9 +36,24 @@ export interface EntityDetailProps {
   signedIn: boolean;
   frameHeight?: number;
   onRemove?: () => void;
+  /** The dialog shows the item's menu in its own header (ItemOverlay); elsewhere it ends the provenance line. */
+  menuInHeader?: boolean;
 }
 
-export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove }: EntityDetailProps) {
+/** What the item's menu holds (plans/09, Item): opening it alone or at its source, exporting it, and removing it. */
+export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { entity: Entity; onRemove?: () => void; standalone?: boolean }): ReactNode {
+  const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
+  return (
+    <>
+      {standalone && <Link to={`/e/${e.id}`} className="menu-item" role="menuitem"><Icon name="open" />Open on its own</Link>}
+      {source && <a className="menu-item" role="menuitem" href={source} target="_blank" rel="noopener noreferrer"><Icon name="link" />Open source</a>}
+      <a className="menu-item" role="menuitem" href={`/api/entities/${e.id}/export?format=native`}><Icon name="download" />Export</a>
+      {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
+    </>
+  );
+}
+
+export function EntityDetail({ entity: e, status, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false }: EntityDetailProps) {
   const root = useRoot();
   const entityAct = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "status" });
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
@@ -58,6 +73,14 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
   const canComment = Boolean(signedIn && role && role !== "view");
   const current = (pendingStatus !== undefined && pendingStatus !== null ? (pendingStatus === "" ? null : (pendingStatus as Status)) : status) ?? null;
   const note = item?.note ?? null;
+  // The thread opens on its own when there is talk; the comment button opens it and puts the caret in it.
+  const [threadOpen, setThreadOpen] = useState(() => (item?.comment_count ?? 0) > 0);
+  const [commentCount, setCommentCount] = useState<number | null>(null);
+  const comments = commentCount ?? item?.comment_count ?? 0;
+  const openThread = () => {
+    setThreadOpen(true);
+    requestAnimationFrame(() => document.getElementById(`thread-${item?.id}`)?.querySelector("textarea")?.focus());
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -96,19 +119,22 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
         </section>
       )}
 
-      {item && ((item.tags ?? []).length > 0 || canEditNote) && (
-        <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote && collectionId)} />
+      {/* The tags, and at the row's end the like and the way into the thread (plans/22). */}
+      {item && collectionId && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} canEdit={Boolean(canEditNote)} />
+          <span className="grow" />
+          <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
+          <button type="button" className="btn btn-outlined btn-sm comment-like" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
+            <Icon name="note" />{comments > 0 ? comments : "Comment"}
+          </button>
+        </div>
       )}
 
-      {/* The item's thread, in the margin voice (plans/22), with a like on the item itself. */}
-      {item && collectionId && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <h3 className="label-medium muted">Comments</h3>
-            <span className="grow" />
-            <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
-          </div>
-          <Thread collectionId={collectionId} itemId={item.id} token={token} canComment={canComment} admin={role === "admin"} viewerId={root.me?.id ?? null} />
+      {/* The item's thread, in the margin voice (plans/22). */}
+      {item && collectionId && threadOpen && (
+        <section id={`thread-${item.id}`} aria-label="Comments">
+          <Thread collectionId={collectionId} itemId={item.id} token={token} canComment={canComment} admin={role === "admin"} viewerId={root.me?.id ?? null} onCount={setCommentCount} />
         </section>
       )}
 
@@ -124,26 +150,15 @@ export function EntityDetail({ entity: e, status, editable, item, collectionId, 
             ))}
           </div>
           <AddToListButton entityId={e.id} editable={editable} />
+          {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
         </section>
       ) : (
         <Link to={`/login?next=/e/${e.id}`} className="btn btn-tonal self-start">Sign in to save</Link>
       )}
 
-      <section className="flex flex-col gap-1">
-        <p className="label-medium muted">{typeLabel(e)}{source ? ` · ${hostOf(source)}` : ""} · stored {timeAgo(e.created_at)}</p>
-      </section>
-
-      <section className="flex flex-wrap gap-2">
-        {source && <a className="btn btn-tonal btn-sm" href={source} target="_blank" rel="noopener noreferrer"><Icon name="open" />Open source</a>}
-        {canEditThing && !editing && <button type="button" className="btn btn-tonal btn-sm" onClick={() => setEditing(true)}><Icon name="edit" />Edit</button>}
-        <a className="btn btn-outlined btn-sm" href={`/api/entities/${e.id}/export?format=native`}><Icon name="download" />Export</a>
-        <Link to={`/e/${e.id}`} className="btn btn-text btn-sm">Open on its own</Link>
-        <span className="grow" />
-        {(onRemove || item) && (
-          <Menu>
-            {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
-          </Menu>
-        )}
+      <section className="flex items-center gap-2">
+        <p className="label-medium muted grow">{typeLabel(e)}{source ? ` · ${hostOf(source)}` : ""} · stored {timeAgo(e.created_at)}</p>
+        {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}
       </section>
     </div>
   );
@@ -173,7 +188,7 @@ function ItemTags({ tags, itemId, collectionId, basePath, canEdit }: { tags: str
   const shown = typeof pending === "string" ? pending.split(",").map((t) => t.trim().replace(/^#+/, "").toLowerCase().replace(/\s+/g, "-")).filter(Boolean) : tags;
   if (editing) {
     return (
-      <act.Form className="flex flex-col gap-2" onSubmit={() => setEditing(false)}>
+      <act.Form className="flex basis-full flex-col gap-2" onSubmit={() => setEditing(false)}>
         <input type="hidden" name="intent" value="tags" />
         <input type="hidden" name="item_id" value={itemId} />
         <label className="field-label" htmlFor={`tags-${itemId}`}>Tags, separated by commas</label>
@@ -186,7 +201,7 @@ function ItemTags({ tags, itemId, collectionId, basePath, canEdit }: { tags: str
     );
   }
   return (
-    <section className="flex flex-wrap items-center gap-2" aria-label="Tags">
+    <section className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tags">
       {shown.map((t) => <Link key={t} to={`${basePath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
       {canEdit && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditing(true)}><Icon name="tag" />{shown.length ? "Edit tags" : "Add tags"}</button>}
     </section>

@@ -1,0 +1,189 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { Avatar } from "../components/Avatar";
+import { CollectionCard } from "../components/Cards";
+import { Thumb } from "../components/Cover";
+import { Icon } from "../components/Icon";
+import { PageHeader } from "../components/PageHeader";
+import { useAction } from "../lib/action";
+import { plural, timeAgo } from "../lib/format";
+import { titleHead } from "../lib/meta";
+import { Link } from "../lib/nav";
+import { friendsPageQuery } from "../lib/queries";
+import { useRoot } from "../lib/session";
+import { countOf, type Activity, type Entity, type Person } from "../lib/types";
+import { collectionPath } from "../lib/urls";
+import { personWrite } from "../server/people";
+
+// Friends (plans/24; was Following, plans/09): the people first, with any
+// requests waiting on you; then the collections they share with you and the
+// ones you follow; then what they have been doing, a run of the same change
+// to the same collection told once with its pictures.
+
+export const Route = createFileRoute("/friends")({
+  loader: ({ context }) => context.queryClient.fetchQuery(friendsPageQuery),
+  head: () => titleHead("Friends · Menagerie"),
+  component: Friends,
+});
+
+/** A run of one person's same change to one collection, close together in time, told once. */
+interface Run { key: number; actor: Activity["actor"]; via: string | null; verb: string; collection: Activity["collection"]; person: Person | null; count: number; targets: Entity[]; at: string }
+
+const SIX_HOURS = 6 * 3600_000;
+// The changes worth telling a friend about; sharing and housekeeping stay in the collection's own history.
+const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "created", "renamed", "followed", "befriended"]);
+
+export function runsOf(items: Activity[]): Run[] {
+  const out: Run[] = [];
+  for (const a of items) {
+    if (!TOLD.has(a.verb)) continue;
+    const one = a.target && "id" in a.target ? [a.target as Entity] : [];
+    const many = (a.targets ?? []) as Entity[];
+    const said = (a.attrs as unknown as { count?: unknown } | undefined)?.count;
+    const count = typeof said === "number" ? said : one.length || many.length;
+    const person = a.target && "person" in a.target ? ((a.target as { person: Person }).person) : null;
+    const last = out[out.length - 1];
+    const same = last && last.actor?.id === a.actor?.id && last.verb === a.verb && (last.collection?.id ?? null) === (a.collection?.id ?? null) && Date.parse(last.at) - Date.parse(a.at) < SIX_HOURS;
+    if (same && last.verb !== "befriended") {
+      last.count += count;
+      last.targets.push(...one, ...many);
+    } else {
+      out.push({ key: a.seq, actor: a.actor, via: a.via ?? null, verb: a.verb, collection: a.collection ?? null, person, count, targets: [...one, ...many], at: a.at });
+    }
+  }
+  return out;
+}
+
+/** "Today", "Yesterday", or the date, for the activity's day headings. */
+function dayOf(at: string): string {
+  const d = new Date(at);
+  const today = new Date();
+  const days = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { month: "long", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) });
+}
+
+/** What the run did, in words: "added 12 people to Hot or Not". */
+function sentence(r: Run, meId: string | null): string {
+  const c = r.collection?.title ?? "a collection";
+  const what = r.count > 1 ? (r.collection ? countOf(r.collection, r.count) : plural(r.count, "thing")) : r.targets[0]?.title ?? (r.count === 1 ? "something" : "");
+  switch (r.verb) {
+    case "added": return `added ${what} to ${c}`;
+    case "removed": return `removed ${what} from ${c}`;
+    case "noted": return `wrote about ${what} in ${c}`;
+    case "tagged": return `tagged ${what} in ${c}`;
+    case "commented": return `commented in ${c}`;
+    case "liked": return `liked ${what} in ${c}`;
+    case "created": return `started ${c}`;
+    case "renamed": return `renamed ${c}`;
+    case "followed": return r.person ? `followed ${r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}` : `followed ${c}`;
+    case "befriended": return `became friends with ${!r.person || r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}`;
+    default: return r.verb;
+  }
+}
+
+function Friends() {
+  const { friends, incoming, outgoing, activity, collections } = Route.useLoaderData();
+  const me = useRoot().me;
+  const runs = runsOf(activity);
+  const days: { day: string; runs: Run[] }[] = [];
+  for (const r of runs) {
+    const day = dayOf(r.at);
+    if (days[days.length - 1]?.day === day) days[days.length - 1]!.runs.push(r);
+    else days.push({ day, runs: [r] });
+  }
+  return (
+    <main className="page">
+      <h1 className="sr-only">Friends</h1>
+      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} />
+
+      {incoming.length > 0 && (
+        <section className="mb-10">
+          <h2 className="type-label mb-3">Asking to be friends</h2>
+          <ul className="flex flex-col gap-2">{incoming.map((p) => <li key={p.id}><Request person={p} /></li>)}</ul>
+        </section>
+      )}
+
+      <section className="mb-12">
+        {friends.length === 0 && outgoing.length === 0 ? (
+          <div className="flex max-w-xl flex-col items-start gap-3">
+            <Icon name="people" className="!h-12 !w-12 muted" />
+            <p className="body-large">No friends here yet. Find someone by their handle, open their page, and ask. Friends see what you share with friends, and you see theirs.</p>
+            <Link to="/search" className="btn btn-tonal">Find people</Link>
+          </div>
+        ) : (
+          <ul className="friend-row" aria-label="Friends">
+            {friends.map((p) => <li key={p.id}><FriendTile person={p} /></li>)}
+            {outgoing.map((p) => <li key={p.id}><FriendTile person={p} note="asked" /></li>)}
+          </ul>
+        )}
+      </section>
+
+      {collections.length > 0 && (
+        <section className="mb-12">
+          <h2 className="type-label mb-4">From friends and the people you follow</h2>
+          <ul className="grid-cards grid-columns">{collections.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+          {collections.length > 8 && <Link to="/collections" className="btn btn-text mt-4">All {collections.length}</Link>}
+        </section>
+      )}
+
+      <section className="max-w-3xl">
+        <h2 className="type-label mb-2">Lately</h2>
+        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends and the people you follow change their collections, it shows here.</p>}
+        {days.map(({ day, runs }) => (
+          <div key={day} className="mb-6">
+            <h3 className="label-medium muted mb-1 mt-4">{day}</h3>
+            <ul className="flex flex-col">
+              {runs.map((r) => {
+                const to = r.collection ? collectionPath(r.collection, false) : r.actor ? `/@${r.actor.handle}` : "/";
+                return (
+                  <li key={r.key}>
+                    <Link to={to} className="row-item items-start">
+                      {r.actor ? <Avatar person={r.actor} size={40} /> : <span className="tile h-10 w-10 rounded-full" />}
+                      <span className="min-w-0 grow">
+                        <span className="body-large block">
+                          <b className="font-medium">{r.actor ? r.actor.display_name || `@${r.actor.handle}` : "Someone"}</b>{r.via ? <span className="muted"> via {r.via}</span> : null} {sentence(r, me?.id ?? null)}
+                        </span>
+                        <span className="label-medium muted">{timeAgo(r.at)}</span>
+                        {r.targets.length > 0 && (
+                          <span className="activity-strip" aria-hidden>
+                            {r.targets.slice(0, 6).map((t) => <Thumb key={t.id} entity={t} size={56} />)}
+                            {r.count > Math.min(6, r.targets.length) && <span className="activity-more">+{r.count - Math.min(6, r.targets.length)}</span>}
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+function FriendTile({ person, note }: { person: Person; note?: string }) {
+  return (
+    <Link to={`/@${person.handle}`} className="friend-tile">
+      <Avatar person={person} size={64} />
+      <span className="body-medium truncate">{person.display_name || `@${person.handle}`}</span>
+      <span className="label-small muted truncate">{note ?? `@${person.handle}`}</span>
+    </Link>
+  );
+}
+
+function Request({ person }: { person: Person }) {
+  const act = useAction(personWrite, { extra: { handle: person.handle }, scope: "person" });
+  return (
+    <div className="flex items-center gap-3">
+      <Avatar person={person} size={40} />
+      <Link to={`/@${person.handle}`} className="min-w-0 grow">
+        <span className="body-large block truncate">{person.display_name || `@${person.handle}`}</span>
+        <span className="label-medium muted">@{person.handle}</span>
+      </Link>
+      <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>Accept</button></act.Form>
+    </div>
+  );
+}

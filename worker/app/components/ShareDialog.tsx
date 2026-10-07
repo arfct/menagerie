@@ -6,14 +6,15 @@ import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 
-// The Share dialog (plans/09, Share), one grid so everything lines up: a
-// column for avatars and icons, the words, the role, and the action. A
-// line to add people at the top, with the invite button beside it until
-// the field is in use; then one list of who has access: the general access
-// (private, friends, anyone with the link) with the level it grants, the
-// owner, and the people added, each with a role. The people listed always
-// have access; the general access adds everyone who fits it. Public asks
-// once, as does granting editing to strangers.
+// The Share dialog (plans/09, Share; plans/24), one grid so everything lines
+// up: a column for avatars and icons, the words, the role, and the action.
+// At the top, a line to add people by handle, with Copy invite beside the
+// role it grants: an invite link adds whoever opens it to the people listed.
+// Then one list of who has access: the general access (private, friends,
+// anyone with the link) with its level and a Copy link for the address that
+// works for them, the owner, and the people added, each with a role. The
+// people listed always have access; the general access adds everyone who
+// fits it. Public asks once, as does granting editing to strangers.
 
 interface Acl { grants: Grant[]; link: string | null }
 type Preset = "private" | "friends" | "link" | "public";
@@ -21,37 +22,42 @@ type Level = "view" | "comment" | "edit";
 type Role = Level | "admin";
 
 const PRESETS: { key: Preset; label: string; icon: "lock" | "group" | "link" | "globe"; line: (level: string) => string }[] = [
-  { key: "private", label: "Private", icon: "lock", line: () => "Only the people listed above." },
-  { key: "friends", label: "Friends", icon: "group", line: (l) => `The people listed above, and your friends can ${l}.` },
-  { key: "link", label: "Anyone with the link", icon: "link", line: (l) => `The people listed above, and anyone with the link can ${l}. It is not listed anywhere.` },
-  { key: "public", label: "Anyone on the web", icon: "globe", line: (l) => `The people listed above, and anyone can ${l}; search engines may index it.` },
+  { key: "private", label: "Private", icon: "lock", line: () => "Only the people listed." },
+  { key: "friends", label: "Friends", icon: "group", line: (l) => `The people listed, and your friends can ${l}.` },
+  { key: "link", label: "Anyone with the link", icon: "link", line: (l) => `The people listed, and anyone with the link can ${l}. It is not listed anywhere.` },
+  { key: "public", label: "Anyone on the web", icon: "globe", line: (l) => `The people listed, and anyone can ${l}; search engines may index it.` },
 ];
-// One vocabulary for roles everywhere in the dialog.
-const ROLE_LABEL: Record<Role, string> = { view: "Viewer", comment: "Commenter", edit: "Editor", admin: "Admin" };
+// One vocabulary for roles everywhere in the dialog: the verb is the role.
+const ROLE_LABEL: Record<Role, string> = { view: "View", comment: "Comment", edit: "Edit", admin: "Admin" };
 const ROLE_VERB: Record<Role, string> = { view: "view", comment: "comment", edit: "edit", admin: "manage" };
 const ROLES: Role[] = ["view", "comment", "edit", "admin"];
 const LEVELS: Level[] = ["view", "comment", "edit"];
 
-/** A role as plain words with a chevron. */
-function RoleSelect<T extends Role>({ value, options, onChange, label, disabled }: { value: T; options: T[]; onChange: (v: T) => void; label: string; disabled?: boolean }) {
+/**
+ * A choice as plain words with a chevron, as wide as the word chosen: the
+ * words are drawn by a span, and the native select lies over them unseen,
+ * so the menu is the platform's own.
+ */
+function PlainSelect<T extends string>({ value, options, onChange, label, disabled, className = "" }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string; disabled?: boolean; className?: string }) {
   return (
-    <span className="select-plain">
-      <select value={value} aria-label={label} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-      </select>
+    <span className={`select-plain ${disabled ? "disabled" : ""} ${className}`}>
+      <span className="select-plain-text">{options.find(([v]) => v === value)?.[1] ?? value}</span>
       <Icon name="down" />
+      <select value={value} aria-label={label} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
     </span>
   );
 }
 
-export function ShareDialog({ collection, acl, onClose }: { collection: Collection; acl: Acl; onClose: () => void }) {
+const roleOptions = <T extends Role>(roles: T[]): [T, string][] => roles.map((r) => [r, ROLE_LABEL[r]]);
+
+export function ShareDialog({ collection, acl, canonical, onClose }: { collection: Collection; acl: Acl; canonical: string; onClose: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"invite" | "link" | null>(null);
   const [handle, setHandle] = useState("");
-  const [focused, setFocused] = useState(false);
-  // The role chosen beside the add line is what an invite link grants too; a link never grants admin.
+  // The role beside the add line is what a person added by handle gets, and what an invite link grants; a link never grants admin.
   const [addRole, setAddRole] = useState<Role>("view");
-  const linkRole: Level = addRole === "admin" ? "edit" : addRole;
   const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
   const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
@@ -67,20 +73,26 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
   const presets = PRESETS.filter((p) => p.key !== "public" || current === "public");
   const named = acl.grants.filter((g) => g.principal_kind === "person" || g.principal_kind === "group");
 
-  const copy = async (url: string) => {
+  const copy = async (url: string, which: "invite" | "link") => {
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      setCopied(which);
+      setTimeout(() => setCopied(null), 1500);
     } catch {
-      // The link is in the box; the person can copy it from there.
+      // Clipboard refused: nothing to show, and the person can try again.
     }
   };
-  // Copy makes the link at the chosen role, or sets an existing link to it, and copies it.
-  const inviteLink = async () => {
-    if (acl.link && linkGrant?.role === linkRole) return copy(acl.link);
-    const r = await act.submit({ intent: "link", role: linkRole });
-    if (r?.url) await copy(r.url);
+  /** An invite link at the chosen role (capped at edit), which adds whoever opens it to the people listed. */
+  const copyInvite = async () => {
+    const r = await act.submit({ intent: "invite_link", role: addRole });
+    if (r?.url) await copy(r.url, "invite");
+  };
+  /** The address that works for the general access: the link with its key, or the collection's own address for friends and the public. */
+  const copyLink = async () => {
+    if (shownPreset !== "link") return copy(canonical, "link");
+    if (acl.link && linkGrant?.role === level) return copy(acl.link, "link");
+    const r = await act.submit({ intent: "link", role: level });
+    if (r?.url) await copy(r.url, "link");
   };
   const addPerson = () => {
     const h = handle.trim().replace(/^@/, "");
@@ -107,13 +119,10 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
 
   const label = (text: ReactNode) => <h3 className="title-small span-all share-label">{text}</h3>;
 
-  // The add row shows the role and the plus while the handle field is in use; otherwise the copy-invite button has that room.
-  const adding = focused || handle.trim() !== "";
-
   return (
     <Dialog title={`Share “${collection.title}”`} onClose={onClose}>
       <div className="share-grid">
-        {/* Add people: the handle, and either the invite button or, while typing, the role and a plus. */}
+        {/* Add people: the handle, Copy invite, the role both use, and a plus once there is someone to add. */}
         <form
           className="share-add span-all"
           onSubmit={(e) => {
@@ -121,28 +130,26 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
             addPerson();
           }}
         >
-          <input className="field" value={handle} placeholder="Add people by handle" pattern="@?[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" autoComplete="off" onChange={(e) => setHandle(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
-          {adding ? (
-            <>
-              <RoleSelect value={addRole} options={ROLES} onChange={setAddRole} label="Role for the person added, and for the invite link" />
-              <span className="share-add-action">{handle.trim() && <button className="btn btn-icon" type="submit" aria-label="Add" disabled={busy}><Icon name="add" /></button>}</span>
-            </>
-          ) : (
-            <button className="btn btn-tonal" type="button" disabled={busy} onClick={() => void inviteLink()}><Icon name={copied ? "check" : "link"} />{copied ? "Copied" : "Copy invite"}</button>
-          )}
+          <input className="field" value={handle} placeholder="Add people by handle" pattern="@?[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" autoComplete="off" onChange={(e) => setHandle(e.target.value)} />
+          <button className="btn btn-tonal" type="button" disabled={busy} title={`Copy a link that adds whoever opens it, able to ${ROLE_VERB[addRole === "admin" ? "edit" : addRole]}`} onClick={() => void copyInvite()}>
+            <Icon name={copied === "invite" ? "check" : "link"} />{copied === "invite" ? "Copied" : "Copy invite"}
+          </button>
+          <PlainSelect value={addRole} options={roleOptions(ROLES)} onChange={setAddRole} label="Role for the person added, and for the invite link" />
+          <span className="share-add-action">{handle.trim() && <button className="btn btn-icon" type="submit" aria-label="Add" disabled={busy}><Icon name="add" /></button>}</span>
         </form>
 
         {label("Who has access")}
-        {/* General access first: who gets in beyond the people listed, and at what level. */}
+        {/* General access first: who gets in beyond the people listed, at what level, and the address that works for them. */}
         <span className="col-who general-access-icon"><Icon name={presetMeta.icon} /></span>
-        <span className="select-plain on-surface justify-self-start">
-          <select value={shownPreset} aria-label="General access" onChange={(e) => setGeneral(e.target.value as Preset, level)}>
-            {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-          </select>
-          <Icon name="down" />
+        <PlainSelect className="on-surface justify-self-start" value={shownPreset} options={presets.map((p) => [p.key, p.label] as [Preset, string])} onChange={(p) => setGeneral(p, level)} label="General access" />
+        <span className="col-role">{shownPreset !== "private" && <PlainSelect value={level} options={roleOptions(LEVELS)} label="Access level" onChange={(next) => setGeneral(shownPreset, next)} />}</span>
+        <span className="col-action">
+          {shownPreset !== "private" && (
+            <button className="btn btn-icon" type="button" disabled={busy} aria-label={copied === "link" ? "Copied" : "Copy link"} title={copied === "link" ? "Copied" : "Copy link"} onClick={() => void copyLink()}>
+              <Icon name={copied === "link" ? "check" : "copy"} />
+            </button>
+          )}
         </span>
-        <span className="col-role">{shownPreset !== "private" && <RoleSelect value={level} options={LEVELS} label="Access level" onChange={(next) => setGeneral(shownPreset, next)} />}</span>
-        <span className="col-action" />
 
         <span className="col-who"><Avatar person={collection.owner} size={28} /></span>
         <span className="body-medium min-w-0 truncate">{collection.owner.display_name} <span className="muted">@{collection.owner.handle}</span></span>
@@ -154,7 +161,7 @@ export function ShareDialog({ collection, acl, onClose }: { collection: Collecti
           return [
             <span key={`${who}-a`} className={p?.handle ? "col-who" : "col-who general-access-icon"}>{p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}</span>,
             <span key={`${who}-n`} className="body-medium min-w-0 truncate">{p?.display_name ? <>{p.display_name} <span className="muted">{who}</span></> : who}</span>,
-            <span key={`${who}-r`} className="col-role"><RoleSelect value={g.role as Role} options={ROLES} label={`Role for ${who}`} disabled={busy} onChange={(role) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role })} /></span>,
+            <span key={`${who}-r`} className="col-role"><PlainSelect value={g.role as Role} options={roleOptions(ROLES)} label={`Role for ${who}`} disabled={busy} onChange={(role) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role })} /></span>,
             <span key={`${who}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Remove ${who}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button></span>,
           ];
         })}

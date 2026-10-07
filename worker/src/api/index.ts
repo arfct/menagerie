@@ -15,7 +15,7 @@ import { webhooks } from "../webhooks";
 import { bySlug, collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
 import { ranking } from "../ranking/routes";
-import { sharing } from "../sharing/routes";
+import { invites, sharing } from "../sharing/routes";
 import { validated } from "./spec";
 import { renderersFor } from "../renderers";
 
@@ -61,6 +61,7 @@ api.route("/reports", reports);
 api.route("/webhooks", webhooks);
 api.route("/collections", ranking);
 api.route("/collections", sharing);
+api.route("/invites", invites);
 api.route("/collections", collections);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));

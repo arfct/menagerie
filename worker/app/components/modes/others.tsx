@@ -29,5 +29,5 @@ export function AddMode() {
 export function ShareMode() {
   const ctx = useCollectionContext();
   if (!ctx.data.acl) return null;
-  return <ShareDialog collection={ctx.data.collection} acl={ctx.data.acl} onClose={ctx.close} />;
+  return <ShareDialog collection={ctx.data.collection} acl={ctx.data.acl} canonical={ctx.data.canonical} onClose={ctx.close} />;
 }

@@ -39,19 +39,30 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
     return keep ? keep(a, live, live ? roles.get(live.id) ?? null : null) : true;
   }).slice(0, max);
   const summarized = live.filter((r) => r.subtype !== "saved" && roles.get(r.id) && kept.some((a) => a.resource_id === r.id));
+  // A bulk add names its things in attrs; the first few come along as pictures (plans/24, Friends).
+  const SHOWN = 6;
+  const addedIds = (a: ActivityRow): string[] => {
+    if (!a.attrs) return [];
+    const ids = (JSON.parse(a.attrs) as { entity_ids?: unknown }).entity_ids;
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string").slice(0, SHOWN) : [];
+  };
   const [summaries, people, targets, vias] = await Promise.all([
     summarize(env, summarized, summarized.map((r) => roles.get(r.id)!)),
     peopleById(env, kept.flatMap((a) => [a.actor_id, ...(a.target_kind === "person" && a.target_id ? [a.target_id] : [])])),
-    entitiesById(env, kept.filter((a) => a.target_kind === "entity" && a.target_id).map((a) => a.target_id!)),
+    entitiesById(env, [...kept.filter((a) => a.target_kind === "entity" && a.target_id).map((a) => a.target_id!), ...kept.flatMap(addedIds)]),
     Promise.all(kept.map((a) => clientName(env, a.via_client_id))),
   ]);
   const summaryOf = new Map(summarized.map((r, i) => [r.id, summaries[i]]));
+  const shapeOf = (id: string) => {
+    const e = targets.get(id);
+    if (!e || e.deleted_at) return null;
+    return { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at, preview_url: e.preview_key || e.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null };
+  };
   return kept.map((a, i) => {
     const actor = people.get(a.actor_id);
     let target: unknown = null;
     if (a.target_kind === "entity" && a.target_id) {
-      const e = targets.get(a.target_id);
-      if (e && !e.deleted_at) target = { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at };
+      target = shapeOf(a.target_id);
     } else if (a.target_kind === "person" && a.target_id) {
       const p = people.get(a.target_id);
       if (p) target = { person: serializePerson(p) };
@@ -63,6 +74,7 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
       via: vias[i] ?? null,
       verb: a.verb,
       target,
+      targets: addedIds(a).map(shapeOf).filter(Boolean),
       attrs: a.attrs ? JSON.parse(a.attrs) : {},
       at: a.at,
     };

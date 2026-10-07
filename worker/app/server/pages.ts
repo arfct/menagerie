@@ -36,8 +36,33 @@ export const search = createServerFn()
 
 export const getFeed = createServerFn().handler(async () => {
   const res = await apiCall<{ items: Activity[] }>("/me/feed");
-  if (res.status === 401) throw redirect({ href: "/login?next=/following" });
+  if (res.status === 401) throw redirect({ href: "/login?next=/friends" });
   return { items: res.ok ? res.data.items : [] };
+});
+
+/** Friends (plans/24): the people, the requests, what they share and you follow, and what they have been doing. */
+export const getFriendsPage = createServerFn().handler(async () => {
+  const [friends, feed, shared, followed] = await Promise.all([
+    apiCall<{ friends: Person[]; incoming: Person[]; outgoing: Person[] }>("/me/friends"),
+    apiCall<{ items: Activity[] }>("/me/feed"),
+    apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
+    apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
+  ]);
+  if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
+  // Each friend's own collections that you can see, a dozen friends at most.
+  const theirs = await Promise.all((friends.ok ? friends.data.friends : []).slice(0, 12).map((p) => apiCall<{ items: CollectionSummary[] }>(`/collections?owner=${encodeURIComponent(p.handle)}`)));
+  // What friends keep and share with you and what you follow, freshest first, once each.
+  const seen = new Set<string>();
+  const collections = [...theirs.flatMap((r) => (r.ok ? r.data.items.filter((c) => c.kind !== "saved") : [])), ...(shared.ok ? shared.data.items : []), ...(followed.ok ? followed.data.items : [])]
+    .filter((c) => !seen.has(c.id) && seen.add(c.id))
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  return {
+    friends: friends.ok ? friends.data.friends : [],
+    incoming: friends.ok ? friends.data.incoming : [],
+    outgoing: friends.ok ? friends.data.outgoing : [],
+    activity: feed.ok ? feed.data.items : [],
+    collections,
+  };
 });
 
 export const getSettings = createServerFn().handler(async () => {

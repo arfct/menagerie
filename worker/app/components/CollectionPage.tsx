@@ -110,6 +110,8 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
   }, [editing, params.edit, setSearch]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+  // The row the pointer is on, which the side map centers (Handle.focus).
+  const [pointed, setPointed] = useState<string | null>(null);
   // The collection's thread (plans/22) stands at the page's right edge while open; the band's count follows it.
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCount, setCommentCount] = useState<number | null>(null);
@@ -178,7 +180,8 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
     const h = document.documentElement;
     h.classList.toggle("has-side-pane", showsMany || sidebar);
     h.classList.toggle("side-pane-wide", showsMany && mapExpanded && !sidebar);
-    return () => h.classList.remove("has-side-pane", "side-pane-wide");
+    h.classList.toggle("side-pane-narrow", sidebar);
+    return () => h.classList.remove("has-side-pane", "side-pane-wide", "side-pane-narrow");
   }, [showsMany, mapExpanded, sidebar]);
   const viewChoices: ViewChoice[] = [
     { value: "list", label: "List" },
@@ -211,7 +214,9 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
           <PageActions
             before={
               <>
-                {collaborators.length > 0 && <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>}
+                {collaborators.length > 0 && (admin && !savedMode
+                  ? <Link to={`${basePath}/share${search}`} className="mr-2 rounded-full" aria-label="Who has access" title="Who has access" viewTransition><AvatarGroup people={collaborators} size={28} /></Link>
+                  : <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>)}
                 {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
               </>
             }
@@ -283,13 +288,13 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
             <div className="many-split side">
               <div className="many-side">
                 <div className="many-pane">
-                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
                   <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Narrower" : "Wider"} title={mapExpanded ? "Narrower" : "Wider"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} />)}
               </ol>
               </div>
             </div>

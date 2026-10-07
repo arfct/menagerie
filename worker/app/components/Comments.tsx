@@ -143,7 +143,7 @@ export function Thread({ collectionId, itemId, token, canComment, admin, viewerI
       {!c.deleted && (
         <div className="comment-actions">
           <button type="button" className={`comment-like ${c.liked ? "on" : ""}`} aria-pressed={c.liked} aria-label={c.liked ? "Unlike" : "Like"} disabled={!canComment} onClick={() => void like(c)}>
-            <Icon name="star" />{(c.likes ?? 0) > 0 && <span>{c.likes}</span>}
+            <Icon name={c.liked ? "heart-filled" : "heart"} />{(c.likes ?? 0) > 0 && <span>{c.likes}</span>}
           </button>
           {canComment && <button type="button" className="comment-action" onClick={() => startReply(c)}>Reply</button>}
           {canEdit(c) && <button type="button" className="comment-action" onClick={() => startEdit(c)}>Edit</button>}
@@ -219,7 +219,7 @@ export function LikeButton({ collectionId, itemId, likes, liked, canLike }: { co
   };
   return (
     <button type="button" className={`btn btn-outlined btn-sm comment-like ${state.liked ? "on" : ""}`} aria-pressed={state.liked} aria-label={state.liked ? "Unlike" : "Like"} disabled={!canLike} onClick={() => void toggle()}>
-      <Icon name="star" />{state.likes > 0 ? state.likes : "Like"}
+      <Icon name={state.liked ? "heart-filled" : "heart"} />{state.likes > 0 ? state.likes : "Like"}
     </button>
   );
 }
