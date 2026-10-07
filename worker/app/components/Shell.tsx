@@ -152,7 +152,7 @@ function RailPlus() {
   );
 }
 
-const RAIL_LIMIT = 12;
+const RAIL_LIMIT = 8;
 
 /** A collection's address from the rail's light record: its readable path when it has a slug, its id otherwise. */
 function navPath(c: NavCollection, me: Person | null): string {
