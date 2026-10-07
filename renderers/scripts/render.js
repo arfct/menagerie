@@ -53,7 +53,9 @@ function watchHeight() {
 }
 
 export async function render(params) {
-  const full = { ...params, base: location.origin, frame: true, theme: params.theme === "dark" || params.theme === "light" ? params.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
+  // Embedded in the product, the page says `display`; standing alone (an
+  // ephemeral link, the frame opened as a page), the drawing is the page.
+  const full = { ...params, base: location.origin, frame: true, display: params.display ?? (window === window.parent ? "full" : "inline"), theme: params.theme === "dark" || params.theme === "light" ? params.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
   if (handle) return handle.update(full);
   if (rendered) location.reload();
   rendered = true;

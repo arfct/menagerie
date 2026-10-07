@@ -28,6 +28,8 @@ export interface RenderParams {
   image?: boolean;
   /** The viewer may not change anything. */
   readonly?: boolean;
+  /** Where the drawing sits: `inline`, a box on a page that has its own header and chrome (the product's item view), or `full`, the whole page (an ephemeral link, a standalone frame). Absent means full. */
+  display?: "inline" | "full";
 }
 
 export interface Draft {

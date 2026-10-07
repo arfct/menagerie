@@ -11,8 +11,11 @@ const CSS = `
 .r-recipe { font-size: 15px; line-height: 1.5; color: inherit; }
 .r-recipe.one { height: 100%; overflow: auto; box-sizing: border-box; }
 .r-recipe .hero { height: 160px; background-size: cover; background-position: center; }
+.r-recipe.full .hero { height: 40vh; min-height: 200px; max-height: 420px; }
 .r-recipe .content { padding: 16px 20px 24px; max-width: 64em; margin: 0 auto; box-sizing: border-box; }
+.r-recipe.inline .content { padding: 12px 16px 16px; max-width: none; margin: 0; }
 .r-recipe h1 { font-size: 1.6em; line-height: 1.2; margin: 0 0 6px; }
+.r-recipe.full h1 { font-size: 2em; }
 .r-recipe .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9em; opacity: 0.75; margin: 0 0 10px; }
 .r-recipe .meta span { display: inline-flex; align-items: center; gap: 4px; }
 .r-recipe .meta svg { width: 14px; height: 14px; fill: currentColor; }
@@ -260,11 +263,13 @@ function ticks(key) {
 
 function oneView(r, p, timers) {
   const readonly = Boolean(p.readonly);
+  // Inline, the product's item view already shows the title and the picture; the recipe is the part under them.
+  const inline = p.display === "inline";
   const done = ticks(`recipe-ticks:${p.title ?? text(r.name)}`);
   const ingredients = (Array.isArray(r.recipeIngredient) ? r.recipeIngredient : r.ingredients ?? []).map(text).filter(Boolean);
   const steps = flattenSteps(r.recipeInstructions);
   const linked = terms(ingredients, steps.map((s) => s.text ?? ""));
-  const root = el("div.r-recipe", { class: `r-recipe one ${readonly ? "readonly" : ""}` });
+  const root = el("div.r-recipe", { class: `r-recipe one ${inline ? "inline" : "full"} ${readonly ? "readonly" : ""}` });
 
   const termEl = (piece) => el("span.term", { "data-term": piece.term }, piece.label);
   const timerEl = (piece) => {
@@ -297,9 +302,10 @@ function oneView(r, p, timers) {
   const url = safeHref(r.url ?? r.mainEntityOfPage?.["@id"] ?? r.mainEntityOfPage);
   const calories = r.nutrition?.calories ? text(r.nutrition.calories).replace(/\s*(k?cal(ories)?)$/i, " cal") : null;
   root.append(
-    img ? el("div.hero", { style: { backgroundImage: `url("${img}")` } }) : null,
+    ...[
+    inline || !img ? null : el("div.hero", { style: { backgroundImage: `url("${img}")` } }),
     el("div.content", [
-      el("h1", text(r.name) || p.title || "Recipe"),
+      inline ? null : el("h1", text(r.name) || p.title || "Recipe"),
       el("div.meta", [
         yieldOf(r) ? el("span", [icon("servings"), yieldOf(r)]) : null,
         timeOf(r) ? el("span", [icon("timer"), timeOf(r)]) : null,
@@ -312,6 +318,7 @@ function oneView(r, p, timers) {
         el("section.steps", [el("h2", "Steps"), el("ol.steps", stepNodes)]),
       ]),
     ]),
+    ].filter(Boolean),
   );
 
   // Hovering a linked word lights it everywhere, and the ingredient line it names.

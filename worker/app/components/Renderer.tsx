@@ -122,6 +122,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
     ...(readonly ? { readonly: true } : {}),
+    // The product always draws a renderer inside its own page: the item view has the title and the actions.
+    display: "inline",
   });
 
   useEffect(() => {
@@ -188,7 +190,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
     let sent = false;
     let lastText: string | undefined;
     const post = (text: string | undefined) =>
-      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme() }, "*");
+      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
       if (e.data?.ready && !sent) send();
