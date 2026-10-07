@@ -1,6 +1,6 @@
 # Recipes: the itty-bitty renderer as a module
 
-_Plan 27. 2026-10-07. Proposed. Takes up what [13](13-editors-and-renderers.md) deferred: "the vendored recipe renderer stays [in the frame] until it takes the module shape." Siblings: [02](02-technical.md) (the render origin), [18](18-type-catalog.md) (Recipe in the catalog), [25](25-marks.md) (Made, Want to make)._
+_Plan 27. 2026-10-07. Decided and built 2026-10-07. Takes up what [13](13-editors-and-renderers.md) deferred: "the vendored recipe renderer stays [in the frame] until it takes the module shape." Siblings: [02](02-technical.md) (the render origin), [18](18-type-catalog.md) (Recipe in the catalog), [25](25-marks.md) (Made, Want to make)._
 
 ## Summary
 
@@ -94,10 +94,20 @@ Each step is one commit; 2 and 3 are the plan's substance, 4 to 6 can follow as 
 
 ## Open questions
 
-- **Nutrition.** The resolver keeps `nutrition` if the page had it; itty-bitty's renderer does not show it. Showing calories per serving under the yield is cheap; whether it is wanted is a product question.
+- **Nutrition.** Shown when present (settled below).
 - **Scaling.** "Make 2×" is the most asked-for recipe feature and the ingredient parser already splits quantity from name. It changes the ticked-ingredients answer (scaled quantities are per reader, too) and belongs with ticks if either is done. Not in this plan.
 - **Original link.** The script hides "Open original" behind a comment. The product shows the thing's `url` in the item header already; the renderer need not repeat it.
 
 ## Not in this plan
 
 Editing or writing recipes; scaling; importing from sites without JSON-LD (the resolver's "microdata and heuristics are not implemented" note, and itty-bitty's `recipe.py` over `recipe_scrapers`, which would be a Worker-side resolver change, not a renderer one); the bookmarklet (`docs/extractrecipe.js`), whose job the extension does.
+
+## What the build settled
+
+- **All six steps landed on one branch**, with `many` and the timers included; the pure parts (`fractions`, `duration`, `splitIngredient`, `terms`, `flattenSteps`, `sentences`, `pieces`, `minutesOf`, `parse`) are exported and tested under `node --test` with no DOM.
+- **The product gives every `one` renderer a fixed box** (320 to 420 px, `overflow: hidden`), which is right for a map or a marble and wrong for a page to cook from. The module scrolls inside its box (`.r-recipe.one { height: 100%; overflow: auto }`) with a shorter hero so the ingredients show at once. Whether `one` renderers should be able to ask for their height (the frame already honors `resize` when told `height: "auto"`; the page renderer does not) is a product question left open; it would also serve long text and HTML.
+- **Timers read compound times**: "1 hour 30 minutes" is one 90-minute timer, not two; a range such as "2 to 3 minutes" takes its longer end.
+- **Ticks are per reader and per tab**, keyed by the recipe's title in `sessionStorage`; the module never posts `draft`.
+- **The frame page gets a system font**, so a module forced into the frame with `?trust=frame` reads the same as in the page. The frame has no product tokens, so a module must not depend on them for legibility; the recipe uses `rgba(127,127,127,…)` tints that work on either background, as `card.js` does.
+- **Nutrition shows** when the body has `nutrition.calories`, as "320 cal" beside the time. Cheap, and itty-bitty's renderer did it too.
+- The entity's `url` shows as its hostname in the meta line (a `target="_top"` link), since the module runs in a frame sometimes and the product's own header is not there.

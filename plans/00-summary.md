@@ -64,4 +64,4 @@ A project of Artifact (the full legal name, Artifact Creative Foundation, appear
 24. [Pages and people](24-pages-and-people.md)
 25. [Marks](25-marks.md): want, done, own, and love as typed edges from a person to a thing in the graph, with fixed kinds, per-type words, row-level visibility, and the heart as like; replaces the one-of-four status.
 26. [Friends and notifications](26-friends-and-notifications.md): friends only for people (follow removed), a friend link that becomes a request the opener accepts, and the two places where requests wait, with one count.
-27. [Recipes](27-recipes.md): the itty-bitty recipe renderer as a page-trusted module with preview and many modes, replacing the vendored frame script that never rendered.
+27. [Recipes](27-recipes.md): the itty-bitty recipe renderer as a page-trusted module with preview and many modes, replacing the vendored frame script that never rendered; one module runs in the page or the frame, and the frame runs classic itty-bitty scripts.

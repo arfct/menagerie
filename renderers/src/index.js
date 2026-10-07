@@ -6,6 +6,7 @@ export const RENDERERS = {
   "/r/text.js": () => import("./text.js"),
   "/r/json.js": () => import("./json.js"),
   "/r/card.js": () => import("./card.js"),
+  "/r/recipe.js": () => import("./recipe.js"),
   "/r/colors.js": () => import("./colors.js"),
   "/r/map.js": () => import("./map.js"),
   "/r/marble.js": () => import("./marble.js"),

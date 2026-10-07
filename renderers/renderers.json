@@ -3,9 +3,15 @@
   "renderers": {
     "application/ld+json;Recipe": {
       "script": "/r/recipe.js",
-      "style": "/r/recipe.css",
-      "source": "itty-bitty",
-      "trust": "frame"
+      "modes": [
+        "one",
+        "many",
+        "preview"
+      ],
+      "many": {
+        "label": "Recipes",
+        "icon": "recipe"
+      }
     },
     "application/ld+json;Product": {
       "script": "/r/card.js",
