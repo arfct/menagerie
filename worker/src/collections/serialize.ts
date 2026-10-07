@@ -4,8 +4,9 @@ import { serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
 import { type EntityRow, getAliasesFor } from "../entities/store";
-import { attrsOf, ensureSlug, parseBody, statusesFor, type CollectionRow, type GrantRow, type RelationRow } from "./store";
-import { commentCounts, likedBy, reactionsFor } from "../comments/routes";
+import { attrsOf, ensureSlug, parseBody, type CollectionRow, type GrantRow, type RelationRow } from "./store";
+import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
+import { commentCounts, reactionsFor } from "../comments/routes";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -209,14 +210,15 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
-  const [entities, statuses, reactions, aliases, adders, vias, liked, comments] = await Promise.all([
+  // The viewer's marks (plans/25) take the round statuses took, and like counts the round the viewer's likes took.
+  const [entities, marks, reactions, aliases, adders, vias, likes, comments] = await Promise.all([
     entitiesById(env, entityIds),
-    statusesFor(env, viewer, entityIds),
+    marksFor(env, viewer, entityIds),
     reactionsFor(env, itemIds),
     getAliasesFor(env, entityIds),
     peopleById(env, rows.map((r) => r.author_id)),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
-    likedBy(env, viewer, itemIds),
+    itemIds.length ? env.DB.batch<{ item_id: string; n: number }>(likeCountsQuery(env, itemIds)).then((res) => new Map(res.flatMap((x) => x.results).map((x) => [x.item_id, x.n]))) : new Map<string, number>(),
     commentCounts(env, itemIds),
   ]);
   const out = [];
@@ -230,13 +232,15 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       position: r.position ?? 0,
       note: attrsOf<{ note?: string }>(r).note ?? null,
       tags: attrsOf<{ tags?: string[] }>(r).tags ?? [],
-      status: statuses.get(e.id) ?? null,
+      status: statusOf(marks.get(e.id)),
+      marks: viewer ? marks.get(e.id) ?? NO_MARKS : null,
       score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
       via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
-      likes: reactions.get(r.id)?.like ?? 0,
-      liked: liked.has(r.id),
+      // A like belongs to the thing and remembers the item it was given on; the heart here is filled when it was given here.
+      likes: likes.get(r.id) ?? 0,
+      liked: Boolean(marks.get(e.id)?.like && (marks.get(e.id)!.like!.item_id ?? r.id) === r.id),
       comment_count: comments.get(r.id) ?? 0,
       created_at: r.created_at,
     });

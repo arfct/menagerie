@@ -5,10 +5,9 @@ import { isBlocked } from "../access/roleFor";
 import { record } from "../activity/log";
 import { getPersonByHandle, serializePerson, type PersonRow } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
-import { statusesFor } from "../collections/store";
+import { MARK_KINDS, marksFor, type MarkKind } from "../marks/store";
 import { getEntity } from "../entities/store";
 import { serializeEntity } from "../entities/routes";
-import { LIST_MEDIA_TYPE } from "../entities/types";
 import { block, blockedSet, dropEdge, friendRequest, friendsOf, hasEdge, unfriend } from "../social/edges";
 import { notify } from "../social/notify";
 
@@ -112,16 +111,19 @@ people.get("/:handle/overlap", validated("overlap"), requireScope("read"), async
   const viewer = c.var.viewer!;
   if (!(await hasEdge(c.env, viewer.personId, t.person.id, "friend"))) return c.json({ error: "forbidden", message: "Overlap is for friends" }, 403);
   const { type } = c.var.validated.query as { type?: string };
-  const saved = await c.env.DB.prepare("SELECT id FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ?").bind(LIST_MEDIA_TYPE, t.person.id).first<{ id: string }>();
-  if (!saved) return c.json({ items: [] });
-  const theirs = await c.env.DB.prepare("SELECT to_id, attrs FROM relation WHERE kind = 'status' AND from_id = ?").bind(saved.id).all<{ to_id: string; attrs: string }>();
-  const theirStatus = new Map(theirs.results.map((r) => [r.to_id, (JSON.parse(r.attrs) as { status: string }).status]));
-  const mine = await statusesFor(c.env, viewer, [...theirStatus.keys()]);
+  // Their marks show only if they share marks with friends, and never the ones they keep private (plans/25).
+  const sharing = await c.env.DB.prepare("SELECT marks_visibility FROM person WHERE id = ?").bind(t.person.id).first<{ marks_visibility: string }>();
+  if (sharing?.marks_visibility === "me") return c.json({ items: [] });
+  const theirs = await c.env.DB.prepare("SELECT to_id, kind FROM relation WHERE from_id = ? AND kind IN ('want', 'done', 'own', 'like') AND visibility = 'inherit'").bind(t.person.id).all<{ to_id: string; kind: MarkKind }>();
+  const theirKinds = new Map<string, MarkKind[]>();
+  for (const r of theirs.results) theirKinds.set(r.to_id, [...(theirKinds.get(r.to_id) ?? []), r.kind]);
+  const mine = await marksFor(c.env, viewer, [...theirKinds.keys()]);
   const items = [];
-  for (const [entityId, s] of mine) {
+  for (const [entityId, m] of mine) {
     const row = await getEntity(c.env, entityId);
     if (!row || (type && row.media_type !== type)) continue;
-    items.push({ entity: await serializeEntity(c.env, row), mine: s, theirs: theirStatus.get(entityId)! });
+    const kinds = MARK_KINDS.filter((k) => Boolean(m[k]));
+    if (kinds.length) items.push({ entity: await serializeEntity(c.env, row), mine: kinds, theirs: theirKinds.get(entityId)! });
   }
   return c.json({ items });
 });

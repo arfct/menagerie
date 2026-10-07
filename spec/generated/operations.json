@@ -87,6 +87,13 @@
               "null"
             ],
             "maxLength": 500
+          },
+          "marks_visibility": {
+            "type": "string",
+            "enum": [
+              "friends",
+              "me"
+            ]
           }
         }
       }
@@ -208,7 +215,7 @@
     "method": "GET",
     "path": "/me/saved",
     "mount": "api",
-    "summary": "The implicit Saved collection with statuses",
+    "summary": "The implicit Saved collection, with the viewer's marks",
     "description": "",
     "tags": [
       "me"
@@ -229,10 +236,26 @@
         }
       },
       {
+        "name": "mark",
+        "in": "query",
+        "required": false,
+        "description": "Only the things the viewer has this mark on (plans/25).",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "want",
+            "done",
+            "own",
+            "like"
+          ],
+          "description": "What a person has with a thing (plans/25): means to, has, has it, would vouch for it."
+        }
+      },
+      {
         "name": "status",
         "in": "query",
         "required": false,
-        "description": "",
+        "description": "Deprecated: use mark.",
         "schema": {
           "type": "string",
           "enum": [
@@ -1270,11 +1293,106 @@
     ]
   },
   {
+    "operationId": "getMarks",
+    "method": "GET",
+    "path": "/entities/{id}/marks",
+    "mount": "api",
+    "summary": "The viewer's marks on a thing, and the friends' marks they may see",
+    "description": "Marks are what a person has with a thing (plans/25): want, done, own, like. The type's words for each are in the type catalog.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "setMarks",
+    "method": "PUT",
+    "path": "/entities/{id}/marks",
+    "mount": "api",
+    "summary": "Set or clear the viewer's marks on a thing",
+    "description": "Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "set_marks",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "want": {
+            "type": "boolean"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "like": {
+            "type": "boolean"
+          },
+          "item_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "private": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "getStatus",
     "method": "GET",
     "path": "/entities/{id}/status",
     "mount": "api",
-    "summary": "The viewer's status on a thing",
+    "summary": "Deprecated (plans/25): the viewer's status on a thing, read from their marks",
     "description": "One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.",
     "tags": [
       "entities"
@@ -1308,8 +1426,8 @@
     "method": "PUT",
     "path": "/entities/{id}/status",
     "mount": "api",
-    "summary": "Set or clear the viewer's status on an entity",
-    "description": "Adds the entity to Saved when a status is set.",
+    "summary": "Deprecated: use set_marks. Sets the mark a status stands for",
+    "description": "Kept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set.",
     "tags": [
       "annotations"
     ],
@@ -4151,7 +4269,7 @@
     "method": "GET",
     "path": "/people/{handle}/overlap",
     "mount": "api",
-    "summary": "Entities you both saved, by status pair",
+    "summary": "Things you have both marked, with each side's marks",
     "description": "",
     "tags": [
       "aggregates"

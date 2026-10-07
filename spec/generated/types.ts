@@ -126,7 +126,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The implicit Saved collection with statuses */
+        /** The implicit Saved collection, with the viewer's marks */
         get: operations["getSaved"];
         put?: never;
         post?: never;
@@ -522,6 +522,32 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The viewer's marks on a thing, and the friends' marks they may see
+         * @description Marks are what a person has with a thing (plans/25): want, done, own, like. The type's words for each are in the type catalog.
+         */
+        get: operations["getMarks"];
+        /**
+         * Set or clear the viewer's marks on a thing
+         * @description Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.
+         */
+        put: operations["setMarks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}/status": {
         parameters: {
             query?: never;
@@ -532,13 +558,13 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * The viewer's status on a thing
+         * Deprecated (plans/25): the viewer's status on a thing, read from their marks
          * @description One lookup for one thing, for the item sheet; the whole Saved collection is not needed for it.
          */
         get: operations["getStatus"];
         /**
-         * Set or clear the viewer's status on an entity
-         * @description Adds the entity to Saved when a status is set.
+         * Deprecated: use set_marks. Sets the mark a status stands for
+         * @description Kept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set.
          */
         put: operations["setStatus"];
         post?: never;
@@ -1354,7 +1380,7 @@ export type paths = {
             };
             cookie?: never;
         };
-        /** Entities you both saved, by status pair */
+        /** Things you have both marked, with each side's marks */
         get: operations["overlap"];
         put?: never;
         post?: never;
@@ -1654,12 +1680,53 @@ export type components = {
             message?: string;
             details?: unknown;
         };
+        /**
+         * @description What a person has with a thing (plans/25): means to, has, has it, would vouch for it.
+         * @enum {string}
+         */
+        MarkKind: "want" | "done" | "own" | "like";
+        /** @description One person's marks on one thing (plans/25). */
+        Marks: {
+            want: boolean;
+            done: {
+                times: number;
+                last_at: components["schemas"]["Timestamp"];
+            } | null;
+            own: boolean;
+            like: {
+                /** @description The collection item it was given on. */
+                item_id: components["schemas"]["Id"] | null;
+            } | null;
+            /** @description Only the person sees these marks. */
+            private: boolean;
+        };
+        /** @description How a type says each mark, or null where the type doesn't have it. `verb` tells it in activity; `again` is want's label once done is on too. */
+        MarkWords: {
+            want: {
+                label: string;
+                verb: string;
+                again: string;
+            } | null;
+            done: {
+                label: string;
+                verb: string;
+            } | null;
+            own: {
+                label: string;
+                verb: string;
+            } | null;
+        };
         Person: {
             id: components["schemas"]["Id"];
             handle: components["schemas"]["Handle"];
             display_name: string;
             avatar?: string | null;
             bio?: string | null;
+            /**
+             * @description Yours only: who sees your marks, friends (the default) or only you (plans/25).
+             * @enum {string}
+             */
+            marks_visibility?: "friends" | "me";
         };
         Relationship: {
             friend: boolean;
@@ -1838,7 +1905,9 @@ export type components = {
             plural: string;
             icon: string;
             about?: string | null;
+            /** @description Deprecated: derived from marks (plans/25). */
             statuses: components["schemas"]["Status"][];
+            marks: components["schemas"]["MarkWords"];
             /** @description The JSON-LD fields shown under the name, in lists, on cards, and as the page description (plans/20). */
             card: string[];
             ranked: boolean;
@@ -1931,7 +2000,10 @@ export type components = {
             note?: string | null;
             /** @description Free-form labels on this item in this collection, lowercased (plans/20). */
             tags?: components["schemas"]["Tag"][];
+            /** @description Deprecated: the status the viewer's marks stand for (plans/25). */
             status?: components["schemas"]["Status"] | null;
+            /** @description The viewer's marks on the thing; null signed out (plans/25). */
+            marks?: components["schemas"]["Marks"] | null;
             /** @description 0 to 10, one decimal, derived from rank. */
             score?: number | null;
             added_by: components["schemas"]["Person"];
@@ -1940,9 +2012,9 @@ export type components = {
             reactions?: {
                 [key: string]: number;
             };
-            /** @description Likes on this item in this collection (plans/22). */
+            /** @description Likes given on this item (plans/22, plans/25). */
             likes?: number;
-            /** @description Whether the viewer likes it. */
+            /** @description Whether the viewer's like is on this item. */
             liked?: boolean;
             /** @description Comments on this item in this collection. */
             comment_count?: number;
@@ -2186,6 +2258,8 @@ export interface operations {
                     /** Format: uri */
                     avatar?: string | null;
                     bio?: string | null;
+                    /** @enum {string} */
+                    marks_visibility?: "friends" | "me";
                 };
             };
         };
@@ -2327,6 +2401,9 @@ export interface operations {
             query?: {
                 /** @description A media type, or media type;Subtype, as the type chips use (plans/15). */
                 type?: string;
+                /** @description Only the things the viewer has this mark on (plans/25). */
+                mark?: components["schemas"]["MarkKind"];
+                /** @description Deprecated: use mark. */
                 status?: components["schemas"]["Status"];
                 /** @description Items per page; 0 for the collection alone, when only its name and count are needed. */
                 limit?: number;
@@ -2905,6 +2982,70 @@ export interface operations {
                     "*/*": string;
                 };
             };
+        };
+    };
+    getMarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The marks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marks"] & {
+                        friends: {
+                            person: components["schemas"]["Person"];
+                            kinds: components["schemas"]["MarkKind"][];
+                        }[];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    setMarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    want?: boolean;
+                    done?: boolean;
+                    own?: boolean;
+                    like?: boolean;
+                    item_id?: components["schemas"]["Id"];
+                    private?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The marks after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marks"] & {
+                        words: components["schemas"]["MarkWords"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     getStatus: {
@@ -4307,8 +4448,8 @@ export interface operations {
                     "application/json": {
                         items: {
                             entity: components["schemas"]["Entity"];
-                            mine: components["schemas"]["Status"];
-                            theirs: components["schemas"]["Status"];
+                            mine: components["schemas"]["MarkKind"][];
+                            theirs: components["schemas"]["MarkKind"][];
                         }[];
                     };
                 };

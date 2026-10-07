@@ -55,6 +55,13 @@
             "null"
           ],
           "maxLength": 500
+        },
+        "marks_visibility": {
+          "type": "string",
+          "enum": [
+            "friends",
+            "me"
+          ]
         }
       },
       "additionalProperties": false
@@ -105,13 +112,23 @@
   {
     "name": "get_saved",
     "operationId": "getSaved",
-    "description": "The implicit Saved collection with statuses",
+    "description": "The implicit Saved collection, with the viewer's marks",
     "inputSchema": {
       "type": "object",
       "properties": {
         "type": {
           "type": "string",
           "description": "A media type, or media type;Subtype, as the type chips use (plans/15)."
+        },
+        "mark": {
+          "type": "string",
+          "enum": [
+            "want",
+            "done",
+            "own",
+            "like"
+          ],
+          "description": "Only the things the viewer has this mark on (plans/25)."
         },
         "status": {
           "type": "string",
@@ -120,7 +137,8 @@
             "want",
             "recommend",
             "own"
-          ]
+          ],
+          "description": "Deprecated: use mark."
         },
         "limit": {
           "type": "integer",
@@ -633,9 +651,64 @@
     ]
   },
   {
+    "name": "set_marks",
+    "operationId": "setMarks",
+    "description": "Set or clear the viewer's marks on a thing\n\nEach of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "want": {
+          "type": "boolean"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "like": {
+          "type": "boolean"
+        },
+        "item_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
     "name": "set_status",
     "operationId": "setStatus",
-    "description": "Set or clear the viewer's status on an entity\n\nAdds the entity to Saved when a status is set.",
+    "description": "Deprecated: use set_marks. Sets the mark a status stands for\n\nKept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3049,7 +3122,7 @@
   {
     "name": "overlap",
     "operationId": "overlap",
-    "description": "Entities you both saved, by status pair",
+    "description": "Things you have both marked, with each side's marks",
     "inputSchema": {
       "type": "object",
       "properties": {
