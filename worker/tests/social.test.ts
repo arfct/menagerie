@@ -46,8 +46,13 @@ describe("graph", () => {
     const b = await makePerson("opener");
     const made = await call("POST", "/me/friend-link", { headers: a.headers, body: {} });
     expect(made.status).toBe(200);
-    const token = String(made.json.url).split("/i/")[1]!;
+    // The link is the owner's profile with the token, so it unfurls and lands as them.
+    expect(String(made.json.url)).toMatch(new RegExp(`/@${a.handle}\\?friend=[A-Za-z0-9_-]{8,}$`));
+    const token = new URL(String(made.json.url)).searchParams.get("friend")!;
     expect((await call("POST", "/me/friend-link", { headers: a.headers, body: {} })).json.url).toBe(made.json.url);
+    // Anyone holding the link can see whose it is before signing in; nothing changes.
+    expect((await call("GET", `/invites/${token}`)).json).toEqual({ kind: "person", person: expect.objectContaining({ handle: a.handle }) });
+    expect(items({ items: (await call("GET", "/me/friends", { headers: a.headers })).json.outgoing }).length).toBe(0);
 
     // Opening it leaves a request from the link's owner waiting for the opener; nothing is accepted for them.
     const opened = await call("POST", `/invites/${token}`, { headers: b.headers });
@@ -74,6 +79,7 @@ describe("graph", () => {
     await call("POST", "/me/friend-link", { headers: a.headers, body: { regenerate: true } });
     const e = await makePerson("late");
     expect((await call("POST", `/invites/${token}`, { headers: e.headers })).status).toBe(404);
+    expect((await call("GET", `/invites/${token}`)).status).toBe(404);
   });
 
   it("block hides each person from the other everywhere and breaks every edge and grant", async () => {
@@ -275,6 +281,7 @@ describe("account deletion", () => {
     expect((await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "comment" } })).json.url).toBe(made.json.url);
     expect((await call("GET", `/collections/${c.id}`, { headers: guest.headers })).status).toBe(404);
 
+    expect((await call("GET", `/invites/${token}`)).json).toEqual({ kind: "collection", collection: { id: c.id, title: "Supper club" } });
     const accepted = await call("POST", `/invites/${token}`, { headers: guest.headers });
     expect(accepted.status).toBe(200);
     expect(accepted.json).toMatchObject({ kind: "collection", collection: { id: c.id, role: "comment" } });

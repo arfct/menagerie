@@ -1,20 +1,47 @@
-import { notFound } from "@tanstack/react-router";
+import { notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { apiCall } from "../lib/api.server";
+import { worker } from "../lib/cloudflare.server";
+import { readCookie } from "../lib/cookies.server";
 import type { CollectionSummary, PersonWithRelationship } from "../lib/types";
 
 // /@{handle} (plans/09, Person): the person and the collections of theirs the viewer may see.
 
+async function loadPerson(handleAt: string) {
+  if (!handleAt.startsWith("@")) throw notFound();
+  const handle = handleAt.slice(1);
+  const person = await apiCall<PersonWithRelationship>(`/people/${encodeURIComponent(handle)}`);
+  if (person.status === 404) throw notFound();
+  if (!person.ok) throw new Error(`Could not load the person (${person.status})`);
+  const lists = await apiCall<{ items: CollectionSummary[] }>(`/collections?owner=${encodeURIComponent(person.data.handle)}`);
+  return { person: person.data, collections: lists.ok ? lists.data.items : [] };
+}
+
 export const getPerson = createServerFn()
   .validator((d: { handleAt: string }) => d)
-  .handler(async ({ data: { handleAt } }) => {
-    if (!handleAt.startsWith("@")) throw notFound();
-    const handle = handleAt.slice(1);
-    const person = await apiCall<PersonWithRelationship>(`/people/${encodeURIComponent(handle)}`);
-    if (person.status === 404) throw notFound();
-    if (!person.ok) throw new Error(`Could not load the person (${person.status})`);
-    const lists = await apiCall<{ items: CollectionSummary[] }>(`/collections?owner=${encodeURIComponent(person.data.handle)}`);
-    return { person: person.data, collections: lists.ok ? lists.data.items : [] };
+  .handler(({ data: { handleAt } }) => loadPerson(handleAt));
+
+/**
+ * A friend link, which is its owner's profile address with a token
+ * (plans/26). Signed in, opening it makes the request and the profile
+ * shows it waiting, at its clean address. Signed out, the profile is the
+ * landing: who is asking, what friends get, and a way to sign in and come
+ * back. A link that no longer works shows the profile and says so.
+ */
+export const openFriendLink = createServerFn()
+  .validator((d: { handleAt: string; token: string }) => d)
+  .handler(async ({ data: { handleAt, token } }) => {
+    const here = `/${handleAt}?friend=${encodeURIComponent(token)}`;
+    if (readCookie(worker().request, "session")) {
+      const res = await apiCall<{ kind: string; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+      if (res.ok && res.data.person) throw redirect({ href: `/@${res.data.person.handle}` });
+      if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(here)}` });
+      return { ...(await loadPerson(handleAt)), invite: "invalid" as const };
+    }
+    const peek = await apiCall<{ kind: string; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`);
+    const profile = await loadPerson(handleAt);
+    const valid = peek.ok && peek.data.person?.handle === profile.person.handle;
+    return { ...profile, invite: valid ? ("waiting" as const) : ("invalid" as const), next: here };
   });
 
 /** Ask, accept, decline, withdraw, or unfriend (plans/26), and the viewer's friend link. The form carries handle. */

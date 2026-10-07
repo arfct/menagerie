@@ -47,7 +47,9 @@ me.post("/friend-link", validated("createFriendLink"), requireScope("write:socia
   const viewer = c.var.viewer!;
   const { regenerate } = (c.var.validated.body ?? {}) as { regenerate?: boolean };
   const token = await ensureInviteLink(c.env, viewer.personId, { kind: "person", id: viewer.personId }, "friend", Boolean(regenerate));
-  return c.json({ url: `${c.env.PUBLIC_ORIGIN}/i/${token}` });
+  // The link is the person's profile, so whoever opens it sees who is asking before they answer (plans/26).
+  const person = await getPerson(c.env, viewer.personId);
+  return c.json({ url: `${c.env.PUBLIC_ORIGIN}/@${person!.handle}?friend=${token}` });
 });
 
 me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
