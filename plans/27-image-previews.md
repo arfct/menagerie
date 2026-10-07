@@ -1,6 +1,6 @@
 # Image previews: reference the source, keep the hash
 
-_Plan 27. 2026-10-07. Built 2026-10-07; the backfill's delete phase waits on the owner. Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
+_Plan 27. 2026-10-07. Built, deployed, and backfilled 2026-10-07; the backfill route's removal is left (step 8). Siblings: [10](10-urls-layout-structure.md) (Fetching a URL, Images), [13](13-editors-and-renderers.md) (Preview mode, drawn covers), [17](17-fast-by-default.md) (summaries in one batch)._
 
 ## Summary
 
@@ -53,7 +53,7 @@ The width and height let cards reserve the image's shape before anything loads, 
 
 Some sources serve originals by default: IMDb's `._V1_.jpg` URLs are often several megabytes. One shared function, `sizedImage(url, width)` in `spec/catalog`, rewrites URLs for hosts that take a size in the URL and leaves every other host as it is. It starts with the hosts in today's data:
 
-- **IMDb and Amazon** (`m.media-amazon.com`): `._V1_.jpg` becomes `._V1_UX{width}_.jpg`; Amazon product images' `._SL{n}_` becomes `._SL{width}_`. URLs that already carry other modifiers, such as a crop, are left alone.
+- **IMDb and Amazon** (`m.media-amazon.com`): IMDb's `._V1_` URLs get `UX{width}_` after their modifiers, so `._V1_.jpg` becomes `._V1_UX{width}_.jpg` and a crop is scaled after it is cut; a URL that already names a size is left alone. Amazon product images' `._SL{n}_` becomes `._SL{width}_`.
 - **Wikimedia Commons** (`commons.wikimedia.org/wiki/Special:FilePath/...`): sets `width`.
 - **Wikipedia uploads** (`upload.wikimedia.org`, `thumb.wikimedia.org`): tracking parameters like `utm_source` are dropped; the path stays.
 
@@ -140,6 +140,8 @@ Proxying or caching outside images, Cloudflare's URL resizing, copying avatars f
 - **The backfill route sits beside the API.** Every `/api` route must be an operation in `spec/openapi.yaml`, and a one-off owner tool is not one, so it mounts at `/admin/previews/` in `workers/app.ts` and answers 404 unless the token matches.
 - **The page snapshot shares the guarded fetch.** `pages/snapshot.ts` and the preview fetch both use `images/guard.ts`; the snapshot's per-hop timer became one deadline over the whole exchange, body included.
 - **The placeholder matches on the server.** The server and the first client render paint the hash's average color; the blurred picture replaces it after hydration, so the HTML matches and a page of forty cards carries no data URLs.
+- **Large stored originals hash from their source.** 108 stored copies were originals over 8 megapixels, mostly IMDb portraits, so the hash phase falls back to fetching the sized source when the stored bytes are too large. That also showed IMDb URLs with a crop (`._V1_CR…_.jpg`, 53 in the data) loading at full size; the rule now adds a width after the crop, which IMDb applies in order.
+- **The backfill, 2026-10-07.** 1,462 rows hashed from their copies or sources; 1,457 have a hash. The five without one are originals over 8 megapixels on hosts with no size rule (Cloudinary, Contentful, a Wikipedia original, a 9600-pixel type specimen) and one 12-megapixel upload; they load with no placeholder. All 1,446 fetched copies found their source, 40 sampled sources all loaded (71 KB on average at card size), and all 1,446 copies were deleted. R2 keeps the 12 drawn marble covers and the 4 uploads. `BACKFILL_TOKEN` was deleted after the run, so the route answers 404 until it is removed.
 - **The spec's catalog tests weren't running.** `node --test catalog/` ran one test of sixteen; the script now names the test files.
 
 ## Reopens when

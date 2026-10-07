@@ -7,9 +7,10 @@ describe("sizedImage", () => {
     assert.equal(sizedImage("https://m.media-amazon.com/images/M/MV5BMzI3NTYw@@._V1_.jpg", 640), "https://m.media-amazon.com/images/M/MV5BMzI3NTYw@@._V1_UX640_.jpg");
   });
 
-  it("leaves IMDb URLs that already carry modifiers, such as a crop", () => {
-    const cropped = "https://m.media-amazon.com/images/M/MV5BZjky@._V1_CR201,0,1242,1242_.jpg";
-    assert.equal(sizedImage(cropped, 640), cropped);
+  it("asks IMDb for a width after a crop, and leaves URLs that already name a size", () => {
+    assert.equal(sizedImage("https://m.media-amazon.com/images/M/MV5BZjky@._V1_CR201,0,1242,1242_.jpg", 640), "https://m.media-amazon.com/images/M/MV5BZjky@._V1_CR201,0,1242,1242_UX640_.jpg");
+    const sized = "https://m.media-amazon.com/images/M/MV5BZjky@._V1_QL75_UX380_CR0,1,380,562_.jpg";
+    assert.equal(sizedImage(sized, 640), sized);
   });
 
   it("shrinks Amazon product images only when they are larger than asked", () => {

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
-import { imageUrlOf, previewSource } from "../entities/preview";
+import { fetchAndHash, imageUrlOf, previewSource } from "../entities/preview";
 import { readBytes, type EntityRow } from "../entities/store";
 import { hashImage } from "../images/thumbhash";
 import { fetchSnapshot } from "../pages/snapshot";
@@ -72,11 +72,14 @@ adminPreviews.post("/hash", async (c) => {
     // A stored copy is in R2; an upload's bytes are wherever the store keeps them.
     const obj = row.preview_key ? await c.env.BYTES.get(row.preview_key) : null;
     const data = obj ? new Uint8Array(await obj.arrayBuffer()) : row.media_type.startsWith("image/") ? await readBytes(c.env, row) : null;
-    const hashed = data ? await hashImage(data) : null;
-    if (hashed?.hash) out.hashed++;
-    else out.unhashed.push(row.id);
+    let hashed = data ? await hashImage(data) : null;
     const src = !row.preview_src && row.preview_key && fetchedCopy(row) ? await sourceOf(c.env, row) : null;
     if (src) out.sourced++;
+    // A stored original too large to decode is hashed from its source instead, which hosts that take a size send small.
+    const source = row.preview_src ?? src;
+    if (!hashed?.hash && source) hashed = (await fetchAndHash(source)) ?? hashed;
+    if (hashed?.hash) out.hashed++;
+    else out.unhashed.push(row.id);
     await c.env.DB.prepare(
       `UPDATE entity SET preview_hash = ?, preview_width = ?, preview_height = ?, preview_src = coalesce(preview_src, ?) WHERE id = ?`,
     )

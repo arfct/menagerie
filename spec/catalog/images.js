@@ -32,8 +32,10 @@ export function sizedImage(url, width) {
   }
   const host = u.hostname.toLowerCase();
   if (host === "m.media-amazon.com") {
-    // IMDb's bare ._V1_ is the original; product images carry ._SL{n}_ (sometimes after _AC).
-    if (/\._V1_\.(jpe?g|png)$/i.test(u.pathname)) u.pathname = u.pathname.replace(/\._V1_\.(jpe?g|png)$/i, `._V1_UX${width}_.$1`);
+    // IMDb's ._V1_ modifiers apply in order, so a width after a crop scales the cropped picture; one that already names a size is left alone.
+    const imdb = u.pathname.match(/\._V1_([^/]*?)\.(jpe?g|png)$/i);
+    if (imdb && !/(^|_)(UX|UY|SX|SY|SL|SR)\d/.test(imdb[1])) u.pathname = u.pathname.replace(/\.(jpe?g|png)$/i, `UX${width}_.$1`);
+    // Product images carry ._SL{n}_, sometimes after _AC.
     else u.pathname = u.pathname.replace(/_SL(\d+)_\./, (m, n) => (Number(n) > width ? `_SL${width}_.` : m));
     return u.toString();
   }
