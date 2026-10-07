@@ -1,6 +1,6 @@
 import { ORIGIN } from "./config";
 import { defaultFetch, errorMessage, HttpError, SignedOut, type Fetch } from "./http";
-import type { AddResult, Candidate, Collection, Tokens } from "./types";
+import type { AddResult, Candidate, Collection, CollectionSummary, CollectionWithItems, Tokens } from "./types";
 
 export interface TokenStore {
   get(): Promise<Tokens | null>;
@@ -23,6 +23,9 @@ export type ResolveHint = { url: string; page?: PageHint } | { text: string };
 // Refresh a minute early so a request never races the expiry.
 const EARLY_MS = 60_000;
 const EDITABLE = new Set(["admin", "edit"]);
+
+/** Whether the person's role on a collection lets them add to it. */
+export const canAdd = (c: Collection): boolean => EDITABLE.has(c.role);
 
 export function createApi(o: ApiOptions) {
   const f = o.fetch ?? defaultFetch;
@@ -53,27 +56,37 @@ export function createApi(o: ApiOptions) {
     return refreshing;
   }
 
-  function send(method: string, path: string, body: unknown, access: string): Promise<Response> {
-    const headers: Record<string, string> = { authorization: `Bearer ${access}`, accept: "application/json" };
+  function send(method: string, path: string, body: unknown, access: string, accept: string): Promise<Response> {
+    const headers: Record<string, string> = { authorization: `Bearer ${access}`, accept };
     if (body !== undefined) headers["content-type"] = "application/json";
     return f(`${origin}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   }
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** An authorized request: a 401 refreshes once, and a second 401 signs out. */
+  async function authed(method: string, path: string, body?: unknown, accept = "application/json"): Promise<Response> {
     let tokens = await o.store.get();
     if (!tokens) throw new SignedOut();
     if (tokens.expires_at - now() < EARLY_MS) tokens = await renew(tokens);
-    let res = await send(method, path, body, tokens.access);
+    let res = await send(method, path, body, tokens.access, accept);
     if (res.status === 401) {
       tokens = await renew(tokens);
-      res = await send(method, path, body, tokens.access);
+      res = await send(method, path, body, tokens.access, accept);
     }
     if (res.status === 401) {
       await o.store.clear();
       throw new SignedOut();
     }
     if (!res.ok) throw new HttpError(res.status, await errorMessage(res));
-    return (await res.json()) as T;
+    return res;
+  }
+
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    return (await (await authed(method, path, body)).json()) as T;
+  }
+
+  async function mine(): Promise<CollectionSummary[]> {
+    const body = await request<{ items: CollectionSummary[] }>("GET", "/api/collections");
+    return body.items;
   }
 
   return {
@@ -81,14 +94,24 @@ export function createApi(o: ApiOptions) {
       const body = await request<{ candidates: Candidate[] }>("POST", "/api/entities/resolve", { type: "application/ld+json", hint });
       return body.candidates;
     },
-    /** The person's Saved collection, the default target. */
-    saved(): Promise<Collection> {
-      return request<Collection>("GET", "/api/me/saved?limit=0");
+    /** The person's Saved collection, the default target, without its items. */
+    saved(): Promise<CollectionSummary> {
+      return request<CollectionSummary>("GET", "/api/me/saved?limit=0");
     },
+    /** The person's own collections, Saved aside: the first page, newest first. */
+    mine,
     /** Collections the person can add to. */
-    async collections(): Promise<Collection[]> {
-      const body = await request<{ items: Collection[] }>("GET", "/api/collections");
-      return body.items.filter((c) => EDITABLE.has(c.role));
+    async collections(): Promise<CollectionSummary[]> {
+      return (await mine()).filter(canAdd);
+    },
+    /** A collection with its first page of items. */
+    collection(id: string): Promise<CollectionWithItems> {
+      return request<CollectionWithItems>("GET", `/api/collections/${encodeURIComponent(id)}`);
+    },
+    /** An entity's preview image. It needs the token, so an <img> cannot load the URL itself. */
+    async preview(url: string): Promise<Blob> {
+      if (!url.startsWith(`${origin}/api/`)) throw new Error("Not a Menagerie preview URL");
+      return (await authed("GET", url.slice(origin.length), undefined, "image/*")).blob();
     },
     addItems(collectionId: string, candidates: Candidate[]): Promise<AddResult> {
       const items = candidates.map((c) => (c.entity_id ? { entity_id: c.entity_id } : { entity: c.entity_input }));

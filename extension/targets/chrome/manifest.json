@@ -3,7 +3,7 @@
   "name": "Menagerie",
   "short_name": "Menagerie",
   "description": "Save pages, links, selections, and images to Menagerie.",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvXlWYIcfX8bsQb+IrXQRtIwcSYL0rwRP3m9GpAJovsKY0kV7B4/7OxgQ1h/1loiHM/0YRKe4UfvwXrztY/KJ671mFW3sAdvGL41+PzgtnX+2cmYy3b7NPEWLaWJvcTMI5CEbC11UDGAR3ddluXfSfZfWD+2zeeJElVeWTBWPO+5vCl5gRQM9umiYVvR+4FFXk4tpxBRK75Zg2MlnhT18qibpepEpbbNkjL+QvP/1xpc9xrHhfmxLaVapSLX1HIrD1zf1NAQ7wMbpDQ/Q7NgQTktJPDbXL8aTaqh3qhiD/C03h/nDvGBxFmtBfYO2J+W2u5bdIjorIhoPTBQjCMD1AwIDAQAB",
   "icons": {
     "16": "icons/icon-16.png",
@@ -22,7 +22,9 @@
     }
   },
   "background": { "service_worker": "worker.js", "type": "module" },
-  "permissions": ["storage", "identity", "activeTab", "contextMenus", "scripting"],
+  "side_panel": { "default_path": "sidepanel.html" },
+  "permissions": ["storage", "identity", "activeTab", "contextMenus", "scripting", "sidePanel"],
+  "optional_permissions": ["tabs"],
   "host_permissions": ["https://menagerie.fyi/*"],
   "content_scripts": [
     { "matches": ["https://menagerie.fyi/oauth/app*"], "js": ["content.js"], "run_at": "document_idle" }
