@@ -1,0 +1,62 @@
+# Friends and notifications: one relationship, one inbox, one link
+
+_Plan 26. 2026-10-07. Proposed, not built. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [24](24-pages-and-people.md) (the Friends page, invite links for collections), [25](25-marks.md) (friends-visible marks and profiles)._
+
+## Summary
+
+Plan 03 gave people two relationships: follow, one-way, and friend, symmetric. Plans 24 and 25 make friendship the one that matters: it unlocks the friends grant, friends-visible marks, the friends map, the overlap, and the Friends page. Follow adds a second button and a second question ("do I follow or friend?") for little in return, since what a person makes public is reachable anyway. This plan hides follow for people, keeps it for collections, and makes friendship easy to start: a friend link that works like a collection's invite link, and one place where requests wait.
+
+Nothing here needs a notification center. The API already writes notification rows for the things that need an answer; the app never read them. This plan reads them in two places and shows a count in one.
+
+## Decisions
+
+### Friends only, for people
+
+- The profile page shows one button: **Add friend**, then **Requested**, then **Friends**. The Follow button goes. The `follow` and `unfollow` operations and tools stay in the API, because following a person still works for agents and for anyone who already used it, but the interface stops offering it.
+- Following a **collection** stays as it is: a one-way subscription to a list, from its page and its menu. It is a different thing (attention to a list, not a relationship with a person) and the Collections page already has a section for it.
+- Becoming friends still means both agreed: a request, then an accept. A request that crosses one from the other side is accepted at once, as today.
+
+### A friend link
+
+The same shape as a collection's invite link (plan 24): a link whoever opens it accepts.
+
+- **Make it** from your profile's share menu and from Friends: "Copy friend link". One link per person, kept until regenerated.
+- **Open it** signed in, and you're friends, both ways, at once, with no request step: the link *is* the invitation, and the opener accepting is the other half. Signed out, sign in first and come back. A block in either direction makes the link do nothing. Opening your own link does nothing.
+- It lands on the person's profile, which now shows Friends.
+- It reuses the `invite_link` table: `resource_kind` `person`, the person's id, and `role` `friend`. The table is new and empty, so widening its role check is a rebuild of nothing.
+- `POST /people/me/friend-link` makes or regenerates it; `POST /invites/{token}` accepts it, as it accepts a collection's. The web route `/i/{token}` serves both.
+
+### What waits for you, and where
+
+Three kinds of thing need an answer from a person:
+
+| What | Who answers | Where it shows |
+|---|---|---|
+| A friend request | you | Friends, at the top: **Asking to be friends**, with Accept and Decline |
+| A request for access to your collection | you, as admin | the collection's Share dialog, under the people: **Asked for access**, with Approve (at a role) and Decline |
+| An email invite you sent that hasn't attached | nobody; it's pending | the Share dialog, among the people, as "name@… · invited" with a way to withdraw it |
+
+And one count: **the number of requests waiting**, on **Friends in the rail** and on the Share button of a collection with open requests. It's the unread notifications whose activity is a `friend_requested` or `access_requested`, read with the session once per page load and after any answer; the rail already loads the person's collections the same way.
+
+- Decline on a friend request is the existing unfriend call on the requester (it removes the request edge). Approve on an access request is the existing `resolveAccessRequest`.
+- Answering marks the notification read. Everything else the API notifies about (a grant received, a comment, a like) stays unread and uncounted for now; those are news, not questions, and Friends and the collection's activity already tell them.
+- No bell, no list of notifications, no email digests. If news ever needs a place, it is a section on Friends, not a new page.
+
+## Data and API
+
+- Migration: `invite_link.role` allows `friend`; `resource_kind` may be `person`.
+- `POST /people/me/friend-link` → `{ url }`; body `{ regenerate? }`. Scope `write:social`. Tool `create_friend_link`.
+- `POST /invites/{token}`: when the link is a person's, puts the two `friend` edges (dropping any request between them) unless either blocks the other, records `befriended` for both, and answers the person's profile with the relationship. When it's a collection's, as plan 24.
+- `GET /me/notifications` is read as is; the app counts the unread ones whose verb is a question.
+- `GET /me/friends` already returns `incoming` and `outgoing`.
+
+## Steps
+
+1. Hide Follow on the profile page; one button, three states. Friends gets Decline beside Accept and "withdraw" on outgoing requests.
+2. The friend link: migration, route, tool, the share menu entry on the profile and on Friends, and `/invites/{token}` accepting it. A test: make, open as another person, friends both ways; blocked, nothing; regenerate, the old one is dead.
+3. The counts: Friends in the rail, and the Share button on a collection with open requests.
+4. The Share dialog's two new rows: access requests with Approve and Decline, and pending email invites with withdraw.
+
+## Not in this plan
+
+A notification center or page, email or push for any of this, groups as a way to befriend many at once, and suggestions of people to befriend. Following people stays in the API but gets no new interface.
