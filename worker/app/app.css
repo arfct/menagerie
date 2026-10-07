@@ -710,10 +710,27 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   html.has-side-pane { --side-pane: clamp(320px, 38vw, 640px); }
   html.has-side-pane.side-pane-wide { --side-pane: clamp(480px, 60vw, 1100px); }
   html.has-side-pane .band-view { padding-right: calc(var(--side-pane) + 24px); }
+  /* With the pane open the band is short on room: the view's title gives up its minimum so the actions stay clear of the pane. */
+  html.has-side-pane .view-title { min-width: 0; }
+  html.has-side-pane .band-title { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   html.has-side-pane .page { padding-right: calc(var(--side-pane) + 40px); }
   .many-split.side .many-side { position: fixed; top: 0; right: 0; bottom: 0; width: var(--side-pane); z-index: 41; order: 0; }
   .many-split.side .many-pane { height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
   .many-split.side .many-pane .renderer { border-radius: 0; }
+}
+/* Until the window is wide, the caption has no room beside a pane and steps aside rather than squeeze. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  html.has-side-pane .band-caption { display: none; }
+}
+
+/* The comments sidebar (plans/22): the collection's thread at the page's right edge, the full height of the window; on a phone it fills the screen. */
+.side-panel { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--md-surface); }
+.side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 8px 24px; }
+.side-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 24px; }
+.band-comment { position: relative; }
+.band-count { position: absolute; right: 2px; top: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font-size: 10px; line-height: 16px; text-align: center; }
+@media (min-width: 768px) {
+  .side-panel { left: auto; width: var(--side-pane); border-left: 1px solid var(--md-outline-variant); }
 }
 
 /* The item dialog's close box stays for the phone, where it fills the screen; elsewhere a click outside closes it. */
