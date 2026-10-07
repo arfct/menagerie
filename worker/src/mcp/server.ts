@@ -103,14 +103,15 @@ async function handle(env: Env, ctx: ExecutionContext, viewer: Viewer, authoriza
         if (viewer.clientId !== "session" && !viewer.scopes.includes(t.scope)) {
           return ok(id, { content: [{ type: "text", text: `This token lacks the ${t.scope} scope; reconnect with it to use ${name}.` }], isError: true });
         }
-        const { requestState, ...rest } = args;
+        // Agreement arrives as the requestState handed out, or as confirm: true from a host without elicitation.
+        const { requestState, confirm, ...rest } = args;
         const reason = await needsConfirmation(env, t, rest);
-        if (reason && !(await requestStateValid(env, viewer, t, rest, requestState))) {
+        if (reason && confirm !== true && !(await requestStateValid(env, viewer, t, rest, requestState))) {
           const state = await requestStateFor(env, viewer, t, rest);
           return ok(id, {
             status: "input_required",
             requestState: state,
-            content: [{ type: "text", text: `${reason} Confirm to proceed with ${name}.` }],
+            content: [{ type: "text", text: `${reason} Ask the person, and once they agree call ${name} again with the same arguments plus confirm: true.` }],
             input: { type: "confirmation", message: reason, tool: name, arguments: rest },
           });
         }

@@ -18,7 +18,7 @@ const INHERITED = /** @type {const} */ (["key", "label", "plural", "icon", "abou
  * merges field by field up the chain, so a type sets only what differs.
  * @type {import("./index.d.ts").Display}
  */
-export const DEFAULT_DISPLAY = Object.freeze({ view: null, preview: "image", align: "center", frame: true, caption: "start" });
+export const DEFAULT_DISPLAY = Object.freeze({ view: null, preview: "image", align: "center", frame: true, caption: "start", ratio: "1 / 1" });
 
 /** The `major/*` entry a media type falls back to, such as image/* or font/*. */
 function wildcard(mediaType) {

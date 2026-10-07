@@ -20,6 +20,7 @@ export interface DisplayOverride {
   align?: "center" | "top-left";
   frame?: boolean;
   caption?: "start" | "center";
+  ratio?: "1 / 1" | "4 / 5" | "3 / 2";
 }
 
 export interface CollectionBody {
@@ -237,13 +238,42 @@ export async function memberCount(env: Env, collectionId: string): Promise<numbe
   return r?.n ?? 0;
 }
 
-export async function members(env: Env, collectionId: string, opts: { after?: number; limit: number; tag?: string | null }): Promise<RelationRow[]> {
+/** Where a page of members ends (plans/24): the last row's position and id, the pair the list is ordered by. */
+export interface MemberCursor { position: number | null; id: string }
+
+/** `"{position}:{id}"`, the position empty when null. */
+export function encodeCursor(row: Pick<RelationRow, "position" | "id">): string {
+  return `${row.position ?? ""}:${row.id}`;
+}
+
+/** The pair back from a cursor; a bare number, as cursors were before plans/24, reads as that position with no id. */
+export function decodeCursor(cursor: string | undefined): MemberCursor | undefined {
+  if (cursor === undefined || cursor === "") return undefined;
+  const i = cursor.indexOf(":");
+  if (i < 0) {
+    const n = Number(cursor);
+    // "~" sorts after every ULID, so the row at that position is passed, as `position > ?` passed it.
+    return Number.isFinite(n) ? { position: n, id: "~" } : undefined;
+  }
+  const head = cursor.slice(0, i);
+  const n = head === "" ? null : Number(head);
+  if (n !== null && !Number.isFinite(n)) return undefined;
+  return { position: n, id: cursor.slice(i + 1) };
+}
+
+export async function members(env: Env, collectionId: string, opts: { after?: MemberCursor; limit: number; tag?: string | null }): Promise<RelationRow[]> {
   // Ranked collections hold unslotted items with a null position; they list last.
   const conds = ["kind = 'member'", "from_id = ?"];
   const binds: unknown[] = [collectionId];
-  if (opts.after !== undefined) {
-    conds.push("position > ?");
-    binds.push(opts.after);
+  if (opts.after) {
+    // The rows after the pair in (position IS NULL, position, id) order; a null position is the tail of the list.
+    if (opts.after.position === null) {
+      conds.push("position IS NULL AND id > ?");
+      binds.push(opts.after.id);
+    } else {
+      conds.push("(position > ? OR (position = ? AND id > ?) OR position IS NULL)");
+      binds.push(opts.after.position, opts.after.position, opts.after.id);
+    }
   }
   const tag = opts.tag ? normalizeTags([opts.tag])[0] : null;
   if (tag) {

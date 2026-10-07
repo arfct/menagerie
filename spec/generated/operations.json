@@ -1615,6 +1615,15 @@
                   "center"
                 ],
                 "description": "How a card's caption aligns."
+              },
+              "ratio": {
+                "type": "string",
+                "enum": [
+                  "1 / 1",
+                  "4 / 5",
+                  "3 / 2"
+                ],
+                "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
               }
             }
           },
@@ -1856,6 +1865,15 @@
                       "center"
                     ],
                     "description": "How a card's caption aligns."
+                  },
+                  "ratio": {
+                    "type": "string",
+                    "enum": [
+                      "1 / 1",
+                      "4 / 5",
+                      "3 / 2"
+                    ],
+                    "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
                   }
                 }
               },
@@ -3349,7 +3367,7 @@
     "path": "/collections/{id}/grants",
     "mount": "api",
     "summary": "Remove one grant, or all of them",
-    "description": "Confirmation is required when `all` is set.",
+    "description": "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.",
     "tags": [
       "sharing"
     ],
@@ -3374,43 +3392,27 @@
     "body": {
       "required": true,
       "schema": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": [
-              "principal_kind"
-            ],
-            "properties": {
-              "principal_kind": {
-                "type": "string",
-                "enum": [
-                  "person",
-                  "group",
-                  "friends",
-                  "link",
-                  "public"
-                ]
-              },
-              "principal_id": {
-                "type": "string",
-                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-                "description": "ULID."
-              }
-            }
+        "type": "object",
+        "properties": {
+          "principal_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "group",
+              "friends",
+              "link",
+              "public"
+            ]
           },
-          {
-            "type": "object",
-            "required": [
-              "all"
-            ],
-            "properties": {
-              "all": {
-                "type": "boolean",
-                "const": true
-              }
-            }
+          "principal_id": {
+            "type": "string",
+            "description": "Person id or handle, or group id."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Remove every grant and the link."
           }
-        ]
+        }
       }
     },
     "responses": [
