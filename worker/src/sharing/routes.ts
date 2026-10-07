@@ -162,7 +162,7 @@ export const invites = new Hono<ApiEnv>();
 
 /** What an invite link is for, without opening it: the person asking, or the collection, so a landing page can say so before sign-in (plans/26). */
 invites.get("/:token", validated("peekInvite"), async (c) => {
-  const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend" }>();
+  const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role, created_by FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend"; created_by: string }>();
   if (link?.resource_kind === "person") {
     const owner = await getPerson(c.env, link.resource_id);
     if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
@@ -170,7 +170,8 @@ invites.get("/:token", validated("peekInvite"), async (c) => {
   }
   const row = link && link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;
   if (!row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
-  return c.json({ kind: "collection", collection: { id: row.id, title: parseBody(row).title } });
+  const by = await getPerson(c.env, link!.created_by);
+  return c.json({ kind: "collection", collection: { id: row.id, title: parseBody(row).title }, ...(by && !by.deleted_at ? { by: serializePerson(by) } : {}) });
 });
 
 invites.post("/:token", validated("acceptInvite"), requireScope("write:social"), async (c) => {

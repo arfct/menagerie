@@ -4208,6 +4208,8 @@ export interface operations {
                             id: components["schemas"]["Id"];
                             title: string;
                         };
+                        /** @description Who made a collection's link. */
+                        by?: components["schemas"]["Person"];
                         person?: components["schemas"]["Person"];
                     };
                 };

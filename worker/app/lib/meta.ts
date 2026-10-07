@@ -61,6 +61,28 @@ export function friendLinkHead(origin: string, person: { display_name: string; h
   };
 }
 
+/** A collection invite link's landing (plans/24): the site's own share image, with text naming who invites and to what. Not indexed. */
+export function collectionInviteHead(origin: string, invite: { title: string; by: { display_name: string } | null }): Head {
+  const title = invite.by ? `${invite.by.display_name} invites you to ${invite.title}` : `You're invited to ${invite.title}`;
+  const description = "See the collection and add to it on Menagerie.";
+  return {
+    meta: [
+      { title: `${invite.title} · Menagerie` },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Menagerie" },
+      { property: "og:image", content: `${origin}/og.png` },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "collect any thing. curate together, with your friends and agents." },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "robots", content: "noindex" },
+    ],
+  };
+}
+
 /** A page with a title and nothing else to say about itself. */
 export function titleHead(title: string, noindex = false): Head {
   return { meta: [{ title }, ...(noindex ? [{ name: "robots", content: "noindex" }] : [])] };

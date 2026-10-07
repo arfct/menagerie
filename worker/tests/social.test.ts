@@ -281,7 +281,7 @@ describe("account deletion", () => {
     expect((await call("POST", `/collections/${c.id}/invite-link`, { headers: owner.headers, body: { role: "comment" } })).json.url).toBe(made.json.url);
     expect((await call("GET", `/collections/${c.id}`, { headers: guest.headers })).status).toBe(404);
 
-    expect((await call("GET", `/invites/${token}`)).json).toEqual({ kind: "collection", collection: { id: c.id, title: "Supper club" } });
+    expect((await call("GET", `/invites/${token}`)).json).toMatchObject({ kind: "collection", collection: { id: c.id, title: "Supper club" }, by: { handle: owner.handle } });
     const accepted = await call("POST", `/invites/${token}`, { headers: guest.headers });
     expect(accepted.status).toBe(200);
     expect(accepted.json).toMatchObject({ kind: "collection", collection: { id: c.id, role: "comment" } });

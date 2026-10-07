@@ -112,14 +112,28 @@ export const getCollectionPage = createServerFn()
   });
 
 /** /i/{token}: the signed-in opener joins the collection's people (plans/24) and lands on it; signed out, they sign in first. */
+type InviteLanding = { error: string } | { invite: { title: string; by: { display_name: string; handle: string } | null }; next: string };
+
+/**
+ * An invite link (plans/24). Signed in, it opens: the opener joins the
+ * collection's people and lands on it. Signed out, including crawlers,
+ * it is a landing that says who invites to what, with a sign-in that
+ * comes back here. Friend links live at the person's profile (plans/26).
+ */
 export const acceptInvite = createServerFn()
   .validator((d: { token: string }) => d)
-  .handler(async ({ data: { token } }): Promise<{ error: string }> => {
-    // Friend links live at the person's profile (plans/26); only a collection's link opens here.
+  .handler(async ({ data: { token } }): Promise<InviteLanding> => {
+    const stale = { error: "This invite link is no longer valid. Ask whoever sent it for a new one." };
+    const here = `/i/${token}`;
+    if (!readCookie(worker().request, "session")) {
+      const peek = await apiCall<{ kind: "collection" | "person"; collection?: { title: string }; by?: { display_name: string; handle: string } }>(`/invites/${encodeURIComponent(token)}`);
+      if (!peek.ok || !peek.data.collection) return stale;
+      return { invite: { title: peek.data.collection.title, by: peek.data.by ?? null }, next: here };
+    }
     const res = await apiCall<{ kind: "collection" | "person"; collection?: CollectionSummary }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
-    if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(`/i/${token}`)}` });
+    if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(here)}` });
     if (res.ok && res.data.collection) throw redirect({ href: collectionPath(res.data.collection, false) });
-    return { error: res.status === 404 ? "This invite link is no longer valid. Ask whoever sent it for a new one." : "Could not open this invite." };
+    return res.status === 404 ? stale : { error: "Could not open this invite." };
   });
 
 /** /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */

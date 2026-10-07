@@ -1517,6 +1517,7 @@ paths:
                 properties:
                   kind: { type: string, enum: [collection, person] }
                   collection: { type: object, required: [id, title], properties: { id: { $ref: "#/components/schemas/Id" }, title: { type: string } } }
+                  by: { $ref: "#/components/schemas/Person", description: Who made a collection's link. }
                   person: { $ref: "#/components/schemas/Person" }
         "404": { $ref: "#/components/responses/Error" }
     post:
