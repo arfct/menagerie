@@ -85,7 +85,8 @@ sharing.delete("/:id/grants", validated("revoke"), requireScope("share"), async 
     await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "revoked", attrs: { all: true } });
     return c.body(null, 204);
   }
-  const kind = body.principal_kind!;
+  if (!body.principal_kind) return c.json({ error: "invalid", message: "principal_kind is required unless all is set" }, 400);
+  const kind = body.principal_kind;
   let principalId = body.principal_id ?? "";
   if (kind === "person" && principalId) {
     const p = (await getPerson(c.env, principalId)) ?? (await getPersonByHandle(c.env, principalId));

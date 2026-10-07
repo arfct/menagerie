@@ -99,7 +99,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
            FROM relation r, json_each(r.attrs, '$.tags') j
           WHERE r.kind = 'member' AND r.from_id IN (${list})
           GROUP BY r.from_id, j.value
-          ORDER BY count DESC, tag`,
+          ORDER BY tag`,
       ).bind(...c),
     );
     kinds.push("tags");

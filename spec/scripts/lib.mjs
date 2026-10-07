@@ -107,6 +107,11 @@ export function toolFor(op) {
       if (op.body.required) required.push("body");
     }
   }
+  if (op.confirm) {
+    // A host with elicitation retries with the requestState it was handed; one without lets the person agree and passes confirm.
+    properties.confirm = { type: "boolean", description: "Pass true once the person has agreed to the confirmation this tool asked for." };
+    properties.requestState = { type: "string", description: "The requestState from this tool's input_required reply, once the person has agreed." };
+  }
   const description = [op.summary, op.description].filter(Boolean).join("\n\n").trim();
   return {
     name: op.tool,

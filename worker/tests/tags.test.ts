@@ -30,9 +30,10 @@ describe("tags", () => {
     expect((added.json.added as Json[])[0]!.tags).toEqual(["fantasy", "sci-fi"]);
 
     const all = await call("GET", `/collections/${id}`, { headers: a.headers });
+    // Tags come in alphabetical order, with their counts.
     expect(all.json.tags).toEqual([
-      { tag: "fantasy", count: 2 },
       { tag: "dragons", count: 1 },
+      { tag: "fantasy", count: 2 },
       { tag: "sci-fi", count: 1 },
     ]);
     expect(items(all.json).find((i) => (i.entity as Json).id === b3)!.tags).toEqual([]);

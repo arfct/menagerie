@@ -119,6 +119,27 @@ describe("MCP server", () => {
     const a2 = ((await rpc(agent.headers, "tools/call", { name: "add_items", arguments: { id: shared.id, items: [{ entity_id: place }] } })).body.result!.structuredContent as Json).added as Json[];
     expect((await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: priv.id, item_id: a1[0]!.id } })).body.result!.status).toBeUndefined();
     expect((await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: shared.id, item_id: a2[0]!.id } })).body.result!.status).toBe("input_required");
+    // A host without elicitation passes the person's agreement as confirm: true.
+    const confirmed = await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: shared.id, item_id: a2[0]!.id, confirm: true } });
+    expect(confirmed.body.result!.status).toBeUndefined();
+    expect(confirmed.body.result!.isError).toBeFalsy();
+    expect(((await call("GET", `/collections/${shared.id}`, { headers: p.headers })).json.items as Json[]).length).toBe(0);
+  });
+
+  it("revokes a person's grant by handle through the tool, with flat arguments", async () => {
+    const p = await makePerson("granter");
+    const other = await makePerson("grantee");
+    const agent = await makeAgentToken(p.id, "Granter", "read write:collections share");
+    const c = (await rpc(agent.headers, "tools/call", { name: "create_collection", arguments: { title: "Lent" } })).body.result!.structuredContent as Json;
+    expect((await rpc(agent.headers, "tools/call", { name: "grant", arguments: { id: c.id, principal_kind: "person", principal_id: other.handle, role: "view" } })).body.result!.isError).toBeFalsy();
+    expect(((await call("GET", `/collections/${c.id}/acl`, { headers: p.headers })).json.grants as Json[]).length).toBe(1);
+    const revoked = await rpc(agent.headers, "tools/call", { name: "revoke", arguments: { id: c.id, principal_kind: "person", principal_id: other.handle } });
+    expect(revoked.body.result!.isError).toBeFalsy();
+    expect(revoked.body.result!.status).toBeUndefined();
+    expect(((await call("GET", `/collections/${c.id}/acl`, { headers: p.headers })).json.grants as Json[]).length).toBe(0);
+    // A grant that is not there is a 404, not an invalid body.
+    const again = await rpc(agent.headers, "tools/call", { name: "revoke", arguments: { id: c.id, principal_kind: "person", principal_id: other.id } });
+    expect(JSON.stringify(again.body.result)).toContain("not_found");
   });
 
   it("maps resource URIs and reads them through the API", async () => {

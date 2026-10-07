@@ -466,6 +466,7 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .mode-bar { position: sticky; top: var(--band-h, 0); z-index: 39; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: var(--md-surface-container); }
 
 /* Grid of cards */
+.load-more { display: flex; justify-content: center; padding: 24px 0; }
 .grid-cards { display: grid; gap: 28px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 600px) { .grid-cards { gap: 32px 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .grid-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -479,7 +480,8 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 }
 .with-sheet > .grid-cards, .with-sheet .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1200px) { .with-sheet .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.cover { aspect-ratio: 1 / 1; width: 100%; background: var(--md-surface-container-high); border-radius: var(--radius-md); overflow: hidden; display: grid; gap: 2px; }
+/* min-height: 0 keeps the box at its ratio when its overflow shows (frameless): a ratio box otherwise grows to its picture's natural height. */
+.cover { aspect-ratio: 1 / 1; width: 100%; min-height: 0; background: var(--md-surface-container-high); border-radius: var(--radius-md); overflow: hidden; display: grid; gap: 2px; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover.has-image { box-shadow: var(--elev-card); }
 .tile { display: grid; place-items: center; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); overflow: hidden; }
@@ -708,10 +710,27 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
   html.has-side-pane { --side-pane: clamp(320px, 38vw, 640px); }
   html.has-side-pane.side-pane-wide { --side-pane: clamp(480px, 60vw, 1100px); }
   html.has-side-pane .band-view { padding-right: calc(var(--side-pane) + 24px); }
+  /* With the pane open the band is short on room: the view's title gives up its minimum so the actions stay clear of the pane. */
+  html.has-side-pane .view-title { min-width: 0; }
+  html.has-side-pane .band-title { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   html.has-side-pane .page { padding-right: calc(var(--side-pane) + 40px); }
   .many-split.side .many-side { position: fixed; top: 0; right: 0; bottom: 0; width: var(--side-pane); z-index: 41; order: 0; }
   .many-split.side .many-pane { height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
   .many-split.side .many-pane .renderer { border-radius: 0; }
+}
+/* Until the window is wide, the caption has no room beside a pane and steps aside rather than squeeze. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  html.has-side-pane .band-caption { display: none; }
+}
+
+/* The comments sidebar (plans/22): the collection's thread at the page's right edge, the full height of the window; on a phone it fills the screen. */
+.side-panel { position: fixed; inset: 0; z-index: 42; display: flex; flex-direction: column; background: var(--md-surface); }
+.side-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 16px 8px 24px; }
+.side-panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 24px; }
+.band-comment { position: relative; }
+.band-count { position: absolute; right: 2px; top: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font-size: 10px; line-height: 16px; text-align: center; }
+@media (min-width: 768px) {
+  .side-panel { left: auto; width: var(--side-pane); border-left: 1px solid var(--md-outline-variant); }
 }
 
 /* The item dialog's close box stays for the phone, where it fills the screen; elsewhere a click outside closes it. */

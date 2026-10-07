@@ -1,4 +1,5 @@
 import { Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAction } from "../lib/action";
 import { hero, useHero } from "../lib/hero";
@@ -13,6 +14,7 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { LoadMore } from "./LoadMore";
 import { AgentInvite } from "./AgentInvite";
 import { Thread } from "./Comments";
 import { InlineEdit } from "./InlineEdit";
@@ -23,9 +25,10 @@ import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
 import { entryFor, Renderer } from "./Renderer";
 import { plural, timeAgo } from "../lib/format";
+import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Role, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 
@@ -107,10 +110,25 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
   }, [editing, params.edit, setSearch]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+  // The collection's thread (plans/22) stands at the page's right edge while open; the band's count follows it.
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentCount, setCommentCount] = useState<number | null>(null);
+  const comments = commentCount ?? c.comment_count ?? 0;
 
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
   const tag = params.tag ?? null;
-  const items = useMemo(() => c.items.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [c.items, typeFilter, tag]);
+  // The first page came with the route; the rest arrive as the reader scrolls (plans/24), one list for everything below.
+  const pages = useInfiniteQuery(collectionPagesQuery(c.id, c.next ?? null, tag, data.token));
+  const allItems = useMemo(() => {
+    const more = pages.data?.pages.flatMap((p) => p.items) ?? [];
+    if (more.length === 0) return c.items;
+    const seen = new Set(c.items.map((i) => i.id));
+    return [...c.items, ...more.filter((i) => !seen.has(i.id) && seen.add(i.id))];
+  }, [c.items, pages.data]);
+  const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
+  const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, tag]);
+  // The caption counts the collection; a filter counts what is loaded, open-ended while more may come.
+  const counted = typeFilter || tag ? `${countOf(c, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
   // The view settings (plans/20) change the page at once and last for this visit; the owner can keep them as the collection's own.
   const [override, setOverride] = useState<Partial<Display> | null>(null);
   const [forId, setForId] = useState(c.id);
@@ -155,12 +173,13 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
   const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
   // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it.
+  const sidebar = !savedMode && commentsOpen;
   useEffect(() => {
     const h = document.documentElement;
-    h.classList.toggle("has-side-pane", showsMany);
-    h.classList.toggle("side-pane-wide", showsMany && mapExpanded);
+    h.classList.toggle("has-side-pane", showsMany || sidebar);
+    h.classList.toggle("side-pane-wide", showsMany && mapExpanded && !sidebar);
     return () => h.classList.remove("has-side-pane", "side-pane-wide");
-  }, [showsMany, mapExpanded]);
+  }, [showsMany, mapExpanded, sidebar]);
   const viewChoices: ViewChoice[] = [
     { value: "list", label: "List" },
     { value: "grid", label: "Grid" },
@@ -182,7 +201,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
       <PageHeader
         caption={
           <>
-            {savedMode ? plural(items.length, "thing") : `${KIND_LABEL[c.kind] ?? "Collection"} · ${plural(items.length, "thing")}`}
+            {savedMode ? counted : `${KIND_LABEL[c.kind] ?? "Collection"} · ${counted}`}
             <br />
             {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).map((bit) => `${bit} · `).join("")}
             {savedMode ? `Updated ${timeAgo(c.updated_at)}` : <ActivityPopover collectionId={c.id} token={data.token} label={`Updated ${timeAgo(c.updated_at)}`} />}
@@ -197,6 +216,11 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               </>
             }
             add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
+            comment={!savedMode ? (
+              <button type="button" className="band-action band-comment" aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} title="Comments" aria-pressed={commentsOpen} onClick={() => setCommentsOpen((v) => !v)}>
+                <Icon name="note" />{comments > 0 && <span className="band-count">{comments}</span>}
+              </button>
+            ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
           >
             {signedIn && !own && !savedMode && (
@@ -236,7 +260,6 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               </Popover>
             </div>
           </div>
-          {!savedMode && <CollectionThread collectionId={c.id} token={data.token} role={c.role} viewerId={me?.id ?? null} count={c.comment_count ?? 0} />}
           {act.error && <p className="body-medium text-error mt-3">{act.error}</p>}
         </>
       )}
@@ -277,10 +300,21 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               ))}
             </ol>
           )}
-
+          {!reordering && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
         </div>
         {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>
+      {sidebar && (
+        <aside className="side-panel" aria-label="Comments">
+          <div className="side-panel-head">
+            <h2 className="title-medium">{comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comments"}</h2>
+            <button type="button" className="btn btn-icon" aria-label="Close comments" onClick={() => setCommentsOpen(false)}><Icon name="close" /></button>
+          </div>
+          <div className="side-panel-body">
+            <Thread collectionId={c.id} token={data.token} canComment={Boolean(me) && c.role !== "view"} admin={admin} viewerId={me?.id ?? null} onCount={setCommentCount} />
+          </div>
+        </aside>
+      )}
 
       {editing && (
         <Dialog title="Collection details" onClose={() => setEditing(false)}>
@@ -408,25 +442,6 @@ function ActivityPopover({ collectionId, token, label }: { collectionId: string;
         ))}
       </ul>
     </Popover>
-  );
-}
-
-/** The collection's own thread (plans/22), folded to a count until opened. */
-function CollectionThread({ collectionId, token, role, viewerId, count }: { collectionId: string; token: string | null; role: Role; viewerId: string | null; count: number }) {
-  const [open, setOpen] = useState(false);
-  const [n, setN] = useState<number | null>(null);
-  const shown = n ?? count;
-  return (
-    <section className="mt-4">
-      <button type="button" className="btn btn-text !px-0 muted" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Icon name="note" />{shown > 0 ? `${shown} ${shown === 1 ? "comment" : "comments"}` : "Comment"}<Icon name="down" className={open ? "rotate-180" : ""} />
-      </button>
-      {open && (
-        <div className="mt-2 max-w-2xl">
-          <Thread collectionId={collectionId} token={token} canComment={Boolean(viewerId) && role !== "view"} admin={role === "admin"} viewerId={viewerId} onCount={setN} />
-        </div>
-      )}
-    </section>
   );
 }
 

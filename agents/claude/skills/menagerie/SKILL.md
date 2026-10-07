@@ -17,7 +17,7 @@ MCP server: `https://menagerie.fyi/mcp` (Streamable HTTP, OAuth 2.1). The first 
 2. **Import.** The `import_from` prompt: read the source (a Takeout file, a page of links, a pasted list), call `resolve_entity` per row, and `add_items` in batches of up to 50. Duplicates are the server's problem, not yours.
 3. **Curate.** There is no merge or filter tool. Read with `get_collection`, decide in your own context, write with `add_items`, `move_items`, `remove_items`, `reorder`. `create_collection` for a new list; `duplicate_collection` to fork one.
 4. **Rank.** `next_comparison` and `compare` drive insertion into a ranked collection in three to six questions; the `rank_my` prompt starts it. Never assign scores.
-5. **Share.** `grant`, `revoke`, `create_link`, `invite` need the `share` scope, and a grant to everyone or a revoke of all returns `input_required`: show the person the server's confirmation text and retry with `requestState` only after they agree.
+5. **Share.** `grant`, `revoke`, `create_link`, `invite` need the `share` scope, and a grant to everyone, a revoke of all, a delete, or a removal from a shared collection returns `input_required`: show the person the server's confirmation text, and only after they agree call the tool again with the same arguments plus `confirm: true` (or the `requestState` it handed back, when the host supports elicitation).
 6. **Ask.** `friends_map`, `overlap`, `place_page`, `feed`, `notifications`; the `plan_trip` prompt composes them.
 
 ## Rules
