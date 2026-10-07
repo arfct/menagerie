@@ -13,6 +13,8 @@ export interface PersonRow {
   avatar: string | null;
   bio: string | null;
   created_at: string;
+  /** Who sees the person's marks (plans/25). */
+  marks_visibility?: "friends" | "me";
   deleted_at: string | null;
 }
 
@@ -94,6 +96,9 @@ export async function findOrCreatePerson(env: Env, input: IdentityInput): Promis
   ]);
   if (input.email) await claimPendingGrants(env, id, input.email);
   const person = (await getPerson(env, id))!;
+  // The person's node in the graph (plans/25), with their id, seen by friends.
+  const { ensureProfile } = await import("../marks/store");
+  await ensureProfile(env, person);
   return { person, created: true };
 }
 

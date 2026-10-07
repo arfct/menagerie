@@ -5,7 +5,9 @@ import { entityHead } from "../../lib/meta";
 import { useGo, useHere } from "../../lib/nav";
 import { itemQuery } from "../../lib/queries";
 import { useRoot } from "../../lib/session";
-import { typeMeta, type Entity, type Status } from "../../lib/types";
+import { useState } from "react";
+import { markWordsFor, typeMeta, type Entity, type Marks } from "../../lib/types";
+import { Dialog } from "../Dialog";
 import { collectionWrite } from "../../server/collections";
 import { EntityDetail, EntityMenuItems } from "../EntityDetail";
 import { Icon } from "../Icon";
@@ -16,7 +18,7 @@ import { useCollectionContext } from "./context";
 // list, grown from the clicked thumbnail by a view transition, with previous
 // and next. Opened from its list it needs no call; by address it loads.
 
-export interface ItemData { entity: Entity; status: Status | null }
+export interface ItemData { entity: Entity; marks: Marks | null }
 
 export function itemLoader({ context, params }: { context: { queryClient: QueryClient }; params: { entityId: string } }): Promise<ItemData> | ItemData {
   return knownItem(params.entityId) ?? context.queryClient.fetchQuery(itemQuery(params.entityId));
@@ -26,7 +28,7 @@ export function itemHead({ loaderData }: { loaderData?: ItemData }) {
   return loaderData ? entityHead(loaderData.entity) : { meta: [] };
 }
 
-export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
+export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
   const ctx = useCollectionContext();
   const go = useGo();
   const { search } = useHere();
@@ -36,11 +38,35 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
   const item = idx >= 0 ? ctx.items[idx]! : null;
   // The list is what refreshes after a write; the loader's copy serves an item opened by address.
   const entity = item?.entity ?? loaded;
-  const status = item ? (item.status ?? null) : loadedStatus;
+  const marks = item ? (item.marks ?? null) : loadedMarks;
   const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
-  const remove = canEdit && item ? () => { void act.submit({ intent: "remove", item_id: item.id }); ctx.close(); } : undefined;
+  const drop = () => {
+    if (!item) return;
+    void act.submit({ intent: "remove", item_id: item.id });
+    ctx.close();
+  };
+  // Leaving Saved asks whether the marks go too, and says which (plans/25).
+  const [asking, setAsking] = useState(false);
+  const held = marks ? markSentence(entity, marks) : null;
+  const remove = canEdit && item ? () => (ctx.data.savedMode && held ? setAsking(true) : drop()) : undefined;
+  const forget = async () => {
+    await fetch(`/api/entities/${entity.id}/marks`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ want: false, done: false, own: false, like: false }) });
+    drop();
+  };
   return (
+    <>
+    {asking && (
+      <Dialog title="Remove from Saved?" onClose={() => setAsking(false)} actions={
+        <>
+          <button type="button" className="btn btn-text" onClick={() => setAsking(false)}>Cancel</button>
+          <button type="button" className="btn btn-text" onClick={() => { setAsking(false); drop(); }}>Keep marks</button>
+          <button type="button" className="btn btn-filled" onClick={() => { setAsking(false); void forget(); }}>Forget them too</button>
+        </>
+      }>
+        <p className="body-large">{held} Forget that too, or keep it while the thing leaves Saved?</p>
+      </Dialog>
+    )}
     <ItemOverlay
       id={entity.id}
       title={entity.title ?? typeMeta(entity).label}
@@ -54,7 +80,7 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
       <EntityDetail
         key={entity.id}
         entity={entity}
-        status={status}
+        marks={marks}
         editable={ctx.collections.filter((c) => (c.role === "admin" || c.role === "edit") && c.id !== ctx.data.collection.id)}
         item={item}
         collectionId={ctx.data.collection.id}
@@ -68,5 +94,15 @@ export function ItemMode({ entity: loaded, status: loadedStatus }: ItemData) {
         menuInHeader
       />
     </ItemOverlay>
+    </>
   );
+}
+
+/** "You've read this and own it." in the type's words, or null with no marks. */
+function markSentence(e: Pick<Entity, "media_type" | "subtype">, m: Marks): string | null {
+  const w = markWordsFor(e);
+  const bits = [m.done && w.done ? w.done.label.toLowerCase() : null, m.want && w.want ? w.want.label.toLowerCase() : null, m.own && w.own ? w.own.label.toLowerCase() : null, m.like ? "like" : null].filter(Boolean) as string[];
+  if (bits.length === 0) return null;
+  const list = bits.length > 1 ? `${bits.slice(0, -1).join(", ")} and ${bits[bits.length - 1]}` : bits[0];
+  return `You marked this: ${list}.`;
 }

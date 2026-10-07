@@ -1,44 +1,52 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { apiCall, env } from "../lib/api.server";
-import type { Collection, CollectionSummary, Entity, Item, Status } from "../lib/types";
+import type { Collection, CollectionSummary, Entity, Item, Marks, Person, MarkKind } from "../lib/types";
+
+/** The viewer's marks on a thing, and friends' they may see (plans/25). */
+export type MarksRead = Marks & { friends: { person: Person; kinds: MarkKind[] }[] };
 
 // A thing on its own, and the writes its page makes (plans/10, URLs).
 
 export const getEntity = createServerFn()
   .validator((d: { id: string }) => d)
   .handler(async ({ data: { id } }) => {
-    // One parallel round: the entity, the viewer's status (401 when signed out), and where they can add it.
+    // One parallel round: the entity, the viewer's marks (401 when signed out), and where they can add it.
     const [res, mine, own] = await Promise.all([
       apiCall<Entity>(`/entities/${id}`),
-      apiCall<{ status: Status | null }>(`/entities/${id}/status`),
+      apiCall<MarksRead>(`/entities/${id}/marks`),
       apiCall<{ items: CollectionSummary[] }>("/collections"),
     ]);
     if (res.status === 404) throw notFound();
     if (!res.ok) throw new Error(`Could not load the thing (${res.status})`);
-    return { entity: res.data, status: mine.ok ? mine.data.status : null, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
+    const { friends, ...marks } = mine.ok ? mine.data : { friends: [] };
+    return { entity: res.data, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
   });
 
-/** An item opened by address when its list is not on screen: the entity and the viewer's status. */
+/** An item opened by address when its list is not on screen: the entity and the viewer's marks. */
 export const getItem = createServerFn()
   .validator((d: { id: string }) => d)
   .handler(async ({ data: { id } }) => {
-    const [res, mine] = await Promise.all([apiCall<Entity>(`/entities/${id}`), apiCall<{ status: Status | null }>(`/entities/${id}/status`)]);
+    const [res, mine] = await Promise.all([apiCall<Entity>(`/entities/${id}`), apiCall<MarksRead>(`/entities/${id}/marks`)]);
     if (res.status === 404) throw notFound();
     if (!res.ok) throw new Error(`Could not load the thing (${res.status})`);
-    return { entity: res.data, status: mine.ok ? mine.data.status : null };
+    const marks = mine.ok ? (({ friends: _f, ...m }) => m as Marks)(mine.data) : null;
+    return { entity: res.data, marks };
   });
 
-/** Status and add-to-collection, from the entity page and the item dialog. The form carries entity_id. */
+/** Marks and add-to-collection, from the entity page and the item dialog. The form carries entity_id. */
 export const entityWrite = createServerFn({ method: "POST" })
   .validator((form: FormData) => form)
-  .handler(async ({ data: form }): Promise<{ message?: string; error?: string | null; redirect?: string } | null> => {
+  .handler(async ({ data: form }): Promise<{ message?: string; error?: string | null; redirect?: string; marks?: Marks } | null> => {
     const id = String(form.get("entity_id") ?? "");
     const intent = String(form.get("intent"));
-    if (intent === "status") {
-      const status = String(form.get("status") ?? "");
-      const res = await apiCall(`/entities/${id}/status`, { method: "PUT", json: { status: status || null } });
-      return res.ok ? null : { error: "Could not save status" };
+    if (intent === "marks") {
+      // Each field present is "1" to set or "0" to clear (plans/25).
+      const json: Record<string, unknown> = {};
+      for (const k of ["want", "done", "own", "like", "private"]) if (form.has(k)) json[k] = form.get(k) === "1";
+      if (form.get("item_id")) json.item_id = String(form.get("item_id"));
+      const res = await apiCall<Marks>(`/entities/${id}/marks`, { method: "PUT", json });
+      return res.ok ? { marks: res.data } : { error: "Could not save that" };
     }
     if (intent === "add") {
       let collectionId = String(form.get("collection_id") ?? "");

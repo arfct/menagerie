@@ -10,7 +10,12 @@ import catalog from "./types.json" with { type: "json" };
 /** @typedef {import("./index.d.ts").TypeRef} TypeRef */
 
 export const LD_JSON = "application/ld+json";
-const INHERITED = /** @type {const} */ (["key", "label", "plural", "icon", "about", "statuses", "card", "ranked"]);
+const INHERITED = /** @type {const} */ (["key", "label", "plural", "icon", "about", "card", "ranked"]);
+
+/** The marks a person can set on a thing (plans/25): fixed kinds, the type's words. Like is the heart, the same for every type. */
+export const MARK_KINDS = /** @type {const} */ (["want", "done", "own"]);
+/** What a thing with no nearer word for a mark gets: want it, nothing else. */
+const ROOT_MARKS = { want: { label: "Want", verb: "wants" }, done: null, own: null };
 // `abstract` is never inherited: it marks the roots whose descendants are not things to collect on their own.
 
 /**
@@ -87,11 +92,15 @@ export function resolve(ref) {
   const identity = [];
   /** @type {Record<string, unknown>} */
   const display = {};
+  /** @type {Record<string, import("./index.d.ts").MarkWords | null>} */
+  const marks = {};
   for (const t of types) {
     const e = entries[t];
     if (!e) continue;
     for (const k of INHERITED) if (merged[k] === undefined && e[k] !== undefined) merged[k] = e[k];
     for (const [k, v] of Object.entries(e.display ?? {})) if (display[k] === undefined) display[k] = v;
+    // A mark's words come from the nearest type that names the mark, null included: a type can take a mark away.
+    for (const [k, v] of Object.entries(e.marks ?? {})) if (!(k in marks)) marks[k] = v;
     for (const id of e.identity ?? []) if (!identity.some((x) => x.scheme === id.scheme)) identity.push(id);
   }
   const fallbackLabel = ld && subtype ? subtype.replace(/([a-z])([A-Z])/g, "$1 $2") : mediaType.split("/")[1] || mediaType || "Thing";
@@ -105,7 +114,9 @@ export function resolve(ref) {
     plural: merged.plural ?? (merged.label ? `${merged.label}s` : `${fallbackLabel}s`),
     icon: merged.icon ?? "tag",
     about: merged.about ?? null,
-    statuses: merged.statuses ?? ["been", "want", "recommend"],
+    marks: resolveMarks(marks),
+    // The one-of-four status words, derived from the marks for one release (plans/25).
+    statuses: statusesOf(resolveMarks(marks)),
     card: merged.card ?? [],
     ranked: merged.ranked ?? false,
     display: /** @type {import("./index.d.ts").Display} */ ({ ...DEFAULT_DISPLAY, ...display }),
@@ -154,6 +165,28 @@ export function describe(entity) {
     : null;
   const description = data && typeof data.description === "string" ? data.description.trim() || null : null;
   return { title, subtitle: /** @type {string | null} */ (subtitle), description };
+}
+
+/**
+ * Every mark filled: the type's words, the root's where the type says
+ * nothing, and the derived phrases. `again` is how want reads once done is
+ * on too ("Want to go again").
+ * @param {Record<string, import("./index.d.ts").MarkWords | null>} found
+ * @returns {import("./index.d.ts").Marks}
+ */
+function resolveMarks(found) {
+  /** @type {Record<string, unknown>} */
+  const out = {};
+  for (const k of MARK_KINDS) {
+    const w = k in found ? found[k] : ROOT_MARKS[k];
+    out[k] = w ? { label: w.label, verb: w.verb ?? w.label.toLowerCase(), ...(k === "want" ? { again: w.again ?? `${w.label} again` } : {}) } : null;
+  }
+  return /** @type {import("./index.d.ts").Marks} */ (out);
+}
+
+/** The old status words a type's marks stand for: been for done, own, want, and recommend, which is now the like. */
+function statusesOf(m) {
+  return [m.done ? "been" : null, m.own ? "own" : null, m.want ? "want" : null, "recommend"].filter(Boolean);
 }
 
 /** The same kind of thing: one descends from the other, or they share a vocabulary key (notes and texts, every image). */

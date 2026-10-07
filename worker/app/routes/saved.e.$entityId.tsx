@@ -9,5 +9,5 @@ export const Route = createFileRoute("/saved/e/$entityId")({
 
 function Item() {
   const data = Route.useLoaderData();
-  return <ItemMode entity={data.entity} status={data.status} />;
+  return <ItemMode entity={data.entity} marks={data.marks} />;
 }

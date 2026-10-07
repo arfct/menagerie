@@ -6,7 +6,8 @@ import { entityQuery } from "../lib/queries";
 import { typeMeta } from "../lib/types";
 
 // An entity on its own (plans/10, URLs): the same content as the dialog,
-// with provenance. Status and add-to-list post from EntityDetail.
+// with provenance and the friends' marks. Marks and add-to-list post from
+// EntityDetail.
 
 export const Route = createFileRoute("/e/$id")({
   loader: ({ context, params }) => context.queryClient.fetchQuery(entityQuery(params.id)),
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/e/$id")({
 });
 
 function EntityPage() {
-  const { entity: e, status, collections, signedIn, linkExport } = Route.useLoaderData();
+  const { entity: e, marks, friends, collections, signedIn, linkExport } = Route.useLoaderData();
   return (
     <main className="page max-w-3xl">
       <header className="page-header">
@@ -28,7 +29,7 @@ function EntityPage() {
         </div>
       </header>
       <div className="mt-6">
-        <EntityDetail entity={e} status={status} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
+        <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
       </div>
       <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={linkExport}>ephemeral link</a></p>
     </main>

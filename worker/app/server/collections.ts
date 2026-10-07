@@ -4,15 +4,18 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { apiCall, env, errorOf, requestUrl } from "../lib/api.server";
 import { worker } from "../lib/cloudflare.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
-import { typeFromKey, type Collection, type CollectionSummary, type Grant, type Item, type Preview } from "../lib/types";
+import { typeFromKey, type AccessRequest, type Collection, type CollectionSummary, type Grant, type Item, type PendingGrant, type Preview } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 
 // Collections, as the pages read and write them (plans/23): each call runs
 // on the server against the API in process.
 
+/** What an admin sees of who has access (plans/09, plans/26): grants, the link, email invites not yet claimed, and open requests. */
+export interface Acl { grants: Grant[]; link: string | null; pending?: PendingGrant[]; requests?: AccessRequest[] }
+
 export interface CollectionData {
   collection: Collection;
-  acl: { grants: Grant[]; link: string | null } | null;
+  acl: Acl | null;
   token: string | null;
   canonical: string;
   basePath: string;
@@ -22,7 +25,7 @@ export interface CollectionData {
 async function withAcl(collection: Collection, token: string | null, basePath: string, savedMode = false): Promise<CollectionData> {
   // Activity loads when its panel opens (plans/17); only the share settings ride along.
   const admin = collection.role === "admin";
-  const acl = admin && !savedMode ? await apiCall<{ grants: Grant[]; link: string | null }>(`/collections/${collection.id}/acl`) : null;
+  const acl = admin && !savedMode ? await apiCall<Acl>(`/collections/${collection.id}/acl`) : null;
   return { collection, acl: acl?.ok ? acl.data : null, token, canonical: `${env().PUBLIC_ORIGIN}${collectionPath(collection, false)}`, basePath, savedMode };
 }
 
@@ -112,9 +115,10 @@ export const getCollectionPage = createServerFn()
 export const acceptInvite = createServerFn()
   .validator((d: { token: string }) => d)
   .handler(async ({ data: { token } }): Promise<{ error: string }> => {
-    const res = await apiCall<CollectionSummary>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    const res = await apiCall<{ kind: "collection" | "person"; collection?: CollectionSummary; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
     if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(`/i/${token}`)}` });
-    if (res.ok) throw redirect({ href: collectionPath(res.data, false) });
+    if (res.ok && res.data.kind === "person" && res.data.person) throw redirect({ href: `/@${res.data.person.handle}` });
+    if (res.ok && res.data.collection) throw redirect({ href: collectionPath(res.data.collection, false) });
     return { error: res.status === 404 ? "This invite link is no longer valid. Ask whoever sent it for a new one." : "Could not open this invite." };
   });
 
@@ -163,6 +167,12 @@ export const collectionWrite = createServerFn({ method: "POST" })
         const res = await apiCall<{ url: string }>(`/collections/${id}/link`, { method: "POST", json: { regenerate: form.get("regenerate") === "1", role: String(form.get("role") ?? "view") } });
         return res.ok ? { url: res.data.url } : fail(res);
       }
+      case "resolve_request": {
+        const decision = form.get("decision") === "granted" ? "granted" : "denied";
+        return fail(await apiCall(`/collections/${id}/requests/${encodeURIComponent(String(form.get("request_id") ?? ""))}`, { method: "POST", json: { decision } }));
+      }
+      case "withdraw_invite":
+        return fail(await apiCall(`/collections/${id}/invites/${encodeURIComponent(String(form.get("invite_id") ?? ""))}`, { method: "DELETE" }));
       case "invite_link": {
         // A link that adds whoever opens it as a person (plans/24); a link never grants admin.
         const role = String(form.get("role") ?? "view");

@@ -74,10 +74,12 @@ function defaultView(c: CollectionData["collection"], many: Entry | null, displa
   return "list";
 }
 
-export function CollectionPage({ data, collections, typeFilter, chips }: {
+export function CollectionPage({ data, collections, typeFilter, markFilter, chips }: {
   data: CollectionData;
   collections: CollectionSummary[];
   typeFilter?: string | null;
+  /** Saved's mark chips (plans/25). */
+  markFilter?: "want" | "done" | "own" | "like" | null;
   chips?: ReactNode;
 }) {
   const { collection: c, basePath, savedMode } = data;
@@ -128,9 +130,9 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
     return [...c.items, ...more.filter((i) => !seen.has(i.id) && seen.add(i.id))];
   }, [c.items, pages.data]);
   const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
-  const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, tag]);
+  const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!markFilter || Boolean(i.marks?.[markFilter])) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, markFilter, tag]);
   // The caption counts the collection; a filter counts what is loaded, open-ended while more may come.
-  const counted = typeFilter || tag ? `${countOf(c, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
+  const counted = typeFilter || markFilter || tag ? `${countOf(c, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
   // The view settings (plans/20) change the page at once and last for this visit; the owner can keep them as the collection's own.
   const [override, setOverride] = useState<Partial<Display> | null>(null);
   const [forId, setForId] = useState(c.id);
@@ -227,6 +229,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               </button>
             ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
+            shareCount={data.acl?.requests?.length ?? 0}
           >
             {signedIn && !own && !savedMode && (
               <act.Form><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></act.Form>

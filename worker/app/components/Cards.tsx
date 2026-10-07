@@ -5,7 +5,7 @@ import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../lib/session";
 import { Icon } from "./Icon";
 import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
-import { STATUS_LABEL, countOf, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
+import { countOf, describeEntity, markWord, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
@@ -116,7 +116,7 @@ function iconFor(e: Item["entity"]): IconName {
 /** The label line above an item's title, set as type: type, status, score, and how many comments it has (plans/22). */
 function typeLine(item: Item): string {
   const n = item.comment_count ?? 0;
-  return [typeLabel(item.entity), item.status ? STATUS_LABEL[item.status] : null, typeof item.score === "number" ? item.score.toFixed(1) : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
+  return [typeLabel(item.entity), markWord(item.entity, item.marks), typeof item.score === "number" ? item.score.toFixed(1) : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
 }
 
 /**

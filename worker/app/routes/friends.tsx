@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
+import { FriendLinkButton } from "../components/FriendLinkButton";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
@@ -10,13 +11,13 @@ import { titleHead } from "../lib/meta";
 import { Link } from "../lib/nav";
 import { friendsPageQuery } from "../lib/queries";
 import { useRoot } from "../lib/session";
-import { countOf, type Activity, type Entity, type Person } from "../lib/types";
+import { countOf, markWordsFor, type Activity, type Entity, type Person } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { personWrite } from "../server/people";
 
-// Friends (plans/24; was Following, plans/09): the people first, with any
-// requests waiting on you; then the collections they share with you and the
-// ones you follow; then what they have been doing, a run of the same change
+// Friends (plans/24, plans/26; was Following, plans/09): the people first,
+// with any requests waiting on you; then their collections, what is shared
+// with you, and the collections you follow; then what they have been doing, a run of the same change
 // to the same collection told once with its pictures.
 
 export const Route = createFileRoute("/friends")({
@@ -30,7 +31,7 @@ interface Run { key: number; actor: Activity["actor"]; via: string | null; verb:
 
 const SIX_HOURS = 6 * 3600_000;
 // The changes worth telling a friend about; sharing and housekeeping stay in the collection's own history.
-const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "created", "renamed", "followed", "befriended"]);
+const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "marked", "created", "renamed", "befriended"]);
 
 export function runsOf(items: Activity[]): Run[] {
   const out: Run[] = [];
@@ -41,13 +42,15 @@ export function runsOf(items: Activity[]): Run[] {
     const said = (a.attrs as unknown as { count?: unknown } | undefined)?.count;
     const count = typeof said === "number" ? said : one.length || many.length;
     const person = a.target && "person" in a.target ? ((a.target as { person: Person }).person) : null;
+    // A mark is its own kind of change: "read" runs with reads, not with wants.
+    const verb = a.verb === "marked" ? `marked:${(a.attrs as unknown as { kind?: string } | undefined)?.kind ?? ""}` : a.verb;
     const last = out[out.length - 1];
-    const same = last && last.actor?.id === a.actor?.id && last.verb === a.verb && (last.collection?.id ?? null) === (a.collection?.id ?? null) && Date.parse(last.at) - Date.parse(a.at) < SIX_HOURS;
+    const same = last && last.actor?.id === a.actor?.id && last.verb === verb && (last.collection?.id ?? null) === (a.collection?.id ?? null) && Date.parse(last.at) - Date.parse(a.at) < SIX_HOURS;
     if (same && last.verb !== "befriended") {
       last.count += count;
       last.targets.push(...one, ...many);
     } else {
-      out.push({ key: a.seq, actor: a.actor, via: a.via ?? null, verb: a.verb, collection: a.collection ?? null, person, count, targets: [...one, ...many], at: a.at });
+      out.push({ key: a.seq, actor: a.actor, via: a.via ?? null, verb, collection: a.verb === "marked" ? null : a.collection ?? null, person, count, targets: [...one, ...many], at: a.at });
     }
   }
   return out;
@@ -78,7 +81,17 @@ function sentence(r: Run, meId: string | null): string {
     case "renamed": return `renamed ${c}`;
     case "followed": return r.person ? `followed ${r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}` : `followed ${c}`;
     case "befriended": return `became friends with ${!r.person || r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}`;
-    default: return r.verb;
+    case "marked:like": return `likes ${what}`;
+    default: {
+      // A mark, in the type's words: "read Piranesi", "went to Canlis", "wants to try Kedai".
+      if (r.verb.startsWith("marked:") && r.targets[0]) {
+        const kind = r.verb.slice(7) as "want" | "done" | "own";
+        const w = markWordsFor(r.targets[0])[kind];
+        const many = r.count > 1 ? countOf({ type: { media_type: r.targets[0].media_type, subtype: r.targets[0].subtype ?? null } }, r.count) : what;
+        if (w) return `${w.verb} ${many}`;
+      }
+      return r.verb;
+    }
   }
 }
 
@@ -95,7 +108,7 @@ function Friends() {
   return (
     <main className="page">
       <h1 className="sr-only">Friends</h1>
-      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} />
+      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
 
       {incoming.length > 0 && (
         <section className="mb-10">
@@ -108,20 +121,20 @@ function Friends() {
         {friends.length === 0 && outgoing.length === 0 ? (
           <div className="flex max-w-xl flex-col items-start gap-3">
             <Icon name="people" className="!h-12 !w-12 muted" />
-            <p className="body-large">No friends here yet. Find someone by their handle, open their page, and ask. Friends see what you share with friends, and you see theirs.</p>
-            <Link to="/search" className="btn btn-tonal">Find people</Link>
+            <p className="body-large">No friends here yet. Send someone your friend link, or find them by their handle and ask. Friends see what you share with friends, and you see theirs.</p>
+            <div className="flex gap-2"><FriendLinkButton className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
           </div>
         ) : (
           <ul className="friend-row" aria-label="Friends">
             {friends.map((p) => <li key={p.id}><FriendTile person={p} /></li>)}
-            {outgoing.map((p) => <li key={p.id}><FriendTile person={p} note="asked" /></li>)}
+            {outgoing.map((p) => <li key={p.id}><Asked person={p} /></li>)}
           </ul>
         )}
       </section>
 
       {collections.length > 0 && (
         <section className="mb-12">
-          <h2 className="type-label mb-4">From friends and the people you follow</h2>
+          <h2 className="type-label mb-4">From friends</h2>
           <ul className="grid-cards grid-columns">{collections.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
           {collections.length > 8 && <Link to="/collections" className="btn btn-text mt-4">All {collections.length}</Link>}
         </section>
@@ -129,7 +142,7 @@ function Friends() {
 
       <section className="max-w-3xl">
         <h2 className="type-label mb-2">Lately</h2>
-        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends and the people you follow change their collections, it shows here.</p>}
+        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends change their collections, it shows here.</p>}
         {days.map(({ day, runs }) => (
           <div key={day} className="mb-6">
             <h3 className="label-medium muted mb-1 mt-4">{day}</h3>
@@ -183,7 +196,19 @@ function Request({ person }: { person: Person }) {
         <span className="body-large block truncate">{person.display_name || `@${person.handle}`}</span>
         <span className="label-medium muted">@{person.handle}</span>
       </Link>
+      <act.Form><input type="hidden" name="intent" value="unfriend" /><button type="submit" className="btn btn-text btn-sm" disabled={act.busy}>Decline</button></act.Form>
       <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>Accept</button></act.Form>
+    </div>
+  );
+}
+
+/** A request you sent, waiting on them, with a way to take it back. */
+function Asked({ person }: { person: Person }) {
+  const act = useAction(personWrite, { extra: { handle: person.handle }, scope: "person" });
+  return (
+    <div className="relative">
+      <FriendTile person={person} note="asked" />
+      <button type="button" className="btn btn-text btn-sm friend-withdraw" disabled={act.busy} onClick={() => void act.submit({ intent: "unfriend" })}>Withdraw</button>
     </div>
   );
 }

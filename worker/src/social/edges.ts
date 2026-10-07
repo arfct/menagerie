@@ -1,11 +1,12 @@
 import type { Env } from "../../workers/env";
 import { nowIso } from "../db/ids";
 
-// The graph (plans/03, Graph): follow is one-way; friend is two rows after
-// accept; block is one-way, deletes every other edge between the two, and
-// hides each from the other everywhere.
+// The graph (plans/03, Graph; plans/26): friend is two rows after accept,
+// and implies following; block is one-way, deletes every other edge between
+// the two, and hides each from the other everywhere. People are not followed
+// one-way any more; collections still are (relation kind follows).
 
-export type EdgeKind = "follow" | "friend_request" | "friend" | "block";
+export type EdgeKind = "friend_request" | "friend" | "block";
 
 export async function hasEdge(env: Env, from: string, to: string, kind: EdgeKind): Promise<boolean> {
   return (await env.DB.prepare("SELECT 1 AS x FROM edge WHERE from_id = ? AND to_id = ? AND kind = ?").bind(from, to, kind).first()) !== null;
@@ -58,11 +59,6 @@ export async function block(env: Env, me: string, them: string): Promise<void> {
 
 export async function friendsOf(env: Env, personId: string): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT to_id FROM edge WHERE from_id = ? AND kind = 'friend'").bind(personId).all<{ to_id: string }>();
-  return rows.results.map((r) => r.to_id);
-}
-
-export async function followingOf(env: Env, personId: string): Promise<string[]> {
-  const rows = await env.DB.prepare("SELECT to_id FROM edge WHERE from_id = ? AND kind = 'follow'").bind(personId).all<{ to_id: string }>();
   return rows.results.map((r) => r.to_id);
 }
 

@@ -8,6 +8,7 @@ import { requireScope, type Viewer } from "../auth/viewer";
 import { clientName, peopleById } from "../collections/serialize";
 import { collectionRole, getCollection, type CollectionRow, type RelationRow } from "../collections/store";
 import { chunked } from "../db/d1";
+import { applyMarks } from "../marks/apply";
 import { nowIso, ulid } from "../db/ids";
 import { getEntity } from "../entities/store";
 import { friendsOf } from "../social/edges";
@@ -227,17 +228,14 @@ itemLikes.put("/:id/items/:item_id/like", validated("likeItem"), requireScope("w
   const r = await itemFor(c, c.var.validated.params.item_id!, "comment");
   if (r instanceof Response) return r;
   if (r.item.from_id !== c.var.validated.params.id) return c.json({ error: "not_found" }, 404);
-  if (await setReaction(c.env, viewer, r.item.id, LIKE)) {
-    const seq = await record(c.env, { resourceKind: "entity", resourceId: r.collection.id, viewer, verb: "liked", targetKind: "relation", targetId: r.item.id, attrs: {} });
-    await notify(c.env, seq, [r.item.author_id], viewer.personId);
-  }
+  await applyMarks(c.env, viewer, r.item.to_id!, { like: true }, { id: r.item.id, collectionId: r.collection.id, authorId: r.item.author_id });
   return c.body(null, 204);
 });
 
 itemLikes.delete("/:id/items/:item_id/like", validated("unlikeItem"), requireScope("write:social"), async (c) => {
   const r = await itemFor(c, c.var.validated.params.item_id!, "view");
   if (r instanceof Response) return r;
-  await setReaction(c.env, c.var.viewer!, r.item.id, null);
+  await applyMarks(c.env, c.var.viewer!, r.item.to_id!, { like: false });
   return c.body(null, 204);
 });
 

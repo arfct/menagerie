@@ -7,6 +7,7 @@ import { nowIso, secret, sha256Hex } from "../db/ids";
 import { deleteAccount } from "./delete";
 import { clearSessionCookie } from "../auth/session";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { ensureInviteLink } from "../sharing/routes";
 
 // /api/me: the signed-in person, their profile, and their tokens. Saved,
 // feed, notifications, and friends mount here in later steps.
@@ -16,11 +17,12 @@ export const me = new Hono<ApiEnv>();
 me.get("/", validated("getMe"), requireScope("read"), async (c) => {
   const person = await getPerson(c.env, c.var.viewer!.personId);
   if (!person) return c.json({ error: "unauthenticated" }, 401);
-  return c.json(serializePerson(person));
+  // Your own setting comes with you, and only to you.
+  return c.json({ ...serializePerson(person), marks_visibility: person.marks_visibility ?? "friends" });
 });
 
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
-  const input = c.var.validated.body as { handle?: string; display_name?: string; avatar?: string | null; bio?: string | null };
+  const input = c.var.validated.body as { handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me" };
   const personId = c.var.viewer!.personId;
   if (input.handle !== undefined) {
     const result = await changeHandle(c.env, personId, input.handle);
@@ -29,7 +31,7 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
   }
   const sets: string[] = [];
   const binds: unknown[] = [];
-  for (const k of ["display_name", "avatar", "bio"] as const) {
+  for (const k of ["display_name", "avatar", "bio", "marks_visibility"] as const) {
     if (k in input) {
       sets.push(`${k} = ?`);
       binds.push(input[k] ?? null);
@@ -41,18 +43,32 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 
 /** Distinct things across the collections the viewer owns, counted by kind, for the Gallery (plans/11). */
 // The rail's list of the viewer's own collections: one statement, no summaries, newest change first.
+me.post("/friend-link", validated("createFriendLink"), requireScope("write:social"), async (c) => {
+  const viewer = c.var.viewer!;
+  const { regenerate } = (c.var.validated.body ?? {}) as { regenerate?: boolean };
+  const token = await ensureInviteLink(c.env, viewer.personId, { kind: "person", id: viewer.personId }, "friend", Boolean(regenerate));
+  return c.json({ url: `${c.env.PUBLIC_ORIGIN}/i/${token}` });
+});
+
 me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
-  const rows = await c.env.DB.prepare(
-    `SELECT id, title, subtype AS kind, json_extract(body, '$.slug') AS slug, json_extract(body, '$.item_type') AS item_type,
-            json_extract(body, '$.item_subtype') AS item_subtype, updated_at
-       FROM entity
-      WHERE media_type = ? AND owner_id = ? AND subtype <> 'saved' AND deleted_at IS NULL
-      ORDER BY updated_at DESC
-      LIMIT 50`,
-  )
-    .bind(LIST_MEDIA_TYPE, c.var.viewer!.personId)
-    .all<{ id: string; title: string | null; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }>();
-  return c.json({ collections: rows.results.map((r) => ({ ...r, title: r.title ?? "Untitled" })) });
+  const viewerId = c.var.viewer!.personId;
+  // One trip: the collections, and what waits for an answer (plans/26), friend requests from anyone not blocked either way.
+  const [rows, waiting] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT id, title, subtype AS kind, json_extract(body, '$.slug') AS slug, json_extract(body, '$.item_type') AS item_type,
+              json_extract(body, '$.item_subtype') AS item_subtype, updated_at
+         FROM entity
+        WHERE media_type = ? AND owner_id = ? AND subtype <> 'saved' AND deleted_at IS NULL
+        ORDER BY updated_at DESC
+        LIMIT 50`,
+    ).bind(LIST_MEDIA_TYPE, viewerId),
+    c.env.DB.prepare(
+      `SELECT count(*) AS n FROM edge r WHERE r.to_id = ? AND r.kind = 'friend_request'
+          AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = r.to_id AND b.to_id = r.from_id) OR (b.from_id = r.from_id AND b.to_id = r.to_id)))`,
+    ).bind(viewerId),
+  ]);
+  const collections = rows!.results as { id: string; title: string | null; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }[];
+  return c.json({ collections: collections.map((r) => ({ ...r, title: r.title ?? "Untitled" })), waiting: { friends: (waiting!.results[0] as { n: number } | undefined)?.n ?? 0 } });
 });
 
 me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {
