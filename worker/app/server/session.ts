@@ -11,13 +11,15 @@ export interface NavCollection { id: string; title: string; kind: string; slug: 
 export interface Session {
   me: Person | null;
   nav: NavCollection[];
+  /** Friend requests waiting for the viewer's answer (plans/26), counted on Friends in the rail. */
+  waiting: number;
   origin: string;
   renderOrigin: string;
   devLogin: boolean;
 }
 
 export const getSession = createServerFn().handler(async (): Promise<Session> => {
-  const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[] }>("/me/nav")]);
+  const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[]; waiting: { friends: number } }>("/me/nav")]);
   const e = env();
-  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], waiting: nav.ok ? nav.data.waiting.friends : 0, origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
 });

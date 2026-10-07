@@ -6,14 +6,14 @@ import { getPerson, serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { collectionRole, getCollection, type CollectionRow } from "../collections/store";
 import { clientName, entitiesById, peopleById, summarize } from "../collections/serialize";
-import { followingOf, friendsOf } from "../social/edges";
+import { friendsOf } from "../social/edges";
 import { nowIso, ulid } from "../db/ids";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
-// feed is a reverse-chronological read of activity by people you follow or
-// are friends with, filtered by roleFor; notifications are rows written
-// alongside activity. No algorithm.
+// feed is a reverse-chronological read of activity by your friends
+// (plans/26), filtered by roleFor; notifications are rows written alongside
+// activity. No algorithm.
 
 export const feed = new Hono<ApiEnv>();
 export const notifications = new Hono<ApiEnv>();
@@ -83,7 +83,8 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
 
 feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
-  const people = [...new Set([...(await followingOf(c.env, viewer.personId)), ...(await friendsOf(c.env, viewer.personId))])];
+  // Friendship implies following (plans/26): the feed is your friends'.
+  const people = await friendsOf(c.env, viewer.personId);
   if (people.length === 0) return c.json({ items: [], next: null });
   const { cursor } = c.var.validated.query as { cursor?: string };
   const before = cursor ? Number(cursor) : Number.MAX_SAFE_INTEGER;

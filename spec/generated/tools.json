@@ -2615,6 +2615,37 @@
     ]
   },
   {
+    "name": "create_friend_link",
+    "operationId": "createFriendLink",
+    "description": "A link that asks whoever opens it to be your friend\n\nOpening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "regenerate": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "scope": "write:social",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:social"
+        ]
+      }
+    ]
+  },
+  {
     "name": "invite",
     "operationId": "invite",
     "description": "Grant to an email address; attaches when they sign up",
@@ -2875,74 +2906,6 @@
         "type": "oauth2",
         "scopes": [
           "read"
-        ]
-      }
-    ]
-  },
-  {
-    "name": "follow",
-    "operationId": "follow",
-    "description": "Follow, one-way, no approval",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "handle": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        }
-      },
-      "required": [
-        "handle"
-      ],
-      "additionalProperties": false
-    },
-    "scope": "write:social",
-    "confirm": null,
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "securitySchemes": [
-      {
-        "type": "oauth2",
-        "scopes": [
-          "write:social"
-        ]
-      }
-    ]
-  },
-  {
-    "name": "unfollow",
-    "operationId": "unfollow",
-    "description": "Unfollow",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "handle": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        }
-      },
-      "required": [
-        "handle"
-      ],
-      "additionalProperties": false
-    },
-    "scope": "write:social",
-    "confirm": null,
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "securitySchemes": [
-      {
-        "type": "oauth2",
-        "scopes": [
-          "write:social"
         ]
       }
     ]

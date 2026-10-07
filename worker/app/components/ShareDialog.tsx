@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useAction } from "../lib/action";
-import type { Collection, Grant } from "../lib/types";
-import { collectionWrite } from "../server/collections";
+import type { Collection } from "../lib/types";
+import { collectionWrite, type Acl } from "../server/collections";
 import { Avatar } from "./Avatar";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
@@ -16,7 +16,6 @@ import { Icon } from "./Icon";
 // people listed always have access; the general access adds everyone who
 // fits it. Public asks once, as does granting editing to strangers.
 
-interface Acl { grants: Grant[]; link: string | null }
 type Preset = "private" | "friends" | "link" | "public";
 type Level = "view" | "comment" | "edit";
 type Role = Level | "admin";
@@ -166,7 +165,24 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
           ];
         })}
 
+        {/* Email invites not yet claimed (plans/26): listed with the people, and withdrawable. */}
+        {(acl.pending ?? []).map((p) => [
+          <span key={`${p.id}-a`} className="col-who general-access-icon"><Icon name="person" /></span>,
+          <span key={`${p.id}-n`} className="body-medium min-w-0 truncate">{p.email} <span className="muted">invited</span></span>,
+          <span key={`${p.id}-r`} className="col-role body-medium muted select-plain static">{ROLE_LABEL[p.role as Role]}</span>,
+          <span key={`${p.id}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Withdraw the invite to ${p.email}`} disabled={busy} onClick={() => void act.submit({ intent: "withdraw_invite", invite_id: p.id })}><Icon name="close" /></button></span>,
+        ])}
+
         <p className="body-small muted span-all share-line">{presetMeta.line(ROLE_VERB[level])}</p>
+
+        {/* Open requests for access (plans/26): approve at the role asked for, or decline. */}
+        {(acl.requests ?? []).length > 0 && label("Asked for access")}
+        {(acl.requests ?? []).map((q) => [
+          <span key={`${q.id}-a`} className="col-who"><Avatar person={q.requester} size={28} /></span>,
+          <span key={`${q.id}-n`} className="body-medium min-w-0 truncate">{q.requester.display_name} <span className="muted">asks to {ROLE_VERB[q.role as Role]}</span></span>,
+          <span key={`${q.id}-r`} className="col-role"><button className="btn btn-tonal btn-sm" type="button" disabled={busy} onClick={() => void act.submit({ intent: "resolve_request", request_id: q.id, decision: "granted" })}>Approve</button></span>,
+          <span key={`${q.id}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Decline ${q.requester.display_name}`} disabled={busy} onClick={() => void act.submit({ intent: "resolve_request", request_id: q.id, decision: "denied" })}><Icon name="close" /></button></span>,
+        ])}
       </div>
       {act.error && <p className="body-medium text-error">{act.error}</p>}
 

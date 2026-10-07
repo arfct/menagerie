@@ -4,30 +4,28 @@ import { validated } from "../api/spec";
 import { isBlocked } from "../access/roleFor";
 import { record } from "../activity/log";
 import { getPersonByHandle, serializePerson, type PersonRow } from "../auth/people";
-import { requireScope } from "../auth/viewer";
+import { requireScope, type Viewer } from "../auth/viewer";
 import { statusesFor } from "../collections/store";
 import { getEntity } from "../entities/store";
 import { serializeEntity } from "../entities/routes";
 import { LIST_MEDIA_TYPE } from "../entities/types";
-import { block, blockedSet, dropEdge, friendRequest, friendsOf, hasEdge, putEdge, unfriend } from "../social/edges";
+import { block, blockedSet, dropEdge, friendRequest, friendsOf, hasEdge, unfriend } from "../social/edges";
 import { notify } from "../social/notify";
 
-// /api/people: profiles, follow, friend, block, search, overlap (plans/03,
-// Graph). Every write is one activity row on the actor's Saved collection,
+// /api/people: profiles, friend, block, search, overlap (plans/03, Graph;
+// plans/26). Every write is one activity row on the actor's Saved collection,
 // which is the person's own resource, so the feed and notifications see it.
 
 export const people = new Hono<ApiEnv>();
 
 export async function relationship(env: ApiEnv["Bindings"], viewerId: string | null, personId: string) {
-  const none = { following: false, followed_by: false, friend: false, friend_requested: false, friend_request_received: false, blocked: false };
+  const none = { friend: false, friend_requested: false, friend_request_received: false, blocked: false };
   if (!viewerId || viewerId === personId) return none;
   const rows = await env.DB.prepare("SELECT from_id, to_id, kind FROM edge WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)")
     .bind(viewerId, personId, personId, viewerId)
     .all<{ from_id: string; to_id: string; kind: string }>();
   const has = (from: string, kind: string) => rows.results.some((r) => r.from_id === from && r.kind === kind);
   return {
-    following: has(viewerId, "follow"),
-    followed_by: has(personId, "follow"),
     friend: has(viewerId, "friend"),
     friend_requested: has(viewerId, "friend_request"),
     friend_request_received: has(personId, "friend_request"),
@@ -69,33 +67,21 @@ people.get("/:handle", validated("getPerson"), async (c) => {
   return c.json({ ...serializePerson(person), relationship: await relationship(c.env, viewerId, person.id) });
 });
 
-people.put("/:handle/follow", validated("follow"), requireScope("write:social"), async (c) => {
-  const t = await target(c);
-  if (t instanceof Response) return t;
-  const viewer = c.var.viewer!;
-  if (await putEdge(c.env, viewer.personId, t.person.id, "follow")) {
-    const seq = await record(c.env, { resourceKind: "entity", resourceId: await ownResource(c.env, viewer), viewer, verb: "followed", targetKind: "person", targetId: t.person.id });
-    await notify(c.env, seq, [t.person.id], viewer.personId);
+/** A friend request from `viewer` to `them`, or the accept of theirs, logged and told to them. */
+export async function askFriend(env: ApiEnv["Bindings"], viewer: Viewer, them: string) {
+  const outcome = await friendRequest(env, viewer.personId, them);
+  if (outcome === "requested" || outcome === "accepted") {
+    const seq = await record(env, { resourceKind: "entity", resourceId: await ownResource(env, viewer), viewer, verb: outcome === "requested" ? "friend_requested" : "befriended", targetKind: "person", targetId: them });
+    await notify(env, seq, [them], viewer.personId);
   }
-  return c.body(null, 204);
-});
-
-people.delete("/:handle/follow", validated("unfollow"), requireScope("write:social"), async (c) => {
-  const t = await target(c, true);
-  if (t instanceof Response) return t;
-  await dropEdge(c.env, c.var.viewer!.personId, t.person.id, "follow");
-  return c.body(null, 204);
-});
+  return outcome;
+}
 
 people.post("/:handle/friend", validated("friendRequest"), requireScope("write:social"), async (c) => {
   const t = await target(c);
   if (t instanceof Response) return t;
   const viewer = c.var.viewer!;
-  const outcome = await friendRequest(c.env, viewer.personId, t.person.id);
-  if (outcome === "requested" || outcome === "accepted") {
-    const seq = await record(c.env, { resourceKind: "entity", resourceId: await ownResource(c.env, viewer), viewer, verb: outcome === "requested" ? "friend_requested" : "befriended", targetKind: "person", targetId: t.person.id });
-    await notify(c.env, seq, [t.person.id], viewer.personId);
-  }
+  await askFriend(c.env, viewer, t.person.id);
   return c.json(await relationship(c.env, viewer.personId, t.person.id));
 });
 

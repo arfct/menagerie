@@ -25,7 +25,7 @@ The same shape as a collection's invite link (plan 24): a link that carries an i
 - If a request already runs the other way (the opener had asked the owner), opening the link accepts it, as crossing requests do today. If they are already friends, or either blocks the other, the link does nothing. Opening your own link does nothing.
 - It lands on the owner's profile, which shows the request waiting, with Accept right there too.
 - It reuses the `invite_link` table: `resource_kind` `person`, the person's id, and `role` `friend`. The table is new and empty, so widening its role check is a rebuild of nothing.
-- `POST /people/me/friend-link` makes or regenerates it; `POST /invites/{token}` opens it, as it opens a collection's. The web route `/i/{token}` serves both.
+- `POST /me/friend-link` makes or regenerates it; `POST /invites/{token}` opens it, as it opens a collection's. The web route `/i/{token}` serves both.
 
 ### What waits for you, and where
 
@@ -47,7 +47,7 @@ And one count: **the number of requests waiting**, on **Friends in the rail** an
 
 - Migration: `invite_link.role` allows `friend`; `resource_kind` may be `person`; every `edge` row of kind `follow` is deleted.
 - Removed: `PUT`/`DELETE /people/{handle}/follow` and the `follow` and `unfollow` tools; `following` and `followed_by` on `PersonWithRelationship`. The feed's people are the viewer's friends.
-- `POST /people/me/friend-link` → `{ url }`; body `{ regenerate? }`. Scope `write:social`. Tool `create_friend_link`.
+- `POST /me/friend-link` → `{ url }`; body `{ regenerate? }`. Scope `write:social`. Tool `create_friend_link`.
 - `POST /invites/{token}`: when the link is a person's, writes a `friend_request` edge from the link's owner to the opener (or accepts the opener's own earlier request), unless they are friends already or either blocks the other; records `friend_requested` with the owner as actor, which notifies the opener as any request does; and answers the owner's profile with the relationship. When it's a collection's, as plan 24.
 - `GET /me/notifications` is read as is; the app counts the unread ones whose verb is a question.
 - `GET /me/friends` already returns `incoming` and `outgoing`.
@@ -62,3 +62,12 @@ And one count: **the number of requests waiting**, on **Friends in the rail** an
 ## Not in this plan
 
 A notification center or page, email or push for any of this, groups as a way to befriend many at once, and suggestions of people to befriend. Following a person may come back as a one-way relationship if public profiles make it useful; it would be a new edge, not the old one.
+
+## What the build settled
+
+- The friend link lives at `POST /me/friend-link`, not under `/people/me`, where `me` could be someone's handle.
+- The counts read the open questions directly, not unread notifications: a request you have seen but not answered still waits. Friends in the rail counts friend requests received from anyone not blocked either way (`waiting.friends` on `GET /me/nav`, in the same trip as the rail's collections). The Share button counts the collection's open requests, which come with the grant list (`requests` on `GET /collections/{id}/acl`, in the same trip as the pending invites). The budget test holds for both.
+- Approve grants the role asked for; the person's role can be changed in the list after, like anyone's.
+- Withdrawing an email invite is `DELETE /collections/{id}/invites/{invite_id}`.
+- The person-follow activity rows already written stay in history; the feed no longer reads follows, and Friends doesn't tell them.
+

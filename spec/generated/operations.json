@@ -3507,6 +3507,83 @@
     ]
   },
   {
+    "operationId": "withdrawInvite",
+    "method": "DELETE",
+    "path": "/collections/{id}/invites/{invite_id}",
+    "mount": "api",
+    "summary": "Withdraw an email invite that has not been claimed",
+    "description": "",
+    "tags": [
+      "sharing"
+    ],
+    "tool": null,
+    "scope": "share",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "invite_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "404"
+    ]
+  },
+  {
+    "operationId": "createFriendLink",
+    "method": "POST",
+    "path": "/me/friend-link",
+    "mount": "api",
+    "summary": "A link that asks whoever opens it to be your friend",
+    "description": "Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
+    "tags": [
+      "people"
+    ],
+    "tool": "create_friend_link",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": false,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "regenerate": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "invite",
     "method": "POST",
     "path": "/collections/{id}/invites",
@@ -3622,8 +3699,8 @@
     "method": "POST",
     "path": "/invites/{token}",
     "mount": "api",
-    "summary": "Accept an invite link, joining the collection's people",
-    "description": "",
+    "summary": "Open an invite link",
+    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26).",
     "tags": [
       "sharing"
     ],
@@ -3939,70 +4016,6 @@
     "responses": [
       "200",
       "404"
-    ]
-  },
-  {
-    "operationId": "follow",
-    "method": "PUT",
-    "path": "/people/{handle}/follow",
-    "mount": "api",
-    "summary": "Follow, one-way, no approval",
-    "description": "",
-    "tags": [
-      "people"
-    ],
-    "tool": "follow",
-    "scope": "write:social",
-    "confirm": null,
-    "openWorld": false,
-    "public": false,
-    "params": [
-      {
-        "name": "handle",
-        "in": "path",
-        "required": true,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        }
-      }
-    ],
-    "body": null,
-    "responses": [
-      "204"
-    ]
-  },
-  {
-    "operationId": "unfollow",
-    "method": "DELETE",
-    "path": "/people/{handle}/follow",
-    "mount": "api",
-    "summary": "Unfollow",
-    "description": "",
-    "tags": [
-      "people"
-    ],
-    "tool": "unfollow",
-    "scope": "write:social",
-    "confirm": null,
-    "openWorld": false,
-    "public": false,
-    "params": [
-      {
-        "name": "handle",
-        "in": "path",
-        "required": true,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        }
-      }
-    ],
-    "body": null,
-    "responses": [
-      "204"
     ]
   },
   {

@@ -227,6 +227,7 @@ export function CollectionPage({ data, collections, typeFilter, chips }: {
               </button>
             ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
+            shareCount={data.acl?.requests?.length ?? 0}
           >
             {signedIn && !own && !savedMode && (
               <act.Form><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></act.Form>

@@ -1097,6 +1097,46 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                invite_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw an email invite that has not been claimed */
+        delete: operations["withdrawInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/friend-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A link that asks whoever opens it to be your friend
+         * @description Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.
+         */
+        post: operations["createFriendLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/invites": {
         parameters: {
             query?: never;
@@ -1149,7 +1189,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Accept an invite link, joining the collection's people */
+        /**
+         * Open an invite link
+         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26).
+         */
         post: operations["acceptInvite"];
         delete?: never;
         options?: never;
@@ -1251,26 +1294,6 @@ export type paths = {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/{handle}/follow": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                handle: components["parameters"]["handle"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /** Follow, one-way, no approval */
-        put: operations["follow"];
-        post?: never;
-        /** Unfollow */
-        delete: operations["unfollow"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1639,8 +1662,6 @@ export type components = {
             bio?: string | null;
         };
         Relationship: {
-            following: boolean;
-            followed_by: boolean;
             friend: boolean;
             friend_requested: boolean;
             friend_request_received: boolean;
@@ -2256,6 +2277,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description What waits for an answer from the viewer (plans/26): friend requests received. */
+                        waiting: {
+                            friends: number;
+                        };
                         collections: {
                             id: components["schemas"]["Id"];
                             title: string;
@@ -3755,6 +3780,8 @@ export interface operations {
                          */
                         link: string | null;
                         pending?: components["schemas"]["PendingGrant"][];
+                        /** @description Open requests for access, oldest first (plans/26). */
+                        requests?: components["schemas"]["AccessRequest"][];
                     };
                 };
             };
@@ -3872,6 +3899,58 @@ export interface operations {
             };
         };
     };
+    withdrawInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                invite_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    createFriendLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    regenerate?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The friend link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        url: string;
+                    };
+                };
+            };
+        };
+    };
     invite: {
         parameters: {
             query?: never;
@@ -3953,13 +4032,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The collection, as the viewer now sees it. */
+            /** @description Where the link leads, as the viewer now sees it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CollectionSummary"];
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "collection" | "person";
+                        collection?: components["schemas"]["CollectionSummary"];
+                        person?: components["schemas"]["PersonWithRelationship"];
+                    };
                 };
             };
             404: components["responses"]["Error"];
@@ -4117,46 +4201,6 @@ export interface operations {
         responses: {
             200: components["responses"]["Collection"];
             404: components["responses"]["Error"];
-        };
-    };
-    follow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                handle: components["parameters"]["handle"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Following. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    unfollow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                handle: components["parameters"]["handle"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Not following. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     friendRequest: {

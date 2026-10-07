@@ -50,7 +50,7 @@ const SCOPES: Record<Exclude<Scope, "all">, string[]> = {
   items: ["collection", "saved", "collections", "home", "session", "entity", "search"],
   collections: ["collection", "saved", "collections", "home", "session", "search"],
   status: ["entity", "collection", "saved", "home"],
-  person: ["person", "feed", "search"],
+  person: ["person", "feed", "search", "session"],
   settings: ["session", "settings", "person"],
   session: ["session"],
 };

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
+import { FriendLinkButton } from "../components/FriendLinkButton";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
@@ -14,9 +15,9 @@ import { countOf, type Activity, type Entity, type Person } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { personWrite } from "../server/people";
 
-// Friends (plans/24; was Following, plans/09): the people first, with any
-// requests waiting on you; then the collections they share with you and the
-// ones you follow; then what they have been doing, a run of the same change
+// Friends (plans/24, plans/26; was Following, plans/09): the people first,
+// with any requests waiting on you; then their collections, what is shared
+// with you, and the collections you follow; then what they have been doing, a run of the same change
 // to the same collection told once with its pictures.
 
 export const Route = createFileRoute("/friends")({
@@ -95,7 +96,7 @@ function Friends() {
   return (
     <main className="page">
       <h1 className="sr-only">Friends</h1>
-      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} />
+      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
 
       {incoming.length > 0 && (
         <section className="mb-10">
@@ -108,20 +109,20 @@ function Friends() {
         {friends.length === 0 && outgoing.length === 0 ? (
           <div className="flex max-w-xl flex-col items-start gap-3">
             <Icon name="people" className="!h-12 !w-12 muted" />
-            <p className="body-large">No friends here yet. Find someone by their handle, open their page, and ask. Friends see what you share with friends, and you see theirs.</p>
-            <Link to="/search" className="btn btn-tonal">Find people</Link>
+            <p className="body-large">No friends here yet. Send someone your friend link, or find them by their handle and ask. Friends see what you share with friends, and you see theirs.</p>
+            <div className="flex gap-2"><FriendLinkButton className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
           </div>
         ) : (
           <ul className="friend-row" aria-label="Friends">
             {friends.map((p) => <li key={p.id}><FriendTile person={p} /></li>)}
-            {outgoing.map((p) => <li key={p.id}><FriendTile person={p} note="asked" /></li>)}
+            {outgoing.map((p) => <li key={p.id}><Asked person={p} /></li>)}
           </ul>
         )}
       </section>
 
       {collections.length > 0 && (
         <section className="mb-12">
-          <h2 className="type-label mb-4">From friends and the people you follow</h2>
+          <h2 className="type-label mb-4">From friends</h2>
           <ul className="grid-cards grid-columns">{collections.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
           {collections.length > 8 && <Link to="/collections" className="btn btn-text mt-4">All {collections.length}</Link>}
         </section>
@@ -129,7 +130,7 @@ function Friends() {
 
       <section className="max-w-3xl">
         <h2 className="type-label mb-2">Lately</h2>
-        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends and the people you follow change their collections, it shows here.</p>}
+        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends change their collections, it shows here.</p>}
         {days.map(({ day, runs }) => (
           <div key={day} className="mb-6">
             <h3 className="label-medium muted mb-1 mt-4">{day}</h3>
@@ -183,7 +184,19 @@ function Request({ person }: { person: Person }) {
         <span className="body-large block truncate">{person.display_name || `@${person.handle}`}</span>
         <span className="label-medium muted">@{person.handle}</span>
       </Link>
+      <act.Form><input type="hidden" name="intent" value="unfriend" /><button type="submit" className="btn btn-text btn-sm" disabled={act.busy}>Decline</button></act.Form>
       <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>Accept</button></act.Form>
+    </div>
+  );
+}
+
+/** A request you sent, waiting on them, with a way to take it back. */
+function Asked({ person }: { person: Person }) {
+  const act = useAction(personWrite, { extra: { handle: person.handle }, scope: "person" });
+  return (
+    <div className="relative">
+      <FriendTile person={person} note="asked" />
+      <button type="button" className="btn btn-text btn-sm friend-withdraw" disabled={act.busy} onClick={() => void act.submit({ intent: "unfriend" })}>Withdraw</button>
     </div>
   );
 }

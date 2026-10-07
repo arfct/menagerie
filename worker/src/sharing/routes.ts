@@ -5,7 +5,9 @@ import { roleAtLeast, type Role } from "../access/roleFor";
 import { record } from "../activity/log";
 import { getPerson, getPersonByHandle, serializePerson } from "../auth/people";
 import { requireScope } from "../auth/viewer";
-import { serializeSummary } from "../collections/serialize";
+import { peopleById, serializeSummary } from "../collections/serialize";
+import { askFriend, relationship } from "../people/routes";
+import { isBlocked } from "../access/roleFor";
 import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
 
@@ -45,11 +47,17 @@ sharing.get("/:id/acl", validated("getAcl"), requireScope("read"), async (c) => 
   if (r instanceof Response) return r;
   const grants = await grantsFor(c.env, r.row.id);
   const token = grants.some((g) => g.principal_kind === "link") ? await linkTokenFor(c.env, r.row.id) : null;
-  const pending = await c.env.DB.prepare("SELECT id, email, role, created_at FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ? AND claimed_at IS NULL").bind(r.row.id).all();
+  // One trip for the pending invites and the open requests; who asked comes after, only when someone has.
+  const [pending, asked] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT id, email, role, created_at FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ? AND claimed_at IS NULL").bind(r.row.id),
+    requestsQuery(c.env, r.row.id),
+  ]);
+  const requests = await withRequesters(c.env, asked!.results as RequestRow[]);
   return c.json({
     grants: await Promise.all(grants.map((g) => serializeGrant(c.env, g))),
     link: token ? linkUrl(c.env, r.row.id, token) : null,
     pending: pending.results,
+    requests,
   });
 });
 
@@ -123,16 +131,16 @@ sharing.delete("/:id/link", validated("revokeLink"), requireScope("share"), asyn
 
 type Level = "view" | "comment" | "edit";
 
-/** The collection's invite link at a role, made on first ask and kept until regenerated. */
-async function ensureInviteLink(env: ApiEnv["Bindings"], personId: string, collectionId: string, role: Level, regenerate: boolean): Promise<string> {
-  const existing = await env.DB.prepare("SELECT token FROM invite_link WHERE resource_kind = 'entity' AND resource_id = ? AND role = ?").bind(collectionId, role).first<{ token: string }>();
+/** An invite link, made on first ask and kept until regenerated: a collection's at a role, or a person's friend link (plans/26). */
+export async function ensureInviteLink(env: ApiEnv["Bindings"], personId: string, resource: { kind: "entity" | "person"; id: string }, role: Level | "friend", regenerate: boolean): Promise<string> {
+  const existing = await env.DB.prepare("SELECT token FROM invite_link WHERE resource_kind = ? AND resource_id = ? AND role = ?").bind(resource.kind, resource.id, role).first<{ token: string }>();
   if (existing && !regenerate) return existing.token;
   const token = secret(18);
   await env.DB.prepare(
-    `INSERT INTO invite_link (resource_kind, resource_id, role, token, created_by, created_at) VALUES ('entity', ?, ?, ?, ?, ?)
+    `INSERT INTO invite_link (resource_kind, resource_id, role, token, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT (resource_kind, resource_id, role) DO UPDATE SET token = excluded.token, created_by = excluded.created_by, created_at = excluded.created_at`,
   )
-    .bind(collectionId, role, token, personId, nowIso())
+    .bind(resource.kind, resource.id, role, token, personId, nowIso())
     .run();
   return token;
 }
@@ -141,19 +149,33 @@ sharing.post("/:id/invite-link", validated("createInviteLink"), requireScope("sh
   const r = await loadAdmin(c);
   if (r instanceof Response) return r;
   const { role = "view", regenerate } = (c.var.validated.body ?? {}) as { role?: Level; regenerate?: boolean };
-  const token = await ensureInviteLink(c.env, c.var.viewer!.personId, r.row.id, role, Boolean(regenerate));
+  const token = await ensureInviteLink(c.env, c.var.viewer!.personId, { kind: "entity", id: r.row.id }, role, Boolean(regenerate));
   return c.json({ url: `${c.env.PUBLIC_ORIGIN}/i/${token}`, role });
 });
 
-/** POST /invites/{token}: the opener joins the collection's people at the link's role, never lower than they had. */
+/**
+ * POST /invites/{token}. A collection's link: the opener joins its people at
+ * the link's role, never lower than they had. A person's friend link: a
+ * friend request from that person to the opener, who answers it (plans/26).
+ */
 export const invites = new Hono<ApiEnv>();
 
 invites.post("/:token", validated("acceptInvite"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer;
   if (!viewer) return c.json({ error: "unauthenticated" }, 401);
-  const link = await c.env.DB.prepare("SELECT resource_id, role, created_by FROM invite_link WHERE resource_kind = 'entity' AND token = ?").bind(c.req.param("token")).first<{ resource_id: string; role: Level; created_by: string }>();
-  const row = link ? await getCollection(c.env, link.resource_id) : null;
-  if (!link || !row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+  const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role, created_by FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend"; created_by: string }>();
+  if (link?.resource_kind === "person") {
+    const owner = await getPerson(c.env, link.resource_id);
+    if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+    if (owner.id !== viewer.personId) {
+      if (await isBlocked(c.env, owner.id, viewer.personId)) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+      // The request is the link owner's, as if they had found the opener and asked; the opener answers it.
+      await askFriend(c.env, { personId: owner.id, clientId: "session", via: null, scopes: ["write:social"], tokenId: null }, viewer.personId);
+    }
+    return c.json({ kind: "person", person: { ...serializePerson(owner), relationship: await relationship(c.env, viewer.personId, owner.id) } });
+  }
+  const row = link && link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;
+  if (!link || link.role === "friend" || !row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
   const held = await collectionRole(c.env, viewer, row, null);
   if (row.owner_id !== viewer.personId && !(held && roleAtLeast(held, link.role))) {
     // Granted in the name of whoever made the link, as if they had added the person by handle.
@@ -161,7 +183,7 @@ invites.post("/:token", validated("acceptInvite"), requireScope("write:social"),
     await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "granted", targetKind: "person", targetId: viewer.personId, attrs: { principal_kind: "person", role: link.role, by_invite_link: true } });
   }
   const role = (await collectionRole(c.env, viewer, row, null)) ?? link.role;
-  return c.json(await serializeSummary(c.env, row, role));
+  return c.json({ kind: "collection", collection: await serializeSummary(c.env, row, role) });
 });
 
 // ---------------------------------------------------------------- invites and requests
@@ -216,16 +238,34 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
   return c.json({ id, email: addr, role, created_at: now }, 201);
 });
 
+type RequestRow = { id: string; requester_id: string; role: Role; status: string; created_at: string };
+
+/** A collection's open requests for access, oldest first. */
+function requestsQuery(env: ApiEnv["Bindings"], collectionId: string) {
+  return env.DB.prepare("SELECT * FROM access_request WHERE resource_kind = 'entity' AND resource_id = ? AND status = 'open' ORDER BY created_at").bind(collectionId);
+}
+
+/** The requests with who asked. */
+async function withRequesters(env: ApiEnv["Bindings"], rows: RequestRow[]) {
+  if (rows.length === 0) return [];
+  const people = await peopleById(env, rows.map((q) => q.requester_id));
+  return rows.map((q) => {
+    const p = people.get(q.requester_id);
+    return { id: q.id, requester: p ? serializePerson(p) : { id: q.requester_id, handle: "deleted", display_name: "Deleted person" }, role: q.role, status: q.status, created_at: q.created_at };
+  });
+}
+
 sharing.get("/:id/requests", validated("listAccessRequests"), requireScope("read"), async (c) => {
   const r = await loadAdmin(c);
   if (r instanceof Response) return r;
-  const rows = await c.env.DB.prepare("SELECT * FROM access_request WHERE resource_kind = 'entity' AND resource_id = ? AND status = 'open' ORDER BY created_at").bind(r.row.id).all<{ id: string; requester_id: string; role: Role; status: string; created_at: string }>();
-  const items = [];
-  for (const q of rows.results) {
-    const p = await getPerson(c.env, q.requester_id);
-    items.push({ id: q.id, requester: p ? serializePerson(p) : { id: q.requester_id, handle: "deleted", display_name: "Deleted person" }, role: q.role, status: q.status, created_at: q.created_at });
-  }
-  return c.json({ items });
+  return c.json({ items: await withRequesters(c.env, (await requestsQuery(c.env, r.row.id).all<RequestRow>()).results) });
+});
+
+sharing.delete("/:id/invites/:invite_id", validated("withdrawInvite"), requireScope("share"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const res = await c.env.DB.prepare("DELETE FROM pending_grant WHERE id = ? AND resource_kind = 'entity' AND resource_id = ? AND claimed_at IS NULL").bind(c.var.validated.params.invite_id!, r.row.id).run();
+  return res.meta.changes ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
 
 sharing.post("/:id/requests", validated("requestAccess"), requireScope("write:social"), async (c) => {
