@@ -5,9 +5,11 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from "r
 // the same room, and the same faint border, so nothing changes but the
 // caret. Enter or leaving the field saves; Escape puts the words back.
 
-export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label }: {
+export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label, render }: {
   as?: ElementType;
   value: string;
+  /** How the words show when not being edited (markdown, say); the field still holds the source. */
+  render?: (value: string) => ReactNode;
   placeholder?: ReactNode;
   onSave: (value: string) => void;
   canEdit: boolean;
@@ -74,7 +76,8 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
       />
     );
   }
-  if (!canEdit) return value ? <Tag className={className}>{value}</Tag> : null;
+  const shown = value ? (render ? render(value) : value) : placeholder;
+  if (!canEdit) return value ? <Tag className={className}>{render ? render(value) : value}</Tag> : null;
   return (
     <Tag
       className={`inline-editable ${className} ${value ? "" : "inline-empty"}`}
@@ -93,7 +96,7 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
         }
       }}
     >
-      {value || placeholder}
+      {shown}
     </Tag>
   );
 }

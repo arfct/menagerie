@@ -7,6 +7,8 @@ export type Entity = components["schemas"]["Entity"];
 export type Item = components["schemas"]["Item"];
 export type Collection = components["schemas"]["Collection"];
 export type CollectionSummary = components["schemas"]["CollectionSummary"];
+/** A section as read (plans/30): the API always gives an id; a write may leave it out. */
+export type Section = Omit<components["schemas"]["Section"], "id"> & { id: string };
 export type Preview = components["schemas"]["Preview"];
 export type Candidate = components["schemas"]["Candidate"];
 export type Grant = components["schemas"]["Grant"];

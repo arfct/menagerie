@@ -812,3 +812,20 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 
 /* A link that acts, inside running text. */
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--md-primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Sections (plans/30): a markdown header leads each; the stack draws each thing in full. */
+.section { scroll-margin-top: 72px; }
+.section-header { min-height: 1.5em; }
+.section-header .prose > :first-child { margin-top: 0; }
+.section-header .prose > :last-child { margin-bottom: 0; }
+.prose h2 { font-family: var(--font-display, inherit); font-weight: 400; font-size: 26px; line-height: 1.15; margin: 0 0 8px; }
+.prose h3 { font-weight: 500; font-size: 19px; line-height: 1.25; margin: 0 0 6px; }
+.prose h4, .prose h5, .prose h6 { font-weight: 500; font-size: 16px; margin: 0 0 4px; }
+.prose p, .prose ul, .prose ol, .prose blockquote { font-size: 17px; line-height: 1.5; margin: 0 0 12px; color: var(--md-on-surface-variant); max-width: 60ch; }
+.prose ul, .prose ol { padding-left: 1.4em; }
+.prose blockquote { border-left: 2px solid var(--md-outline-variant); padding-left: 12px; font-style: italic; }
+.prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--md-on-surface) 7%, transparent); padding: 1px 5px; border-radius: 4px; }
+.stack-item { border-radius: var(--radius-md); }
+.stack-render { border-radius: var(--radius-md); overflow: hidden; }
+.stack-caption { display: inline-block; margin-top: 6px; text-decoration: none; }
+.stack-caption:hover { text-decoration: underline; }

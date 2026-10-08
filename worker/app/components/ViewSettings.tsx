@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 // choices as the collection's own. The Collections page uses the same rows
 // for its order alone, kept as the person's own.
 
-export type ViewName = "list" | "grid" | "many" | "ranked";
+export type ViewName = "list" | "grid" | "many" | "ranked" | "stack";
 
 export interface ViewChoice { value: ViewName; label: string }
 

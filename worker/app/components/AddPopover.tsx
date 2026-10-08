@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 
 const MARGIN = 12;
 
-export function AddPopover({ collection, collections, className = "band-action", hint, anchor, open: openProp, onOpenChange }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; className?: string; hint?: string; anchor?: RefObject<HTMLElement | null>; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function AddPopover({ collection, collections, section = null, className = "band-action", hint, label = "Add", anchor, open: openProp, onOpenChange }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; /** The section to add to (plans/30). */ section?: string | null; className?: string; hint?: string; label?: string; anchor?: RefObject<HTMLElement | null>; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = useCallback((next: boolean) => (openProp === undefined ? setOpenState(next) : onOpenChange?.(next)), [openProp, onOpenChange]);
@@ -116,8 +116,9 @@ export function AddPopover({ collection, collections, className = "band-action",
   return (
     <>
       {!anchor && (
-        <button ref={own} type="button" className={className} aria-label={title ? `Add to ${title}` : "Add"} title="Add" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+        <button ref={own} type="button" className={className} aria-label={title ? `${label} to ${title}` : label} title={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
           <Icon name="add" />
+          {label !== "Add" && label}
           {hint && <span className="rail-hint">{hint}</span>}
         </button>
       )}
@@ -134,7 +135,7 @@ export function AddPopover({ collection, collections, className = "band-action",
             >
               {lists ? (
                 <>
-                  <AddFlow key={session} collections={lists} inCollection={collection ?? null} onDone={() => setOpen(false)} startWithMaker />
+                  <AddFlow key={session} collections={lists} inCollection={collection ?? null} section={section} onDone={() => setOpen(false)} startWithMaker />
                   <AgentInvite what="add" className="add-popover-invite" />
                 </>
               ) : (

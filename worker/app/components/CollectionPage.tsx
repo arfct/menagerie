@@ -23,12 +23,13 @@ import { ViewSettings, type ViewChoice } from "./ViewSettings";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { MenuItem } from "./Menu";
-import { entryFor, Renderer } from "./Renderer";
+import { canRender, entryFor, Renderer } from "./Renderer";
+import { Markdown } from "../lib/markdown";
 import { plural, timeAgo } from "../lib/format";
 import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 
@@ -39,7 +40,17 @@ import { useRoot } from "../lib/session";
 
 export type { View } from "./modes/context";
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
-const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "list" || v === "grid" || v === "many" || v === "ranked" ? v : null);
+const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "list" || v === "grid" || v === "many" || v === "ranked" || v === "stack" ? v : null);
+
+/** The sections as the page draws them (plans/30): the API always gives at least one; the first is the default, where members with a null section are. */
+export function sectionsOf(c: Pick<CollectionSummary, "sections" | "description" | "default_view">): Section[] {
+  return c.sections?.length ? c.sections.map((sec) => ({ ...sec, id: sec.id ?? "" })) : [{ id: "", header: c.description ?? null, view: c.default_view ?? null }];
+}
+/** The anchor on the page (plans/30): the section's own id, which the server makes as `s-…`; the first section with no id is `s-default`. */
+const anchorOf = (sec: Section) => (sec.id ? (sec.id.startsWith("s-") ? sec.id : `s-${sec.id}`) : "s-default");
+/** The id of the section an item is in. */
+const sectionOf = (i: Item, sections: Section[]) => (i.section && sections.some((s) => s.id === i.section) ? i.section : sections[0]!.id);
+const SECTION_VIEWS: { value: View; label: string; icon: IconName }[] = [{ value: "list", label: "List", icon: "list" }, { value: "grid", label: "Grid", icon: "grid" }, { value: "stack", label: "Stack", icon: "text" }];
 export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
 
 /** The mode a child route puts the page in, read from the deepest match's route id. */
@@ -157,6 +168,23 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const view: View = asView(params.view) ?? defaultView(c, many, display);
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
+  // Sections (plans/30): with more than one, each draws its header and its things its own way; with one, the page is as it was.
+  const sections = sectionsOf(c);
+  // Sections draw in hand order only; a sort runs across the whole collection as one list.
+  const sectioned = sections.length > 1 && !savedMode && sort === "position";
+  const bySection = useMemo(() => {
+    const map = new Map<string, Item[]>(sections.map((sec) => [sec.id, []]));
+    for (const i of items) map.get(sectionOf(i, sections))!.push(i);
+    return map;
+  }, [items, sections]);
+  const writeSections = (next: Section[], remove?: { id: string; things: "move" | "remove"; to?: string | null }) =>
+    act.submit({ intent: "edit", sections: JSON.stringify(next.map(({ id, header, view: v, display: d, item_type, item_subtype }) => ({ id, header, view: v, display: d, item_type, item_subtype }))), ...(remove ? { remove_section: JSON.stringify(remove) } : {}) });
+  const addSection = (afterIndex: number) => {
+    const next = [...sections];
+    next.splice(afterIndex + 1, 0, { id: "", header: "## New section" });
+    void writeSections(next);
+  };
+  const [removing, setRemoving] = useState<Section | null>(null);
   const own = me?.id === c.owner.id;
   const signedIn = Boolean(me);
   const collaborators = (data.acl?.grants ?? []).filter((g) => g.principal_kind === "person" && (g.role === "edit" || g.role === "admin")).map((g) => g.principal as { id: string; handle: string; display_name: string; avatar?: string | null }).filter(Boolean);
@@ -209,6 +237,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const viewChoices: ViewChoice[] = [
     { value: "list", label: "List" },
     { value: "grid", label: "Grid" },
+    { value: "stack", label: "Stack" },
     ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All" }] : []),
     ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked" }] : []),
   ];
@@ -260,6 +289,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
+            {admin && !savedMode && c.kind !== "ranked" && <MenuItem icon="reorder" onClick={() => addSection(sections.length - 1)}>Add a section</MenuItem>}
             {admin && !savedMode && <MenuItem icon="tune" onClick={() => setEditing(true)}>Details</MenuItem>}
             {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
           </PageActions>
@@ -278,10 +308,16 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           {/* The owner's words about the collection lead the page. */}
           {/* The description, with the view switches at its right end. */}
           <div className="flex items-start gap-4">
-            <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void act.submit({ intent: "edit", description })} />
+            {sectioned ? (
+              <p className="p-summary sr-only">{c.description}</p>
+            ) : (
+              <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void act.submit({ intent: "edit", description })} />
+            )}
+            {sectioned && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
               <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
+              <button type="button" className="btn btn-icon" aria-label="Stack" title="Stack: each thing drawn in full" aria-pressed={view === "stack"} onClick={() => setView("stack")}><Icon name="text" /></button>
               {many && <button type="button" className="btn btn-icon" aria-label={many.many?.label ?? "All"} title={many.many?.label ?? "All"} aria-pressed={view === "many"} onClick={() => setView("many")}><Icon name={(many.many?.icon ?? "grid") as IconName} /></button>}
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
               <Popover trigger={<Icon name="tune" />} label="View settings">
@@ -298,10 +334,64 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 
       <div className="mt-6">
         <div className="min-w-0 grow">
-          {items.length === 0 ? (
+          {items.length === 0 && !sectioned ? (
             <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
           ) : reordering ? (
-            <ReorderList key={items.map((i) => i.id).join(",")} items={items} collectionId={c.id} />
+            <ReorderList key={items.map((i) => i.id).join(",")} items={items} collectionId={c.id} sections={sectioned ? sections : null} />
+          ) : sectioned ? (
+            <div className="flex flex-col gap-10">
+              {sections.map((sec, idx) => {
+                const list = bySection.get(sec.id) ?? [];
+                const secView = (asView(sec.view) ?? view) === "stack" ? "stack" : (asView(sec.view) ?? view) === "grid" ? "grid" : "list";
+                const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
+                const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
+                return (
+                  <section key={sec.id || "default"} id={anchorOf(sec)} className="section" aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 grow">
+                        <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder={idx === 0 ? "Add a description" : "Add a header"} canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
+                      </div>
+                      <div className="flex flex-none items-center gap-1 print:hidden">
+                        <a className="btn btn-icon muted" href={`#${anchorOf(sec)}`} aria-label="Link to this section" title="Link to this section"><Icon name="link" /></a>
+                        {canEdit && <AddPopover collection={c} collections={collections} section={idx === 0 ? null : sec.id} className="btn btn-icon" />}
+                        {admin && (
+                          <Popover trigger={<Icon name="more" />} label="Section">
+                            <div className="flex flex-col">
+                              <div className="menu-head">View</div>
+                              {SECTION_VIEWS.map((v) => (
+                                <button key={v.value} type="button" role="menuitemradio" aria-checked={secView === v.value} className="menu-item" onClick={() => setSecView(v.value)}><Icon name={v.icon} />{v.label}{secView === v.value && !sec.view ? <span className="muted"> · page</span> : null}</button>
+                              ))}
+                              <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
+                              <MenuItem icon="prev" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Move up</MenuItem>
+                              <MenuItem icon="next" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Move down</MenuItem>
+                              {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
+                            </div>
+                          </Popover>
+                        )}
+                      </div>
+                    </div>
+                    {list.length === 0 ? (
+                      <p className="body-medium muted mt-3">Nothing here yet.</p>
+                    ) : secView === "grid" ? (
+                      <ul className="grid-cards mt-4">
+                        {list.map((item) => (
+                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} /></li>
+                        ))}
+                      </ul>
+                    ) : secView === "stack" ? (
+                      <StackList items={list} itemPath={itemPath} />
+                    ) : (
+                      <ol className="mt-2 flex flex-col">
+                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} />)}
+                      </ol>
+                    )}
+                  </section>
+                );
+              })}
+              {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
+            </div>
+          ) : view === "stack" ? (
+            <StackList items={items} itemPath={itemPath} />
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
@@ -367,6 +457,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           </act.Form>
         </Dialog>
       )}
+      {removing && (
+        <RemoveSectionDialog section={removing} sections={sections} count={(bySection.get(removing.id) ?? []).length} onClose={() => setRemoving(null)} onChoose={(things, to) => { setRemoving(null); void writeSections(sections.filter((x) => x.id !== removing.id), { id: removing.id, things, to }); }} />
+      )}
       {confirmDelete && (
         <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
           <>
@@ -406,44 +499,122 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
   );
 }
 
-/** Reorder mode: drag rows, or use the arrows; each drop writes one fractional position. */
-function ReorderList({ items, collectionId }: { items: Item[]; collectionId: string }) {
-  const act = useAction(collectionWrite, { extra: { collection_id: collectionId }, scope: "items" });
-  const [order, setOrder] = useState(items);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const commit = (list: Item[], movedId: string) => {
-    const idx = list.findIndex((i) => i.id === movedId);
-    const after = idx > 0 ? list[idx - 1]!.id : "";
-    void act.submit({ intent: "reorder", item_id: movedId, after });
-  };
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= order.length || from === to) return;
-    const list = [...order];
-    const [m] = list.splice(from, 1);
-    list.splice(to, 0, m!);
-    setOrder(list);
-    commit(list, m!.id);
-  };
+function moveIn<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [m] = next.splice(from, 1);
+  next.splice(to, 0, m!);
+  return next;
+}
+
+/** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
+function StackList({ items, itemPath }: { items: Item[]; itemPath: (i: Item) => string }) {
   return (
-    <ol className="flex flex-col">
-      {order.map((item, i) => (
-        <li
-          key={item.id}
-          draggable
-          onDragStart={(e) => { setDragging(item.id); e.dataTransfer.effectAllowed = "move"; }}
-          onDragOver={(e) => { e.preventDefault(); if (dragging && dragging !== item.id) { const from = order.findIndex((x) => x.id === dragging); const list = [...order]; const [m] = list.splice(from, 1); list.splice(i, 0, m!); setOrder(list); } }}
-          onDrop={(e) => { e.preventDefault(); if (dragging) commit(order, dragging); setDragging(null); }}
-          onDragEnd={() => setDragging(null)}
-          className={`row-item cursor-grab ${dragging === item.id ? "opacity-50" : ""}`}
-        >
-          <Icon name="drag" className="muted" />
-          <span className="label-large tabular muted w-6 text-right">{i + 1}</span>
-          <span className="min-w-0 grow title-medium truncate">{item.entity.title ?? typeMeta(item.entity).label}</span>
-          <button type="button" className="btn btn-icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}><Icon name="prev" className="rotate-90" /></button>
-          <button type="button" className="btn btn-icon" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}><Icon name="next" className="rotate-90" /></button>
+    <ol className="stack mt-4 flex flex-col gap-6">
+      {items.map((item) => (
+        <li key={item.id} className="stack-item">
+          {canRender(item.entity, "one") ? (
+            <>
+              {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
+              <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className="stack-render" />
+              <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>
+            </>
+          ) : (
+            <ol><ItemListRow item={item} to={itemPath(item)} /></ol>
+          )}
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Removing a section that holds things asks where they go (plans/30). */
+function RemoveSectionDialog({ section, sections, count, onClose, onChoose }: { section: Section; sections: Section[]; count: number; onClose: () => void; onChoose: (things: "move" | "remove", to: string | null) => void }) {
+  const others = sections.filter((s) => s.id !== section.id);
+  const [to, setTo] = useState<string>(others[0]?.id ?? "");
+  const label = (s: Section, i: number) => (s.header ? s.header.split("\n")[0]!.replace(/^#+\s*/, "").slice(0, 60) : i === 0 ? "the first section" : `Section ${i + 1}`);
+  const n = count > 0 ? plural(count, "thing") : "its things";
+  return (
+    <Dialog title="Remove this section?" onClose={onClose} actions={
+      <>
+        <button type="button" className="btn btn-text" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn btn-outlined" onClick={() => onChoose("remove", null)}>Remove them too</button>
+        <button type="button" className="btn btn-filled" onClick={() => onChoose("move", to || null)}>Move them</button>
+      </>
+    }>
+      <p className="body-large">Move {n} to another section, or remove them from the collection with it. The things themselves stay in your other collections.</p>
+      <label className="field-label mt-4 block">Move to
+        <select className="field mt-1" value={to} onChange={(e) => setTo(e.target.value)}>
+          {others.map((s, i) => <option key={s.id || "default"} value={s.id}>{label(s, sections.indexOf(s) === 0 ? 0 : i + 1)}</option>)}
+        </select>
+      </label>
+    </Dialog>
+  );
+}
+
+/** Reorder mode: drag rows, or use the arrows; each drop writes one fractional position. With sections (plans/30), rows group under their headers and a row dropped under another header moves to that section. */
+function ReorderList({ items, collectionId, sections }: { items: Item[]; collectionId: string; sections: Section[] | null }) {
+  const act = useAction(collectionWrite, { extra: { collection_id: collectionId }, scope: "items" });
+  const secs = sections ?? [{ id: "" } as Section];
+  const [order, setOrder] = useState<{ item: Item; section: string }[]>(() => items.map((item) => ({ item, section: sections ? sectionOf(item, sections) : "" })));
+  const [dragging, setDragging] = useState<string | null>(null);
+  const commit = (list: typeof order, movedId: string) => {
+    const idx = list.findIndex((r) => r.item.id === movedId);
+    const row = list[idx]!;
+    const prev = list.slice(0, idx).reverse().find((r) => r.section === row.section);
+    const after = prev ? prev.item.id : "";
+    const section = sections ? (row.section === secs[0]!.id ? "" : row.section) : undefined;
+    void act.submit({ intent: "reorder", item_id: movedId, after, ...(section !== undefined ? { section } : {}) });
+  };
+  const place = (id: string, index: number, section: string) => {
+    const from = order.findIndex((r) => r.item.id === id);
+    const list = [...order];
+    const [m] = list.splice(from, 1);
+    list.splice(index, 0, { ...m!, section });
+    return list;
+  };
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= order.length || from === to) return;
+    const list = place(order[from]!.item.id, to, order[to]!.section);
+    setOrder(list);
+    commit(list, order[from]!.item.id);
+  };
+  const row = (r: { item: Item; section: string }, n: number) => {
+    const i = order.indexOf(r);
+    return (
+      <li
+        key={r.item.id}
+        draggable
+        onDragStart={(e) => { setDragging(r.item.id); e.dataTransfer.effectAllowed = "move"; }}
+        onDragOver={(e) => { e.preventDefault(); if (dragging && dragging !== r.item.id) setOrder(place(dragging, i, r.section)); }}
+        onDrop={(e) => { e.preventDefault(); if (dragging) commit(order, dragging); setDragging(null); }}
+        onDragEnd={() => setDragging(null)}
+        className={`row-item cursor-grab ${dragging === r.item.id ? "opacity-50" : ""}`}
+      >
+        <Icon name="drag" className="muted" />
+        <span className="label-large tabular muted w-6 text-right">{n}</span>
+        <span className="min-w-0 grow title-medium truncate">{r.item.entity.title ?? typeMeta(r.item.entity).label}</span>
+        <button type="button" className="btn btn-icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}><Icon name="prev" className="rotate-90" /></button>
+        <button type="button" className="btn btn-icon" aria-label="Move down" disabled={i === order.length - 1} onClick={() => move(i, i + 1)}><Icon name="next" className="rotate-90" /></button>
+      </li>
+    );
+  };
+  if (!sections) return <ol className="flex flex-col">{order.map((r, i) => row(r, i + 1))}</ol>;
+  return (
+    <div className="flex flex-col gap-6">
+      {secs.map((sec, idx) => {
+        const rows = order.filter((r) => r.section === sec.id);
+        // Dropping on the header, or into an empty section, lands the row at that section's end.
+        const end = rows.length ? order.indexOf(rows[rows.length - 1]!) + 1 : order.findIndex((r) => secs.findIndex((s) => s.id === r.section) > idx);
+        return (
+          <div key={sec.id || "default"}>
+            <h2 className="title-medium muted px-4" onDragOver={(e) => { e.preventDefault(); if (dragging && !rows.some((r) => r.item.id === dragging)) setOrder(place(dragging, end < 0 ? order.length : end, sec.id)); }} onDrop={(e) => { e.preventDefault(); if (dragging) commit(order, dragging); setDragging(null); }}>
+              {sec.header ? sec.header.split("\n")[0]!.replace(/^#+\s*/, "") : idx === 0 ? "First section" : `Section ${idx + 1}`}
+            </h2>
+            <ol className="flex min-h-12 flex-col">{rows.map((r, i) => row(r, i + 1))}</ol>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

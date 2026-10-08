@@ -84,7 +84,7 @@ export interface SaveResult { added: number; name: string; path: string | null }
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +175,9 @@ export function AddFlow({ collections, inCollection, initial = "", initialFiles,
   async function save(chosen: Candidate[], collectionId: string) {
     setPhase({ kind: "saving" });
     const items = chosen.map((c) => (c.entity_id ? { entity_id: c.entity_id } : { entity: c.entity_input }));
-    const res = await fetch(`/api/collections/${collectionId}/items`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ items }) });
+    // The section applies to the collection in view only (plans/30).
+    const into = section && inCollection?.id === collectionId ? { section } : {};
+    const res = await fetch(`/api/collections/${collectionId}/items`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ items, ...into }) });
     if (!res.ok) {
       setPhase({ kind: "field" });
       setError(`Could not save (${res.status})`);

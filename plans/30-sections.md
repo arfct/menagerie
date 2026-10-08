@@ -47,6 +47,19 @@ Ranked collections keep one section (the comparison store is per collection and 
 5. The Add composer's section picker, and dragging between sections.
 6. Export: JSON carries sections; CSV and GeoJSON gain a `section` column; markdown export (headers as written, each thing as its catalog subtitle and link), which is what a trip plan is for.
 
+## Done so far
+
+Steps 1 to 6. Of note:
+
+- The section's place in the order is a `CASE section WHEN … END` built from the collection's array in every members query, so reordering sections rewrites no rows and a member whose section is gone falls into the default. Bounded by the spec's 100 sections.
+- A section's anchor is its id (`s-k3f9mz`, made by the server), `s-default` for the one section a plain collection reports with no id.
+- Headers render through `app/lib/markdown.tsx`, a small element-building markdown (headings, paragraphs, lists, quotes, inline marks, links) rather than a dependency, and never HTML.
+- The composer takes `section` on `AddFlow`; each section's plus passes its own. Picking a section from the global Add is not built.
+- Reorder mode groups rows under headers; a row moved under another header changes section (`reorder` with `section`).
+- Per-section `many` is not drawn: a section's view falls back to list when it would be `many`; the whole-collection many view stays for unsectioned collections.
+
+Left: a section picker in the global Add; a section's own `item_type` in the UI (the API takes it).
+
 ## Open questions
 
 - **Collapsed sections** on long pages, and a table of contents at the top when there are more than three.
