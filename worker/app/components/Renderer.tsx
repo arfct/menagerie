@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
-import type { Handle, Mount, RenderItem, RenderParams, RendererMessage } from "@menagerie/renderers/index";
+import type { Handle, Mount, RenderItem, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
@@ -18,8 +18,8 @@ import { resolvedTheme } from "../lib/theme";
 // same params and talks back through the same messages.
 
 export type RendererProps = {
-  /** The thing, or for `many`, any object naming the items' type. */
-  entity: Pick<Entity, "id" | "media_type" | "subtype" | "title">;
+  /** The thing, or for `many`, any object naming the items' type; its preview fields, when present, reach the renderer. */
+  entity: Pick<Entity, "id" | "media_type" | "subtype" | "title"> & Partial<Pick<Entity, "preview_url" | "preview_hash" | "preview_width" | "preview_height">>;
   /** The bytes as text, when the caller has them; otherwise fetched. */
   body?: string | null;
   items?: RenderItem[];
@@ -81,6 +81,11 @@ async function fetchBody(id: string): Promise<string> {
 }
 
 /** A ref that always holds the latest value, updated after render as the hooks rules ask. */
+/** The picture the product keeps for a thing, as renderers take it (plans/29). */
+function previewFor(entity: RendererProps["entity"]): RenderPreview | undefined {
+  return entity.preview_url ? { url: entity.preview_url, hash: entity.preview_hash ?? null, width: entity.preview_width ?? null, height: entity.preview_height ?? null } : undefined;
+}
+
 function useLatest<T>(value: T) {
   const ref = useRef(value);
   useEffect(() => {
@@ -113,6 +118,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   const [grown, setGrown] = useState<number | null>(null);
   const base = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
+  const preview = previewFor(entity);
   const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
     media_type: entity.media_type,
     subtype: entity.subtype ?? null,
@@ -121,6 +127,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     mode,
     base,
     ...(text !== undefined ? { body: text } : {}),
+    ...(preview ? { preview } : {}),
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
     ...(readonly ? { readonly: true } : {}),
@@ -159,7 +166,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
       handle.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base]);
+  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base, preview?.url, preview?.hash]);
 
   useEffect(() => {
     handle.current?.focus?.(focus ?? null);
@@ -187,6 +194,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
   const [grown, setGrown] = useState<number | null>(null);
   const renderOrigin = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => i.id)) : "";
+  const preview = previewFor(entity);
 
   useEffect(() => {
     let cancelled = false;
@@ -195,7 +203,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
     let sent = false;
     let lastText: string | undefined;
     const post = (text: string | undefined) =>
-      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
+      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(preview ? { preview } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
       if (e.data?.ready && !sent) send();
@@ -229,7 +237,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
       media?.removeEventListener?.("change", onTheme);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity.id, entity.media_type, entity.subtype, entity.title, renderOrigin, body, itemsKey, mode, height]);
+  }, [entity.id, entity.media_type, entity.subtype, entity.title, renderOrigin, body, itemsKey, mode, height, preview?.url, preview?.hash]);
 
   if (!renderOrigin) return null;
   void entry;

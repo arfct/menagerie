@@ -94,3 +94,6 @@ export function listTypes(): Resolved[];
 export const DEFAULT_DISPLAY: Display;
 export function describe(entity: { media_type: string; subtype?: string | null; title?: string | null; body?: string | null }): { title: string | null; subtitle: string | null; description: string | null };
 export function validate(): string[];
+
+/** The URL asking for an image about `width` pixels wide where the host allows it (plans/29); otherwise the URL as given. */
+export function sizedImage(url: string, width: number): string;

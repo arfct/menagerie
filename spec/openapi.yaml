@@ -1424,7 +1424,7 @@ paths:
       x-scope: write:social
       tags: [people]
       summary: A link that asks whoever opens it to be your friend
-      description: "Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it."
+      description: "Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it."
       requestBody:
         content:
           application/json:
@@ -1501,6 +1501,25 @@ paths:
   /invites/{token}:
     parameters:
       - { name: token, in: path, required: true, schema: { type: string, minLength: 8, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" } }
+    get:
+      operationId: peekInvite
+      tags: [sharing]
+      summary: What an invite link is for, without opening it
+      description: "The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes."
+      responses:
+        "200":
+          description: Where the link leads.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind]
+                properties:
+                  kind: { type: string, enum: [collection, person] }
+                  collection: { type: object, required: [id, title], properties: { id: { $ref: "#/components/schemas/Id" }, title: { type: string } } }
+                  by: { $ref: "#/components/schemas/Person", description: Who made a collection's link. }
+                  person: { $ref: "#/components/schemas/Person" }
+        "404": { $ref: "#/components/responses/Error" }
     post:
       operationId: acceptInvite
       x-scope: write:social
@@ -2082,7 +2101,10 @@ components:
         media_type: { $ref: "#/components/schemas/MediaType" }
         subtype: { type: [string, "null"] }
         title: { type: [string, "null"] }
-        preview_url: { type: [string, "null"], format: uri }
+        preview_url: { type: [string, "null"], format: uri, description: "The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload." }
+        preview_hash: { type: [string, "null"], maxLength: 48, description: "A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29)." }
+        preview_width: { type: [integer, "null"], description: The preview image's width in pixels, when known. }
+        preview_height: { type: [integer, "null"], description: The preview image's height in pixels, when known. }
     Timestamp:
       type: string
       format: date-time
@@ -2223,7 +2245,10 @@ components:
         content_hash: { type: string }
         size: { type: integer }
         title: { type: [string, "null"] }
-        preview_url: { type: [string, "null"], format: uri }
+        preview_url: { type: [string, "null"], format: uri, description: "The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload." }
+        preview_hash: { type: [string, "null"], maxLength: 48, description: "A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29)." }
+        preview_width: { type: [integer, "null"], description: The preview image's width in pixels, when known. }
+        preview_height: { type: [integer, "null"], description: The preview image's height in pixels, when known. }
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         body: { type: [string, "null"], description: Present when the bytes are small JSON; otherwise fetch /bytes. }
         created_at: { $ref: "#/components/schemas/Timestamp" }

@@ -3675,7 +3675,7 @@
     "path": "/me/friend-link",
     "mount": "api",
     "summary": "A link that asks whoever opens it to be your friend",
-    "description": "Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
+    "description": "Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
     "tags": [
       "people"
     ],
@@ -3810,6 +3810,41 @@
     },
     "responses": [
       "200"
+    ]
+  },
+  {
+    "operationId": "peekInvite",
+    "method": "GET",
+    "path": "/invites/{token}",
+    "mount": "api",
+    "summary": "What an invite link is for, without opening it",
+    "description": "The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes.",
+    "tags": [
+      "sharing"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
     ]
   },
   {

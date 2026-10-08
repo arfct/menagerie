@@ -144,7 +144,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
-  const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null })), [items]);
+  const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null, ...(i.entity.preview_url ? { preview: { url: i.entity.preview_url, hash: i.entity.preview_hash ?? null, width: i.entity.preview_width ?? null, height: i.entity.preview_height ?? null } } : {}) })), [items]);
   const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items) : null), [items, root?.renderOrigin]);
   const view: View = asView(params.view) ?? defaultView(c, many, display);
   const canEdit = c.role === "edit" || c.role === "admin";

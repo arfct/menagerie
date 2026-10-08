@@ -28,7 +28,8 @@
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",
     "maplibre-gl": "^6.10.0",
-    "three": "^0.186.0"
+    "three": "^0.186.0",
+    "thumbhash": "^0.1.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.1"

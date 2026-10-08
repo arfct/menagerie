@@ -20,15 +20,16 @@ import { collectionPath, personPath, tabFor, viewTitle, type Destination } from 
 
 // The shell (plans/11, The shell). Desktop: an 80-pixel band over a
 // 240-pixel column and the content, everything in the band centered
-// vertically. The column holds search, the four destinations, and a plus for
-// a new collection. Phone: a top bar with the mark, which opens a menu that
+// vertically. The column holds search, the four destinations, a plus that
+// opens New collection and Add something, then the person's collections. Phone: a top bar with the mark, which opens a menu that
 // pushes the page over, and the view's title centered.
 
 const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconName }[] = [
   { key: "gallery", to: "/", label: "Gallery", icon: "gallery" },
-  { key: "collections", to: "/collections", label: "Collections", icon: "collections" },
+  // Sharing: friends, what they share, and requests waiting. Its address stays /friends.
+  { key: "friends", to: "/friends", label: "Sharing", icon: "people" },
   { key: "saved", to: "/saved", label: "Saved", icon: "bookmark" },
-  { key: "friends", to: "/friends", label: "Friends", icon: "people" },
+  { key: "collections", to: "/collections", label: "Collections", icon: "collections" },
 ];
 
 export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav?: NavCollection[]; bare: boolean; children: ReactNode }) {
@@ -110,7 +111,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   );
 }
 
-/** Search first, then the destinations, then a plus for Add, all on the same rhythm. */
+/** Search first, then the destinations, then the plus, then the person's collections, all on the same rhythm. */
 function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav: NavCollection[] }) {
   const tab = tabFor(pathname);
   const waiting = useRoot()?.waiting ?? 0;
@@ -124,19 +125,34 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
           {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
         </Link>
       ))}
-      {/* The person's own collections, below the destinations and the same size as them, newest change first. */}
+      <RailPlus />
+      {/* The person's own collections, below the plus and the same size as the destinations, newest change first. */}
       {me && nav.length > 0 && (
         <ul className="rail-collections" aria-label="Your collections">
           {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} current={pathname.startsWith(navPath(c, me))} />)}
           {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-row muted" prefetch="intent"><Icon name="more" />All {nav.length}</Link></li>}
         </ul>
       )}
-      <AddPopover className="rail-row rail-reveal bg-transparent border-0 cursor-pointer" hint="Add" />
     </>
   );
 }
 
-const RAIL_LIMIT = 12;
+/** The rail's plus: a menu of New collection and Add something, the second opening the Add flow beside it. */
+function RailPlus() {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [adding, setAdding] = useState(false);
+  return (
+    <div ref={anchor}>
+      <Menu trigger={<><Icon name="add" /><span className="rail-hint">New</span></>} label="New" triggerClassName="rail-row rail-reveal bg-transparent border-0 cursor-pointer" align="start">
+        <MenuLink icon="collections" to="/new">New collection</MenuLink>
+        <MenuItem icon="add" onClick={() => setAdding(true)}>Add something</MenuItem>
+      </Menu>
+      <AddPopover anchor={anchor} open={adding} onOpenChange={setAdding} />
+    </div>
+  );
+}
+
+const RAIL_LIMIT = 8;
 
 /** A collection's address from the rail's light record: its readable path when it has a slug, its id otherwise. */
 function navPath(c: NavCollection, me: Person | null): string {

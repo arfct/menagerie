@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { CollectionSummary } from "../lib/types";
 import { useDimPage } from "../lib/dim";
@@ -9,12 +9,16 @@ import { Icon } from "./Icon";
 // The standard Add: a plus that opens the Add flow in a popover under it,
 // scoped to a collection when there is one. The flow starts from the
 // collection's type (its maker, or a field worded for it). On a phone the
-// popover is a sheet along the bottom edge.
+// popover is a sheet along the bottom edge. Given an anchor and an open
+// state, it draws no plus of its own and opens from whatever the caller
+// shows, such as the rail's New menu.
 
 const MARGIN = 12;
 
-export function AddPopover({ collection, collections, className = "band-action", hint }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; className?: string; hint?: string }) {
-  const [open, setOpen] = useState(false);
+export function AddPopover({ collection, collections, className = "band-action", hint, anchor, open: openProp, onOpenChange }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; className?: string; hint?: string; anchor?: RefObject<HTMLElement | null>; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = useCallback((next: boolean) => (openProp === undefined ? setOpenState(next) : onOpenChange?.(next)), [openProp, onOpenChange]);
   // The global plus has no page data to lean on: Saved and the person's collections load on first open.
   const [loaded, setLoaded] = useState<CollectionSummary[] | null>(null);
   const lists = collections ?? loaded;
@@ -33,11 +37,20 @@ export function AddPopover({ collection, collections, className = "band-action",
       cancelled = true;
     };
   }, [open, collections, loaded]);
-  // Bumped on every open so the flow starts fresh each time.
+  // Bumped on every open so the flow starts fresh each time, and placed anew.
   const [session, setSession] = useState(0);
-  const button = useRef<HTMLButtonElement>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  const own = useRef<HTMLButtonElement>(null);
+  const button = anchor ?? own;
   const panel = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setAt(null);
+      setSession((n) => n + 1);
+    }
+  }
   const [sheet, setSheet] = useState(false);
   // On a phone the popover is a sheet, and the page recedes behind it as it does for a dialog.
   useDimPage(open && sheet);
@@ -72,7 +85,7 @@ export function AddPopover({ collection, collections, className = "band-action",
       ro.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [open, session]);
+  }, [open, session, button]);
 
   // Focus the field once the popover is placed (a hidden element cannot take focus).
   useEffect(() => {
@@ -97,23 +110,17 @@ export function AddPopover({ collection, collections, className = "band-action",
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open]);
+  }, [open, button, setOpen]);
 
   const title = collection ? (collection.kind === "saved" ? "Saved" : collection.title) : null;
-  const toggle = () => {
-    if (!open) {
-      setAt(null);
-      setSession((n) => n + 1);
-    }
-    setOpen((v) => !v);
-  };
-
   return (
     <>
-      <button ref={button} type="button" className={className} aria-label={title ? `Add to ${title}` : "Add"} title="Add" aria-expanded={open} aria-haspopup="dialog" onClick={toggle}>
-        <Icon name="add" />
-        {hint && <span className="rail-hint">{hint}</span>}
-      </button>
+      {!anchor && (
+        <button ref={own} type="button" className={className} aria-label={title ? `Add to ${title}` : "Add"} title="Add" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
+          <Icon name="add" />
+          {hint && <span className="rail-hint">{hint}</span>}
+        </button>
+      )}
       {open &&
         createPortal(
           <>
