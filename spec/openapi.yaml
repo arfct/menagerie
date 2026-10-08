@@ -87,6 +87,7 @@ paths:
                 avatar: { type: [string, "null"], format: uri, maxLength: 2048 }
                 bio: { type: [string, "null"], maxLength: 500 }
                 marks_visibility: { type: string, enum: [friends, me] }
+                collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "The order your Collections page opens in; null is newest first." }
       responses:
         "200": { $ref: "#/components/responses/Person" }
         "400": { $ref: "#/components/responses/Error" }
@@ -224,6 +225,7 @@ paths:
         - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 100 }, description: "Items per page; 0 for the collection alone, when only its name and count are needed." }
         - $ref: "#/components/parameters/tag"
         - $ref: "#/components/parameters/cursor"
+        - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
       responses:
         "200": { $ref: "#/components/responses/Collection" }
   /me/feed:
@@ -756,7 +758,7 @@ paths:
         - { name: kind, in: query, schema: { $ref: "#/components/schemas/CollectionKind" } }
         - { name: followed, in: query, schema: { type: boolean }, description: Collections the viewer follows. }
         - { name: shared, in: query, schema: { type: boolean }, description: Collections others own that the viewer holds a named grant on, directly or through a group. }
-        - { name: sort, in: query, schema: { type: string, enum: [added, updated, name], default: added }, description: "Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed." }
+        - { name: sort, in: query, schema: { $ref: "#/components/schemas/CollectionSort" }, description: "Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/CollectionPage" }
@@ -784,6 +786,7 @@ paths:
       summary: A collection with its items
       parameters:
         - $ref: "#/components/parameters/cursor"
+        - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
         - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
@@ -1651,6 +1654,7 @@ paths:
       description: Resolves old handles and old slugs through their redirect tables; the response carries the current ones.
       parameters:
         - $ref: "#/components/parameters/cursor"
+        - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
         - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
@@ -2090,6 +2094,14 @@ components:
     Slug:
       type: string
       pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$"
+    ItemSort:
+      type: string
+      description: "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name."
+      enum: [position, added, updated, name]
+    CollectionSort:
+      type: string
+      description: Collections newest first, most recently changed first, or by name.
+      enum: [added, updated, name]
     View:
       type: string
       description: "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it."
@@ -2182,6 +2194,7 @@ components:
         avatar: { type: [string, "null"] }
         bio: { type: [string, "null"] }
         marks_visibility: { type: string, enum: [friends, me], description: "Yours only: who sees your marks, friends (the default) or only you (plans/25)." }
+        collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "Yours only: the order your Collections page opens in, when you saved one." }
     Relationship:
       type: object
       required: [friend, friend_requested, friend_request_received, blocked]
@@ -2295,6 +2308,7 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
         slug: { $ref: "#/components/schemas/Slug", description: Defaults to a slug made from the title, made unique among the owner's collections. }
         default_view: { $ref: "#/components/schemas/View" }
+        default_sort: { $ref: "#/components/schemas/ItemSort" }
         kind: { $ref: "#/components/schemas/CollectionKind", default: list }
         description: { type: string, maxLength: 5000 }
         cover_entity_id: { $ref: "#/components/schemas/Id" }
@@ -2310,6 +2324,7 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
         slug: { $ref: "#/components/schemas/Slug", description: The old slug keeps redirecting. }
         default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }] }
+        default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }] }
         description: { type: [string, "null"], maxLength: 5000 }
         cover_entity_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
         region: { type: [string, "null"], maxLength: 200 }
@@ -2391,6 +2406,7 @@ components:
         title: { type: string }
         slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
         default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: The view the collection opens in; null follows the kind. }
+        default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }], description: The order the items open in; null is hand order. }
         description: { type: [string, "null"] }
         cover_url: { type: [string, "null"] }
         previews:
@@ -2431,6 +2447,7 @@ components:
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/Item" } }
             next: { type: [string, "null"] }
+            sort: { $ref: "#/components/schemas/ItemSort", description: The order these items came in. }
     ItemInput:
       type: object
       description: Exactly one of entity_id, resolve, or entity.

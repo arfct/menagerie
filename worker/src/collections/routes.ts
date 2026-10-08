@@ -21,7 +21,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setSlug, updateCollectionBody, updateMember,
-  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type MemberCursor,
+  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -49,17 +49,28 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
   return { row, role };
 }
 
+/** The order a read asks for, else the collection's saved one, else hand order. */
+export function itemSortFor(c: Ctx, row: CollectionRow): ItemSort {
+  return (c.var.validated.query as { sort?: ItemSort } | undefined)?.sort ?? parseBody(row).default_sort ?? "position";
+}
+
+/** Whether a cursor resumes the order asked for: a keyed cursor names its order, and a position cursor is hand order's. */
+export function cursorFits(after: MemberCursor | undefined, sort: ItemSort): boolean {
+  return !after || ("sort" in after ? after.sort === sort : sort === "position");
+}
+
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: MemberCursor) {
   const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
+  const sort = itemSortFor(c, row);
   // The summary's batch runs alongside the items' two rounds.
   const [summary, rows, scores] = await Promise.all([
     serializeSummary(c.env, row, role),
-    members(c.env, row.id, { after, limit: PAGE, tag }),
+    members(c.env, row.id, { after, limit: PAGE, tag, sort }),
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
-  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
-  return { ...summary, items, next };
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
+  return { ...summary, items, next, sort };
 }
 
 /** What an item carries to another collection when moved or duplicated: its entity, note, and tags. */
@@ -202,7 +213,9 @@ collections.post("/", validated("createCollection"), requireScope("write:collect
 collections.get("/:id", validated("getCollection"), async (c) => {
   const r = await load(c, "view");
   if (r instanceof Response) return r;
-  return c.json(await fullCollection(c, r.row, r.role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
+  const after = parseCursor((c.var.validated.query as { cursor?: string }).cursor);
+  if (!cursorFits(after, itemSortFor(c, r.row))) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  return c.json(await fullCollection(c, r.row, r.role, after));
 });
 
 collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
@@ -569,7 +582,9 @@ bySlug.get("/:handle/collections/:slug", validated("getCollectionBySlug"), async
   const token = (c.var.validated.query as { token?: string }).token ?? c.req.query("token") ?? null;
   const role = await collectionRole(c.env, c.var.viewer, row, token);
   if (!role) return c.json({ error: "not_found" }, 404);
-  return c.json(await fullCollection(c, row, role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
+  const after = parseCursor((c.var.validated.query as { cursor?: string }).cursor);
+  if (!cursorFits(after, itemSortFor(c, row))) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  return c.json(await fullCollection(c, row, role, after));
 });
 
 // ---------------------------------------------------------------- /me/saved
@@ -581,7 +596,10 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const row = await savedFor(c.env, viewer);
   const { type, status, mark, cursor, limit } = c.var.validated.query as { type?: string; status?: string; mark?: "want" | "done" | "own" | "like"; cursor?: string; limit?: number };
   const { tag } = c.var.validated.query as { tag?: string };
-  let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE), tag });
+  const sort = itemSortFor(c, row);
+  const after = parseCursor(cursor);
+  if (!cursorFits(after, sort)) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  let rows = limit === 0 ? [] : await members(c.env, row.id, { after, limit: Math.min(PAGE, limit ?? PAGE), tag, sort });
   if (type) {
     // A media type, or the chips' key media_type;Subtype (plans/15).
     const [mediaType, subtype] = type.split(";");
@@ -594,6 +612,6 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const [all, summary] = await Promise.all([serializeItems(c.env, viewer, rows), serializeSummary(c.env, row, "admin")]);
   // The filters narrow the page; a short page still continues by its cursor.
   const items = all.filter((i) => (!status || i.status === status) && (!mark || Boolean(i.marks?.[mark])));
-  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
-  return c.json({ ...summary, items, next });
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
+  return c.json({ ...summary, items, next, sort });
 });

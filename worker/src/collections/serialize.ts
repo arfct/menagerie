@@ -184,6 +184,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       title: body.title,
       slug: slugs[i]!,
       default_view: body.default_view ?? null,
+      default_sort: body.default_sort ?? null,
       description: body.description ?? null,
       cover_url: coverUrl,
       previews: previews.get(row.id) ?? [],

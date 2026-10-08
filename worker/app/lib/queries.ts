@@ -15,18 +15,18 @@ export const sessionQuery = queryOptions({ queryKey: ["session"], queryFn: () =>
 export const collectionsQuery = queryOptions({ queryKey: ["collections"], queryFn: () => listCollections(), staleTime: 30_000 });
 // Without ?sort= the order comes from a cookie the page sets, so a cached copy may be in an order since changed.
 export const collectionsPageQuery = (sort?: string) => queryOptions({ queryKey: ["collections", "page", sort ?? ""], queryFn: () => getCollectionsPage({ data: { sort } }), staleTime: 0 });
-export const collectionQuery = (handleAt: string, slug: string, tag?: string | null, token?: string | null, rest = "") =>
-  queryOptions({ queryKey: ["collection", handleAt, slug, tag ?? null, token ?? null], queryFn: () => getCollection({ data: { handleAt, slug, tag, token, rest } }) });
+export const collectionQuery = (handleAt: string, slug: string, tag?: string | null, token?: string | null, rest = "", sort?: string | null) =>
+  queryOptions({ queryKey: ["collection", handleAt, slug, tag ?? null, token ?? null, sort ?? null], queryFn: () => getCollection({ data: { handleAt, slug, tag, token, rest, sort } }) });
 /** The pages after a collection's first (plans/24); `first` is the first page's `next`. */
-export const collectionPagesQuery = (id: string, first: string | null, tag?: string | null, token?: string | null) =>
+export const collectionPagesQuery = (id: string, first: string | null, tag?: string | null, token?: string | null, sort?: string | null) =>
   infiniteQueryOptions({
-    queryKey: ["collection", id, "pages", tag ?? null, token ?? null, first],
-    queryFn: ({ pageParam }) => getCollectionPage({ data: { id, cursor: pageParam, tag, token } }),
+    queryKey: ["collection", id, "pages", tag ?? null, token ?? null, sort ?? null, first],
+    queryFn: ({ pageParam }) => getCollectionPage({ data: { id, cursor: pageParam, tag, token, sort } }),
     initialPageParam: first ?? "",
     getNextPageParam: (last) => last.next,
     enabled: first !== null,
   });
-export const savedQuery = (tag?: string | null) => queryOptions({ queryKey: ["saved", tag ?? null], queryFn: () => getSaved({ data: { tag } }) });
+export const savedQuery = (tag?: string | null, sort?: string | null) => queryOptions({ queryKey: ["saved", tag ?? null, sort ?? null], queryFn: () => getSaved({ data: { tag, sort } }) });
 export const entityQuery = (id: string) => queryOptions({ queryKey: ["entity", id], queryFn: () => getEntity({ data: { id } }) });
 export const itemQuery = (id: string) => queryOptions({ queryKey: ["entity", id, "item"], queryFn: () => getItem({ data: { id } }) });
 export const personQuery = (handleAt: string) => queryOptions({ queryKey: ["person", handleAt], queryFn: () => getPerson({ data: { handleAt } }) });

@@ -15,6 +15,8 @@ export interface PersonRow {
   created_at: string;
   /** Who sees the person's marks (plans/25). */
   marks_visibility?: "friends" | "me";
+  /** The order the person's Collections page opens in, when they saved one (plans/11). */
+  collections_sort?: "added" | "updated" | "name" | null;
   deleted_at: string | null;
 }
 

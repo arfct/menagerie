@@ -36,6 +36,8 @@ function keyedIds(request: Request): string[] {
 }
 
 const tagQuery = (tag: string | null | undefined, first = true) => (tag ? `${first ? "?" : "&"}tag=${encodeURIComponent(tag)}` : "");
+/** The path with the items' order asked for, when one is. */
+const withSort = (path: string, sort: string | null | undefined) => (sort ? `${path}${path.includes("?") ? "&" : "?"}sort=${encodeURIComponent(sort)}` : path);
 
 /** The person's own collections, with Saved first: what the add flow and the menus choose from. */
 export const listCollections = createServerFn().handler(async (): Promise<{ signedIn: boolean; collections: CollectionSummary[] }> => {
@@ -45,24 +47,23 @@ export const listCollections = createServerFn().handler(async (): Promise<{ sign
 
 /** The Collections page: own, shared with you, followed, and Saved's types. */
 export type CollectionSort = "added" | "updated" | "name";
-const SORT_COOKIE = "collections_sort";
 const isSort = (s: unknown): s is CollectionSort => s === "added" || s === "updated" || s === "name";
 
 /**
- * Collections (plans/11), in the order the person chose: ?sort= picks it
- * and is remembered in a cookie, so the rail's plain link keeps it.
+ * Collections (plans/11), in the order the person chose: ?sort= for this
+ * visit, else the order they saved as their default, else newest first.
  */
 export const getCollectionsPage = createServerFn()
   .validator((d: { sort?: string }) => d)
   .handler(async ({ data }) => {
-  const { request } = worker();
   const asked = isSort(data.sort) ? data.sort : null;
-  const kept = readCookie(request, SORT_COOKIE);
-  const sort: CollectionSort = asked ?? (isSort(kept) ? kept : "added");
-  if (asked && asked !== kept) setResponseHeader("set-cookie", `${SORT_COOKIE}=${asked}; Path=/; Max-Age=31536000; SameSite=Lax${requestUrl().protocol === "https:" ? "; Secure" : ""}`);
+  const meFirst = await apiCall<{ id: string; collections_sort?: string | null }>("/me");
+  if (!meFirst.ok) throw redirect({ href: "/login?next=/collections" });
+  const savedSort: CollectionSort = isSort(meFirst.data.collections_sort) ? meFirst.data.collections_sort : "added";
+  const sort: CollectionSort = asked ?? savedSort;
   const q = `sort=${sort}`;
   const [me, mine, shared, followed, saved] = await Promise.all([
-    apiCall<{ id: string }>("/me"),
+    Promise.resolve(meFirst),
     apiCall<{ items: CollectionSummary[] }>(`/collections?${q}`),
     apiCall<{ items: CollectionSummary[] }>(`/collections?shared=true&${q}`),
     apiCall<{ items: CollectionSummary[] }>(`/collections?followed=true&${q}`),
@@ -80,23 +81,33 @@ export const getCollectionsPage = createServerFn()
     previews.set(key, list);
   }
   const savedTypes = (saved.ok ? saved.data.types ?? [] : []).map((t) => ({ ...t, previews: previews.get(`${t.media_type};${t.subtype ?? ""}`) ?? [] }));
-  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes, sort };
+  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes, sort, savedSort };
+  });
+
+/** Keeps an order as the person's Collections default (plans/11); newest first is no saved order at all. */
+export const saveCollectionsSort = createServerFn({ method: "POST" })
+  .validator((form: FormData) => form)
+  .handler(async ({ data: form }): Promise<{ error?: string } | null> => {
+    const sort = String(form.get("sort") ?? "");
+    if (!isSort(sort)) return { error: "Unknown order" };
+    const res = await apiCall("/me", { method: "PATCH", json: { collections_sort: sort === "added" ? null : sort } });
+    return res.ok ? null : { error: "Could not save that order" };
 });
 
 /** /@{handle}/{slug}: resolves through the API's redirect tables and sends old addresses to the current one. */
 export const getCollection = createServerFn()
-  .validator((d: { handleAt: string; slug: string; tag?: string | null; token?: string | null; rest?: string }) => d)
-  .handler(async ({ data: { handleAt, slug, tag, token: given, rest } }): Promise<CollectionData> => {
+  .validator((d: { handleAt: string; slug: string; tag?: string | null; token?: string | null; rest?: string; sort?: string | null }) => d)
+  .handler(async ({ data: { handleAt, slug, tag, token: given, rest, sort } }): Promise<CollectionData> => {
     if (!handleAt.startsWith("@")) throw notFound();
     const { request } = worker();
     const handle = handleAt.slice(1);
-    let res = await apiCall<Collection>(`/people/${encodeURIComponent(handle)}/collections/${encodeURIComponent(slug)}${tagQuery(tag)}${tokenQuery(given ?? null, !tag)}`);
+    let res = await apiCall<Collection>(withSort(`/people/${encodeURIComponent(handle)}/collections/${encodeURIComponent(slug)}${tagQuery(tag)}${tokenQuery(given ?? null, !tag)}`, sort));
     let token: string | null = given ?? null;
     if (res.status === 404) {
       // A link grant's key is held per collection id; try each one this browser carries.
       for (const id of keyedIds(request)) {
         const key = linkKeyFor(request, id);
-        const r = await apiCall<Collection>(`/collections/${id}${tokenQuery(key)}${tagQuery(tag, !key)}`);
+        const r = await apiCall<Collection>(withSort(`/collections/${id}${tokenQuery(key)}${tagQuery(tag, !key)}`, sort));
         if (r.ok && r.data.owner.handle === handle && r.data.slug === slug) {
           res = r;
           token = key;
@@ -119,10 +130,10 @@ export const getCollection = createServerFn()
 
 /** One more page of a collection's items (plans/24): what the page asks for as the reader scrolls. */
 export const getCollectionPage = createServerFn()
-  .validator((d: { id: string; cursor: string; tag?: string | null; token?: string | null }) => d)
-  .handler(async ({ data: { id, cursor, tag, token } }): Promise<{ items: Item[]; next: string | null }> => {
+  .validator((d: { id: string; cursor: string; tag?: string | null; token?: string | null; sort?: string | null }) => d)
+  .handler(async ({ data: { id, cursor, tag, token, sort } }): Promise<{ items: Item[]; next: string | null }> => {
     const key = token ?? linkKeyFor(worker().request, id);
-    const res = await apiCall<Collection>(`/collections/${id}?cursor=${encodeURIComponent(cursor)}${tagQuery(tag, false)}${tokenQuery(key, false)}`);
+    const res = await apiCall<Collection>(withSort(`/collections/${id}?cursor=${encodeURIComponent(cursor)}${tagQuery(tag, false)}${tokenQuery(key, false)}`, sort));
     if (!res.ok) throw new Error(`Could not load more (${res.status})`);
     return { items: res.data.items, next: res.data.next ?? null };
   });
@@ -171,9 +182,9 @@ export const resolveCollectionId = createServerFn()
   });
 
 export const getSaved = createServerFn()
-  .validator((d: { tag?: string | null }) => d)
-  .handler(async ({ data: { tag } }): Promise<CollectionData> => {
-    const res = await apiCall<Collection>(`/me/saved${tagQuery(tag)}`);
+  .validator((d: { tag?: string | null; sort?: string | null }) => d)
+  .handler(async ({ data: { tag, sort } }): Promise<CollectionData> => {
+    const res = await apiCall<Collection>(withSort(`/me/saved${tagQuery(tag)}`, sort));
     if (res.status === 401) throw redirect({ href: "/login?next=/saved" });
     if (!res.ok) throw new Error(`Could not load Saved (${res.status})`);
     return withAcl(res.data, null, "/saved", true);
@@ -272,6 +283,9 @@ export const collectionWrite = createServerFn({ method: "POST" })
         if (slug) json.slug = slug;
         const view = String(form.get("default_view") ?? "");
         if (form.has("default_view")) json.default_view = view || null;
+        // Hand order is the absence of a saved order.
+        const order = String(form.get("default_sort") ?? "");
+        if (form.has("default_sort")) json.default_sort = order && order !== "position" ? order : null;
         if (form.has("type")) {
           // Empty returns the collection to inference from its items (plans/15).
           const type = typeFromKey(String(form.get("type") ?? ""));

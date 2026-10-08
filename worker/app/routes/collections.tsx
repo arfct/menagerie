@@ -2,7 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
 import { CoverMosaic, TypeTile } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { Menu, MenuLink } from "../components/Menu";
+import { Popover } from "../components/Popover";
+import { ViewSettings } from "../components/ViewSettings";
+import { useAction } from "../lib/action";
+import { saveCollectionsSort, type CollectionSort } from "../server/collections";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { plural } from "../lib/format";
@@ -16,14 +19,11 @@ import { useRoot } from "../lib/session";
 // ones shared with them and the ones they follow. The phone menu loads this
 // route's data to list the person's collections by title.
 
-const SORTS = [
-  { key: "added", label: "Date added" },
-  { key: "updated", label: "Date updated" },
-  { key: "name", label: "Name" },
-] as const;
+/** The orders Collections can open in, as View settings names them. */
+const SORTS: [CollectionSort, string][] = [["added", "Date added"], ["updated", "Date updated"], ["name", "Name"]];
 
 export const Route = createFileRoute("/collections")({
-  validateSearch: (s: Record<string, unknown>) => ({ sort: SORTS.some((x) => x.key === s.sort) ? (s.sort as string) : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ sort: SORTS.some(([k]) => k === s.sort) ? (s.sort as CollectionSort) : undefined }),
   loaderDeps: ({ search }) => ({ sort: search.sort }),
   loader: ({ context, deps }) => context.queryClient.fetchQuery(collectionsPageQuery(deps.sort)),
   head: () => titleHead("Collections · Menagerie"),
@@ -33,8 +33,11 @@ export const Route = createFileRoute("/collections")({
 function Collections() {
   const root = useRoot();
   const me = root.me;
-  const { own, shared, followed, savedTypes, sort } = Route.useLoaderData();
-  const current = SORTS.find((x) => x.key === sort) ?? SORTS[0];
+  const { own, shared, followed, savedTypes, sort, savedSort } = Route.useLoaderData();
+  const navigate = Route.useNavigate();
+  const keep = useAction(saveCollectionsSort, { scope: "collections" });
+  // A choice lasts for the visit, in the address; saving keeps it as the person's own (plans/11).
+  const choose = (s: CollectionSort) => void navigate({ search: { sort: s === savedSort ? undefined : s }, replace: true, resetScroll: false });
   const things = own.reduce((n, c) => n + c.item_count, 0);
   return (
     <main className="page">
@@ -43,10 +46,20 @@ function Collections() {
         caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
         actions={
           <PageActions addTo="/new" before={
-            // The order the person's collections show in, remembered (plans/11).
-            <Menu trigger={<><Icon name="filter" /><span>{current.label}</span></>} label={`Sort by ${current.label.toLowerCase()}`} triggerClassName="band-action band-sort" menuClassName="menu-choices">
-              {SORTS.map((x) => <MenuLink key={x.key} icon={x.key === current.key ? "check" : undefined} to={`/collections?sort=${x.key}`}>{x.label}</MenuLink>)}
-            </Menu>
+            // The same View settings as a collection's, with the order alone (plans/11).
+            <Popover trigger={<Icon name="tune" />} label="View settings" triggerClassName="band-action">
+              <ViewSettings
+                sort={{ value: sort, options: SORTS, onSort: choose }}
+                canSave
+                onSave={() => void keep.submit({ sort }).then((r) => {
+                  if (!r?.error) void navigate({ search: { sort: undefined }, replace: true, resetScroll: false });
+                })}
+                saved={sort === savedSort}
+                savedLabel="Saved as your default"
+                onReset={() => choose(savedSort)}
+                resetLabel="Your default"
+              />
+            </Popover>
           } />
         }
       />

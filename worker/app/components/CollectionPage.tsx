@@ -62,6 +62,11 @@ function manyEntryFor(items: Item[]): Entry | null {
   return withBytes.every((i) => entryFor(i.entity).script === first.script) ? first : null;
 }
 
+/** The orders a collection's items come in, as View settings names them. */
+const ITEM_SORTS: [ItemSort, string][] = [["position", "By hand"], ["added", "Date added"], ["updated", "Date updated"], ["name", "Name"]];
+type ItemSort = "position" | "added" | "updated" | "name";
+const asItemSort = (s: unknown): ItemSort | null => (s === "position" || s === "added" || s === "updated" || s === "name" ? s : null);
+
 function defaultView(c: CollectionData["collection"], many: Entry | null, display: Display): View {
   const stored = asView(c.default_view);
   if (stored && (stored !== "many" || many)) return stored;
@@ -122,7 +127,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
   const tag = params.tag ?? null;
   // The first page came with the route; the rest arrive as the reader scrolls (plans/24), one list for everything below.
-  const pages = useInfiniteQuery(collectionPagesQuery(c.id, c.next ?? null, tag, data.token));
+  // The items' order (plans/11): asked for in the address for this visit, else the collection's saved one, else by hand.
+  const savedSort: ItemSort = asItemSort(c.default_sort) ?? "position";
+  const sort: ItemSort = asItemSort(params.sort) ?? savedSort;
+  const pages = useInfiniteQuery(collectionPagesQuery(c.id, c.next ?? null, tag, data.token, params.sort ?? null));
   const allItems = useMemo(() => {
     const more = pages.data?.pages.flatMap((p) => p.items) ?? [];
     if (more.length === 0) return c.items;
@@ -170,6 +178,18 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     const view = v === defaultView(c, many, display) ? undefined : v;
     void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, view }), replace: true } as never);
   };
+  const setSort = (o: ItemSort) => {
+    const next = o === savedSort ? undefined : o;
+    void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, sort: next }), replace: true, resetScroll: false } as never);
+  };
+  // Reordering is by hand, whatever the page was sorted by.
+  const reorderSearch = (() => {
+    const q = new URLSearchParams(search);
+    if (savedSort === "position") q.delete("sort");
+    else q.set("sort", "position");
+    const s = q.toString();
+    return s ? `?${s}` : "";
+  })();
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections }, menuDeps);
   const selecting = mode === "select";
@@ -191,9 +211,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All" }] : []),
     ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked" }] : []),
   ];
-  const defaultsKey = JSON.stringify({ view, display });
+  const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
-    void act.submit({ intent: "edit", default_view: view, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption });
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption });
     setSavedKey(defaultsKey);
   };
 
@@ -235,7 +255,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               <act.Form><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></act.Form>
             )}
             {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
-            {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${search}`)}>Reorder</MenuItem>}
+            {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${reorderSearch}`)}>Reorder</MenuItem>}
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
@@ -264,7 +284,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {many && <button type="button" className="btn btn-icon" aria-label={many.many?.label ?? "All"} title={many.many?.label ?? "All"} aria-pressed={view === "many"} onClick={() => setView("many")}><Icon name={(many.many?.icon ?? "grid") as IconName} /></button>}
               {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
               <Popover trigger={<Icon name="tune" />} label="View settings">
-                <ViewSettings view={view} views={viewChoices} onView={setView} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => setOverride(null)} />
+                <ViewSettings view={view} views={viewChoices} onView={setView} sort={view === "ranked" ? undefined : { value: sort, options: ITEM_SORTS, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
               </Popover>
             </div>
           </div>
