@@ -3159,6 +3159,8 @@ export interface operations {
                 followed?: boolean;
                 /** @description Collections others own that the viewer holds a named grant on */
                 shared?: boolean;
+                /** @description Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed. */
+                sort?: "added" | "updated" | "name";
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };

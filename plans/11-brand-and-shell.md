@@ -135,6 +135,8 @@ In practice people, friends, and agents each collect, curate, and share. The cop
 
 **Built 2026-10-04, not yet deployed (rounds 4 and 5).** The vocabulary changes, the column shell and the 80-pixel band, the phone menu, the Gallery as landing page with `GET /me/kinds`, titles in italic, open canvas, square covers, the map beside the list, hidden activity, the account menu, and the new homepage copy. Collections moved from `/` to `/collections`. Later the same day: the 280-pixel column (40 of inset, 240 of rhythm), the band's title, caption, and action slots, the hex field as the Gallery, live search, the composer for Add, squircle corners (from arfct/squircle), the about page, and PNG share cards. Not built: numbered pins on the map (the map renderer draws plain pins), the key and selected-place label on the expanded map, and a first-day view of the Gallery beyond its empty-state line.
 
+**2026-10-07.** The column reads Search, Gallery, Sharing (Friends renamed; the address stays `/friends`), Saved, Collections, a plus that opens New collection and Add something, then the 8 most recently changed collections. Collections sorts by date added (newest first, the default and the order before), date updated, or name; the choice rides in `?sort=` and is remembered in a cookie, and the API's `GET /collections?sort=` orders and pages a person's, shared, and followed collections the same way.
+
 ## Build order
 
 1. Vocabulary: collection everywhere, Collections for the library. Copy only; the routes stay as plan 10 set them.

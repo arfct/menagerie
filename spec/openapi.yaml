@@ -756,6 +756,7 @@ paths:
         - { name: kind, in: query, schema: { $ref: "#/components/schemas/CollectionKind" } }
         - { name: followed, in: query, schema: { type: boolean }, description: Collections the viewer follows. }
         - { name: shared, in: query, schema: { type: boolean }, description: Collections others own that the viewer holds a named grant on, directly or through a group. }
+        - { name: sort, in: query, schema: { type: string, enum: [added, updated, name], default: added }, description: "Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/CollectionPage" }

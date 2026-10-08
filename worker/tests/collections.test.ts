@@ -245,6 +245,37 @@ describe("collections", () => {
   });
 });
 
+describe("sorting collections", () => {
+  it("lists newest first, most recently changed first, or by name", async () => {
+    const ada = await makePerson("sorter");
+    const made: string[] = [];
+    for (const title of ["banana", "Apple", "cherry"]) made.push((await call("POST", "/collections", { headers: ada.headers, body: { title } })).json.id as string);
+    // Renaming the first one made makes it the most recently changed.
+    await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind("2099-01-01T00:00:00.000Z", made[0]).run();
+    const titles = async (q: string) => ((await call("GET", `/collections${q}`, { headers: ada.headers })).json.items as Json[]).map((c) => c.title);
+    expect(await titles("")).toEqual(["cherry", "Apple", "banana"]);
+    expect(await titles("?sort=added")).toEqual(["cherry", "Apple", "banana"]);
+    expect(await titles("?sort=updated")).toEqual(["banana", "cherry", "Apple"]);
+    // Names sort without regard to case.
+    expect(await titles("?sort=name")).toEqual(["Apple", "banana", "cherry"]);
+    expect((await call("GET", "/collections?sort=size", { headers: ada.headers })).status).toBe(400);
+    // A cursor from one order doesn't resume another.
+    expect((await call("GET", `/collections?sort=name&cursor=${made[0]}`, { headers: ada.headers })).status).toBe(400);
+  });
+
+  it("sorts what's shared with the viewer by the same orders", async () => {
+    const owner = await makePerson("lender");
+    const reader = await makePerson("borrower");
+    for (const title of ["zinnia", "aster"]) {
+      const c = (await call("POST", "/collections", { headers: owner.headers, body: { title } })).json;
+      await call("POST", `/collections/${c.id}/grants`, { headers: owner.headers, body: { principal_kind: "person", principal_id: reader.handle, role: "view" } });
+    }
+    const titles = async (q: string) => ((await call("GET", `/collections?shared=true${q}`, { headers: reader.headers })).json.items as Json[]).map((c) => c.title);
+    expect(await titles("&sort=name")).toEqual(["aster", "zinnia"]);
+    expect(await titles("&sort=added")).toEqual(["aster", "zinnia"]);
+  });
+});
+
 describe("the light paths behind a page (plans/13 latency)", () => {
   it("types a collection by declaration or by its items, counts what it holds, and says who it is shared with", async () => {
     const a = await makePerson("typer");

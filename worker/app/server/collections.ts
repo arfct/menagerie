@@ -44,12 +44,28 @@ export const listCollections = createServerFn().handler(async (): Promise<{ sign
 });
 
 /** The Collections page: own, shared with you, followed, and Saved's types. */
-export const getCollectionsPage = createServerFn().handler(async () => {
+export type CollectionSort = "added" | "updated" | "name";
+const SORT_COOKIE = "collections_sort";
+const isSort = (s: unknown): s is CollectionSort => s === "added" || s === "updated" || s === "name";
+
+/**
+ * Collections (plans/11), in the order the person chose: ?sort= picks it
+ * and is remembered in a cookie, so the rail's plain link keeps it.
+ */
+export const getCollectionsPage = createServerFn()
+  .validator((d: { sort?: string }) => d)
+  .handler(async ({ data }) => {
+  const { request } = worker();
+  const asked = isSort(data.sort) ? data.sort : null;
+  const kept = readCookie(request, SORT_COOKIE);
+  const sort: CollectionSort = asked ?? (isSort(kept) ? kept : "added");
+  if (asked && asked !== kept) setResponseHeader("set-cookie", `${SORT_COOKIE}=${asked}; Path=/; Max-Age=31536000; SameSite=Lax${requestUrl().protocol === "https:" ? "; Secure" : ""}`);
+  const q = `sort=${sort}`;
   const [me, mine, shared, followed, saved] = await Promise.all([
     apiCall<{ id: string }>("/me"),
-    apiCall<{ items: CollectionSummary[] }>("/collections"),
-    apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
-    apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
+    apiCall<{ items: CollectionSummary[] }>(`/collections?${q}`),
+    apiCall<{ items: CollectionSummary[] }>(`/collections?shared=true&${q}`),
+    apiCall<{ items: CollectionSummary[] }>(`/collections?followed=true&${q}`),
     apiCall<Collection>("/me/saved"),
   ]);
   if (!me.ok) throw redirect({ href: "/login?next=/collections" });
@@ -64,7 +80,7 @@ export const getCollectionsPage = createServerFn().handler(async () => {
     previews.set(key, list);
   }
   const savedTypes = (saved.ok ? saved.data.types ?? [] : []).map((t) => ({ ...t, previews: previews.get(`${t.media_type};${t.subtype ?? ""}`) ?? [] }));
-  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes };
+  return { own, shared: shared.ok ? shared.data.items : [], followed: followed.ok ? followed.data.items : [], savedTypes, sort };
 });
 
 /** /@{handle}/{slug}: resolves through the API's redirect tables and sends old addresses to the current one. */

@@ -340,6 +340,8 @@ select.field { appearance: auto; }
 .menu-head { padding: 8px 16px; }
 .menu-sep { height: 1px; margin: 6px 0; background: var(--md-outline-variant); }
 .menu-item:disabled { opacity: 0.45; cursor: default; }
+/* A menu of choices with a check by the current one: the others leave the check's room, so the labels line up. */
+.menu-choices .menu-item:not(:has(.icon)) { padding-left: 48px; }
 .menu-item:focus-visible { outline: none; background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
 /* The context menu (ContextMenu): one at a time, at the pointer, above everything. */
 .context-menu { position: fixed; z-index: 80; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
@@ -560,6 +562,9 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .band-action { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -6px; border-radius: 999px; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
 .band-action .icon { width: 32px; height: 32px; }
 .band-action:hover { color: var(--md-primary); }
+/* The sort on Collections: an icon and the order it shows, as a pill rather than a circle. */
+.band-action.band-sort { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 14px 0 10px; margin-right: 0; font-size: 14px; font-weight: 500; }
+.band-action.band-sort .icon { width: 24px; height: 24px; }
 /* A caption takes the rest of the band; the spacer that pushes the account right steps aside. */
 .band-caption:not(:empty) ~ .grow { display: none; }
 @media (max-width: 639px) { .band-caption { display: none; } .band-actions { display: none; } }

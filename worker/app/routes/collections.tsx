@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
 import { CoverMosaic, TypeTile } from "../components/Cover";
+import { Icon } from "../components/Icon";
+import { Menu, MenuLink } from "../components/Menu";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { plural } from "../lib/format";
@@ -14,8 +16,16 @@ import { useRoot } from "../lib/session";
 // ones shared with them and the ones they follow. The phone menu loads this
 // route's data to list the person's collections by title.
 
+const SORTS = [
+  { key: "added", label: "Date added" },
+  { key: "updated", label: "Date updated" },
+  { key: "name", label: "Name" },
+] as const;
+
 export const Route = createFileRoute("/collections")({
-  loader: ({ context }) => context.queryClient.fetchQuery(collectionsPageQuery),
+  validateSearch: (s: Record<string, unknown>) => ({ sort: SORTS.some((x) => x.key === s.sort) ? (s.sort as string) : undefined }),
+  loaderDeps: ({ search }) => ({ sort: search.sort }),
+  loader: ({ context, deps }) => context.queryClient.fetchQuery(collectionsPageQuery(deps.sort)),
   head: () => titleHead("Collections · Menagerie"),
   component: Collections,
 });
@@ -23,14 +33,22 @@ export const Route = createFileRoute("/collections")({
 function Collections() {
   const root = useRoot();
   const me = root.me;
-  const { own, shared, followed, savedTypes } = Route.useLoaderData();
+  const { own, shared, followed, savedTypes, sort } = Route.useLoaderData();
+  const current = SORTS.find((x) => x.key === sort) ?? SORTS[0];
   const things = own.reduce((n, c) => n + c.item_count, 0);
   return (
     <main className="page">
       <h1 className="sr-only">Collections</h1>
       <PageHeader
         caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
-        actions={<PageActions addTo="/new" />}
+        actions={
+          <PageActions addTo="/new" before={
+            // The order the person's collections show in, remembered (plans/11).
+            <Menu trigger={<><Icon name="filter" /><span>{current.label}</span></>} label={`Sort by ${current.label.toLowerCase()}`} triggerClassName="band-action band-sort" menuClassName="menu-choices">
+              {SORTS.map((x) => <MenuLink key={x.key} icon={x.key === current.key ? "check" : undefined} to={`/collections?sort=${x.key}`}>{x.label}</MenuLink>)}
+            </Menu>
+          } />
+        }
       />
       {own.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-12">
