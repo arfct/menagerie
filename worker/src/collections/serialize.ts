@@ -3,6 +3,7 @@ import { visibilityPreset, type Role } from "../access/roleFor";
 import { serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
+import { PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, ensureSlug, parseBody, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
@@ -44,7 +45,8 @@ export async function clientName(env: Env, clientId: string | null): Promise<str
 const deletedPerson = (id: string) => ({ id, handle: "deleted", display_name: "Deleted person" });
 
 type TypeCount = { media_type: string; subtype: string | null; count: number };
-type Preview = { entity_id: string; media_type: string; subtype: string | null; title: string | null; preview_url: string | null };
+type Preview = { entity_id: string; media_type: string; subtype: string | null; title: string | null } & ReturnType<typeof previewOf>;
+type PreviewRow = Pick<EntityRow, "id" | "media_type" | "preview_key" | "preview_src" | "preview_hash" | "preview_width" | "preview_height">;
 
 export async function serializeSummary(env: Env, row: CollectionRow, role: Role) {
   return (await summarize(env, [row], [role]))[0]!;
@@ -82,7 +84,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     // The first four members by list order, then the live ones among them, as previewsFor did one by one.
     stmts.push(
       env.DB.prepare(
-        `SELECT p.from_id, e.id, e.media_type, e.subtype, e.title, e.preview_key
+        `SELECT p.from_id, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}
            FROM (SELECT from_id, to_id, ROW_NUMBER() OVER (PARTITION BY from_id ORDER BY position IS NULL, position, id) AS rn
                    FROM relation WHERE kind = 'member' AND from_id IN (${list})) p
            JOIN entity e ON e.id = p.to_id AND e.deleted_at IS NULL
@@ -120,7 +122,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     kinds.push("owners");
   }
   for (const c of chunks(coverIds)) {
-    stmts.push(env.DB.prepare(`SELECT id, preview_key FROM entity WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
+    stmts.push(env.DB.prepare(`SELECT e.id, e.media_type, ${PREVIEW_COLUMNS("e")} FROM entity e WHERE e.deleted_at IS NULL AND e.id IN (${inList(c.length)})`).bind(...c));
     kinds.push("covers");
   }
   const results = await env.DB.batch(stmts);
@@ -143,8 +145,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
         const { from_id, ...t } = r as unknown as TypeCount & { from_id: string };
         types.set(from_id, [...(types.get(from_id) ?? []), t]);
       } else if (kind === "previews") {
-        const e = r as { from_id: string; id: string; media_type: string; subtype: string | null; title: string | null; preview_key: string | null };
-        const preview: Preview = { entity_id: e.id, media_type: e.media_type, subtype: e.subtype, title: e.title, preview_url: e.preview_key ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null };
+        const e = r as PreviewRow & { from_id: string; subtype: string | null; title: string | null };
+        const preview: Preview = { entity_id: e.id, media_type: e.media_type, subtype: e.subtype, title: e.title, ...previewOf(env, e) };
         previews.set(e.from_id, [...(previews.get(e.from_id) ?? []), preview]);
       } else if (kind === "derived") {
         const d = r as { from_id: string; to_id: string };
@@ -160,8 +162,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       } else if (kind === "owners") {
         owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
       } else {
-        const c = r as { id: string; preview_key: string | null };
-        covers.set(c.id, c.preview_key);
+        const c = r as PreviewRow;
+        covers.set(c.id, previewOf(env, c).preview_url);
       }
     }
   });
@@ -171,7 +173,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     const owner = owners.get(row.owner_id);
     const g = grants.get(row.id) ?? [];
     const t = types.get(row.id) ?? [];
-    const coverKey = body.cover_entity_id ? covers.get(body.cover_entity_id) : null;
+    const coverUrl = body.cover_entity_id ? (covers.get(body.cover_entity_id) ?? null) : null;
     // The type (plans/15): declared, or the one type every item shares.
     const declared = body.item_type ? { media_type: body.item_type, subtype: body.item_subtype ?? null } : null;
     const inferred = t.length === 1 ? { media_type: t[0]!.media_type, subtype: t[0]!.subtype } : null;
@@ -183,7 +185,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       slug: slugs[i]!,
       default_view: body.default_view ?? null,
       description: body.description ?? null,
-      cover_url: coverKey ? `${env.PUBLIC_ORIGIN}/api/entities/${body.cover_entity_id}/preview` : null,
+      cover_url: coverUrl,
       previews: previews.get(row.id) ?? [],
       region: body.region ?? null,
       item_type: body.item_type ?? null,

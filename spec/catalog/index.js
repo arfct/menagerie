@@ -4,6 +4,8 @@
 // the renderers, the extension, and the agent-facing descriptions alike.
 import catalog from "./types.json" with { type: "json" };
 
+export { sizedImage } from "./images.js";
+
 /** @typedef {import("./index.d.ts").Entry} Entry */
 /** @typedef {import("./index.d.ts").Identity} Identity */
 /** @typedef {import("./index.d.ts").Resolved} Resolved */

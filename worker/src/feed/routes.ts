@@ -8,6 +8,7 @@ import { collectionRole, getCollection, type CollectionRow } from "../collection
 import { clientName, entitiesById, peopleById, summarize } from "../collections/serialize";
 import { visibleThroughCollection } from "../collections/store";
 import { nowIso, ulid } from "../db/ids";
+import { previewOf } from "../entities/preview";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
@@ -56,7 +57,7 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
   const shapeOf = (id: string) => {
     const e = targets.get(id);
     if (!e || e.deleted_at) return null;
-    return { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at, preview_url: e.preview_key || e.media_type.startsWith("image/") ? `${env.PUBLIC_ORIGIN}/api/entities/${e.id}/preview` : null };
+    return { id: e.id, media_type: e.media_type, subtype: e.subtype, content_hash: e.content_hash, size: e.size, title: e.title, created_at: e.created_at, ...previewOf(env, e) };
   };
   return kept.map((a, i) => {
     const actor = people.get(a.actor_id);

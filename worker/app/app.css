@@ -493,7 +493,13 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 /* Quarters: every cell square, and no picture's own size may stretch its row. */
 .cover.mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .cover.mosaic > * { min-width: 0; min-height: 0; aspect-ratio: 1 / 1; width: 100%; height: 100%; }
-.cover img.align-top-left { object-position: left top; }
+.cover .align-top-left > img { object-position: left top; }
+/* A picture over its placeholder (plans/29): the ThumbHash sits at half strength over the surface, so it reads as a tint of the picture; the picture fades in over it once loaded. */
+.preview-image { display: block; position: relative; overflow: hidden; background: var(--md-surface-container-high); }
+.preview-image::before { content: ""; position: absolute; inset: 0; background: var(--placeholder, none) center / cover var(--placeholder-color, transparent); opacity: 0.5; }
+.preview-image > img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+.preview-image > img.is-loading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .preview-image > img { transition: none; } }
 
 /* The gallery field (plans/11): the endless hex field of kinds fills the
    window behind the page and fogs out under the band and the column, so the

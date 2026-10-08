@@ -1,6 +1,6 @@
 import type { Env } from "../../workers/env";
 import { sha256Hex } from "../db/ids";
-import { isInternalHost } from "../entities/preview";
+import { guardedFetch, isInternalHost, readCapped } from "../images/guard";
 import { canonicalLink, decodeEntities, jsonLdBlocks, metaTags, titleTag } from "../resolvers/html";
 import { canonicalUrl } from "../resolvers/types";
 
@@ -16,7 +16,6 @@ import { canonicalUrl } from "../resolvers/types";
 export const BOT_UA = "Mozilla/5.0 (compatible; MenagerieBot/1.0; +https://menagerie.fyi/bot)";
 export const SNAPSHOT_DAYS = 30;
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
-const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 5000;
 const MAX_IMAGES = 24;
 
@@ -190,52 +189,6 @@ export function mergeSnapshots(worker: PageSnapshot | null, page: PageSnapshot |
   };
 }
 
-async function readCapped(res: Response, cap: number): Promise<string> {
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (size < cap) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    size += value.byteLength;
-  }
-  await reader.cancel().catch(() => undefined);
-  const all = new Uint8Array(Math.min(size, cap));
-  let at = 0;
-  for (const c of chunks) {
-    const take = Math.min(c.byteLength, all.byteLength - at);
-    all.set(c.subarray(0, take), at);
-    at += take;
-    if (at >= all.byteLength) break;
-  }
-  return new TextDecoder().decode(all);
-}
-
-/** Fetches with redirects followed by hand, so every hop passes the address guard. */
-async function guardedFetch(url: string, fetcher: typeof fetch): Promise<{ res: Response; finalUrl: string } | null> {
-  let current = url;
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const u = new URL(current);
-    if ((u.protocol !== "https:" && u.protocol !== "http:") || isInternalHost(u.hostname) || u.username || u.password) return null;
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-    let res: Response;
-    try {
-      res = await fetcher(current, { headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", "user-agent": BOT_UA }, redirect: "manual", signal: ctl.signal });
-    } finally {
-      clearTimeout(t);
-    }
-    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-      current = new URL(res.headers.get("location")!, current).toString();
-      continue;
-    }
-    return { res, finalUrl: current };
-  }
-  return null;
-}
-
 /** Titles of pages that stand between a bot and the content: challenge screens, robot checks, generic shells. */
 const WALLED = /^(just a moment|attention required|access denied|robot check|are you a (robot|human)|security check|captcha|one more step|please wait|verify you are human|amazon(\.com)?|page not found|404)\b/i;
 
@@ -273,9 +226,10 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
     const hit = await cachedSnapshot(env, url);
     if (hit) return hit;
   }
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   let got: { res: Response; finalUrl: string } | null;
   try {
-    got = await guardedFetch(url, fetcher);
+    got = await guardedFetch(url, fetcher, { headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", "user-agent": BOT_UA }, signal });
   } catch {
     return null;
   }
@@ -288,7 +242,14 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
     snap = { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null, images: [finalUrl] };
     await res.body?.cancel().catch(() => undefined);
   } else if (!type || type === "text/html" || type === "application/xhtml+xml") {
-    snap = snapshotFromHtml(await readCapped(res, MAX_HTML_BYTES), url, finalUrl, res.status, type);
+    let html: Uint8Array;
+    try {
+      html = (await readCapped(res, MAX_HTML_BYTES, signal)).bytes;
+    } catch {
+      return null;
+    }
+    // A page past the cap is read as far as the cap: the head, where the metadata is, comes first.
+    snap = snapshotFromHtml(new TextDecoder().decode(html), url, finalUrl, res.status, type);
   } else {
     snap = { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null };
     await res.body?.cancel().catch(() => undefined);

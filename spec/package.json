@@ -17,7 +17,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "npm run check && node --test catalog/"
+    "test": "npm run check && node --test 'catalog/*.test.mjs'"
   },
   "dependencies": {
     "@arfct/agent-connection": "github:arfct/agent-connection",

@@ -1154,7 +1154,7 @@ export type paths = {
         put?: never;
         /**
          * A link that asks whoever opens it to be your friend
-         * @description Opening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.
+         * @description Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.
          */
         post: operations["createFriendLink"];
         delete?: never;
@@ -1213,7 +1213,11 @@ export type paths = {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * What an invite link is for, without opening it
+         * @description The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes.
+         */
+        get: operations["peekInvite"];
         put?: never;
         /**
          * Open an invite link
@@ -1658,8 +1662,17 @@ export type components = {
             media_type: components["schemas"]["MediaType"];
             subtype?: string | null;
             title?: string | null;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
+             */
             preview_url?: string | null;
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29). */
+            preview_hash?: string | null;
+            /** @description The preview image's width in pixels */
+            preview_width?: number | null;
+            /** @description The preview image's height in pixels */
+            preview_height?: number | null;
         };
         /** Format: date-time */
         Timestamp: string;
@@ -1789,8 +1802,17 @@ export type components = {
             content_hash: string;
             size: number;
             title?: string | null;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The thing's picture: its source, sized for a card, or the product's copy of a drawn cover or upload.
+             */
             preview_url?: string | null;
+            /** @description A ThumbHash of the preview, base64: draw it as a placeholder until preview_url loads, and keep it if that fails (plans/29). */
+            preview_hash?: string | null;
+            /** @description The preview image's width in pixels */
+            preview_width?: number | null;
+            /** @description The preview image's height in pixels */
+            preview_height?: number | null;
             aliases?: components["schemas"]["Alias"][];
             /** @description Present when the bytes are small JSON; otherwise fetch /bytes. */
             body?: string | null;
@@ -4160,6 +4182,39 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    peekInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the link leads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "collection" | "person";
+                        collection?: {
+                            id: components["schemas"]["Id"];
+                            title: string;
+                        };
+                        /** @description Who made a collection's link. */
+                        by?: components["schemas"]["Person"];
+                        person?: components["schemas"]["Person"];
+                    };
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     acceptInvite: {

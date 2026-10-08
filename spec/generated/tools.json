@@ -2690,7 +2690,7 @@
   {
     "name": "create_friend_link",
     "operationId": "createFriendLink",
-    "description": "A link that asks whoever opens it to be your friend\n\nOpening it while signed in makes a friend request from you to the opener, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
+    "description": "A link that asks whoever opens it to be your friend\n\nYour profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
     "inputSchema": {
       "type": "object",
       "properties": {

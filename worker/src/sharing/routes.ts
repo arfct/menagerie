@@ -8,7 +8,7 @@ import { requireScope } from "../auth/viewer";
 import { peopleById, serializeSummary } from "../collections/serialize";
 import { askFriend, relationship } from "../people/routes";
 import { isBlocked } from "../access/roleFor";
-import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
+import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
 
 // Grants, links, and the ACL view on a collection. Invites and access
@@ -159,6 +159,20 @@ sharing.post("/:id/invite-link", validated("createInviteLink"), requireScope("sh
  * friend request from that person to the opener, who answers it (plans/26).
  */
 export const invites = new Hono<ApiEnv>();
+
+/** What an invite link is for, without opening it: the person asking, or the collection, so a landing page can say so before sign-in (plans/26). */
+invites.get("/:token", validated("peekInvite"), async (c) => {
+  const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role, created_by FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend"; created_by: string }>();
+  if (link?.resource_kind === "person") {
+    const owner = await getPerson(c.env, link.resource_id);
+    if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+    return c.json({ kind: "person", person: serializePerson(owner) });
+  }
+  const row = link && link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;
+  if (!row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+  const by = await getPerson(c.env, link!.created_by);
+  return c.json({ kind: "collection", collection: { id: row.id, title: parseBody(row).title }, ...(by && !by.deleted_at ? { by: serializePerson(by) } : {}) });
+});
 
 invites.post("/:token", validated("acceptInvite"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer;
