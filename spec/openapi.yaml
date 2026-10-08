@@ -1058,9 +1058,10 @@ paths:
       x-mcp-tool: export_collection
       x-scope: read
       tags: [collections]
-      summary: The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link
+      summary: The collection as JSON, GeoJSON, KML, CSV, markdown, or an ephemeral link
+      description: "Markdown is the collection as a page to read (plans/30): each section's header as written, then its things as a list with a link each. JSON carries the sections; CSV and GeoJSON name each item's section when the collection has any."
       parameters:
-        - { name: format, in: query, required: true, schema: { type: string, enum: [json, geojson, kml, csv, link] } }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [json, geojson, kml, csv, markdown, link] } }
       responses:
         "200":
           description: The export. Cached in R2 under the collection's activity sequence.
@@ -1069,6 +1070,7 @@ paths:
             application/geo+json: { schema: {} }
             application/vnd.google-earth.kml+xml: { schema: { type: string } }
             text/csv: { schema: { type: string } }
+            text/markdown: { schema: { type: string } }
   /collections/{id}/og.png:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

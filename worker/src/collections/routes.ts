@@ -16,7 +16,7 @@ import { LIST_MEDIA_TYPE } from "../entities/types";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
 import { threadsFor } from "../comments/routes";
 import { rankedMembers, scoreFor } from "../ranking";
-import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS, latestSeq, type Format } from "../exports/formats";
+import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
@@ -507,7 +507,7 @@ collections.get("/:id/export", validated("exportCollection"), async (c) => {
   const seq = await latestSeq(c.env, r.row.id);
   const rows = await members(c.env, r.row, { limit: 10_000 });
   if (format === "link") {
-    const items = await collectItems(c.env, rows);
+    const items = await collectItems(c.env, r.row, rows);
     const json = exportJson(r.row, items, c.env.PUBLIC_ORIGIN);
     const { encodeLink } = await import("@menagerie/renderers/link");
     const fragment = await encodeLink({ title: parseBody(r.row).title, mediaType: LIST_MEDIA_TYPE, subtype: r.row.subtype, bytes: new TextEncoder().encode(json) });
@@ -519,8 +519,8 @@ collections.get("/:id/export", validated("exportCollection"), async (c) => {
   const filename = `${parseBody(r.row).title.replace(/[^\w.-]+/g, "_") || r.row.id}.${spec.ext}`;
   const headers = { "Content-Type": spec.contentType, "Content-Disposition": `attachment; filename="${filename}"`, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=60" };
   if (cached) return new Response(cached.body, { headers });
-  const items = await collectItems(c.env, rows);
-  const text = format === "json" ? exportJson(r.row, items, c.env.PUBLIC_ORIGIN) : format === "geojson" ? exportGeoJson(r.row, items) : format === "kml" ? exportKml(r.row, items) : exportCsv(items, c.env.PUBLIC_ORIGIN);
+  const items = await collectItems(c.env, r.row, rows);
+  const text = format === "json" ? exportJson(r.row, items, c.env.PUBLIC_ORIGIN) : format === "geojson" ? exportGeoJson(r.row, items) : format === "kml" ? exportKml(r.row, items) : format === "markdown" ? exportMarkdown(r.row, items, c.env.PUBLIC_ORIGIN) : exportCsv(r.row, items, c.env.PUBLIC_ORIGIN);
   c.executionCtx.waitUntil(c.env.BYTES.put(key, text, { httpMetadata: { contentType: spec.contentType } }));
   return new Response(text, { headers });
 });

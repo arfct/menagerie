@@ -399,7 +399,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Reads the collection as json, geojson, kml, csv, or an ephemeral link; it writes nothing.",
+        "read_only_justification": "Reads the collection as json, geojson, kml, csv, markdown, or an ephemeral link; it writes nothing.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }

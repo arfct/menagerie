@@ -2284,7 +2284,7 @@
   {
     "name": "export_collection",
     "operationId": "exportCollection",
-    "description": "The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link",
+    "description": "The collection as JSON, GeoJSON, KML, CSV, markdown, or an ephemeral link\n\nMarkdown is the collection as a page to read (plans/30): each section's header as written, then its things as a list with a link each. JSON carries the sections; CSV and GeoJSON name each item's section when the collection has any.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2300,6 +2300,7 @@
             "geojson",
             "kml",
             "csv",
+            "markdown",
             "link"
           ]
         }

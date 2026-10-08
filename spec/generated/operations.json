@@ -3114,8 +3114,8 @@
     "method": "GET",
     "path": "/collections/{id}/export",
     "mount": "api",
-    "summary": "The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link",
-    "description": "",
+    "summary": "The collection as JSON, GeoJSON, KML, CSV, markdown, or an ephemeral link",
+    "description": "Markdown is the collection as a page to read (plans/30): each section's header as written, then its things as a list with a link each. JSON carries the sections; CSV and GeoJSON name each item's section when the collection has any.",
     "tags": [
       "collections"
     ],
@@ -3148,6 +3148,7 @@
             "geojson",
             "kml",
             "csv",
+            "markdown",
             "link"
           ]
         }

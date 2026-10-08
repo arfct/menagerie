@@ -821,7 +821,10 @@ export type paths = {
             };
             cookie?: never;
         };
-        /** The collection as JSON, GeoJSON, KML, CSV, or an ephemeral link */
+        /**
+         * The collection as JSON, GeoJSON, KML, CSV, markdown, or an ephemeral link
+         * @description Markdown is the collection as a page to read (plans/30): each section's header as written, then its things as a list with a link each. JSON carries the sections; CSV and GeoJSON name each item's section when the collection has any.
+         */
         get: operations["exportCollection"];
         put?: never;
         post?: never;
@@ -3603,7 +3606,7 @@ export interface operations {
     exportCollection: {
         parameters: {
             query: {
-                format: "json" | "geojson" | "kml" | "csv" | "link";
+                format: "json" | "geojson" | "kml" | "csv" | "markdown" | "link";
             };
             header?: never;
             path: {
@@ -3623,6 +3626,7 @@ export interface operations {
                     "application/geo+json": unknown;
                     "application/vnd.google-earth.kml+xml": string;
                     "text/csv": string;
+                    "text/markdown": string;
                 };
             };
         };

@@ -106,4 +106,24 @@ describe("sections", () => {
     expect(purged.status).toBe(200);
     expect(names(purged.json)).toEqual(["X"]);
   });
+
+  it("exports as markdown by section, and names the section in JSON and CSV", async () => {
+    const a = await makePerson("secte");
+    const c = await call("POST", "/collections", { headers: a.headers, body: { title: "Trip", sections: [{ id: "intro", header: "# Kyoto\n\nFour *days*." }, { id: "eat", header: "## Where to eat" }] } });
+    const id = c.json.id as string;
+    const x = await thing(a.headers, "Kikunoi");
+    await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { items: [{ entity_id: x, note: "book ahead" }], section: "eat" } });
+    const note = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/markdown", body: "- passport\n- shoes", title: "Packing" } });
+    await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { items: [{ entity_id: note.json.id }] } });
+    const md = await call("GET", `/collections/${id}/export?format=markdown`, { headers: a.headers });
+    expect(md.status).toBe(200);
+    expect(md.text).toBe(`# Trip\n\n# Kyoto\n\nFour *days*.\n\n- [Packing](http://localhost:5173/e/${note.json.id})\n  - passport\n  - shoes\n\n## Where to eat\n\n- [Kikunoi](http://localhost:5173/e/${x}) · — book ahead\n`);
+    const json = await call("GET", `/collections/${id}/export?format=json`, { headers: a.headers });
+    expect((json.json.sections as Json[]).map((s) => s.id)).toEqual(["intro", "eat"]);
+    expect((json.json.itemListElement as Json[]).map((i) => i.section)).toEqual(["intro", "eat"]);
+    const csv = await call("GET", `/collections/${id}/export?format=csv`, { headers: a.headers });
+    const lines = csv.text.trim().split("\n");
+    expect(lines[0]).toBe("position,title,type,note,section,latitude,longitude,address,url,entity_id");
+    expect(lines[2]).toMatch(/^2,Kikunoi,Product,book ahead,eat,/);
+  });
 });
