@@ -240,5 +240,5 @@ export function useMenuDeps(): MenuDeps {
   const router = useRouter();
   const queryClient = useQueryClient();
   const root = useRoot();
-  return { ask, snack: (m, a) => snackbar.show(m, a), navigate: (to) => void go(to), revalidate: () => void afterWrite(queryClient, router, "all"), origin: root.origin };
+  return { ask, snack: (m, a) => snackbar.show(m, a), navigate: (to, opts) => void go(to, opts), revalidate: () => void afterWrite(queryClient, router, "all"), origin: root.origin };
 }

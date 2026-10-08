@@ -164,7 +164,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const close = () => {
     setSelected(new Set());
     // The open item's dialog turns back into its thumbnail (ItemOverlay), which carries the name until the transition is done.
-    void navigate(basePath + search, { viewTransition: mode === "item" });
+    // Back to the list where the reader left it.
+    void navigate(basePath + search, { viewTransition: mode === "item", preventScrollReset: true });
     hero.release();
   };
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
@@ -311,7 +312,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className="many-split side">
               <div className="many-side">
                 <div className="many-pane">
-                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`); }} />
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
                   <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Narrower" : "Wider"} title={mapExpanded ? "Narrower" : "Wider"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
