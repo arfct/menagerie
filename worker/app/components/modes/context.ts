@@ -34,13 +34,15 @@ export interface CollectionSearch {
   mark?: string;
   edit?: string;
   token?: string;
+  /** The items' order for this visit (position, added, updated, name); the collection's default when absent. */
+  sort?: string;
 }
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 export function collectionSearch(s: Record<string, unknown>): CollectionSearch {
   const out: CollectionSearch = {};
-  for (const k of ["view", "tag", "type", "mark", "edit", "token"] as const) {
+  for (const k of ["view", "tag", "type", "mark", "edit", "token", "sort"] as const) {
     const v = str(s[k]);
     if (v !== undefined) out[k] = v;
   }

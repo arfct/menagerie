@@ -11,9 +11,9 @@ import { markWordsFor, typeKey, typeMeta, type CollectionSummary } from "../lib/
 
 export const Route = createFileRoute("/saved")({
   validateSearch: collectionSearch,
-  loaderDeps: ({ search }) => ({ tag: search.tag ?? null }),
+  loaderDeps: ({ search }) => ({ tag: search.tag ?? null, sort: search.sort ?? null }),
   loader: async ({ context, deps }) => {
-    const [data, lists] = await Promise.all([context.queryClient.fetchQuery(savedQuery(deps.tag)), context.queryClient.fetchQuery(collectionsQuery)]);
+    const [data, lists] = await Promise.all([context.queryClient.fetchQuery(savedQuery(deps.tag, deps.sort)), context.queryClient.fetchQuery(collectionsQuery)]);
     return { ...data, collections: [data.collection as CollectionSummary, ...lists.collections.filter((c) => c.kind !== "saved")] };
   },
   head: () => titleHead("Saved · Menagerie"),

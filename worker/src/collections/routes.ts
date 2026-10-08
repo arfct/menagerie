@@ -21,7 +21,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setSlug, updateCollectionBody, updateMember,
-  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type MemberCursor,
+  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -49,17 +49,28 @@ async function load(c: Ctx, needed: Role): Promise<{ row: CollectionRow; role: R
   return { row, role };
 }
 
+/** The order a read asks for, else the collection's saved one, else hand order. */
+export function itemSortFor(c: Ctx, row: CollectionRow): ItemSort {
+  return (c.var.validated.query as { sort?: ItemSort } | undefined)?.sort ?? parseBody(row).default_sort ?? "position";
+}
+
+/** Whether a cursor resumes the order asked for: a keyed cursor names its order, and a position cursor is hand order's. */
+export function cursorFits(after: MemberCursor | undefined, sort: ItemSort): boolean {
+  return !after || ("sort" in after ? after.sort === sort : sort === "position");
+}
+
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: MemberCursor) {
   const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
+  const sort = itemSortFor(c, row);
   // The summary's batch runs alongside the items' two rounds.
   const [summary, rows, scores] = await Promise.all([
     serializeSummary(c.env, row, role),
-    members(c.env, row.id, { after, limit: PAGE, tag }),
+    members(c.env, row.id, { after, limit: PAGE, tag, sort }),
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
-  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
-  return { ...summary, items, next };
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
+  return { ...summary, items, next, sort };
 }
 
 /** What an item carries to another collection when moved or duplicated: its entity, note, and tags. */
@@ -70,8 +81,56 @@ const carried = (m: { to_id: string | null; attrs: string | null }) => {
 
 const parseCursor = decodeCursor;
 
+type CollectionSort = "added" | "updated" | "name";
+
+/**
+ * How a list of collections is ordered, and where a page of it resumes:
+ * newest first, most recently changed first, or by name. The cursor is
+ * the last row's id for `added`, as it always was, and the last row's
+ * sort value and id, encoded, for the other two.
+ */
+const SORTS: Record<CollectionSort, { order: (e: string) => string; after: (e: string) => string; cursor: (r: CollectionRow) => string; parse: (c: string) => unknown[] | null; compare: (a: CollectionRow, b: CollectionRow) => number }> = {
+  added: {
+    order: (e) => `${e}id DESC`,
+    after: (e) => `${e}id < ?`,
+    cursor: (r) => r.id,
+    parse: (c) => [c],
+    compare: (a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+  },
+  updated: {
+    order: (e) => `${e}updated_at DESC, ${e}id DESC`,
+    after: (e) => `(${e}updated_at < ? OR (${e}updated_at = ? AND ${e}id < ?))`,
+    cursor: (r) => keyCursor(r.updated_at, r.id),
+    parse: (c) => keyOf(c, (v, id) => [v, v, id]),
+    compare: (a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : SORTS.added.compare(a, b)),
+  },
+  name: {
+    order: (e) => `${e}title COLLATE NOCASE, ${e}id`,
+    after: (e) => `(${e}title COLLATE NOCASE > ? OR (${e}title COLLATE NOCASE = ? AND ${e}id > ?))`,
+    cursor: (r) => keyCursor(r.title ?? "", r.id),
+    parse: (c) => keyOf(c, (v, id) => [v, v, id]),
+    compare: (a, b) => (a.title ?? "").localeCompare(b.title ?? "", undefined, { sensitivity: "base" }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  },
+};
+
+function keyCursor(value: string, id: string): string {
+  const bytes = new TextEncoder().encode(JSON.stringify([value, id]));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function keyOf(cursor: string, binds: (value: string, id: string) => unknown[]): unknown[] | null {
+  try {
+    const bin = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
+    const [value, id] = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)))) as [unknown, unknown];
+    return typeof value === "string" && typeof id === "string" ? binds(value, id) : null;
+  } catch {
+    return null;
+  }
+}
+
 collections.get("/", validated("listCollections"), async (c) => {
-  const { owner, kind, followed, shared, cursor } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; shared?: boolean; cursor?: string };
+  const { owner, kind, followed, shared, cursor, sort: sortKey } = c.var.validated.query as { owner?: string; kind?: CollectionKind; followed?: boolean; shared?: boolean; cursor?: string; sort?: CollectionSort };
+  const sort = SORTS[sortKey ?? "added"];
   const viewer = c.var.viewer;
   let rows: CollectionRow[] = [];
   if (shared) {
@@ -82,7 +141,7 @@ collections.get("/", validated("listCollections"), async (c) => {
        WHERE g.resource_kind = 'entity' AND e.media_type = ? AND e.deleted_at IS NULL AND e.owner_id <> ?
          AND ((g.principal_kind = 'person' AND g.principal_id = ?)
            OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?)))
-       ORDER BY e.updated_at DESC LIMIT ?`,
+       ORDER BY ${sortKey ? sort.order("e.") : "e.updated_at DESC"} LIMIT ?`,
     )
       .bind(LIST_MEDIA_TYPE, viewer.personId, viewer.personId, viewer.personId, PAGE + 1)
       .all<CollectionRow>();
@@ -94,6 +153,8 @@ collections.get("/", validated("listCollections"), async (c) => {
       const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE deleted_at IS NULL AND media_type = ? AND id IN (${ids.map(() => "?").join(", ")})`).bind(LIST_MEDIA_TYPE, ...ids).all<CollectionRow>();
       const byId = new Map(res.results.map((r) => [r.id, r]));
       rows = ids.map((id) => byId.get(id)).filter((r): r is CollectionRow => Boolean(r));
+      // Followed lists keep the order they were followed in unless a sort is asked for.
+      if (sortKey) rows.sort(sort.compare);
     }
   } else {
     let ownerId: string;
@@ -112,10 +173,12 @@ collections.get("/", validated("listCollections"), async (c) => {
       binds.push(kind);
     }
     if (cursor) {
-      conds.push("id < ?");
-      binds.push(cursor);
+      const after = sort.parse(cursor);
+      if (!after) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+      conds.push(sort.after(""));
+      binds.push(...after);
     }
-    const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE ${conds.join(" AND ")} ORDER BY id DESC LIMIT ?`).bind(...binds, PAGE + 1).all<CollectionRow>();
+    const res = await c.env.DB.prepare(`SELECT * FROM entity WHERE ${conds.join(" AND ")} ORDER BY ${sort.order("")} LIMIT ?`).bind(...binds, PAGE + 1).all<CollectionRow>();
     rows = res.results;
   }
   // Roles in parallel (the owner's are free), then every summary in one batch.
@@ -123,7 +186,7 @@ collections.get("/", validated("listCollections"), async (c) => {
   const roles = await Promise.all(page.map((row) => collectionRole(c.env, viewer, row)));
   const visible = page.map((row, i) => ({ row, role: roles[i] })).filter((x): x is { row: CollectionRow; role: Role } => Boolean(x.role));
   const items = await summarize(c.env, visible.map((x) => x.row), visible.map((x) => x.role));
-  return c.json({ items, next: rows.length > PAGE ? rows[PAGE - 1]!.id : null });
+  return c.json({ items, next: rows.length > PAGE ? sort.cursor(rows[PAGE - 1]!) : null });
 });
 
 interface CreateInput extends CollectionBody {
@@ -150,7 +213,9 @@ collections.post("/", validated("createCollection"), requireScope("write:collect
 collections.get("/:id", validated("getCollection"), async (c) => {
   const r = await load(c, "view");
   if (r instanceof Response) return r;
-  return c.json(await fullCollection(c, r.row, r.role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
+  const after = parseCursor((c.var.validated.query as { cursor?: string }).cursor);
+  if (!cursorFits(after, itemSortFor(c, r.row))) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  return c.json(await fullCollection(c, r.row, r.role, after));
 });
 
 collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
@@ -517,7 +582,9 @@ bySlug.get("/:handle/collections/:slug", validated("getCollectionBySlug"), async
   const token = (c.var.validated.query as { token?: string }).token ?? c.req.query("token") ?? null;
   const role = await collectionRole(c.env, c.var.viewer, row, token);
   if (!role) return c.json({ error: "not_found" }, 404);
-  return c.json(await fullCollection(c, row, role, parseCursor((c.var.validated.query as { cursor?: string }).cursor)));
+  const after = parseCursor((c.var.validated.query as { cursor?: string }).cursor);
+  if (!cursorFits(after, itemSortFor(c, row))) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  return c.json(await fullCollection(c, row, role, after));
 });
 
 // ---------------------------------------------------------------- /me/saved
@@ -529,7 +596,10 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const row = await savedFor(c.env, viewer);
   const { type, status, mark, cursor, limit } = c.var.validated.query as { type?: string; status?: string; mark?: "want" | "done" | "own" | "like"; cursor?: string; limit?: number };
   const { tag } = c.var.validated.query as { tag?: string };
-  let rows = limit === 0 ? [] : await members(c.env, row.id, { after: parseCursor(cursor), limit: Math.min(PAGE, limit ?? PAGE), tag });
+  const sort = itemSortFor(c, row);
+  const after = parseCursor(cursor);
+  if (!cursorFits(after, sort)) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
+  let rows = limit === 0 ? [] : await members(c.env, row.id, { after, limit: Math.min(PAGE, limit ?? PAGE), tag, sort });
   if (type) {
     // A media type, or the chips' key media_type;Subtype (plans/15).
     const [mediaType, subtype] = type.split(";");
@@ -542,6 +612,6 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const [all, summary] = await Promise.all([serializeItems(c.env, viewer, rows), serializeSummary(c.env, row, "admin")]);
   // The filters narrow the page; a short page still continues by its cursor.
   const items = all.filter((i) => (!status || i.status === status) && (!mark || Boolean(i.marks?.[mark])));
-  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!) : null;
-  return c.json({ ...summary, items, next });
+  const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
+  return c.json({ ...summary, items, next, sort });
 });

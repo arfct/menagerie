@@ -94,6 +94,23 @@
               "friends",
               "me"
             ]
+          },
+          "collections_sort": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Collections newest first, most recently changed first, or by name.",
+                "enum": [
+                  "added",
+                  "updated",
+                  "name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order your Collections page opens in; null is newest first."
           }
         }
       }
@@ -296,6 +313,22 @@
         "description": "Opaque page cursor from a previous response's `next`.",
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
+        "schema": {
+          "type": "string",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "enum": [
+            "position",
+            "added",
+            "updated",
+            "name"
+          ]
         }
       }
     ],
@@ -1590,6 +1623,21 @@
         }
       },
       {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "description": "Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed.",
+        "schema": {
+          "type": "string",
+          "description": "Collections newest first, most recently changed first, or by name.",
+          "enum": [
+            "added",
+            "updated",
+            "name"
+          ]
+        }
+      },
+      {
         "name": "cursor",
         "in": "query",
         "required": false,
@@ -1648,6 +1696,16 @@
               "map",
               "many",
               "ranked"
+            ]
+          },
+          "default_sort": {
+            "type": "string",
+            "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+            "enum": [
+              "position",
+              "added",
+              "updated",
+              "name"
             ]
           },
           "kind": {
@@ -1801,6 +1859,22 @@
         }
       },
       {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
+        "schema": {
+          "type": "string",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "enum": [
+            "position",
+            "added",
+            "updated",
+            "name"
+          ]
+        }
+      },
+      {
         "name": "tag",
         "in": "query",
         "required": false,
@@ -1882,6 +1956,23 @@
                   "map",
                   "many",
                   "ranked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_sort": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+                "enum": [
+                  "position",
+                  "added",
+                  "updated",
+                  "name"
                 ]
               },
               {
@@ -4141,6 +4232,22 @@
         "description": "Opaque page cursor from a previous response's `next`.",
         "schema": {
           "type": "string"
+        }
+      },
+      {
+        "name": "sort",
+        "in": "query",
+        "required": false,
+        "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
+        "schema": {
+          "type": "string",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "enum": [
+            "position",
+            "added",
+            "updated",
+            "name"
+          ]
         }
       },
       {

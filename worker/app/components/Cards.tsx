@@ -91,7 +91,8 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   // The context menu answers a right click or a long press; nothing sits on the picture.
   return (
     <div className="group relative">
-      <Link to={to} className="block" viewTransition prefetch="intent" {...menuProps} onClick={mark}>
+      {/* The item opens as a dialog over the list, so the list keeps its place. */}
+      <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" {...menuProps} onClick={mark}>
         {body}
       </Link>
     </div>
@@ -165,7 +166,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   }
   return (
     <li className="h-entry relative" onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
-      <Link to={to} className="row-item specimen" viewTransition prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
+      <Link to={to} className="row-item specimen" viewTransition preventScrollReset prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
     </li>
   );
 }

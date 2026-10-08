@@ -28,6 +28,8 @@ export interface CollectionBody {
   /** Readable address under the owner's handle (plans/10). Always present after ensureSlug. */
   slug?: string | null;
   default_view?: "list" | "grid" | "map" | "ranked" | null;
+  /** The order items open in; null or absent is hand order. */
+  default_sort?: ItemSort | null;
   description?: string | null;
   cover_entity_id?: string | null;
   region?: string | null;
@@ -238,17 +240,44 @@ export async function memberCount(env: Env, collectionId: string): Promise<numbe
   return r?.n ?? 0;
 }
 
-/** Where a page of members ends (plans/24): the last row's position and id, the pair the list is ordered by. */
-export interface MemberCursor { position: number | null; id: string }
+/**
+ * The order a collection's items come in: by hand (their positions, the
+ * default), newest added first, most recently changed first, or by name.
+ */
+export type ItemSort = "position" | "added" | "updated" | "name";
 
-/** `"{position}:{id}"`, the position empty when null. */
-export function encodeCursor(row: Pick<RelationRow, "position" | "id">): string {
-  return `${row.position ?? ""}:${row.id}`;
+/**
+ * Where a page of members ends (plans/24): for hand order, the last row's
+ * position and id, the pair the list is ordered by; for the other orders,
+ * the last row's sort value and id.
+ */
+export type MemberCursor = { position: number | null; id: string } | { sort: Exclude<ItemSort, "position">; value: string; id: string };
+
+/** A member as `members` reads it: the relation, with the thing's name when the list is ordered by name. */
+export type MemberRow = RelationRow & { sort_title?: string };
+
+/** `"{position}:{id}"` for hand order, the position empty when null; `"k.{sort}.{value and id, encoded}"` for the others. */
+export function encodeCursor(row: MemberRow, sort: ItemSort = "position"): string {
+  if (sort === "position") return `${row.position ?? ""}:${row.id}`;
+  const value = sort === "added" ? "" : sort === "updated" ? row.updated_at : (row.sort_title ?? "");
+  const bytes = new TextEncoder().encode(JSON.stringify([value, row.id]));
+  return `k.${sort}.${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 }
 
-/** The pair back from a cursor; a bare number, as cursors were before plans/24, reads as that position with no id. */
+/** The place back from a cursor; a bare number, as cursors were before plans/24, reads as that position with no id. */
 export function decodeCursor(cursor: string | undefined): MemberCursor | undefined {
   if (cursor === undefined || cursor === "") return undefined;
+  const keyed = /^k\.(added|updated|name)\.([A-Za-z0-9_-]+)$/.exec(cursor);
+  if (keyed) {
+    try {
+      const bin = atob(keyed[2]!.replace(/-/g, "+").replace(/_/g, "/"));
+      const [value, id] = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)))) as [unknown, unknown];
+      if (typeof value === "string" && typeof id === "string") return { sort: keyed[1] as Exclude<ItemSort, "position">, value, id };
+    } catch {
+      // Falls through to undefined.
+    }
+    return undefined;
+  }
   const i = cursor.indexOf(":");
   if (i < 0) {
     const n = Number(cursor);
@@ -261,26 +290,46 @@ export function decodeCursor(cursor: string | undefined): MemberCursor | undefin
   return { position: n, id: cursor.slice(i + 1) };
 }
 
-export async function members(env: Env, collectionId: string, opts: { after?: MemberCursor; limit: number; tag?: string | null }): Promise<RelationRow[]> {
+/** Each order's SQL: what it sorts by, and the rows after a cursor's value and id. */
+const ITEM_ORDERS: Record<Exclude<ItemSort, "position">, { order: string; after: string; binds: (value: string, id: string) => unknown[] }> = {
+  added: { order: "r.id DESC", after: "r.id < ?", binds: (_v, id) => [id] },
+  updated: { order: "r.updated_at DESC, r.id DESC", after: "(r.updated_at < ? OR (r.updated_at = ? AND r.id < ?))", binds: (v, id) => [v, v, id] },
+  name: { order: "sort_title COLLATE NOCASE, r.id", after: "(coalesce(e.title, '') COLLATE NOCASE > ? OR (coalesce(e.title, '') COLLATE NOCASE = ? AND r.id > ?))", binds: (v, id) => [v, v, id] },
+};
+
+export async function members(env: Env, collectionId: string, opts: { after?: MemberCursor; limit: number; tag?: string | null; sort?: ItemSort }): Promise<MemberRow[]> {
+  const sort = opts.sort ?? "position";
   // Ranked collections hold unslotted items with a null position; they list last.
-  const conds = ["kind = 'member'", "from_id = ?"];
+  const conds = ["r.kind = 'member'", "r.from_id = ?"];
   const binds: unknown[] = [collectionId];
   if (opts.after) {
-    // The rows after the pair in (position IS NULL, position, id) order; a null position is the tail of the list.
-    if (opts.after.position === null) {
-      conds.push("position IS NULL AND id > ?");
-      binds.push(opts.after.id);
-    } else {
-      conds.push("(position > ? OR (position = ? AND id > ?) OR position IS NULL)");
-      binds.push(opts.after.position, opts.after.position, opts.after.id);
+    if ("sort" in opts.after) {
+      // A cursor from one order doesn't resume another; such a page starts over.
+      if (opts.after.sort === sort) {
+        conds.push(ITEM_ORDERS[opts.after.sort].after);
+        binds.push(...ITEM_ORDERS[opts.after.sort].binds(opts.after.value, opts.after.id));
+      }
+    } else if (sort === "position") {
+      // The rows after the pair in (position IS NULL, position, id) order; a null position is the tail of the list.
+      if (opts.after.position === null) {
+        conds.push("r.position IS NULL AND r.id > ?");
+        binds.push(opts.after.id);
+      } else {
+        conds.push("(r.position > ? OR (r.position = ? AND r.id > ?) OR r.position IS NULL)");
+        binds.push(opts.after.position, opts.after.position, opts.after.id);
+      }
     }
   }
   const tag = opts.tag ? normalizeTags([opts.tag])[0] : null;
   if (tag) {
-    conds.push("EXISTS (SELECT 1 FROM json_each(relation.attrs, '$.tags') WHERE json_each.value = ?)");
+    conds.push("EXISTS (SELECT 1 FROM json_each(r.attrs, '$.tags') WHERE json_each.value = ?)");
     binds.push(tag);
   }
-  const rows = await env.DB.prepare(`SELECT * FROM relation WHERE ${conds.join(" AND ")} ORDER BY position IS NULL, position, id LIMIT ?`).bind(...binds, opts.limit).all<RelationRow>();
+  const order = sort === "position" ? "r.position IS NULL, r.position, r.id" : ITEM_ORDERS[sort].order;
+  // The thing's name joins in only for the order that needs it.
+  const join = sort === "name" ? "LEFT JOIN entity e ON e.id = r.to_id" : "";
+  const select = sort === "name" ? "r.*, coalesce(e.title, '') AS sort_title" : "r.*";
+  const rows = await env.DB.prepare(`SELECT ${select} FROM relation r ${join} WHERE ${conds.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(...binds, opts.limit).all<MemberRow>();
   return rows.results;
 }
 

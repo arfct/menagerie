@@ -245,6 +245,77 @@ describe("collections", () => {
   });
 });
 
+describe("sorting collections", () => {
+  it("lists newest first, most recently changed first, or by name", async () => {
+    const ada = await makePerson("sorter");
+    const made: string[] = [];
+    for (const title of ["banana", "Apple", "cherry"]) made.push((await call("POST", "/collections", { headers: ada.headers, body: { title } })).json.id as string);
+    // Renaming the first one made makes it the most recently changed.
+    await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind("2099-01-01T00:00:00.000Z", made[0]).run();
+    const titles = async (q: string) => ((await call("GET", `/collections${q}`, { headers: ada.headers })).json.items as Json[]).map((c) => c.title);
+    expect(await titles("")).toEqual(["cherry", "Apple", "banana"]);
+    expect(await titles("?sort=added")).toEqual(["cherry", "Apple", "banana"]);
+    expect(await titles("?sort=updated")).toEqual(["banana", "cherry", "Apple"]);
+    // Names sort without regard to case.
+    expect(await titles("?sort=name")).toEqual(["Apple", "banana", "cherry"]);
+    expect((await call("GET", "/collections?sort=size", { headers: ada.headers })).status).toBe(400);
+    // A cursor from one order doesn't resume another.
+    expect((await call("GET", `/collections?sort=name&cursor=${made[0]}`, { headers: ada.headers })).status).toBe(400);
+  });
+
+  it("sorts what's shared with the viewer by the same orders", async () => {
+    const owner = await makePerson("lender");
+    const reader = await makePerson("borrower");
+    for (const title of ["zinnia", "aster"]) {
+      const c = (await call("POST", "/collections", { headers: owner.headers, body: { title } })).json;
+      await call("POST", `/collections/${c.id}/grants`, { headers: owner.headers, body: { principal_kind: "person", principal_id: reader.handle, role: "view" } });
+    }
+    const titles = async (q: string) => ((await call("GET", `/collections?shared=true${q}`, { headers: reader.headers })).json.items as Json[]).map((c) => c.title);
+    expect(await titles("&sort=name")).toEqual(["aster", "zinnia"]);
+    expect(await titles("&sort=added")).toEqual(["aster", "zinnia"]);
+  });
+});
+
+describe("sorting a collection's items", () => {
+  it("orders by hand, newest added, most recently changed, or name, and opens in the saved default", async () => {
+    const ada = await makePerson("itemsorter");
+    const c = (await call("POST", "/collections", { headers: ada.headers, body: { title: "Fruit" } })).json;
+    for (const name of ["banana", "Apple", "cherry"]) {
+      await call("POST", `/collections/${c.id}/items`, { headers: ada.headers, body: { items: [{ entity: { media_type: LD_JSON, subtype: "Product", body: JSON.stringify({ "@type": "Product", name }), title: name } }] } });
+    }
+    const all = (await call("GET", `/collections/${c.id}`, { headers: ada.headers })).json.items as Json[];
+    // The first one added changes last, so it is the most recently changed.
+    await env.DB.prepare("UPDATE relation SET updated_at = ? WHERE id = ?").bind("2099-01-01T00:00:00.000Z", all[0]!.id).run();
+    const names = async (q: string) => {
+      const res = (await call("GET", `/collections/${c.id}${q}`, { headers: ada.headers })).json;
+      return { sort: res.sort, names: (res.items as Json[]).map((i) => (i.entity as Json).title) };
+    };
+    expect(await names("")).toEqual({ sort: "position", names: ["banana", "Apple", "cherry"] });
+    expect(await names("?sort=added")).toEqual({ sort: "added", names: ["cherry", "Apple", "banana"] });
+    expect(await names("?sort=updated")).toEqual({ sort: "updated", names: ["banana", "cherry", "Apple"] });
+    expect(await names("?sort=name")).toEqual({ sort: "name", names: ["Apple", "banana", "cherry"] });
+
+    // Saved as the default, it is the order the collection opens in; asking for another still works.
+    expect((await call("PATCH", `/collections/${c.id}`, { headers: ada.headers, body: { default_sort: "name" } })).json.default_sort).toBe("name");
+    expect(await names("")).toEqual({ sort: "name", names: ["Apple", "banana", "cherry"] });
+    expect(await names("?sort=position")).toEqual({ sort: "position", names: ["banana", "Apple", "cherry"] });
+
+    // A cursor from one order doesn't resume another.
+    expect((await call("GET", `/collections/${c.id}?sort=position&cursor=k.name.WyJiIiwiYyJd`, { headers: ada.headers })).status).toBe(400);
+    expect((await call("GET", `/collections/${c.id}?sort=name&cursor=1:abc`, { headers: ada.headers })).status).toBe(400);
+  });
+
+  it("keeps a person's Collections order on their account, and only theirs", async () => {
+    const ada = await makePerson("keeper");
+    expect((await call("GET", "/me", { headers: ada.headers })).json.collections_sort).toBeNull();
+    await call("PATCH", "/me", { headers: ada.headers, body: { collections_sort: "name" } });
+    expect((await call("GET", "/me", { headers: ada.headers })).json.collections_sort).toBe("name");
+    expect((await call("PATCH", "/me", { headers: ada.headers, body: { collections_sort: "size" } })).status).toBe(400);
+    await call("PATCH", "/me", { headers: ada.headers, body: { collections_sort: null } });
+    expect((await call("GET", "/me", { headers: ada.headers })).json.collections_sort).toBeNull();
+  });
+});
+
 describe("the light paths behind a page (plans/13 latency)", () => {
   it("types a collection by declaration or by its items, counts what it holds, and says who it is shared with", async () => {
     const a = await makePerson("typer");
