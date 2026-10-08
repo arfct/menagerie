@@ -1,10 +1,11 @@
 import type { Env } from "../../workers/env";
-import { parseBody, type CollectionRow, type RelationRow } from "../collections/store";
+import { describe } from "@menagerie/spec/catalog";
+import { descriptionOf, parseBody, sectionIdOf, sectionsOf, type CollectionRow, type RelationRow, type Section } from "../collections/store";
 import { getEntity, readBytes, type EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 
-// export_collection (plans/05, Promises): JSON, GeoJSON, KML, CSV, and the
-// ephemeral link. The JSON form is the collection with every item's bytes
+// export_collection (plans/05, Promises): JSON, GeoJSON, KML, CSV, markdown,
+// and the ephemeral link. The JSON form is the collection with every item's bytes
 // inline, so it re-imports whole. Cached in R2 under
 // export/{collection_id}/{format}/{activity_seq} (plans/02).
 
@@ -13,19 +14,28 @@ export interface ExportItem {
   body: string | null;
   note: string | null;
   position: number | null;
+  /** The section's id (plans/30); the first section's for members in the default. */
+  section: string;
   added_at: string;
 }
 
-export async function collectItems(env: Env, rows: RelationRow[]): Promise<ExportItem[]> {
+export async function collectItems(env: Env, row: CollectionRow, rows: RelationRow[]): Promise<ExportItem[]> {
+  const body = parseBody(row);
   const out: ExportItem[] = [];
   for (const r of rows) {
     const entity = await getEntity(env, r.to_id!);
     if (!entity) continue;
     const bytes = await readBytes(env, entity);
-    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: (JSON.parse(r.attrs ?? "{}") as { note?: string }).note ?? null, position: r.position, added_at: r.created_at });
+    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: (JSON.parse(r.attrs ?? "{}") as { note?: string }).note ?? null, position: r.position, section: sectionIdOf(body, r.section), added_at: r.created_at });
   }
   return out;
 }
+
+/** The sections with ids, for an export; a plain collection has one with none, and its items carry no section. */
+const sectioned = (row: CollectionRow): Section[] | null => {
+  const list = sectionsOf(parseBody(row));
+  return list.length > 1 || list[0]!.id ? list : null;
+};
 
 export function exportJson(row: CollectionRow, items: ExportItem[], origin: string): string {
   const body = parseBody(row);
@@ -38,7 +48,9 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
       id: row.id,
       url: `${origin}/c/${row.id}`,
       name: body.title,
-      description: body.description ?? undefined,
+      description: descriptionOf(body) ?? undefined,
+      // The sections as written (plans/30); each item names its own.
+      sections: sectioned(row)?.map((sec) => ({ id: sec.id, header: sec.header ?? undefined, view: sec.view ?? undefined, item_type: sec.item_type ?? undefined, item_subtype: sec.item_subtype ?? undefined })),
       region: body.region ?? undefined,
       category: body.category ?? undefined,
       dateCreated: row.created_at,
@@ -46,6 +58,7 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
       itemListElement: items.map((it, i) => ({
         "@type": "ListItem",
         position: i + 1,
+        section: sectioned(row) ? it.section : undefined,
         note: it.note ?? undefined,
         item: {
           id: it.entity.id,
@@ -80,7 +93,7 @@ function geoOf(it: ExportItem): Geo | null {
 export function exportGeoJson(row: CollectionRow, items: ExportItem[]): string {
   const features = items.flatMap((it) => {
     const g = geoOf(it);
-    return g ? [{ type: "Feature", geometry: { type: "Point", coordinates: [g.lng, g.lat] }, properties: { name: g.name, address: g.address, note: it.note ?? undefined, entity_id: it.entity.id } }] : [];
+    return g ? [{ type: "Feature", geometry: { type: "Point", coordinates: [g.lng, g.lat] }, properties: { name: g.name, address: g.address, note: it.note ?? undefined, section: sectioned(row) ? it.section : undefined, entity_id: it.entity.id } }] : [];
   });
   return JSON.stringify({ type: "FeatureCollection", name: parseBody(row).title, features }, null, 2);
 }
@@ -95,7 +108,8 @@ export function exportKml(row: CollectionRow, items: ExportItem[]): string {
     const desc = [g.address, it.note].filter(Boolean).join("\n");
     return [`    <Placemark><name>${xml(g.name)}</name>${desc ? `<description>${xml(desc)}</description>` : ""}<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`];
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${xml(body.title)}</name>${body.description ? `\n    <description>${xml(body.description)}</description>` : ""}\n${placemarks.join("\n")}\n  </Document>\n</kml>\n`;
+  const description = descriptionOf(body);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${xml(body.title)}</name>${description ? `\n    <description>${xml(description)}</description>` : ""}\n${placemarks.join("\n")}\n  </Document>\n</kml>\n`;
 }
 
 const csvCell = (v: unknown) => {
@@ -103,8 +117,10 @@ const csvCell = (v: unknown) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function exportCsv(items: ExportItem[], origin: string): string {
-  const header = ["position", "title", "type", "note", "latitude", "longitude", "address", "url", "entity_id"];
+export function exportCsv(row: CollectionRow, items: ExportItem[], origin: string): string {
+  const secs = sectioned(row);
+  // A section column only when the collection has sections (plans/30), so older files read the same.
+  const header = ["position", "title", "type", "note", ...(secs ? ["section"] : []), "latitude", "longitude", "address", "url", "entity_id"];
   const lines = items.map((it, i) => {
     const g = geoOf(it);
     let url = "";
@@ -115,9 +131,42 @@ export function exportCsv(items: ExportItem[], origin: string): string {
         url = "";
       }
     }
-    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${it.entity.id}`, it.entity.id].map(csvCell).join(",");
+    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", ...(secs ? [it.section] : []), g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${it.entity.id}`, it.entity.id].map(csvCell).join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";
+}
+
+/**
+ * The collection as a page to read (plans/30): the title, then each
+ * section's header as written and its things as a list, each with its
+ * catalog subtitle, its note, and a link. What a trip plan is for.
+ */
+export function exportMarkdown(row: CollectionRow, items: ExportItem[], origin: string): string {
+  const body = parseBody(row);
+  const secs = sectionsOf(body);
+  const line = (it: ExportItem) => {
+    const d = describe({ media_type: it.entity.media_type, subtype: it.entity.subtype, title: it.entity.title, body: it.body });
+    const title = (d.title ?? it.entity.title ?? it.entity.subtype ?? it.entity.media_type).replace(/[[\]]/g, "");
+    let url = "";
+    if (it.body && it.entity.media_type.endsWith("+json")) {
+      try {
+        url = String((JSON.parse(it.body) as { url?: string }).url ?? "");
+      } catch {
+        url = "";
+      }
+    }
+    const parts = [`[${title}](${url || `${origin}/e/${it.entity.id}`})`, d.subtitle, it.note ? `— ${it.note}` : null].filter(Boolean);
+    const text = it.entity.media_type === "text/markdown" || it.entity.media_type === "text/plain" ? it.body?.trim() : null;
+    // A note's own words go in, indented under its line.
+    return `- ${parts.join(" · ")}${text ? `\n${text.split("\n").map((l) => `  ${l}`).join("\n")}` : ""}`;
+  };
+  const out = [`# ${body.title}`, ""];
+  for (const sec of secs) {
+    const mine = items.filter((it) => it.section === sec.id);
+    if (sec.header?.trim()) out.push(sec.header.trim(), "");
+    if (mine.length) out.push(...mine.map(line), "");
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
 }
 
 export const FORMATS = {
@@ -125,6 +174,7 @@ export const FORMATS = {
   geojson: { contentType: "application/geo+json; charset=utf-8", ext: "geojson" },
   kml: { contentType: "application/vnd.google-earth.kml+xml; charset=utf-8", ext: "kml" },
   csv: { contentType: "text/csv; charset=utf-8", ext: "csv" },
+  markdown: { contentType: "text/markdown; charset=utf-8", ext: "md" },
 } as const;
 
 export type Format = keyof typeof FORMATS | "link";

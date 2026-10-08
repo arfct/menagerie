@@ -38,6 +38,81 @@ export interface CollectionBody {
   item_subtype?: string | null;
   category?: string | null;
   display?: DisplayOverride | null;
+  /** The sections, in order (plans/30). Absent or empty: one default section whose header is `description` and whose view is `default_view`. */
+  sections?: Section[] | null;
+}
+
+/** A section of a collection (plans/30): a markdown header, then its things, shown its own way. The first is the default section. */
+export interface Section {
+  /** Short, random, stable: the anchor on the page and the value in a member's `section`. */
+  id: string;
+  header?: string | null;
+  view?: "list" | "grid" | "map" | "many" | "ranked" | "stack" | null;
+  display?: DisplayOverride | null;
+  item_type?: string | null;
+  item_subtype?: string | null;
+}
+
+/** The sections as the reader sees them: always at least one. With no array, the one default section is made from the description and default view, with no id. */
+export function sectionsOf(body: CollectionBody): Section[] {
+  const list = (body.sections ?? []).filter((s) => s && typeof s.id === "string" && s.id);
+  if (list.length > 0) return list;
+  return [{ id: "", header: body.description ?? null, view: body.default_view ?? null }];
+}
+
+/** The first section's header as the collection's one-line description: its first paragraph, as plain text, cut at 280. */
+export function descriptionOf(body: CollectionBody): string | null {
+  const header = sectionsOf(body)[0]!.header ?? "";
+  const para = header.split(/\n\s*\n/).map((p) => p.trim()).find(Boolean) ?? "";
+  const plain = para.replace(/^#{1,6}\s+/gm, "").replace(/[*_`~]+/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+  if (!plain) return null;
+  return plain.length > 280 ? `${plain.slice(0, 279).trimEnd()}…` : plain;
+}
+
+/** A short section id: six characters of base32, as `s-k3f9mz`, for an anchor that reads. */
+export function newSectionId(): string {
+  return `s-${secret(4).replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 6).padEnd(6, "x")}`;
+}
+
+/**
+ * Sections as written (plans/30): each gets an id when it lacks one, ids
+ * stay unique, and a `description` given alongside becomes the first
+ * header when that is empty. With sections present, `description` is not
+ * stored apart from them.
+ */
+export function normalizeSections(input: Partial<CollectionBody>): Partial<CollectionBody> {
+  if (!Array.isArray(input.sections) || input.sections.length === 0) return input;
+  const seen = new Set<string>();
+  const sections: Section[] = input.sections.map((sec) => {
+    let id = typeof sec.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(sec.id) ? sec.id : "";
+    while (!id || seen.has(id)) id = newSectionId();
+    seen.add(id);
+    return { ...sec, id };
+  });
+  const { description, ...rest } = input;
+  if (description && !sections[0]!.header) sections[0] = { ...sections[0]!, header: description };
+  return { ...rest, sections };
+}
+
+/** A section id for a member column: the default section is stored as null, whether addressed by "" or by the first section's id. */
+export function sectionColumn(body: CollectionBody, section: string | null | undefined): string | null {
+  if (!section) return null;
+  const list = sectionsOf(body);
+  return section === list[0]!.id ? null : section;
+}
+
+/** The section id a member reports: the first section's id (or "" with no array) for a null column. */
+export function sectionIdOf(body: CollectionBody, column: string | null): string {
+  const list = sectionsOf(body);
+  return column === null || !list.some((s) => s.id === column) ? list[0]!.id : column;
+}
+
+/** A SQL expression giving each member's section index in the collection's order, with the binds it needs. Unknown and null sections are the default. */
+function sectionIndexSql(body: CollectionBody, prefix = ""): { sql: string; binds: (string | number)[] } {
+  const ids = sectionsOf(body).map((s) => s.id).filter(Boolean);
+  // Not a bare literal: SQLite reads `ORDER BY 0` as a column number. Of the id, never null, so the product is 0 and not null.
+  if (ids.length === 0) return { sql: `0 * length(${prefix}id)`, binds: [] };
+  return { sql: `CASE ${prefix}section ${ids.map(() => "WHEN ? THEN ?").join(" ")} ELSE 0 END`, binds: ids.flatMap((id, i) => [id, i]) };
 }
 
 export interface CollectionRow extends EntityRow {
@@ -60,6 +135,8 @@ export interface RelationRow {
   to_kind: "entity" | "relation";
   author_id: string;
   via_client_id: string | null;
+  /** The section the member is in (plans/30); null is the default section. */
+  section: string | null;
   position: number | null;
   attrs: string | null;
   visibility: "inherit" | "me";
@@ -164,7 +241,7 @@ export async function createCollection(env: Env, viewer: Viewer, kind: Collectio
   const id = ulid();
   const now = nowIso();
   const slug = await uniqueSlug(env, viewer.personId, input.slug ?? (kind === "saved" ? "saved" : input.title));
-  const body = { ...input, slug };
+  const body = { ...(normalizeSections(input) as CollectionBody), slug };
   const text = JSON.stringify(body);
   await env.DB.prepare(
     `INSERT INTO entity (id, media_type, subtype, content_hash, scope, body, size, title, owner_id, created_at, updated_at)
@@ -181,7 +258,14 @@ export async function getCollection(env: Env, id: string): Promise<CollectionRow
 }
 
 export async function updateCollectionBody(env: Env, row: CollectionRow, patch: Partial<CollectionBody>): Promise<CollectionRow> {
-  const body = { ...parseBody(row), ...patch };
+  const before = parseBody(row);
+  let change = normalizeSections(patch);
+  // A description written to a collection that has sections is its first header (plans/30).
+  if ("description" in change && !("sections" in change) && (before.sections?.length ?? 0) > 0) {
+    const { description, ...rest } = change;
+    change = { ...rest, sections: before.sections!.map((sec, i) => (i === 0 ? { ...sec, header: description ?? null } : sec)) };
+  }
+  const body = { ...before, ...change };
   const text = JSON.stringify(body);
   await env.DB.prepare("UPDATE entity SET body = ?, size = ?, title = ?, updated_at = ? WHERE id = ?").bind(text, text.length, body.title, nowIso(), row.id).run();
   return (await getCollection(env, row.id))!;
@@ -235,8 +319,9 @@ export async function typeCounts(env: Env, collectionId: string): Promise<{ medi
   return r.results;
 }
 
-export async function memberCount(env: Env, collectionId: string): Promise<number> {
-  const r = await env.DB.prepare("SELECT count(*) AS n FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ n: number }>();
+export async function memberCount(env: Env, collectionId: string, section?: string | null): Promise<number> {
+  const scoped = section === undefined ? "" : ` AND ${sectionCond(section)}`;
+  const r = await env.DB.prepare(`SELECT count(*) AS n FROM relation WHERE kind = 'member' AND from_id = ?${scoped}`).bind(collectionId, ...(section === undefined ? [] : sectionBinds(section))).first<{ n: number }>();
   return r?.n ?? 0;
 }
 
@@ -247,24 +332,24 @@ export async function memberCount(env: Env, collectionId: string): Promise<numbe
 export type ItemSort = "position" | "added" | "updated" | "name";
 
 /**
- * Where a page of members ends (plans/24): for hand order, the last row's
- * position and id, the pair the list is ordered by; for the other orders,
- * the last row's sort value and id.
+ * Where a page of members ends (plans/24, 29): for hand order, the last
+ * row's section, position, and id, the triple the list is ordered by; for
+ * the other orders, the last row's sort value and id.
  */
-export type MemberCursor = { position: number | null; id: string } | { sort: Exclude<ItemSort, "position">; value: string; id: string };
+export type MemberCursor = { section: string | null; position: number | null; id: string } | { sort: Exclude<ItemSort, "position">; value: string; id: string };
 
 /** A member as `members` reads it: the relation, with the thing's name when the list is ordered by name. */
 export type MemberRow = RelationRow & { sort_title?: string };
 
-/** `"{position}:{id}"` for hand order, the position empty when null; `"k.{sort}.{value and id, encoded}"` for the others. */
+/** `"{section}:{position}:{id}"` for hand order, the section empty for the default and the position empty when null; `"k.{sort}.{value and id, encoded}"` for the others. */
 export function encodeCursor(row: MemberRow, sort: ItemSort = "position"): string {
-  if (sort === "position") return `${row.position ?? ""}:${row.id}`;
+  if (sort === "position") return `${row.section ?? ""}:${row.position ?? ""}:${row.id}`;
   const value = sort === "added" ? "" : sort === "updated" ? row.updated_at : (row.sort_title ?? "");
   const bytes = new TextEncoder().encode(JSON.stringify([value, row.id]));
   return `k.${sort}.${btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
 }
 
-/** The place back from a cursor; a bare number, as cursors were before plans/24, reads as that position with no id. */
+/** The place back from a cursor. Two parts, as cursors were before plans/30, read as the default section; a bare number, as before plans/24, as that position with no id. */
 export function decodeCursor(cursor: string | undefined): MemberCursor | undefined {
   if (cursor === undefined || cursor === "") return undefined;
   const keyed = /^k\.(added|updated|name)\.([A-Za-z0-9_-]+)$/.exec(cursor);
@@ -278,16 +363,16 @@ export function decodeCursor(cursor: string | undefined): MemberCursor | undefin
     }
     return undefined;
   }
-  const i = cursor.indexOf(":");
-  if (i < 0) {
+  const parts = cursor.split(":");
+  if (parts.length === 1) {
     const n = Number(cursor);
     // "~" sorts after every ULID, so the row at that position is passed, as `position > ?` passed it.
-    return Number.isFinite(n) ? { position: n, id: "~" } : undefined;
+    return Number.isFinite(n) ? { section: null, position: n, id: "~" } : undefined;
   }
-  const head = cursor.slice(0, i);
+  const [section, head, id] = parts.length === 2 ? [null, parts[0]!, parts[1]!] : [parts[0]! || null, parts[1]!, parts.slice(2).join(":")];
   const n = head === "" ? null : Number(head);
   if (n !== null && !Number.isFinite(n)) return undefined;
-  return { position: n, id: cursor.slice(i + 1) };
+  return { section, position: n, id };
 }
 
 /** Each order's SQL: what it sorts by, and the rows after a cursor's value and id. */
@@ -297,11 +382,18 @@ const ITEM_ORDERS: Record<Exclude<ItemSort, "position">, { order: string; after:
   name: { order: "sort_title COLLATE NOCASE, r.id", after: "(coalesce(e.title, '') COLLATE NOCASE > ? OR (coalesce(e.title, '') COLLATE NOCASE = ? AND r.id > ?))", binds: (v, id) => [v, v, id] },
 };
 
-export async function members(env: Env, collectionId: string, opts: { after?: MemberCursor; limit: number; tag?: string | null; sort?: ItemSort }): Promise<MemberRow[]> {
+export async function members(env: Env, row: CollectionRow, opts: { after?: MemberCursor; limit: number; tag?: string | null; sort?: ItemSort; section?: string | null }): Promise<MemberRow[]> {
   const sort = opts.sort ?? "position";
-  // Ranked collections hold unslotted items with a null position; they list last.
+  const body = parseBody(row);
+  const idx = sectionIndexSql(body, "r.");
+  // Ranked collections hold unslotted items with a null position; they list last within their section.
   const conds = ["r.kind = 'member'", "r.from_id = ?"];
-  const binds: unknown[] = [collectionId];
+  const binds: unknown[] = [row.id];
+  if (opts.section !== undefined) {
+    const col = sectionColumn(body, opts.section);
+    conds.push(col === null ? "r.section IS NULL" : "r.section = ?");
+    if (col !== null) binds.push(col);
+  }
   if (opts.after) {
     if ("sort" in opts.after) {
       // A cursor from one order doesn't resume another; such a page starts over.
@@ -310,14 +402,14 @@ export async function members(env: Env, collectionId: string, opts: { after?: Me
         binds.push(...ITEM_ORDERS[opts.after.sort].binds(opts.after.value, opts.after.id));
       }
     } else if (sort === "position") {
-      // The rows after the pair in (position IS NULL, position, id) order; a null position is the tail of the list.
-      if (opts.after.position === null) {
-        conds.push("r.position IS NULL AND r.id > ?");
-        binds.push(opts.after.id);
-      } else {
-        conds.push("(r.position > ? OR (r.position = ? AND r.id > ?) OR r.position IS NULL)");
-        binds.push(opts.after.position, opts.after.position, opts.after.id);
-      }
+      // The rows after the triple in (section index, position IS NULL, position, id) order; a null position is the tail of its section.
+      const afterSection = opts.after.section;
+      const afterIdx = Math.max(0, sectionsOf(body).findIndex((s) => s.id === (afterSection ?? "")));
+      const sameSection = opts.after.position === null ? "(r.position IS NULL AND r.id > ?)" : "(r.position > ? OR (r.position = ? AND r.id > ?) OR r.position IS NULL)";
+      conds.push(`((${idx.sql}) > ? OR ((${idx.sql}) = ? AND ${sameSection}))`);
+      binds.push(...idx.binds, afterIdx, ...idx.binds, afterIdx);
+      if (opts.after.position === null) binds.push(opts.after.id);
+      else binds.push(opts.after.position, opts.after.position, opts.after.id);
     }
   }
   const tag = opts.tag ? normalizeTags([opts.tag])[0] : null;
@@ -325,35 +417,41 @@ export async function members(env: Env, collectionId: string, opts: { after?: Me
     conds.push("EXISTS (SELECT 1 FROM json_each(r.attrs, '$.tags') WHERE json_each.value = ?)");
     binds.push(tag);
   }
-  const order = sort === "position" ? "r.position IS NULL, r.position, r.id" : ITEM_ORDERS[sort].order;
+  // Hand order walks the sections in turn (plans/30); the other orders run across the whole collection.
+  const order = sort === "position" ? `(${idx.sql}), r.position IS NULL, r.position, r.id` : ITEM_ORDERS[sort].order;
+  const orderBinds = sort === "position" ? idx.binds : [];
   // The thing's name joins in only for the order that needs it.
   const join = sort === "name" ? "LEFT JOIN entity e ON e.id = r.to_id" : "";
   const select = sort === "name" ? "r.*, coalesce(e.title, '') AS sort_title" : "r.*";
-  const rows = await env.DB.prepare(`SELECT ${select} FROM relation r ${join} WHERE ${conds.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(...binds, opts.limit).all<MemberRow>();
+  const rows = await env.DB.prepare(`SELECT ${select} FROM relation r ${join} WHERE ${conds.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(...binds, ...orderBinds, opts.limit).all<MemberRow>();
   return rows.results;
 }
 
-async function lastPosition(env: Env, collectionId: string): Promise<number> {
-  const r = await env.DB.prepare("SELECT max(position) AS p FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ p: number | null }>();
+const sectionCond = (section: string | null) => (section === null ? "section IS NULL" : "section = ?");
+const sectionBinds = (section: string | null) => (section === null ? [] : [section]);
+
+async function lastPosition(env: Env, collectionId: string, section: string | null): Promise<number> {
+  const r = await env.DB.prepare(`SELECT max(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).first<{ p: number | null }>();
   return r?.p ?? 0;
 }
 
-/** Positions for `count` new items placed after `afterItemId` (null: at the end). */
-export async function positionsAfter(env: Env, collectionId: string, afterItemId: string | null | undefined, count: number): Promise<number[]> {
+/** Positions for `count` new items placed after `afterItemId` (null: at the start; undefined: at the end) within a section (null: the default). */
+export async function positionsAfter(env: Env, collectionId: string, afterItemId: string | null | undefined, count: number, section: string | null = null): Promise<number[]> {
   if (afterItemId === undefined) {
-    const last = await lastPosition(env, collectionId);
+    const last = await lastPosition(env, collectionId, section);
     return Array.from({ length: count }, (_, i) => last + i + 1);
   }
   let lo: number;
   if (afterItemId === null) {
-    const first = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ?").bind(collectionId).first<{ p: number | null }>();
+    const first = await env.DB.prepare(`SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).first<{ p: number | null }>();
     lo = (first?.p ?? 1) - count - 1;
     return Array.from({ length: count }, (_, i) => lo + i + 1);
   }
   const anchor = await memberById(env, collectionId, afterItemId);
   if (!anchor) throw new Error("anchor_not_found");
   lo = anchor.position ?? 0;
-  const next = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND position > ?").bind(collectionId, lo).first<{ p: number | null }>();
+  // After an anchor, the new items join the anchor's section.
+  const next = await env.DB.prepare(`SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(anchor.section)} AND position > ?`).bind(collectionId, ...sectionBinds(anchor.section), lo).first<{ p: number | null }>();
   const hi = next?.p ?? lo + count + 1;
   const step = (hi - lo) / (count + 1);
   return Array.from({ length: count }, (_, i) => lo + step * (i + 1));
@@ -398,6 +496,8 @@ function memberAttrs(base: Record<string, unknown>, note: string | null | undefi
 export interface AddOptions {
   /** Ranked collections: new items wait unslotted (null position) for comparisons. */
   unranked?: boolean;
+  /** The section column the new members join (plans/30); null is the default. Ignored after an anchor item, whose section wins. */
+  section?: string | null;
 }
 
 /** Inserts members that are not already present; returns the new rows in order. */
@@ -413,7 +513,10 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
   }
   const fresh = wanted.filter((w) => !existing.has(w.entityId));
   if (fresh.length === 0) return { added: [], skipped: [...existing] };
-  const positions = opts.unranked ? fresh.map(() => null) : await positionsAfter(env, collectionId, after, fresh.length);
+  const anchor = after ? await memberById(env, collectionId, after) : null;
+  if (after && !anchor) throw new Error("anchor_not_found");
+  const section = anchor ? anchor.section : (opts.section ?? null);
+  const positions = opts.unranked ? fresh.map(() => null) : await positionsAfter(env, collectionId, after, fresh.length, section);
   const now = nowIso();
   const rows: RelationRow[] = fresh.map((w, i) => ({
     id: ulid(),
@@ -423,18 +526,19 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     to_kind: "entity",
     author_id: viewer.personId,
     via_client_id: viaOf(viewer),
+    section,
     position: positions[i] ?? null,
     attrs: memberAttrs({}, w.note ?? null, w.tags ?? null),
     visibility: "inherit",
     created_at: now,
     updated_at: now,
   }));
-  const COLS = 12;
+  const COLS = 13;
   for (const batch of chunked(rows, COLS)) {
     await env.DB.prepare(
-      `INSERT OR IGNORE INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, position, attrs, visibility, created_at, updated_at) VALUES ${placeholders(batch.length, COLS)}`,
+      `INSERT OR IGNORE INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, section, position, attrs, visibility, created_at, updated_at) VALUES ${placeholders(batch.length, COLS)}`,
     )
-      .bind(...batch.flatMap((r) => [r.id, r.kind, r.from_id, r.to_id, r.to_kind, r.author_id, r.via_client_id, r.position, r.attrs, r.visibility, r.created_at, r.updated_at]))
+      .bind(...batch.flatMap((r) => [r.id, r.kind, r.from_id, r.to_id, r.to_kind, r.author_id, r.via_client_id, r.section, r.position, r.attrs, r.visibility, r.created_at, r.updated_at]))
       .run();
   }
   await touch(env, collectionId);
@@ -453,28 +557,72 @@ export async function replaceEntity(env: Env, item: RelationRow, entityId: strin
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
-/** One row: the moved item's new fractional position (plans/02). */
-export async function moveMember(env: Env, collectionId: string, itemId: string, afterItemId: string | null): Promise<RelationRow> {
+/**
+ * One row: the moved item's new fractional position (plans/02), and its
+ * section (plans/30). After an anchor, it joins the anchor's section; to the
+ * start, it joins `section` (undefined: stays where it is).
+ */
+export async function moveMember(env: Env, collectionId: string, itemId: string, afterItemId: string | null, section?: string | null): Promise<RelationRow> {
   const item = await memberById(env, collectionId, itemId);
   if (!item) throw new Error("item_not_found");
   if (afterItemId === itemId) return item;
   let lo: number;
   let hi: number;
+  let target: string | null;
   if (afterItemId === null) {
-    const first = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND id <> ?").bind(collectionId, itemId).first<{ p: number | null }>();
+    target = section === undefined ? item.section : section;
+    const first = await env.DB.prepare(`SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(target)} AND id <> ?`).bind(collectionId, ...sectionBinds(target), itemId).first<{ p: number | null }>();
     hi = first?.p ?? 1;
     lo = hi - 2;
   } else {
     const anchor = await memberById(env, collectionId, afterItemId);
     if (!anchor) throw new Error("anchor_not_found");
+    target = anchor.section;
     lo = anchor.position ?? 0;
-    const next = await env.DB.prepare("SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND position > ? AND id <> ?").bind(collectionId, lo, itemId).first<{ p: number | null }>();
+    const next = await env.DB.prepare(`SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(target)} AND position > ? AND id <> ?`).bind(collectionId, ...sectionBinds(target), lo, itemId).first<{ p: number | null }>();
     hi = next?.p ?? lo + 2;
   }
   const position = (lo + hi) / 2;
-  await env.DB.prepare("UPDATE relation SET position = ?, updated_at = ? WHERE id = ?").bind(position, nowIso(), itemId).run();
+  await env.DB.prepare("UPDATE relation SET position = ?, section = ?, updated_at = ? WHERE id = ?").bind(position, target, nowIso(), itemId).run();
   await touch(env, collectionId);
-  return { ...item, position };
+  return { ...item, position, section: target };
+}
+
+/** Puts members at the end of a section, in the order given (plans/30). */
+export async function appendToSection(env: Env, collectionId: string, itemIds: string[], section: string | null): Promise<RelationRow[]> {
+  const last = await lastPosition(env, collectionId, section);
+  const now = nowIso();
+  const out: RelationRow[] = [];
+  for (const [i, id] of itemIds.entries()) {
+    const item = await memberById(env, collectionId, id);
+    if (!item) continue;
+    await env.DB.prepare("UPDATE relation SET section = ?, position = ?, updated_at = ? WHERE id = ?").bind(section, last + i + 1, now, id).run();
+    out.push({ ...item, section, position: last + i + 1 });
+  }
+  if (out.length) await touch(env, collectionId);
+  return out;
+}
+
+/** Puts the members of one section into another, at its end, keeping their order; for removing a section (plans/30). */
+export async function moveSectionMembers(env: Env, collectionId: string, from: string | null, to: string | null): Promise<number> {
+  const last = await lastPosition(env, collectionId, to);
+  const rows = await env.DB.prepare(`SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(from)} ORDER BY position IS NULL, position, id`).bind(collectionId, ...sectionBinds(from)).all<{ id: string }>();
+  const now = nowIso();
+  let i = 0;
+  for (const r of rows.results) {
+    i += 1;
+    await env.DB.prepare("UPDATE relation SET section = ?, position = ?, updated_at = ? WHERE id = ?").bind(to, last + i, now, r.id).run();
+  }
+  if (i) await touch(env, collectionId);
+  return i;
+}
+
+/** Removes the members of a section; for removing a section with its things (plans/30). */
+export async function removeSectionMembers(env: Env, collectionId: string, section: string | null): Promise<number> {
+  const r = await env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).run();
+  const n = r.meta.changes ?? 0;
+  if (n) await touch(env, collectionId);
+  return n;
 }
 
 export async function removeMember(env: Env, item: RelationRow): Promise<void> {

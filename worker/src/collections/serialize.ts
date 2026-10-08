@@ -5,7 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
 import { PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
-import { attrsOf, ensureSlug, parseBody, type CollectionRow, type GrantRow, type RelationRow } from "./store";
+import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
 import { commentCounts, reactionsFor } from "../comments/routes";
 
@@ -185,7 +185,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       slug: slugs[i]!,
       default_view: body.default_view ?? null,
       default_sort: body.default_sort ?? null,
-      description: body.description ?? null,
+      // The first section's header, as a line (plans/30).
+      description: descriptionOf(body),
+      sections: sectionsOf(body).map((sec) => ({ id: sec.id, header: sec.header ?? null, view: sec.view ?? null, display: sec.display ?? null, item_type: sec.item_type ?? null, item_subtype: sec.item_subtype ?? null })),
       cover_url: coverUrl,
       previews: previews.get(row.id) ?? [],
       region: body.region ?? null,
@@ -233,6 +235,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       id: r.id,
       entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
       position: r.position ?? 0,
+      // Null is the default section, whatever its id (plans/30).
+      section: r.section ?? null,
       note: attrsOf<{ note?: string }>(r).note ?? null,
       tags: attrsOf<{ tags?: string[] }>(r).tags ?? [],
       status: statusOf(marks.get(e.id)),
