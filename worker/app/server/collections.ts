@@ -265,8 +265,13 @@ export const collectionWrite = createServerFn({ method: "POST" })
       }
       case "reorder": {
         const after = form.get("after");
-        return fail(await apiCall(`/collections/${id}/reorder`, { method: "POST", json: { item_id: form.get("item_id"), after: after === "" || after === null ? null : after } }));
+        // With a section, first in it (plans/30); the anchor's section otherwise.
+        const section = form.has("section") ? String(form.get("section") ?? "") || null : undefined;
+        return fail(await apiCall(`/collections/${id}/reorder`, { method: "POST", json: { item_id: form.get("item_id"), after: after === "" || after === null ? null : after, ...(section !== undefined ? { section } : {}) } }));
       }
+      case "section":
+        // The item to the end of a section (plans/30); empty is the default.
+        return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { section: String(form.get("section") ?? "") || null } }));
       case "follow":
         return fail(await apiCall(`/collections/${id}/follow`, { method: form.get("on") === "1" ? "PUT" : "DELETE" }));
       case "duplicate": {
@@ -286,6 +291,9 @@ export const collectionWrite = createServerFn({ method: "POST" })
         // Hand order is the absence of a saved order.
         const order = String(form.get("default_sort") ?? "");
         if (form.has("default_sort")) json.default_sort = order && order !== "position" ? order : null;
+        // The sections as JSON (plans/30), and where a removed section's things go.
+        if (form.has("sections")) json.sections = JSON.parse(String(form.get("sections") ?? "[]"));
+        if (form.has("remove_section")) json.remove_section = JSON.parse(String(form.get("remove_section") ?? "{}"));
         if (form.has("type")) {
           // Empty returns the collection to inference from its items (plans/15).
           const type = typeFromKey(String(form.get("type") ?? ""));

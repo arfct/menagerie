@@ -81,7 +81,7 @@ export function Popover({ trigger, children, label, align = "end", side = "botto
       </button>
       {open &&
         createPortal(
-          <div ref={panel} role="dialog" aria-label={label} className={`popover ${className}`} style={at ? { position: "fixed", left: at.left, top: at.top, zIndex: 60 } : { position: "fixed", left: 0, top: 0, zIndex: 60, visibility: "hidden" }}>
+          <div ref={panel} role="dialog" aria-label={label} className={`popover ${className}`} style={at ? { position: "fixed", left: at.left, top: at.top, zIndex: 60 } : { position: "fixed", left: 0, top: 0, zIndex: 60, visibility: "hidden" }} onClick={(e) => { if ((e.target as Element).closest("[role^=menuitem]")) setOpen(false); }}>
             {children}
           </div>,
           document.body,

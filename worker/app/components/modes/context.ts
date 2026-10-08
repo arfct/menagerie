@@ -5,7 +5,7 @@ import type { CollectionSummary, Item } from "../../lib/types";
 // What a collection page hands its child routes (plans/10, Structure): the
 // open item and each mode read the list, the selection, and the way out.
 
-export type View = "list" | "grid" | "many" | "ranked";
+export type View = "list" | "grid" | "many" | "ranked" | "stack";
 
 export interface CollectionContext {
   data: CollectionData;
