@@ -10,13 +10,13 @@ import { collectionQuery, collectionsQuery } from "../lib/queries";
 
 export const Route = createFileRoute("/$handleAt/$slug")({
   validateSearch: collectionSearch,
-  // The list reloads for a new tag or token, not for a view or the edit flag.
-  loaderDeps: ({ search }) => ({ tag: search.tag ?? null, token: search.token ?? null }),
+  // The list reloads for a new tag, token, or order, not for a view or the edit flag.
+  loaderDeps: ({ search }) => ({ tag: search.tag ?? null, token: search.token ?? null, sort: search.sort ?? null }),
   loader: async ({ context, params, deps, location }) => {
     const base = `/${params.handleAt}/${params.slug}`;
     const rest = location.pathname.startsWith(`${base}/`) ? location.pathname.slice(base.length + 1) : "";
     const [data, lists] = await Promise.all([
-      context.queryClient.fetchQuery(collectionQuery(params.handleAt, params.slug, deps.tag, deps.token, rest)),
+      context.queryClient.fetchQuery(collectionQuery(params.handleAt, params.slug, deps.tag, deps.token, rest, deps.sort)),
       context.queryClient.fetchQuery(collectionsQuery),
     ]);
     return { ...data, collections: lists.collections };

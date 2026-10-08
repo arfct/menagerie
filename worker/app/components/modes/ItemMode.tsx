@@ -39,7 +39,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
   // The list is what refreshes after a write; the loader's copy serves an item opened by address.
   const entity = item?.entity ?? loaded;
   const marks = item ? (item.marks ?? null) : loadedMarks;
-  const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true });
+  const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true, preventScrollReset: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
   const drop = () => {
     if (!item) return;

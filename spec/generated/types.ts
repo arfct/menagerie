@@ -1653,6 +1653,16 @@ export type components = {
         Handle: string;
         Slug: string;
         /**
+         * @description A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.
+         * @enum {string}
+         */
+        ItemSort: "position" | "added" | "updated" | "name";
+        /**
+         * @description Collections newest first, most recently changed first, or by name.
+         * @enum {string}
+         */
+        CollectionSort: "added" | "updated" | "name";
+        /**
          * @description many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.
          * @enum {string}
          */
@@ -1740,6 +1750,8 @@ export type components = {
              * @enum {string}
              */
             marks_visibility?: "friends" | "me";
+            /** @description Yours only: the order your Collections page opens in, when you saved one. */
+            collections_sort?: components["schemas"]["CollectionSort"] | null;
         };
         Relationship: {
             friend: boolean;
@@ -1852,6 +1864,7 @@ export type components = {
             /** @description Defaults to a slug made from the title */
             slug?: components["schemas"]["Slug"];
             default_view?: components["schemas"]["View"];
+            default_sort?: components["schemas"]["ItemSort"];
             /** @default list */
             kind: components["schemas"]["CollectionKind"];
             description?: string;
@@ -1876,6 +1889,7 @@ export type components = {
             /** @description The old slug keeps redirecting. */
             slug?: components["schemas"]["Slug"];
             default_view?: components["schemas"]["View"] | null;
+            default_sort?: components["schemas"]["ItemSort"] | null;
             description?: string | null;
             cover_entity_id?: components["schemas"]["Id"] | null;
             region?: string | null;
@@ -1963,6 +1977,8 @@ export type components = {
             slug: components["schemas"]["Slug"];
             /** @description The view the collection opens in; null follows the kind. */
             default_view?: components["schemas"]["View"] | null;
+            /** @description The order the items open in; null is hand order. */
+            default_sort?: components["schemas"]["ItemSort"] | null;
             description?: string | null;
             cover_url?: string | null;
             /** @description The first items with a preview, for the cover mosaic. */
@@ -2001,6 +2017,8 @@ export type components = {
         Collection: components["schemas"]["CollectionSummary"] & {
             items: components["schemas"]["Item"][];
             next?: string | null;
+            /** @description The order these items came in. */
+            sort?: components["schemas"]["ItemSort"];
         };
         /** @description Exactly one of entity_id, resolve, or entity. */
         ItemInput: {
@@ -2282,6 +2300,8 @@ export interface operations {
                     bio?: string | null;
                     /** @enum {string} */
                     marks_visibility?: "friends" | "me";
+                    /** @description The order your Collections page opens in; null is newest first. */
+                    collections_sort?: components["schemas"]["CollectionSort"] | null;
                 };
             };
         };
@@ -2433,6 +2453,8 @@ export interface operations {
                 tag?: components["parameters"]["tag"];
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
+                sort?: components["schemas"]["ItemSort"];
             };
             header?: never;
             path?: never;
@@ -3159,6 +3181,8 @@ export interface operations {
                 followed?: boolean;
                 /** @description Collections others own that the viewer holds a named grant on */
                 shared?: boolean;
+                /** @description Newest first, most recently changed first, or by name. Without it, a person's collections are newest first, shared ones most recently changed first, and followed ones in the order they were followed. */
+                sort?: components["schemas"]["CollectionSort"];
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };
@@ -3193,6 +3217,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
+                sort?: components["schemas"]["ItemSort"];
                 /** @description Only the items carrying this tag (plans/20). */
                 tag?: components["parameters"]["tag"];
                 /** @description Link token */
@@ -4381,6 +4407,8 @@ export interface operations {
             query?: {
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
+                /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
+                sort?: components["schemas"]["ItemSort"];
                 /** @description Only the items carrying this tag (plans/20). */
                 tag?: components["parameters"]["tag"];
                 /** @description Link token */

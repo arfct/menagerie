@@ -15,7 +15,7 @@ interface Ask {
 export interface MenuDeps {
   ask: Ask;
   snack: (message: string, action?: { label: string; onClick: () => void }) => void;
-  navigate: (to: string) => void;
+  navigate: (to: string, opts?: { preventScrollReset?: boolean }) => void;
   revalidate: () => void;
   origin: string;
 }
@@ -54,8 +54,9 @@ export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary,
   const { item, collection, to, canEdit, signedIn, collections } = o;
   const e = item.entity;
   const where = collection.kind === "saved" ? "Saved" : collection.title;
-  const out: MenuEntry[] = [{ label: "Open", icon: "open", onSelect: () => deps.navigate(to) }];
-  if (canEdit && canRender(e, "edit")) out.push({ label: "Edit", icon: "edit", onSelect: () => deps.navigate(`${to}${to.includes("?") ? "&" : "?"}edit=1`) });
+  // An item opens as a dialog over the list, which keeps its place.
+  const out: MenuEntry[] = [{ label: "Open", icon: "open", onSelect: () => deps.navigate(to, { preventScrollReset: true }) }];
+  if (canEdit && canRender(e, "edit")) out.push({ label: "Edit", icon: "edit", onSelect: () => deps.navigate(`${to}${to.includes("?") ? "&" : "?"}edit=1`, { preventScrollReset: true }) });
   if (canEdit)
     out.push({
       label: item.note ? "Edit note" : "Add a note",

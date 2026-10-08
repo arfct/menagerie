@@ -18,11 +18,11 @@ me.get("/", validated("getMe"), requireScope("read"), async (c) => {
   const person = await getPerson(c.env, c.var.viewer!.personId);
   if (!person) return c.json({ error: "unauthenticated" }, 401);
   // Your own setting comes with you, and only to you.
-  return c.json({ ...serializePerson(person), marks_visibility: person.marks_visibility ?? "friends" });
+  return c.json({ ...serializePerson(person), marks_visibility: person.marks_visibility ?? "friends", collections_sort: person.collections_sort ?? null });
 });
 
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
-  const input = c.var.validated.body as { handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me" };
+  const input = c.var.validated.body as { handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me"; collections_sort?: "added" | "updated" | "name" | null };
   const personId = c.var.viewer!.personId;
   if (input.handle !== undefined) {
     const result = await changeHandle(c.env, personId, input.handle);
@@ -31,7 +31,7 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
   }
   const sets: string[] = [];
   const binds: unknown[] = [];
-  for (const k of ["display_name", "avatar", "bio", "marks_visibility"] as const) {
+  for (const k of ["display_name", "avatar", "bio", "marks_visibility", "collections_sort"] as const) {
     if (k in input) {
       sets.push(`${k} = ?`);
       binds.push(input[k] ?? null);
