@@ -1663,10 +1663,23 @@ export type components = {
          */
         CollectionSort: "added" | "updated" | "name";
         /**
-         * @description many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.
+         * @description many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).
          * @enum {string}
          */
-        View: "list" | "grid" | "map" | "many" | "ranked";
+        View: "list" | "grid" | "map" | "many" | "ranked" | "stack";
+        /** @description A section of a collection (plans/30): a markdown header, then its things, shown its own way. The first section is the default; a member whose section is null is in it. Sections are anchors on the collection's page, not things of their own. Always has an id when read; one is made when a write leaves it out. */
+        Section: {
+            /** @description Short and stable: the anchor on the page and the value in a member's section. Made by the server when absent on a write. */
+            id?: string;
+            /** @description Markdown. */
+            header?: string | null;
+            /** @description This section's view; null follows the collection's. */
+            view?: components["schemas"]["View"] | null;
+            display?: components["schemas"]["Display"] | null;
+            /** @description What this section holds, over the collection's declared type. */
+            item_type?: components["schemas"]["MediaType"] | null;
+            item_subtype?: string | null;
+        };
         Preview: {
             entity_id: components["schemas"]["Id"];
             media_type: components["schemas"]["MediaType"];
@@ -1877,6 +1890,8 @@ export type components = {
             /** @description Ranking category, such as coffee. */
             category?: string;
             display?: components["schemas"]["Display"];
+            /** @description The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty. */
+            sections?: components["schemas"]["Section"][];
             /**
              * @description Preset written as grants.
              * @default private
@@ -1888,6 +1903,15 @@ export type components = {
             title?: string;
             /** @description The old slug keeps redirecting. */
             slug?: components["schemas"]["Slug"];
+            /** @description Replaces the sections (plans/30): rename, reorder, add (no id needed), or drop empty ones. A section with things is dropped only through remove_section. */
+            sections?: components["schemas"]["Section"][];
+            /** @description Removes one section and says where its things go: moved to the end of `to` (null for the default), or removed from the collection (plans/30). The first section cannot be removed. */
+            remove_section?: {
+                id: string;
+                /** @enum {string} */
+                things: "move" | "remove";
+                to?: string | null;
+            };
             default_view?: components["schemas"]["View"] | null;
             default_sort?: components["schemas"]["ItemSort"] | null;
             description?: string | null;
@@ -1975,11 +1999,14 @@ export type components = {
             title: string;
             /** @description Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation. */
             slug: components["schemas"]["Slug"];
-            /** @description The view the collection opens in; null follows the kind. */
+            /** @description The view the collection opens in; null follows the kind. The default section's view (plans/30). */
             default_view?: components["schemas"]["View"] | null;
             /** @description The order the items open in; null is hand order. */
             default_sort?: components["schemas"]["ItemSort"] | null;
+            /** @description The first section's header as one line: its first paragraph as plain text, cut at 280 (plans/30). */
             description?: string | null;
+            /** @description In order; always at least one. A collection that never had sections reports one, with an empty id, made from its description and default view. */
+            sections?: components["schemas"]["Section"][];
             cover_url?: string | null;
             /** @description The first items with a preview, for the cover mosaic. */
             previews: components["schemas"]["Preview"][];
@@ -2036,7 +2063,10 @@ export type components = {
         Item: {
             id: components["schemas"]["Id"];
             entity: components["schemas"]["Entity"];
+            /** @description Within its section (plans/30). */
             position: number;
+            /** @description The section the item is in; null is the default section, whatever its id (plans/30). */
+            section?: string | null;
             note?: string | null;
             /** @description Free-form labels on this item in this collection, lowercased (plans/20). */
             tags?: components["schemas"]["Tag"][];
@@ -3289,8 +3319,10 @@ export interface operations {
             content: {
                 "application/json": {
                     items: components["schemas"]["ItemInput"][];
-                    /** @description Item id to insert after; omit to append. */
+                    /** @description Item id to insert after; omit to append. The new items join that item's section. */
                     after?: string | null;
+                    /** @description The section to append to (plans/30); omit or null for the default. Ignored with `after`. */
+                    section?: string | null;
                 };
             };
         };
@@ -3328,8 +3360,10 @@ export interface operations {
             content: {
                 "application/json": {
                     item_ids: components["schemas"]["Id"][];
-                    /** @description The target collection. */
+                    /** @description The target collection. The same collection, with `section`, moves the items between its sections (plans/30). */
                     to: components["schemas"]["Id"];
+                    /** @description The target's section, appended in the order given; null for the default. */
+                    section?: string | null;
                 };
             };
         };
@@ -3419,6 +3453,8 @@ export interface operations {
                 "application/json": {
                     note?: string | null;
                     tags?: components["schemas"]["Tags"];
+                    /** @description Moves the item to the end of that section (plans/30); null for the default. */
+                    section?: string | null;
                 };
             };
         };
@@ -3485,8 +3521,10 @@ export interface operations {
             content: {
                 "application/json": {
                     item_id: components["schemas"]["Id"];
-                    /** @description Item to place it after; null for first. */
+                    /** @description Item to place it after; null for first. The item joins the anchor's section. */
                     after: components["schemas"]["Id"] | null;
+                    /** @description With after null: first in this section (plans/30); null for the default. Omitted: first in its own section. */
+                    section?: string | null;
                 };
             };
         };

@@ -909,13 +909,14 @@
         },
         "default_view": {
           "type": "string",
-          "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+          "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
           "enum": [
             "list",
             "grid",
             "map",
             "many",
-            "ranked"
+            "ranked",
+            "stack"
           ]
         },
         "default_sort": {
@@ -973,13 +974,14 @@
           "properties": {
             "view": {
               "type": "string",
-              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
               "enum": [
                 "list",
                 "grid",
                 "map",
                 "many",
-                "ranked"
+                "ranked",
+                "stack"
               ]
             },
             "preview": {
@@ -1022,6 +1024,136 @@
               "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
             }
           }
+        },
+        "sections": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "description": "A section of a collection (plans/30): a markdown header, then its things, shown its own way. The first section is the default; a member whose section is null is in it. Sections are anchors on the collection's page, not things of their own. Always has an id when read; one is made when a write leaves it out.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[A-Za-z0-9_-]*$",
+                "description": "Short and stable: the anchor on the page and the value in a member's section. Made by the server when absent on a write."
+              },
+              "header": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000,
+                "description": "Markdown."
+              },
+              "view": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
+                    "enum": [
+                      "list",
+                      "grid",
+                      "map",
+                      "many",
+                      "ranked",
+                      "stack"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "This section's view; null follows the collection's."
+              },
+              "display": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "view": {
+                        "type": "string",
+                        "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
+                        "enum": [
+                          "list",
+                          "grid",
+                          "map",
+                          "many",
+                          "ranked",
+                          "stack"
+                        ]
+                      },
+                      "preview": {
+                        "type": "string",
+                        "enum": [
+                          "image",
+                          "text",
+                          "icon",
+                          "none"
+                        ],
+                        "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+                      },
+                      "align": {
+                        "type": "string",
+                        "enum": [
+                          "center",
+                          "top-left"
+                        ],
+                        "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+                      },
+                      "frame": {
+                        "type": "boolean",
+                        "description": "Whether a card's picture sits on a tinted, rounded frame."
+                      },
+                      "caption": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center"
+                        ],
+                        "description": "How a card's caption aligns."
+                      },
+                      "ratio": {
+                        "type": "string",
+                        "enum": [
+                          "1 / 1",
+                          "4 / 5",
+                          "3 / 2"
+                        ],
+                        "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "item_type": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What this section holds, over the collection's declared type."
+              },
+              "item_subtype": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              }
+            }
+          },
+          "description": "The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty."
         },
         "visibility": {
           "type": "string",
@@ -1138,17 +1270,174 @@
           "pattern": "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$",
           "description": "The old slug keeps redirecting."
         },
+        "sections": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "description": "A section of a collection (plans/30): a markdown header, then its things, shown its own way. The first section is the default; a member whose section is null is in it. Sections are anchors on the collection's page, not things of their own. Always has an id when read; one is made when a write leaves it out.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[A-Za-z0-9_-]*$",
+                "description": "Short and stable: the anchor on the page and the value in a member's section. Made by the server when absent on a write."
+              },
+              "header": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 20000,
+                "description": "Markdown."
+              },
+              "view": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
+                    "enum": [
+                      "list",
+                      "grid",
+                      "map",
+                      "many",
+                      "ranked",
+                      "stack"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "This section's view; null follows the collection's."
+              },
+              "display": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "description": "How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "view": {
+                        "type": "string",
+                        "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
+                        "enum": [
+                          "list",
+                          "grid",
+                          "map",
+                          "many",
+                          "ranked",
+                          "stack"
+                        ]
+                      },
+                      "preview": {
+                        "type": "string",
+                        "enum": [
+                          "image",
+                          "text",
+                          "icon",
+                          "none"
+                        ],
+                        "description": "What a card shows above its caption: the picture, the name set as type, the type's icon, or nothing."
+                      },
+                      "align": {
+                        "type": "string",
+                        "enum": [
+                          "center",
+                          "top-left"
+                        ],
+                        "description": "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens."
+                      },
+                      "frame": {
+                        "type": "boolean",
+                        "description": "Whether a card's picture sits on a tinted, rounded frame."
+                      },
+                      "caption": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center"
+                        ],
+                        "description": "How a card's caption aligns."
+                      },
+                      "ratio": {
+                        "type": "string",
+                        "enum": [
+                          "1 / 1",
+                          "4 / 5",
+                          "3 / 2"
+                        ],
+                        "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "item_type": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
+                    "description": "A media type such as application/ld+json. Collections are application/vnd.menagerie+json."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What this section holds, over the collection's declared type."
+              },
+              "item_subtype": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100
+              }
+            }
+          },
+          "description": "Replaces the sections (plans/30): rename, reorder, add (no id needed), or drop empty ones. A section with things is dropped only through remove_section."
+        },
+        "remove_section": {
+          "type": "object",
+          "required": [
+            "id",
+            "things"
+          ],
+          "description": "Removes one section and says where its things go: moved to the end of `to` (null for the default), or removed from the collection (plans/30). The first section cannot be removed.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "things": {
+              "type": "string",
+              "enum": [
+                "move",
+                "remove"
+              ]
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
         "default_view": {
           "oneOf": [
             {
               "type": "string",
-              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+              "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
               "enum": [
                 "list",
                 "grid",
                 "map",
                 "many",
-                "ranked"
+                "ranked",
+                "stack"
               ]
             },
             {
@@ -1229,13 +1518,14 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it.",
+                  "description": "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30).",
                   "enum": [
                     "list",
                     "grid",
                     "map",
                     "many",
-                    "ranked"
+                    "ranked",
+                    "stack"
                   ]
                 },
                 "preview": {
@@ -1473,7 +1763,14 @@
             "string",
             "null"
           ],
-          "description": "Item id to insert after; omit to append."
+          "description": "Item id to insert after; omit to append. The new items join that item's section."
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The section to append to (plans/30); omit or null for the default. Ignored with `after`."
         }
       },
       "required": [
@@ -1524,7 +1821,14 @@
         "to": {
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "The target collection."
+          "description": "The target collection. The same collection, with `section`, moves the items between its sections (plans/30)."
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The target's section, appended in the order given; null for the default."
         }
       },
       "required": [
@@ -1638,6 +1942,13 @@
             "maxLength": 60
           },
           "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Moves the item to the end of that section (plans/30); null for the default."
         }
       },
       "required": [
@@ -1827,7 +2138,14 @@
               "type": "null"
             }
           ],
-          "description": "Item to place it after; null for first."
+          "description": "Item to place it after; null for first. The item joins the anchor's section."
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "With after null: first in this section (plans/30); null for the default. Omitted: first in its own section."
         }
       },
       "required": [

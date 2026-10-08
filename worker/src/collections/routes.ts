@@ -20,7 +20,7 @@ import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, FORMATS,
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  memberById, memberCount, memberOf, members, moveMember, parseBody, removeMember, removeMembers, replaceEntity, savedFor, setFollow, setSlug, updateCollectionBody, updateMember,
+  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember,
   normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 
@@ -65,7 +65,7 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
   // The summary's batch runs alongside the items' two rounds.
   const [summary, rows, scores] = await Promise.all([
     serializeSummary(c.env, row, role),
-    members(c.env, row.id, { after, limit: PAGE, tag, sort }),
+    members(c.env, row, { after, limit: PAGE, tag, sort }),
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
@@ -221,9 +221,28 @@ collections.get("/:id", validated("getCollection"), async (c) => {
 collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "admin");
   if (r instanceof Response) return r;
-  const { slug, ...patch } = c.var.validated.body as Partial<CollectionBody>;
+  const { slug, remove_section, ...patch } = c.var.validated.body as Partial<CollectionBody> & { remove_section?: { id: string; things: "move" | "remove"; to?: string | null } };
   const before = parseBody(r.row);
   let row = r.row;
+  if (remove_section) {
+    // Removing a section that holds things needs to be told where they go (plans/30).
+    const list = sectionsOf(before);
+    const gone = list.find((sec) => sec.id === remove_section.id);
+    if (!gone || list.indexOf(gone) === 0) return c.json({ error: "invalid", message: "Not a section that can be removed" }, 400);
+    const from = sectionColumn(before, gone.id);
+    const to = sectionColumn(before, remove_section.to ?? null);
+    if (remove_section.things === "move") await moveSectionMembers(c.env, row.id, from, to);
+    else await removeSectionMembers(c.env, row.id, from);
+    patch.sections = (patch.sections ?? list).filter((sec) => sec.id !== gone.id);
+  }
+  if (patch.sections) {
+    // Dropping a section by leaving it out is fine only when it is empty; otherwise remove_section says where its things go.
+    const keep = new Set(patch.sections.map((sec) => sec.id));
+    for (const sec of sectionsOf(before).slice(1)) {
+      if (keep.has(sec.id) || sec.id === remove_section?.id) continue;
+      if (await memberCount(c.env, row.id, sectionColumn(before, sec.id))) return c.json({ error: "invalid", message: `Section ${sec.id} still holds things; use remove_section` }, 400);
+    }
+  }
   if (slug) {
     try {
       row = await setSlug(c.env, row, slug);
@@ -306,7 +325,8 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
 collections.post("/:id/items", validated("addItems"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  const { items, after } = c.var.validated.body as { items: ItemInput[]; after?: string | null };
+  const { items, after, section } = c.var.validated.body as { items: ItemInput[]; after?: string | null; section?: string | null };
+  if (section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
   const viewer = c.var.viewer!;
   const settled: { entityId: string; note?: string | null; tags?: string[] | null; status?: ItemInput["status"] }[] = [];
   const unresolved: { index: number; candidates: unknown[] }[] = [];
@@ -316,7 +336,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
     else unresolved.push({ index, candidates: s.candidates });
   }
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
-  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked" });
+  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked", section: sectionColumn(parseBody(r.row), section) });
   if (r.row.subtype === "saved") {
     // A status given with the add is the mark it stands for (plans/25).
     const { applyMarks } = await import("../marks/apply");
@@ -334,10 +354,16 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[] };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null };
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
-  const updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined });
+  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined });
   const viewer = c.var.viewer!;
+  if ("section" in body) {
+    // To the end of that section (plans/30).
+    if (body.section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === body.section)) return c.json({ error: "invalid", message: "No such section" }, 400);
+    const col = sectionColumn(parseBody(r.row), body.section);
+    if (col !== item.section) updated = (await appendToSection(c.env, r.row.id, [item.id], col))[0] ?? updated;
+  }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
   if ("tags" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", targetKind: "entity", targetId: item.to_id!, attrs: { tags: normalizeTags(body.tags) } });
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
@@ -371,11 +397,20 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
 collections.post("/:id/items/move", validated("moveItems"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  const { item_ids, to } = c.var.validated.body as { item_ids: string[]; to: string };
+  const { item_ids, to, section } = c.var.validated.body as { item_ids: string[]; to: string; section?: string | null };
   const viewer = c.var.viewer!;
   const target = await getCollection(c.env, to);
   if (!target) return c.json({ error: "not_found", message: "No such target collection" }, 404);
-  if (target.id === r.row.id) return c.json({ error: "invalid", message: "Source and target are the same collection" }, 400);
+  if (target.id === r.row.id) {
+    // Within the collection: to the end of a section, in the order given (plans/30).
+    if (section === undefined) return c.json({ error: "invalid", message: "Moving within a collection needs a section" }, 400);
+    const body = parseBody(r.row);
+    if (section && !sectionsOf(body).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
+    const moved = await appendToSection(c.env, r.row.id, item_ids, sectionColumn(body, section));
+    if (moved.length === 0) return c.json({ error: "not_found", message: "None of those items is in this collection" }, 404);
+    await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "reordered", attrs: { count: moved.length, section: section ?? null } });
+    return c.json({ moved: await serializeItems(c.env, viewer, moved), skipped: [] });
+  }
   const targetRole = await collectionRole(c.env, viewer, target);
   if (!roleAtLeast(targetRole, "edit")) return c.json({ error: "forbidden", message: "Needs edit on the target" }, 403);
   const rows = [];
@@ -384,7 +419,8 @@ collections.post("/:id/items/move", validated("moveItems"), requireScope("write:
     if (item) rows.push(item);
   }
   if (rows.length === 0) return c.json({ error: "not_found", message: "None of those items is in this collection" }, 404);
-  const { added, skipped } = await addMembers(c.env, viewer, target.id, rows.map(carried), undefined, { unranked: target.subtype === "ranked" });
+  if (section && !sectionsOf(parseBody(target)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section in the target" }, 400);
+  const { added, skipped } = await addMembers(c.env, viewer, target.id, rows.map(carried), undefined, { unranked: target.subtype === "ranked", section: sectionColumn(parseBody(target), section) });
   await removeMembers(c.env, r.row.id, rows.map((m) => m.id));
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "removed", attrs: { count: rows.length, moved_to: target.id } });
   if (added.length) await record(c.env, { resourceKind: "entity", resourceId: target.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id), moved_from: r.row.id } });
@@ -414,9 +450,12 @@ collections.post("/:id/reorder", validated("reorder"), requireScope("write:colle
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
   if (r.row.subtype === "ranked") return c.json({ error: "invalid", message: "Ranked collections order by comparison" }, 400);
-  const { item_id, after } = c.var.validated.body as { item_id: string; after: string | null };
+  const { item_id, after, section } = c.var.validated.body as { item_id: string; after: string | null; section?: string | null };
   try {
-    const moved = await moveMember(c.env, r.row.id, item_id, after);
+    // First in a section when `after` is null and `section` names one; otherwise the anchor's section (plans/30).
+    const body = parseBody(r.row);
+    if (section && !sectionsOf(body).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
+    const moved = await moveMember(c.env, r.row.id, item_id, after, section === undefined ? undefined : sectionColumn(body, section));
     await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "reordered", targetKind: "entity", targetId: moved.to_id! });
     return c.json((await serializeItems(c.env, c.var.viewer, [moved]))[0]);
   } catch (err) {
@@ -432,7 +471,7 @@ collections.post("/:id/duplicate", validated("duplicateCollection"), requireScop
   const { title } = (c.var.validated.body ?? {}) as { title?: string };
   const body = parseBody(r.row);
   const copy = await createCollection(c.env, viewer, r.row.subtype === "saved" ? "list" : r.row.subtype, { ...body, title: title ?? body.title });
-  const source = await members(c.env, r.row.id, { limit: 10_000 });
+  const source = await members(c.env, r.row, { limit: 10_000 });
   await addMembers(c.env, viewer, copy.id, source.map(carried));
   const now = nowIso();
   await c.env.DB.prepare(
@@ -466,7 +505,7 @@ collections.get("/:id/export", validated("exportCollection"), async (c) => {
   if (r instanceof Response) return r;
   const { format } = c.var.validated.query as { format: Format };
   const seq = await latestSeq(c.env, r.row.id);
-  const rows = await members(c.env, r.row.id, { limit: 10_000 });
+  const rows = await members(c.env, r.row, { limit: 10_000 });
   if (format === "link") {
     const items = await collectItems(c.env, rows);
     const json = exportJson(r.row, items, c.env.PUBLIC_ORIGIN);
@@ -505,7 +544,7 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
       if (obj) return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "public, max-age=86400" } });
     }
   }
-  const rows = await members(c.env, r.row.id, { limit: 5 });
+  const rows = await members(c.env, r.row, { limit: 5 });
   const titles = [];
   for (const m of rows) {
     const e = await getEntity(c.env, m.to_id!);
@@ -599,7 +638,7 @@ saved.get("/", validated("getSaved"), requireScope("read"), async (c) => {
   const sort = itemSortFor(c, row);
   const after = parseCursor(cursor);
   if (!cursorFits(after, sort)) return c.json({ error: "invalid", message: "That cursor doesn't belong to this sort" }, 400);
-  let rows = limit === 0 ? [] : await members(c.env, row.id, { after, limit: Math.min(PAGE, limit ?? PAGE), tag, sort });
+  let rows = limit === 0 ? [] : await members(c.env, row, { after, limit: Math.min(PAGE, limit ?? PAGE), tag, sort });
   if (type) {
     // A media type, or the chips' key media_type;Subtype (plans/15).
     const [mediaType, subtype] = type.split(";");

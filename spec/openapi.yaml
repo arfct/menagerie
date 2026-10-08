@@ -838,7 +838,8 @@ paths:
                   minItems: 1
                   maxItems: 500
                   items: { $ref: "#/components/schemas/ItemInput" }
-                after: { type: [string, "null"], description: Item id to insert after; omit to append. }
+                after: { type: [string, "null"], description: "Item id to insert after; omit to append. The new items join that item's section." }
+                section: { type: [string, "null"], description: "The section to append to (plans/30); omit or null for the default. Ignored with `after`." }
       responses:
         "200":
           description: What was added and what was skipped.
@@ -877,7 +878,8 @@ paths:
               required: [item_ids, to]
               properties:
                 item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
-                to: { $ref: "#/components/schemas/Id", description: The target collection. }
+                to: { $ref: "#/components/schemas/Id", description: "The target collection. The same collection, with `section`, moves the items between its sections (plans/30)." }
+                section: { type: [string, "null"], description: "The target's section, appended in the order given; null for the default." }
       responses:
         "200":
           description: What moved.
@@ -941,6 +943,7 @@ paths:
               properties:
                 note: { type: [string, "null"], maxLength: 5000 }
                 tags: { $ref: "#/components/schemas/Tags" }
+                section: { type: [string, "null"], description: "Moves the item to the end of that section (plans/30); null for the default." }
       responses:
         "200":
           description: The item.
@@ -1004,7 +1007,8 @@ paths:
               required: [item_id, after]
               properties:
                 item_id: { $ref: "#/components/schemas/Id" }
-                after: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: Item to place it after; null for first. }
+                after: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: "Item to place it after; null for first. The item joins the anchor's section." }
+                section: { type: [string, "null"], description: "With after null: first in this section (plans/30); null for the default. Omitted: first in its own section." }
       responses:
         "200":
           description: The item with its new position.
@@ -2104,8 +2108,18 @@ components:
       enum: [added, updated, name]
     View:
       type: string
-      description: "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it."
-      enum: [list, grid, map, many, ranked]
+      description: "many is the type's own view of the whole collection, when every item shares a type whose renderer has one (a map of places, a tray of marbles; plans/13). map is the older name for it and still means it. stack draws each thing by its own renderer at its own height, inline, as a page to read (plans/30)."
+      enum: [list, grid, map, many, ranked, stack]
+    Section:
+      type: object
+      description: "A section of a collection (plans/30): a markdown header, then its things, shown its own way. The first section is the default; a member whose section is null is in it. Sections are anchors on the collection's page, not things of their own. Always has an id when read; one is made when a write leaves it out."
+      properties:
+        id: { type: string, maxLength: 40, pattern: "^[A-Za-z0-9_-]*$", description: "Short and stable: the anchor on the page and the value in a member's section. Made by the server when absent on a write." }
+        header: { type: [string, "null"], maxLength: 20000, description: Markdown. }
+        view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: "This section's view; null follows the collection's." }
+        display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }] }
+        item_type: { oneOf: [{ $ref: "#/components/schemas/MediaType" }, { type: "null" }], description: "What this section holds, over the collection's declared type." }
+        item_subtype: { type: [string, "null"], maxLength: 100 }
     Preview:
       type: object
       required: [entity_id, media_type]
@@ -2317,12 +2331,22 @@ components:
         item_subtype: { type: string, maxLength: 100, description: "The schema.org type for JSON-LD items, such as Place or Recipe." }
         category: { type: string, maxLength: 100, description: "Ranking category, such as coffee." }
         display: { $ref: "#/components/schemas/Display" }
+        sections: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Section" }, description: "The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty." }
         visibility: { type: string, enum: [private, link, friends, public], default: private, description: Preset written as grants. }
     CollectionPatch:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
         slug: { $ref: "#/components/schemas/Slug", description: The old slug keeps redirecting. }
+        sections: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Section" }, description: "Replaces the sections (plans/30): rename, reorder, add (no id needed), or drop empty ones. A section with things is dropped only through remove_section." }
+        remove_section:
+          type: object
+          required: [id, things]
+          description: "Removes one section and says where its things go: moved to the end of `to` (null for the default), or removed from the collection (plans/30). The first section cannot be removed."
+          properties:
+            id: { type: string }
+            things: { type: string, enum: [move, remove] }
+            to: { type: [string, "null"] }
         default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }] }
         default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }] }
         description: { type: [string, "null"], maxLength: 5000 }
@@ -2405,9 +2429,10 @@ components:
         kind: { $ref: "#/components/schemas/CollectionKind" }
         title: { type: string }
         slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
-        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: The view the collection opens in; null follows the kind. }
+        default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: "The view the collection opens in; null follows the kind. The default section's view (plans/30)." }
         default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }], description: The order the items open in; null is hand order. }
-        description: { type: [string, "null"] }
+        description: { type: [string, "null"], description: "The first section's header as one line: its first paragraph as plain text, cut at 280 (plans/30)." }
+        sections: { type: array, items: { $ref: "#/components/schemas/Section" }, description: "In order; always at least one. A collection that never had sections reports one, with an empty id, made from its description and default view." }
         cover_url: { type: [string, "null"] }
         previews:
           type: array
@@ -2470,7 +2495,8 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         entity: { $ref: "#/components/schemas/Entity" }
-        position: { type: number }
+        position: { type: number, description: "Within its section (plans/30)." }
+        section: { type: [string, "null"], description: "The section the item is in; null is the default section, whatever its id (plans/30)." }
         note: { type: [string, "null"] }
         tags: { type: array, items: { $ref: "#/components/schemas/Tag" }, description: "Free-form labels on this item in this collection, lowercased (plans/20)." }
         status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }], description: "Deprecated: the status the viewer's marks stand for (plans/25)." }

@@ -403,22 +403,25 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     await call("POST", `/collections/${plain.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
     const one = await call("GET", `/collections/${plain.id}`, { headers: a.headers });
     expect((one.json.items as Json[]).length).toBe(100);
-    expect(one.json.next).toMatch(/^\d+:[0-9A-Z]{26}$/);
+    // The triple (plans/30): section, position, id; the default section is empty.
+    expect(one.json.next).toMatch(/^:\d+:[0-9A-Z]{26}$/);
     const two = await call("GET", `/collections/${plain.id}?cursor=${encodeURIComponent(one.json.next as string)}`, { headers: a.headers });
     expect((two.json.items as Json[]).length).toBe(20);
     expect(two.json.next).toBeNull();
     const seen = new Set([...(one.json.items as Json[]), ...(two.json.items as Json[])].map((i) => (i.entity as Json).id));
     expect(seen.size).toBe(120);
-    // A cursor from before plans/24, a bare position, still pages on.
+    // A cursor from before plans/24, a bare position, still pages on; so does the pair from before plans/30.
     const old = await call("GET", `/collections/${plain.id}?cursor=${(one.json.items as Json[])[99]!.position}`, { headers: a.headers });
     expect((old.json.items as Json[]).length).toBe(20);
+    const pair = await call("GET", `/collections/${plain.id}?cursor=${encodeURIComponent((one.json.next as string).slice(1))}`, { headers: a.headers });
+    expect((pair.json.items as Json[]).length).toBe(20);
 
     // Ranked: every item unslotted, so every position is null; the pair cursor still walks them all.
     const ranked = await list(a.headers, "Hot", { kind: "ranked", item_type: LD_JSON, item_subtype: "Person" });
     await call("POST", `/collections/${ranked.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
     const r1 = await call("GET", `/collections/${ranked.id}`, { headers: a.headers });
     expect((r1.json.items as Json[]).length).toBe(100);
-    expect(r1.json.next).toMatch(/^:[0-9A-Z]{26}$/);
+    expect(r1.json.next).toMatch(/^::[0-9A-Z]{26}$/);
     const r2 = await call("GET", `/collections/${ranked.id}?cursor=${encodeURIComponent(r1.json.next as string)}`, { headers: a.headers });
     expect((r2.json.items as Json[]).length).toBe(20);
     expect(r2.json.next).toBeNull();
