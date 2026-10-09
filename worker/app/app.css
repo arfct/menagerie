@@ -829,3 +829,8 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .stack-render { border-radius: var(--radius-md); overflow: hidden; }
 .stack-caption { display: inline-block; margin-top: 6px; text-decoration: none; }
 .stack-caption:hover { text-decoration: underline; }
+/* A section's dots show as the pointer comes over it; a touch screen has no hover, so they stay. */
+.section-actions { opacity: 0; transition: opacity 150ms var(--ease-standard); }
+.section:hover .section-actions, .section:focus-within .section-actions, .section-actions:has([aria-expanded="true"]) { opacity: 1; }
+@media (pointer: coarse) { .section-actions { opacity: 1; } }
+.view-trigger { width: auto; gap: 0; padding-inline: 8px 4px; }
