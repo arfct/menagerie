@@ -10,7 +10,7 @@ import { useRoot } from "../lib/session";
 import { useAsk } from "./Ask";
 import { useSnackbar } from "./Snackbar";
 import { Icon } from "./Icon";
-import { MenuItem, MenuRadio, MenuSeparator, Submenu } from "./Menu";
+import { keepFocusUnlessDialog, MenuItem, MenuRadio, MenuSeparator, Submenu } from "./Menu";
 
 // The context menu: one at a time for the whole app, opened by a right
 // click, a long press on touch, the keyboard's menu key or Shift+F10, or a
@@ -84,7 +84,7 @@ function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void 
       onOpenChange={(o) => {
         if (o) return;
         onClose();
-        opened.origin?.focus?.();
+        if (keepFocusUnlessDialog()) opened.origin?.focus?.();
       }}
       modal={false}
     >

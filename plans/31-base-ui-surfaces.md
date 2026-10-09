@@ -33,9 +33,11 @@ Base UI gives all of it, unstyled: `Menu` with `SubmenuRoot`/`SubmenuTrigger`, `
 
 Step 1. `Menu`, `MenuItem`, `MenuLink` (now `to` or `href`), `MenuSeparator`, `MenuGroup`, `MenuRadio`, `Submenu` on Base UI's Menu; the section menu's View as a radio group and Move as a submenu; the page menu's three exports as a submenu. A menu opened inside a native `<dialog>` portals into that dialog (the top layer would cover a body portal) until step 4 replaces the dialog. Submit items (`type="submit"` inside a form) render as real buttons. Menus mount at `z-index: 80`.
 
+Step 4. `Dialog` on Base UI's `Dialog`: `open` is always `true` (the caller mounts/unmounts it), `modal`, with a `Backdrop` that only takes the outside click (`useDimPage` still does the page's recede). A dialog opened over a dialog (details → delete, share → the "are you sure?" confirm) is tracked by a small module-level stack keyed on each instance's `useId()`; the number still open after a given dialog becomes `data-below`/`--nested-dialogs`, which `app.css` already scaled and dimmed from the native-`<dialog>` version. Verified in the running app (not just typecheck/lint/test): a dialog opened from a menu item traps and receives focus correctly, Tab cycles within it, Escape closes only the top one and restores the one beneath to full scale, and focus returns to the menu's trigger button on full close. One trap for next time testing this: Base UI's own initial-focus goes through `requestAnimationFrame`, which browsers never fire for a backgrounded/hidden tab — a focus check against an automated but not-foregrounded tab will read as broken when the real behavior is fine; use `Target.activateTarget` (or equivalent) to make the tab visible before trusting a negative result.
+
 ## Open questions
 
-- **Keep the native `<dialog>` for the share sheet?** It is the one with a form posting on close; Base UI's `Dialog` works the same with a controlled `open`, so no, but worth a check.
+- ~~Keep the native `<dialog>` for the share sheet?~~ — no; step 4 moved it to Base UI's `Dialog` along with everything else, including its own nested "are you sure?" confirm, confirmed stacking correctly.
 - ~~Where the submenu's stack animation lives~~ — settled in step 1: the parent popup is told nothing, but its `SubmenuTrigger` carries `data-popup-open`, so `.menu-popup:has(> .menu-submenu[data-popup-open])` steps the parent back with no state of our own.
 
 ## Not in this plan
