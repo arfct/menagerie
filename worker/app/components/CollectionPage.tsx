@@ -341,8 +341,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className="flex flex-col gap-10">
               {sections.map((sec, idx) => {
                 const list = bySection.get(sec.id) ?? [];
-                // The default section with nothing in it and nothing to say steps aside for the real ones; in hand order its things come first, so an empty first page means empty.
-                if (idx === 0 && list.length === 0 && !sec.header?.trim()) return null;
+                // The default section with nothing in it and nothing to say steps aside for the real ones. In hand order its things come
+                // first, so an empty first page means empty; in another order its things may be on a page not yet loaded, so only all of them can tell.
+                if (idx === 0 && list.length === 0 && !sec.header?.trim() && (sort === "position" || !hasMore)) return null;
                 const secView = (asView(sec.view) ?? view) === "stack" ? "stack" : (asView(sec.view) ?? view) === "grid" ? "grid" : "list";
                 const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
                 const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
@@ -352,33 +353,32 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                       <div className="min-w-0 grow">
                         <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder={idx === 0 ? "Add a description" : "Add a header"} canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
                       </div>
-                      {canEdit && (
-                        <SectionMenu
-                          anchor={anchorOf(sec)}
-                          admin={admin}
-                          collection={c}
-                          collections={collections}
-                          section={idx === 0 ? null : sec.id}
-                          items={
-                            admin ? (
-                              <>
-                                <MenuSeparator />
-                                <MenuRadio label="View" value={secView} options={SECTION_VIEWS.map((v) => ({ value: v.value, label: v.label, icon: v.icon, hint: secView === v.value && !sec.view ? "page's" : undefined }))} onChange={setSecView} />
-                                <MenuSeparator />
-                                <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
-                                <Submenu icon="move" label="Move">
-                                  <MenuItem icon="move-up" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Up</MenuItem>
-                                  <MenuItem icon="move-down" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Down</MenuItem>
-                                  {sections.length > 2 && <MenuSeparator />}
-                                  {sections.length > 2 && <MenuItem disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, 0))}>To the top</MenuItem>}
-                                  {sections.length > 2 && <MenuItem disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, sections.length - 1))}>To the bottom</MenuItem>}
-                                </Submenu>
-                                {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
-                              </>
-                            ) : null
-                          }
-                        />
-                      )}
+                      <SectionMenu
+                        anchor={anchorOf(sec)}
+                        canEdit={canEdit}
+                        admin={admin}
+                        collection={c}
+                        collections={collections}
+                        section={idx === 0 ? null : sec.id}
+                        items={
+                          admin ? (
+                            <>
+                              <MenuSeparator />
+                              <MenuRadio label="View" value={secView} options={SECTION_VIEWS.map((v) => ({ value: v.value, label: v.label, icon: v.icon, hint: secView === v.value && !sec.view ? "page's" : undefined }))} onChange={setSecView} />
+                              <MenuSeparator />
+                              <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
+                              <Submenu icon="move" label="Move">
+                                <MenuItem icon="move-up" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Up</MenuItem>
+                                <MenuItem icon="move-down" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Down</MenuItem>
+                                {sections.length > 2 && <MenuSeparator />}
+                                {sections.length > 2 && <MenuItem disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, 0))}>To the top</MenuItem>}
+                                {sections.length > 2 && <MenuItem disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, sections.length - 1))}>To the bottom</MenuItem>}
+                              </Submenu>
+                              {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
+                            </>
+                          ) : null
+                        }
+                      />
                     </div>
                     {list.length === 0 ? (
                       <p className="body-medium muted mt-3">Nothing here yet.</p>
@@ -511,10 +511,11 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
 
 /**
  * A section's one control (plans/30): three dots, shown as the pointer comes
- * over the section (always, on a touch screen). Its menu adds into the
- * section, copies its link, and for the admin sets its view and place.
+ * over the section (always, on a touch screen). Its menu copies the
+ * section's link for anyone; for an editor it also adds into the section,
+ * and for the admin it sets the section's view and place.
  */
-function SectionMenu({ anchor, admin, collection, collections, section, items }: { anchor: string; admin: boolean; collection: CollectionSummary; collections: CollectionSummary[]; section: string | null; items: ReactNode }) {
+function SectionMenu({ anchor, canEdit, admin, collection, collections, section, items }: { anchor: string; canEdit: boolean; admin: boolean; collection: CollectionSummary; collections: CollectionSummary[]; section: string | null; items: ReactNode }) {
   const [copied, setCopied] = useState(false);
   // The add flow lives outside the menu, which closes on the choice; it opens from where the dots are.
   const [adding, setAdding] = useState(false);
@@ -529,11 +530,12 @@ function SectionMenu({ anchor, admin, collection, collections, section, items }:
   return (
     <div ref={at} className="section-actions flex flex-none items-center print:hidden">
       <Menu trigger={<Icon name="more" />} label={admin ? "Section" : "Section actions"}>
-        <MenuItem icon="add" onClick={() => setAdding(true)}>Add to this section</MenuItem>
-        <MenuItem icon={copied ? "check" : "link"} onClick={copy}>{copied ? "Copied" : "Copy link to section"}</MenuItem>
+        {canEdit && <MenuItem icon="add" onClick={() => setAdding(true)}>Add to this section</MenuItem>}
+        {/* Stays open a moment, so "Copied" can be seen. */}
+        <MenuItem icon={copied ? "check" : "link"} onClick={copy} keepOpen>{copied ? "Copied" : "Copy link to section"}</MenuItem>
         {items}
       </Menu>
-      <AddPopover collection={collection} collections={collections} section={section} anchor={at} open={adding} onOpenChange={setAdding} />
+      {canEdit && <AddPopover collection={collection} collections={collections} section={section} anchor={at} open={adding} onOpenChange={setAdding} />}
     </div>
   );
 }

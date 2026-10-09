@@ -30,7 +30,7 @@ function Setting<T extends string>({ icon, label, value, options, onChange }: { 
   );
 }
 
-export function ViewSettings<S extends string>({ view, views, onView, sort, display, onDisplay, canSave, onSave, saved, savedLabel = "Saved as this collection's default", onReset, resetLabel = "Type's defaults" }: {
+export function ViewSettings<S extends string>({ view, views, onView, sort, display, onDisplay, canSave, onSave, saved, savedLabel = "Saved as this collection's default", onReset, resetLabel = "Use type's defaults" }: {
   view?: ViewName;
   views?: ViewChoice[];
   onView?: (v: ViewName) => void;
@@ -59,7 +59,7 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
         </>
       )}
       <MenuSeparator />
-      <MenuItem icon="refresh" onClick={onReset}>Use {resetLabel}</MenuItem>
+      <MenuItem icon="refresh" onClick={onReset}>{resetLabel}</MenuItem>
       {canSave && <MenuItem icon="check" onClick={onSave} disabled={saved}>{saved ? savedLabel : "Save as default"}</MenuItem>}
     </>
   );
