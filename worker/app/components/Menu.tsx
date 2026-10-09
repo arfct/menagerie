@@ -15,6 +15,9 @@ import type { IconName } from "../lib/types";
 type Align = "start" | "end" | "center";
 type Side = "top" | "bottom" | "left" | "right" | "inline-start" | "inline-end";
 
+/** On close, focus goes back to the trigger, unless the choice opened a dialog, which has it now. */
+export const keepFocusUnlessDialog = () => !document.querySelector(".dialog");
+
 /** The element a popup mounts in: the open <dialog> the trigger sits in, else the body. */
 function containerFor(el: HTMLElement | null): HTMLElement | null {
   return (el?.closest("dialog[open]") as HTMLElement | null) ?? null;
@@ -40,7 +43,7 @@ export function Menu({ trigger, children, align = "end", side = "bottom", label 
       </Base.Trigger>
       <Base.Portal container={container ?? undefined}>
         <Base.Positioner className="menu-positioner" side={side} align={align} sideOffset={4} collisionPadding={8}>
-          <Base.Popup className={`menu-popup ${menuClassName}`}>{children}</Base.Popup>
+          <Base.Popup className={`menu-popup ${menuClassName}`} finalFocus={keepFocusUnlessDialog}>{children}</Base.Popup>
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>
@@ -120,11 +123,11 @@ export function MenuRadio<T extends string>({ label, value, options, onChange, k
 }
 
 /** A row that opens another menu beside it (over it, on a touch screen, with this one stepping back). */
-export function Submenu({ icon, label, children, disabled }: { icon?: IconName; label: ReactNode; children: ReactNode; disabled?: boolean }) {
+export function Submenu({ icon, label, value, children, disabled }: { icon?: IconName; label: ReactNode; /** The current choice, shown at the end of the row: a pulldown selector's face. */ value?: ReactNode; children: ReactNode; disabled?: boolean }) {
   return (
     <Base.SubmenuRoot disabled={disabled}>
       <Base.SubmenuTrigger className="menu-item menu-submenu">
-        <Row icon={icon} end={<Icon name="next" className="menu-chevron" />}>{label}</Row>
+        <Row icon={icon} end={<>{value !== undefined && <span className="muted">{value}</span>}<Icon name="next" className="menu-chevron" /></>}>{label}</Row>
       </Base.SubmenuTrigger>
       <Base.Portal>
         <Base.Positioner className="menu-positioner" side="inline-end" align="start" sideOffset={2} alignOffset={-8} collisionPadding={8}>

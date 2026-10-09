@@ -319,9 +319,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             )}
             {sectioned && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
-              <Popover trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
+              <Menu trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
                 <ViewSettings view={view} views={viewChoices} onView={setView} sort={view === "ranked" ? undefined : { value: sort, options: ITEM_SORTS, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
-              </Popover>
+              </Menu>
             </div>
           </div>
           {act.error && <p className="body-medium text-error mt-3">{act.error}</p>}
