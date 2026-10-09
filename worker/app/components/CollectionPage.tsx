@@ -275,7 +275,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
             comment={!savedMode ? (
               <button type="button" className="band-action band-comment" aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} title="Comments" aria-pressed={commentsOpen} onClick={() => setCommentsOpen((v) => !v)}>
-                <Icon name="note" />{comments > 0 && <span className="band-count">{comments}</span>}
+                <Icon name="comment" />{comments > 0 && <span className="band-count">{comments}</span>}
               </button>
             ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
@@ -286,6 +286,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             )}
             {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
             {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${reorderSearch}`)}>Reorder</MenuItem>}
+            {!savedMode && <MenuItem icon="comment" onClick={() => setCommentsOpen((v) => !v)}>{commentsOpen ? "Hide comments" : comments > 0 ? `Comments (${comments})` : "Comments"}</MenuItem>}
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
             {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
