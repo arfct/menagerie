@@ -120,11 +120,11 @@ export function MenuRadio<T extends string>({ label, value, options, onChange, k
 }
 
 /** A row that opens another menu beside it (over it, on a touch screen, with this one stepping back). */
-export function Submenu({ icon, label, children, disabled }: { icon?: IconName; label: ReactNode; children: ReactNode; disabled?: boolean }) {
+export function Submenu({ icon, label, value, children, disabled }: { icon?: IconName; label: ReactNode; /** The current choice, shown at the end of the row: a pulldown selector's face. */ value?: ReactNode; children: ReactNode; disabled?: boolean }) {
   return (
     <Base.SubmenuRoot disabled={disabled}>
       <Base.SubmenuTrigger className="menu-item menu-submenu">
-        <Row icon={icon} end={<Icon name="next" className="menu-chevron" />}>{label}</Row>
+        <Row icon={icon} end={<>{value !== undefined && <span className="muted">{value}</span>}<Icon name="next" className="menu-chevron" /></>}>{label}</Row>
       </Base.SubmenuTrigger>
       <Base.Portal>
         <Base.Positioner className="menu-positioner" side="inline-end" align="start" sideOffset={2} alignOffset={-8} collisionPadding={8}>

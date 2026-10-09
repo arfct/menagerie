@@ -701,20 +701,11 @@ dialog.dialog-wide { max-width: min(96vw, 760px); }
 .tag-line { margin-top: 2px; letter-spacing: 0; }
 
 /* A popover (plans/22, plans/20): a panel under its trigger, not a menu. */
-.popover { min-width: 260px; max-width: min(420px, calc(100vw - 32px)); padding: 8px 0; background: var(--menu-surface); border-radius: var(--radius-md); box-shadow: var(--elev-popover); color: var(--md-on-surface); }
+/* The popover (plans/31) shares the menu's material. */
+.popover { min-width: 260px; max-width: min(420px, calc(100vw - 32px)); padding: 8px 0; background: color-mix(in srgb, var(--menu-surface) 90%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border-radius: 14px; box-shadow: var(--elev-popover), 0 0 0 0.5px color-mix(in srgb, var(--md-outline-variant) 70%, transparent); color: var(--md-on-surface); outline: 0; transform-origin: var(--transform-origin); transition: opacity 120ms var(--ease-standard), scale 120ms var(--ease-standard); }
+.popover[data-starting-style], .popover[data-ending-style] { opacity: 0; scale: 0.96; }
+@supports not (backdrop-filter: blur(1px)) { .popover { background: var(--menu-surface); } }
 .popover-list { max-height: 60vh; overflow: auto; padding: 4px 16px 8px; }
-
-/* Settings rows, as a phone's settings list: the name, the value at the right, the choices below when open. */
-.settings-rows { min-width: 280px; }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 10px 16px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: pointer; color: var(--md-on-surface); }
-.settings-row:hover { background: color-mix(in srgb, var(--md-on-surface) 6%, transparent); }
-.settings-row:disabled { cursor: default; color: var(--md-on-surface-variant); }
-.settings-value { display: inline-flex; align-items: center; gap: 2px; color: var(--md-on-surface-variant); white-space: nowrap; }
-.settings-value .icon { width: 18px; height: 18px; transition: transform 150ms var(--ease-standard); }
-.settings-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 16px 12px; }
-.settings-option { padding: 6px 12px; font-size: 13px; border-radius: 999px; border: 1px solid var(--md-outline-variant); background: transparent; color: var(--md-on-surface); cursor: pointer; }
-.settings-option[aria-pressed="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
-.settings-actions { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--md-outline-variant); }
 
 /* The caption's "Updated …" opens the changes. */
 .caption-button { pointer-events: auto; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
