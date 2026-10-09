@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import type { Display } from "../lib/types";
+import type { Display, IconName } from "../lib/types";
 import { Icon } from "./Icon";
 
 // How a collection shows (plans/20), as rows in a popover: the view, the
@@ -11,7 +11,7 @@ import { Icon } from "./Icon";
 
 export type ViewName = "list" | "grid" | "many" | "ranked" | "stack";
 
-export interface ViewChoice { value: ViewName; label: string }
+export interface ViewChoice { value: ViewName; label: string; icon?: IconName }
 
 const PREVIEWS: [Display["preview"], string][] = [["image", "Pictures"], ["text", "Names as type"], ["icon", "Icons"], ["none", "Nothing"]];
 const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left", "Top left"]];
@@ -36,7 +36,7 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
   resetLabel?: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const row = (key: string, name: string, value: string, options: ReactNode) => (
+  const row = (key: string, name: string, value: ReactNode, options: ReactNode) => (
     <div className="settings-row-group">
       <button type="button" className="settings-row" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
         <span>{name}</span>
@@ -45,14 +45,15 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
       {open === key && <div className="settings-options">{options}</div>}
     </div>
   );
-  const choice = <T extends string>(current: T, options: [T, string][], pick: (v: T) => void) =>
-    options.map(([v, l]) => (
-      <button key={v} type="button" className="settings-option" aria-pressed={current === v} onClick={() => { pick(v); setOpen(null); }}>{l}</button>
+  const choice = <T extends string>(current: T, options: [T, string, IconName?][], pick: (v: T) => void) =>
+    options.map(([v, l, icon]) => (
+      <button key={v} type="button" className="settings-option" aria-pressed={current === v} onClick={() => { pick(v); setOpen(null); }}>{icon && <Icon name={icon} />}{l}</button>
     ));
   const cards = view === "grid";
+  const current = views?.find((v) => v.value === view);
   return (
     <div className="settings-rows">
-      {view && views && onView && row("view", "View", views.find((v) => v.value === view)?.label ?? view, choice(view, views.map((v) => [v.value, v.label] as [ViewName, string]), onView))}
+      {view && views && onView && row("view", "View", <>{current?.icon && <Icon name={current.icon} />}{current?.label ?? view}</>, choice(view, views.map((v) => [v.value, v.label, v.icon] as [ViewName, string, IconName?]), onView))}
       {sort && row("sort", "Sort", sort.options.find((o) => o[0] === sort.value)?.[1] ?? "", choice(sort.value, sort.options, sort.onSort))}
       {display && onDisplay && (
         <>

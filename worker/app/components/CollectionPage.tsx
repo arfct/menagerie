@@ -1,6 +1,6 @@
 import { Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAction } from "../lib/action";
 import { hero, useHero } from "../lib/hero";
 import { Link, useGo, useHere } from "../lib/nav";
@@ -235,11 +235,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return () => h.classList.remove("has-side-pane", "side-pane-wide", "side-pane-narrow");
   }, [showsMany, mapExpanded, sidebar]);
   const viewChoices: ViewChoice[] = [
-    { value: "list", label: "List" },
-    { value: "grid", label: "Grid" },
-    { value: "stack", label: "Stack" },
-    ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All" }] : []),
-    ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked" }] : []),
+    { value: "list", label: "List", icon: "list" },
+    { value: "grid", label: "Grid", icon: "grid" },
+    { value: "stack", label: "Stack", icon: "text" },
+    ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All", icon: (many.many?.icon ?? "grid") as IconName }] : []),
+    ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked", icon: "ranked" as const }] : []),
   ];
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
@@ -316,12 +316,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             )}
             {sectioned && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
-              <button type="button" className="btn btn-icon" aria-label="List" title="List" aria-pressed={view === "list"} onClick={() => setView("list")}><Icon name="list" /></button>
-              <button type="button" className="btn btn-icon" aria-label="Grid" title="Grid" aria-pressed={view === "grid"} onClick={() => setView("grid")}><Icon name="grid" /></button>
-              <button type="button" className="btn btn-icon" aria-label="Stack" title="Stack: each thing drawn in full" aria-pressed={view === "stack"} onClick={() => setView("stack")}><Icon name="text" /></button>
-              {many && <button type="button" className="btn btn-icon" aria-label={many.many?.label ?? "All"} title={many.many?.label ?? "All"} aria-pressed={view === "many"} onClick={() => setView("many")}><Icon name={(many.many?.icon ?? "grid") as IconName} /></button>}
-              {c.kind === "ranked" && <button type="button" className="btn btn-icon" aria-label="Ranked" title="Ranked" aria-pressed={view === "ranked"} onClick={() => setView("ranked")}><Icon name="ranked" /></button>}
-              <Popover trigger={<Icon name="tune" />} label="View settings">
+              <Popover trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
                 <ViewSettings view={view} views={viewChoices} onView={setView} sort={view === "ranked" ? undefined : { value: sort, options: ITEM_SORTS, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
               </Popover>
             </div>
@@ -354,24 +349,29 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                       <div className="min-w-0 grow">
                         <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder={idx === 0 ? "Add a description" : "Add a header"} canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
                       </div>
-                      <div className="flex flex-none items-center gap-1 print:hidden">
-                        <a className="btn btn-icon muted" href={`#${anchorOf(sec)}`} aria-label="Link to this section" title="Link to this section"><Icon name="link" /></a>
-                        {canEdit && <AddPopover collection={c} collections={collections} section={idx === 0 ? null : sec.id} className="btn btn-icon" />}
-                        {admin && (
-                          <Popover trigger={<Icon name="more" />} label="Section">
-                            <div className="flex flex-col">
-                              <div className="menu-head">View</div>
-                              {SECTION_VIEWS.map((v) => (
-                                <button key={v.value} type="button" role="menuitemradio" aria-checked={secView === v.value} className="menu-item" onClick={() => setSecView(v.value)}><Icon name={v.icon} />{v.label}{secView === v.value && !sec.view ? <span className="muted"> · page</span> : null}</button>
-                              ))}
-                              <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
-                              <MenuItem icon="prev" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Move up</MenuItem>
-                              <MenuItem icon="next" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Move down</MenuItem>
-                              {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
-                            </div>
-                          </Popover>
-                        )}
-                      </div>
+                      {canEdit && (
+                        <SectionMenu
+                          anchor={anchorOf(sec)}
+                          admin={admin}
+                          collection={c}
+                          collections={collections}
+                          section={idx === 0 ? null : sec.id}
+                          items={
+                            admin ? (
+                              <>
+                                <div className="menu-head">View</div>
+                                {SECTION_VIEWS.map((v) => (
+                                  <button key={v.value} type="button" role="menuitemradio" aria-checked={secView === v.value} className="menu-item" onClick={() => setSecView(v.value)}><Icon name={v.icon} />{v.label}{secView === v.value && !sec.view ? <span className="muted"> · page</span> : null}</button>
+                                ))}
+                                <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
+                                <MenuItem icon="prev" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Move up</MenuItem>
+                                <MenuItem icon="next" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Move down</MenuItem>
+                                {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
+                              </>
+                            ) : null
+                          }
+                        />
+                      )}
                     </div>
                     {list.length === 0 ? (
                       <p className="body-medium muted mt-3">Nothing here yet.</p>
@@ -498,6 +498,37 @@ function EmptyState({ savedMode, canEdit, basePath }: { savedMode: boolean; canE
         </div>
       )}
       {canEdit && !savedMode && <AgentInvite what="collection" className="mt-2 max-w-md" />}
+    </div>
+  );
+}
+
+/**
+ * A section's one control (plans/30): three dots, shown as the pointer comes
+ * over the section (always, on a touch screen). Its menu adds into the
+ * section, copies its link, and for the admin sets its view and place.
+ */
+function SectionMenu({ anchor, admin, collection, collections, section, items }: { anchor: string; admin: boolean; collection: CollectionSummary; collections: CollectionSummary[]; section: string | null; items: ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  // The add flow lives outside the menu, which closes on the choice; it opens from where the dots are.
+  const [adding, setAdding] = useState(false);
+  const at = useRef<HTMLDivElement>(null);
+  const copy = () => {
+    const url = `${window.location.origin}${window.location.pathname}#${anchor}`;
+    void navigator.clipboard?.writeText(url).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  return (
+    <div ref={at} className="section-actions flex flex-none items-center print:hidden">
+      <Popover trigger={<Icon name="more" />} label={admin ? "Section" : "Section actions"}>
+        <div className="flex flex-col">
+          <MenuItem icon="add" onClick={() => setAdding(true)}>Add to this section</MenuItem>
+          <MenuItem icon={copied ? "check" : "link"} onClick={copy}>{copied ? "Copied" : "Copy link to section"}</MenuItem>
+          {items}
+        </div>
+      </Popover>
+      <AddPopover collection={collection} collections={collections} section={section} anchor={at} open={adding} onOpenChange={setAdding} />
     </div>
   );
 }
