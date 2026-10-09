@@ -120,7 +120,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           <>
             <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
             <button type="button" className="btn item-action" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
-              <Icon name="note" />{comments > 0 ? comments : "Comment"}
+              <Icon name="comment" />{comments > 0 ? comments : "Comment"}
             </button>
           </>
         )}
