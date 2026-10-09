@@ -1,58 +1,136 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Menu as Base } from "@base-ui/react/menu";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "../lib/nav";
 import { Icon } from "./Icon";
 import type { IconName } from "../lib/types";
 
-// A menu anchored to its trigger. Closes on outside click and Escape.
-export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "" }: { trigger?: ReactNode; children: ReactNode; align?: "start" | "end"; side?: "top" | "bottom"; label?: string; triggerClassName?: string; menuClassName?: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    // Escape closes the menu and nothing under it: heard first, in the capture phase, and marked handled for the dialog it may sit in.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open]);
+// Menus (plans/31), on Base UI: a trigger and a popup placed beside it,
+// with items in rows that keep an icon column at the left, groups with a
+// label, radio groups (a pulldown selector in a menu), and submenus. Base
+// UI handles placement, dismissal, typeahead, arrow keys, and focus; the
+// look is the app's, in app.css on its data attributes. A menu opened
+// inside a <dialog> renders inside that dialog, which is in the top
+// layer, where a portal to the body would be covered.
+
+type Align = "start" | "end" | "center";
+type Side = "top" | "bottom" | "left" | "right" | "inline-start" | "inline-end";
+
+/** The element a popup mounts in: the open <dialog> the trigger sits in, else the body. */
+function containerFor(el: HTMLElement | null): HTMLElement | null {
+  return (el?.closest("dialog[open]") as HTMLElement | null) ?? null;
+}
+
+export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "", open, onOpenChange }: {
+  trigger?: ReactNode;
+  children: ReactNode;
+  align?: Align;
+  side?: Side;
+  label?: string;
+  triggerClassName?: string;
+  menuClassName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
   return (
-    <div ref={ref} className={triggerClassName === "btn btn-icon" ? "relative inline-block" : "relative block"}>
-      <button type="button" className={triggerClassName} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={() => setOpen((v) => !v)}>
+    <Base.Root open={open} onOpenChange={(o) => { if (o) setContainer(containerFor(button.current)); onOpenChange?.(o); }} modal={false}>
+      <Base.Trigger ref={button} className={triggerClassName} aria-label={label}>
         {trigger ?? <Icon name="more" />}
-      </button>
-      {open && (
-        <div role="menu" className={`menu ${menuClassName} absolute z-50 ${side === "top" ? "bottom-full mb-1" : "top-full mt-1"} ${align === "end" ? "right-0" : "left-0"}`} onClick={() => setOpen(false)}>
-          {children}
-        </div>
-      )}
-    </div>
+      </Base.Trigger>
+      <Base.Portal container={container ?? undefined}>
+        <Base.Positioner className="menu-positioner" side={side} align={align} sideOffset={4} collisionPadding={8}>
+          <Base.Popup className={`menu-popup ${menuClassName}`}>{children}</Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.Root>
   );
 }
 
-export function MenuItem({ icon, children, onClick, danger, type = "button", disabled }: { icon?: IconName; children: ReactNode; onClick?: () => void; danger?: boolean; type?: "button" | "submit"; disabled?: boolean }) {
+/** The row's parts: the icon column (kept even when empty, so labels align), the label, and what sits at the end. */
+function Row({ icon, children, end }: { icon?: IconName; children: ReactNode; end?: ReactNode }) {
   return (
-    <button type={type} role="menuitem" className={`menu-item ${danger ? "error" : ""}`} onClick={onClick} disabled={disabled}>
-      {icon && <Icon name={icon} />}
-      {children}
-    </button>
+    <>
+      <span className="menu-icon">{icon && <Icon name={icon} />}</span>
+      <span className="menu-label">{children}</span>
+      {end && <span className="menu-end">{end}</span>}
+    </>
   );
 }
 
-export function MenuLink({ icon, children, to }: { icon?: IconName; children: ReactNode; to: string }) {
+export function MenuItem({ icon, children, onClick, danger, type = "button", disabled, keepOpen }: { icon?: IconName; children: ReactNode; onClick?: () => void; danger?: boolean; type?: "button" | "submit"; disabled?: boolean; keepOpen?: boolean }) {
   return (
-    <Link to={to} role="menuitem" className="menu-item">
-      {icon && <Icon name={icon} />}
+    <Base.Item
+      className={`menu-item ${danger ? "error" : ""}`}
+      disabled={disabled}
+      onClick={onClick}
+      closeOnClick={!keepOpen}
+      // A submit item is a real submit button, so the form around it posts on the click.
+      render={type === "submit" ? <button type="submit" /> : undefined}
+    >
+      <Row icon={icon}>{children}</Row>
+    </Base.Item>
+  );
+}
+
+export function MenuLink({ icon, children, to, href }: { icon?: IconName; children: ReactNode; to?: string; href?: string }) {
+  return (
+    <Base.LinkItem className="menu-item" closeOnClick render={to ? <Link to={to} /> : <a href={href} />}>
+      <Row icon={icon}>{children}</Row>
+    </Base.LinkItem>
+  );
+}
+
+export function MenuSeparator() {
+  return <Base.Separator className="menu-sep" />;
+}
+
+/** Items under a label. */
+export function MenuGroup({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <Base.Group className="menu-group">
+      <Base.GroupLabel className="menu-head">{label}</Base.GroupLabel>
       {children}
-    </Link>
+    </Base.Group>
+  );
+}
+
+/** A pulldown selector in a menu: the chosen option carries a check in the icon column. */
+export function MenuRadio<T extends string>({ label, value, options, onChange, keepOpen }: { label?: ReactNode; value: T; options: { value: T; label: ReactNode; icon?: IconName; hint?: ReactNode }[]; onChange: (v: T) => void; keepOpen?: boolean }) {
+  const items = (
+    <Base.RadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
+      {options.map((o) => (
+        <Base.RadioItem key={o.value} value={o.value} className="menu-item menu-radio" closeOnClick={!keepOpen}>
+          <span className="menu-icon">
+            <Base.RadioItemIndicator className="menu-check"><Icon name="check" /></Base.RadioItemIndicator>
+            {o.icon && <Icon name={o.icon} className="menu-radio-icon" />}
+          </span>
+          <span className="menu-label">{o.label}</span>
+          {o.hint && <span className="menu-end muted">{o.hint}</span>}
+        </Base.RadioItem>
+      ))}
+    </Base.RadioGroup>
+  );
+  return label ? (
+    <Base.Group className="menu-group">
+      <Base.GroupLabel className="menu-head">{label}</Base.GroupLabel>
+      {items}
+    </Base.Group>
+  ) : items;
+}
+
+/** A row that opens another menu beside it (over it, on a touch screen, with this one stepping back). */
+export function Submenu({ icon, label, children, disabled }: { icon?: IconName; label: ReactNode; children: ReactNode; disabled?: boolean }) {
+  return (
+    <Base.SubmenuRoot disabled={disabled}>
+      <Base.SubmenuTrigger className="menu-item menu-submenu">
+        <Row icon={icon} end={<Icon name="next" className="menu-chevron" />}>{label}</Row>
+      </Base.SubmenuTrigger>
+      <Base.Portal>
+        <Base.Positioner className="menu-positioner" side="inline-end" align="start" sideOffset={2} alignOffset={-8} collisionPadding={8}>
+          <Base.Popup className="menu-popup">{children}</Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.SubmenuRoot>
   );
 }

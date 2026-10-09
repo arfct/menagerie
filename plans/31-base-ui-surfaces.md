@@ -29,10 +29,14 @@ Base UI gives all of it, unstyled: `Menu` with `SubmenuRoot`/`SubmenuTrigger`, `
 4. `Dialog` on Base UI's Dialog, nested stack styled; the two places that open a dialog over a dialog (remove-section from the section menu over nothing today, but share → invite, and details → delete once they are nested) get it for free.
 5. Remove the hand-rolled code; the `useDimPage` hook stays for the page itself.
 
+## Done so far
+
+Step 1. `Menu`, `MenuItem`, `MenuLink` (now `to` or `href`), `MenuSeparator`, `MenuGroup`, `MenuRadio`, `Submenu` on Base UI's Menu; the section menu's View as a radio group and Move as a submenu; the page menu's three exports as a submenu. A menu opened inside a native `<dialog>` portals into that dialog (the top layer would cover a body portal) until step 4 replaces the dialog. Submit items (`type="submit"` inside a form) render as real buttons. Menus mount at `z-index: 80`.
+
 ## Open questions
 
 - **Keep the native `<dialog>` for the share sheet?** It is the one with a form posting on close; Base UI's `Dialog` works the same with a controlled `open`, so no, but worth a check.
-- **Where the submenu's stack animation lives** — Base UI versions differ in what the parent popup is told; verify in step 1 before styling, fall back to a class from `onOpenChange`.
+- ~~Where the submenu's stack animation lives~~ — settled in step 1: the parent popup is told nothing, but its `SubmenuTrigger` carries `data-popup-open`, so `.menu-popup:has(> .menu-submenu[data-popup-open])` steps the parent back with no state of our own.
 
 ## Not in this plan
 

@@ -13,7 +13,7 @@ import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import type { NavCollection } from "../server/session";
 import { Icon } from "./Icon";
-import { Menu, MenuItem, MenuLink } from "./Menu";
+import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
 import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
 import { collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
@@ -263,7 +263,7 @@ function AccountMenu({ me }: { me: Person }) {
       <MenuLink icon="tune" to="/settings">Settings</MenuLink>
       <MenuItem icon="agent" onClick={connectAgent}>Connect an agent</MenuItem>
       <MenuLink icon="help" to="/support">Support</MenuLink>
-      <hr className="menu-divider" />
+      <MenuSeparator />
       <MenuItem icon="logout" onClick={() => void leave()}>Sign out</MenuItem>
     </>
   );

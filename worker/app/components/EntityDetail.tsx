@@ -7,7 +7,7 @@ import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
 import { LikeButton, Thread } from "./Comments";
 import { Icon } from "./Icon";
-import { Menu, MenuItem } from "./Menu";
+import { Menu, MenuItem, MenuLink } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
@@ -49,9 +49,9 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   return (
     <>
-      {standalone && <Link to={`/e/${e.id}`} className="menu-item" role="menuitem"><Icon name="open" />Open on its own</Link>}
-      {source && <a className="menu-item" role="menuitem" href={source} target="_blank" rel="noopener noreferrer"><Icon name="link" />Open source</a>}
-      <a className="menu-item" role="menuitem" href={`/api/entities/${e.id}/export?format=native`}><Icon name="download" />Export</a>
+      {standalone && <MenuLink icon="open" to={`/e/${e.id}`}>Open on its own</MenuLink>}
+      {source && <MenuLink icon="link" href={source}>Open source</MenuLink>}
+      <MenuLink icon="download" href={`/api/entities/${e.id}/export?format=native`}>Export</MenuLink>
       {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
     </>
   );

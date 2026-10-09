@@ -332,15 +332,41 @@ select.field { appearance: auto; }
 .row-item.selected { background: var(--md-secondary-container); }
 
 /* Menus and dialogs */
-.menu { min-width: 200px; padding: 8px 0; background: var(--menu-surface); border-radius: var(--radius-md); box-shadow: var(--elev-popover); }
-.menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: pointer; color: var(--md-on-surface); }
-.menu-item:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
-.menu-item .icon { width: 20px; height: 20px; color: var(--md-on-surface-variant); }
+/* The menu (plans/31): the app's material after iPadOS, a blurred, slightly see-through surface
+   in a rounded hairlined box; rows in a grid with a 20px icon column at the left so labels align
+   whether or not a row has an icon; the chosen radio item's check in that column; a submenu's
+   chevron at the end. Base UI marks the keyboard's and the pointer's row data-highlighted. */
+.menu-positioner { z-index: 80; outline: 0; }
+.menu, .menu-popup { min-width: 220px; padding: 6px; background: color-mix(in srgb, var(--menu-surface) 90%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border-radius: 14px; box-shadow: var(--elev-popover), 0 0 0 0.5px color-mix(in srgb, var(--md-outline-variant) 70%, transparent); color: var(--md-on-surface); outline: 0; }
+@supports not (backdrop-filter: blur(1px)) { .menu, .menu-popup { background: var(--menu-surface); } }
+.menu-popup { transform-origin: var(--transform-origin); transition: opacity 120ms var(--ease-standard), scale 120ms var(--ease-standard); }
+.menu-popup[data-starting-style], .menu-popup[data-ending-style] { opacity: 0; scale: 0.96; }
+.menu-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: default; color: var(--md-on-surface); outline: 0; text-decoration: none; -webkit-user-select: none; user-select: none; }
+.menu-item .icon, .menu-icon .icon { width: 20px; height: 20px; color: var(--md-on-surface-variant); }
+.menu-icon { display: grid; place-items: center; width: 20px; height: 20px; position: relative; }
+.menu-label { min-width: 0; }
+.menu-end { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.menu-item:hover, .menu-item[data-highlighted] { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.menu-item[data-highlighted] .icon { color: var(--md-on-surface); }
 .menu-item.error { color: var(--md-error); } .menu-item.error .icon { color: var(--md-error); }
-.menu-head { padding: 8px 16px; }
-.menu-sep { height: 1px; margin: 6px 0; background: var(--md-outline-variant); }
-.menu-item:disabled { opacity: 0.45; cursor: default; }
-.menu-item:focus-visible { outline: none; background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
+.menu-item:disabled, .menu-item[data-disabled] { opacity: 0.4; cursor: default; }
+.menu-item:focus-visible { outline: none; }
+.menu-head { padding: 8px 10px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--md-on-surface-variant); }
+.menu-sep { height: 1px; margin: 6px -6px; background: color-mix(in srgb, var(--md-outline-variant) 70%, transparent); }
+.menu-sep + .menu-sep { display: none; }
+/* A radio row: the check sits where the icon column is; a row's own icon stands beside the label instead. */
+.menu-radio .menu-icon { grid-template-columns: 20px; }
+.menu-radio .menu-radio-icon { position: absolute; inset: 0; margin: auto; }
+.menu-radio .menu-check { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--menu-surface) 92%, transparent); border-radius: 4px; }
+.menu-radio .menu-check .icon { color: var(--md-primary); }
+.menu-radio[data-checked] .menu-radio-icon { opacity: 0; }
+.menu-submenu[data-popup-open] { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+.menu-chevron { width: 16px !important; height: 16px !important; }
+/* On a touch screen the submenu opens over its menu, and the menu steps back as a stack. */
+@media (pointer: coarse), (max-width: 640px) {
+  .menu-item { min-height: 44px; font-size: 16px; }
+  .menu-popup:has(> .menu-submenu[data-popup-open]), .menu-popup:has(> * > .menu-submenu[data-popup-open]) { scale: 0.95; opacity: 0.6; filter: saturate(0.6); transition: scale 160ms var(--ease-standard), opacity 160ms var(--ease-standard); }
+}
 /* The context menu (ContextMenu): one at a time, at the pointer, above everything. */
 .context-menu { position: fixed; z-index: 80; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
 .context-menu .menu-head { padding: 8px 16px 4px; }
@@ -359,11 +385,11 @@ select.field { appearance: auto; }
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }
 .menu-large .menu-head { padding: 8px 18px; }
-.menu-large .menu-item { height: 48px; gap: 14px; padding: 0 18px; font-size: 16px; font-weight: 500; }
-.menu-large .menu-item .icon { width: 32px; height: 32px; }
+.menu-large .menu-item { min-height: 48px; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 14px; padding: 0 12px; font-size: 16px; font-weight: 500; }
+.menu-large .menu-item .icon, .menu-large .menu-icon { width: 32px; height: 32px; }
 /* The account menu: inset from the column's edges by half its 36-pixel row
    inset; its items pull in by the same 18 pixels, in line with the avatar. */
-.menu-rail { left: 18px !important; right: 18px; width: auto; min-width: 0; }
+.menu-rail { width: calc(var(--rail-width, 280px) - 36px); min-width: 0; }
 .menu-divider { height: 1px; margin: 6px 0; border: 0; background: var(--md-outline-variant); }
 dialog.dialog { position: fixed; inset: 0; margin: auto; background: var(--dialog-surface); color: var(--md-on-surface); border: 0; border-radius: var(--radius-xl); padding: 0; max-width: min(92vw, 560px); width: 100%; max-height: calc(100vh - 48px); overflow: auto; box-shadow: var(--md-shadow-3); }
 dialog.dialog::backdrop { background: transparent; }
