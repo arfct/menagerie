@@ -22,7 +22,7 @@ import { Popover } from "./Popover";
 import { ViewSettings, type ViewChoice } from "./ViewSettings";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { MenuItem } from "./Menu";
+import { Menu, MenuItem, MenuLink, MenuRadio, MenuSeparator, Submenu } from "./Menu";
 import { canRender, entryFor, Renderer } from "./Renderer";
 import { Markdown } from "../lib/markdown";
 import { plural, timeAgo } from "../lib/format";
@@ -50,7 +50,7 @@ export function sectionsOf(c: Pick<CollectionSummary, "sections" | "description"
 const anchorOf = (sec: Section) => (sec.id ? (sec.id.startsWith("s-") ? sec.id : `s-${sec.id}`) : "s-default");
 /** The id of the section an item is in. */
 const sectionOf = (i: Item, sections: Section[]) => (i.section && sections.some((s) => s.id === i.section) ? i.section : sections[0]!.id);
-const SECTION_VIEWS: { value: View; label: string; icon: IconName }[] = [{ value: "list", label: "List", icon: "list" }, { value: "grid", label: "Grid", icon: "grid" }, { value: "stack", label: "Stack", icon: "text" }];
+const SECTION_VIEWS: { value: "list" | "grid" | "stack"; label: string; icon: IconName }[] = [{ value: "list", label: "List", icon: "list" }, { value: "grid", label: "Grid", icon: "grid" }, { value: "stack", label: "Stack", icon: "text" }];
 export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
 
 /** The mode a child route puts the page in, read from the deepest match's route id. */
@@ -288,9 +288,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${reorderSearch}`)}>Reorder</MenuItem>}
             {!savedMode && <MenuItem icon="comment" onClick={() => setCommentsOpen((v) => !v)}>{commentsOpen ? "Hide comments" : comments > 0 ? `Comments (${comments})` : "Comments"}</MenuItem>}
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
-            <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="download" />Export JSON</a>
-            {features.length > 0 && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="map" />Export GeoJSON</a>}
-            {!savedMode && <a className="menu-item" role="menuitem" href={`/api/collections/${c.id}/export?format=markdown${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}><Icon name="text" />Export Markdown</a>}
+            <Submenu icon="download" label="Export">
+              <MenuLink icon="code" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}>JSON</MenuLink>
+              {features.length > 0 && <MenuLink icon="map" href={`/api/collections/${c.id}/export?format=geojson${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}>GeoJSON</MenuLink>}
+              {!savedMode && <MenuLink icon="text" href={`/api/collections/${c.id}/export?format=markdown${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}>Markdown</MenuLink>}
+            </Submenu>
             {admin && !savedMode && c.kind !== "ranked" && <MenuItem icon="reorder" onClick={() => addSection(sections.length - 1)}>Add a section</MenuItem>}
             {admin && !savedMode && <MenuItem icon="tune" onClick={() => setEditing(true)}>Details</MenuItem>}
             {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
@@ -360,13 +362,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                           items={
                             admin ? (
                               <>
-                                <div className="menu-head">View</div>
-                                {SECTION_VIEWS.map((v) => (
-                                  <button key={v.value} type="button" role="menuitemradio" aria-checked={secView === v.value} className="menu-item" onClick={() => setSecView(v.value)}><Icon name={v.icon} />{v.label}{secView === v.value && !sec.view ? <span className="muted"> · page</span> : null}</button>
-                                ))}
+                                <MenuSeparator />
+                                <MenuRadio label="View" value={secView} options={SECTION_VIEWS.map((v) => ({ value: v.value, label: v.label, icon: v.icon, hint: secView === v.value && !sec.view ? "page's" : undefined }))} onChange={setSecView} />
+                                <MenuSeparator />
                                 <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
-                                <MenuItem icon="prev" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Move up</MenuItem>
-                                <MenuItem icon="next" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Move down</MenuItem>
+                                <Submenu icon="move" label="Move">
+                                  <MenuItem icon="move-up" disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, idx - 1))}>Up</MenuItem>
+                                  <MenuItem icon="move-down" disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, idx + 1))}>Down</MenuItem>
+                                  {sections.length > 2 && <MenuSeparator />}
+                                  {sections.length > 2 && <MenuItem disabled={idx === 0} onClick={() => void writeSections(moveIn(sections, idx, 0))}>To the top</MenuItem>}
+                                  {sections.length > 2 && <MenuItem disabled={idx === sections.length - 1} onClick={() => void writeSections(moveIn(sections, idx, sections.length - 1))}>To the bottom</MenuItem>}
+                                </Submenu>
                                 {idx > 0 && <MenuItem icon="delete" danger onClick={() => (list.length > 0 || c.item_count > items.length ? setRemoving(sec) : void writeSections(sections.filter((x) => x.id !== sec.id)))}>Remove section</MenuItem>}
                               </>
                             ) : null
@@ -522,13 +528,11 @@ function SectionMenu({ anchor, admin, collection, collections, section, items }:
   };
   return (
     <div ref={at} className="section-actions flex flex-none items-center print:hidden">
-      <Popover trigger={<Icon name="more" />} label={admin ? "Section" : "Section actions"}>
-        <div className="flex flex-col">
-          <MenuItem icon="add" onClick={() => setAdding(true)}>Add to this section</MenuItem>
-          <MenuItem icon={copied ? "check" : "link"} onClick={copy}>{copied ? "Copied" : "Copy link to section"}</MenuItem>
-          {items}
-        </div>
-      </Popover>
+      <Menu trigger={<Icon name="more" />} label={admin ? "Section" : "Section actions"}>
+        <MenuItem icon="add" onClick={() => setAdding(true)}>Add to this section</MenuItem>
+        <MenuItem icon={copied ? "check" : "link"} onClick={copy}>{copied ? "Copied" : "Copy link to section"}</MenuItem>
+        {items}
+      </Menu>
       <AddPopover collection={collection} collections={collections} section={section} anchor={at} open={adding} onOpenChange={setAdding} />
     </div>
   );
