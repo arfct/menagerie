@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
 import { CoverMosaic, TypeTile } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { Popover } from "../components/Popover";
+import { Menu } from "../components/Menu";
 import { ViewSettings } from "../components/ViewSettings";
 import { useAction } from "../lib/action";
 import { saveCollectionsSort, type CollectionSort } from "../server/collections";
@@ -47,7 +47,7 @@ function Collections() {
         actions={
           <PageActions addTo="/new" before={
             // The same View settings as a collection's, with the order alone (plans/11).
-            <Popover trigger={<Icon name="tune" />} label="View settings" triggerClassName="band-action">
+            <Menu trigger={<Icon name="tune" />} label="View settings" triggerClassName="band-action">
               <ViewSettings
                 sort={{ value: sort, options: SORTS, onSort: choose }}
                 canSave
@@ -59,7 +59,7 @@ function Collections() {
                 onReset={() => choose(savedSort)}
                 resetLabel="Your default"
               />
-            </Popover>
+            </Menu>
           } />
         }
       />

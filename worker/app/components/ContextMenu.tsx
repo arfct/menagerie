@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Menu as Base } from "@base-ui/react/menu";
+import { createContext, useCallback, useContext, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useGo } from "../lib/nav";
@@ -10,24 +10,27 @@ import { useRoot } from "../lib/session";
 import { useAsk } from "./Ask";
 import { useSnackbar } from "./Snackbar";
 import { Icon } from "./Icon";
+import { keepFocusUnlessDialog, MenuItem, MenuRadio, MenuSeparator, Submenu } from "./Menu";
 
 // The context menu: one at a time for the whole app, opened by a right
 // click, a long press on touch, the keyboard's menu key or Shift+F10, or a
-// "more" button, at the pointer or under the button, kept on screen. Arrow
-// keys move, Enter or Space chooses, Escape or a press outside closes and
-// returns focus where it was. Things declare their entries; the menu does
-// the rest.
+// "more" button, at the pointer or under the button, kept on screen.
+// Things declare their entries; the menu does the rest. On Base UI's Menu
+// (plans/31), with no trigger of its own: the anchor is the point or the
+// button it opened from. Arrow keys move, typing jumps, Enter or Space
+// chooses, Escape or a press outside closes and returns focus where it was.
 
 export type MenuEntry =
   | { label: string; icon?: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean; checked?: boolean }
+  | { label: string; icon?: IconName; submenu: MenuEntry[]; disabled?: boolean }
+  | { label: string; icon?: IconName; radio: { value: string; options: { value: string; label: string; icon?: IconName }[]; onChange: (v: string) => void } }
   | { heading: string }
   | "separator";
 
-type Opened = { entries: MenuEntry[]; x: number; y: number; origin: HTMLElement | null; anchored: boolean };
+type Opened = { entries: MenuEntry[]; anchor: HTMLElement | { getBoundingClientRect: () => DOMRect }; origin: HTMLElement | null; anchored: boolean };
 
 const Ctx = createContext<((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement) => void) | null>(null);
 
-const MARGIN = 8;
 const LONG_PRESS_MS = 500;
 
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
@@ -35,123 +38,69 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const open = useCallback((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement) => {
     if (entries.length === 0) return;
     const origin = (document.activeElement as HTMLElement | null) ?? null;
-    if (at instanceof HTMLElement) {
-      const r = at.getBoundingClientRect();
-      setOpened({ entries, x: r.right, y: r.bottom + 4, origin: at, anchored: true });
-    } else setOpened({ entries, x: at.x, y: at.y, origin, anchored: false });
+    if (at instanceof HTMLElement) setOpened({ entries, anchor: at, origin: at, anchored: true });
+    else setOpened({ entries, anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }, origin, anchored: false });
   }, []);
   return (
     <Ctx.Provider value={open}>
       {children}
-      {opened && <MenuSurface key={`${opened.x},${opened.y}`} opened={opened} onClose={() => setOpened(null)} />}
+      {opened && <MenuSurface opened={opened} onClose={() => setOpened(null)} />}
     </Ctx.Provider>
   );
 }
 
-function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-
-  // Placed at the pointer, flipped left or up when it would run off an edge; under a button, right-aligned to it.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.visualViewport?.height ?? window.innerHeight;
-    let left = opened.anchored ? opened.x - r.width : opened.x;
-    let top = opened.y;
-    if (!opened.anchored && left + r.width > vw - MARGIN) left = opened.x - r.width;
-    if (top + r.height > vh - MARGIN) top = opened.anchored ? opened.y - r.height - 40 : opened.y - r.height;
-    setAt({ left: Math.max(MARGIN, Math.min(left, vw - r.width - MARGIN)), top: Math.max(MARGIN, Math.min(top, vh - r.height - MARGIN)) });
-  }, [opened]);
-
-  const items = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled), [role=menuitemcheckbox]:not(:disabled)") ?? [])];
-  useEffect(() => {
-    if (at) items()[0]?.focus();
-  }, [at]);
-
-  const close = useCallback(
-    (refocus = true) => {
-      onClose();
-      if (refocus) opened.origin?.focus?.();
-    },
-    [onClose, opened.origin],
-  );
-
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close(false);
-    };
-    const onAway = () => close(false);
-    document.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("resize", onAway);
-    window.addEventListener("blur", onAway);
-    window.addEventListener("scroll", onAway, true);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("resize", onAway);
-      window.removeEventListener("blur", onAway);
-      window.removeEventListener("scroll", onAway, true);
-    };
-  }, [close]);
-
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLButtonElement);
-    const move = (to: number) => {
-      e.preventDefault();
-      list[(to + list.length) % list.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(i + 1);
-    else if (e.key === "ArrowUp") move(i - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(list.length - 1);
-    else if (e.key === "Escape") {
-      e.preventDefault();
-      close();
-    } else if (e.key === "Tab") close(false);
-    else if (e.key.length === 1 && /\S/.test(e.key)) {
-      // Typing a letter jumps to the next entry that starts with it.
-      const k = e.key.toLowerCase();
-      const next = list.findIndex((b, j) => j > i && b.textContent?.trim().toLowerCase().startsWith(k));
-      const first = list.findIndex((b) => b.textContent?.trim().toLowerCase().startsWith(k));
-      if (next >= 0 || first >= 0) move(next >= 0 ? next : first);
-    }
-  };
-
-  return createPortal(
-    <div
-      ref={ref}
-      role="menu"
-      className="menu context-menu"
-      style={at ? { left: at.left, top: at.top } : { left: 0, top: 0, visibility: "hidden" }}
-      onKeyDown={onKeyDown}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {opened.entries.map((entry, i) => {
-        if (entry === "separator") return <div key={i} role="separator" className="menu-sep" />;
-        if ("heading" in entry) return <div key={i} className="menu-head type-label">{entry.heading}</div>;
+/** The entries as rows; a submenu's and a radio's nest. */
+function Entries({ entries }: { entries: MenuEntry[] }) {
+  return (
+    <>
+      {entries.map((entry, i) => {
+        if (entry === "separator") return <MenuSeparator key={i} />;
+        if ("heading" in entry) return <div key={i} className="menu-head">{entry.heading}</div>;
+        if ("submenu" in entry) return <Submenu key={i} icon={entry.icon} label={entry.label} disabled={entry.disabled}><Entries entries={entry.submenu} /></Submenu>;
+        if ("radio" in entry) {
+          const current = entry.radio.options.find((o) => o.value === entry.radio.value);
+          return (
+            <Submenu key={i} icon={entry.icon} label={entry.label} value={current?.label}>
+              <MenuRadio value={entry.radio.value} options={entry.radio.options} onChange={entry.radio.onChange} />
+            </Submenu>
+          );
+        }
         return (
-          <button
-            key={i}
-            type="button"
-            role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"}
-            aria-checked={entry.checked}
-            className={`menu-item ${entry.danger ? "error" : ""}`}
-            disabled={entry.disabled}
-            onClick={() => {
-              close(false);
-              entry.onSelect();
-            }}
-          >
-            <Icon name={entry.checked ? "check" : (entry.icon ?? "circle")} className={entry.icon || entry.checked ? "" : "invisible"} />
+          <MenuItem key={i} icon={entry.checked ? "check" : entry.icon} danger={entry.danger} disabled={entry.disabled} onClick={entry.onSelect}>
             {entry.label}
-          </button>
+          </MenuItem>
         );
       })}
-    </div>,
-    document.body,
+    </>
+  );
+}
+
+function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void }) {
+  // A dialog in the top layer covers a body portal; the menu mounts in the dialog it opened from.
+  const container = (opened.origin?.closest("dialog[open]") as HTMLElement | null) ?? undefined;
+  return (
+    <Base.Root
+      open
+      onOpenChange={(o) => {
+        if (o) return;
+        onClose();
+        if (keepFocusUnlessDialog()) opened.origin?.focus?.();
+      }}
+      modal={false}
+    >
+      <Base.Portal container={container}>
+        <Base.Positioner className="menu-positioner" anchor={opened.anchor} side={opened.anchored ? "bottom" : "right"} align={opened.anchored ? "end" : "start"} sideOffset={opened.anchored ? 4 : 2} collisionPadding={8}>
+          <Base.Popup
+            className="menu-popup context-menu"
+            onContextMenu={(e) => e.preventDefault()}
+            // Opened from the keyboard, the first row takes focus; from a pointer, the menu itself does, so arrow keys work either way.
+            ref={(el) => { if (el && !el.contains(document.activeElement)) (opened.anchored ? (el.querySelector<HTMLElement>("[role^=menuitem]:not([data-disabled])") ?? el) : el).focus({ preventScroll: true }); }}
+          >
+            <Entries entries={opened.entries} />
+          </Base.Popup>
+        </Base.Positioner>
+      </Base.Portal>
+    </Base.Root>
   );
 }
 
