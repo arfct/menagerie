@@ -343,6 +343,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className="flex flex-col gap-10">
               {sections.map((sec, idx) => {
                 const list = bySection.get(sec.id) ?? [];
+                // The default section with nothing in it and nothing to say steps aside for the real ones; in hand order its things come first, so an empty first page means empty.
+                if (idx === 0 && list.length === 0 && !sec.header?.trim()) return null;
                 const secView = (asView(sec.view) ?? view) === "stack" ? "stack" : (asView(sec.view) ?? view) === "grid" ? "grid" : "list";
                 const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
                 const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
