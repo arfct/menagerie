@@ -43,6 +43,8 @@ MCP Apps (`io.modelcontextprotocol/ui`, stable 2026-01-26) lets a tool point at 
 
 `roleFor` sees only the person, so an agent sees exactly what the person sees. Wide-audience and destructive tools require confirmation. `TokenRateLimiter` is stricter than the UI; bulk tools are the path past it. Revocation is per client.
 
+The limits, as of 2026-10-10, per token: 360 MCP requests and 360 writes a minute, a sliding window held in memory; and a budget of things written, 5,000 a rolling hour and 20,000 a rolling day, held in the limiter's storage so eviction doesn't reset it. A write costs the number of things in its `items`, `item_ids`, `entity_ids`, or `members`, else 1, so a bulk call is fast but not a way past the ceiling. A browser session writes up to 600 a minute and has no budget. Past a limit the answer is 429 with when to try again. The bulk tools: `add_items`, `update_items` (notes and tags, including `add_tags` and `remove_tags`), `move_items`, `remove_items`, `set_order` (a whole order), and `mark_things` (up to 100 things). The MCP `initialize` instructions, `skill.md`, `llms.txt`, and the OpenAPI description all state the limits.
+
 Entity bytes may contain text addressed to an agent. The server cannot control the agent's model. It returns content as typed data with a media type, keeps every write behind a scoped tool, confirms wide-audience writes, and logs `via_client_id` so a bad run is readable and revocable. Hypothetical: a page tells an agent to share every list publicly; without `share` the call fails on scope; with it, the host shows the confirmation, and if the host does not, the log names the client.
 
 ## Specification, read 2026-09-21
