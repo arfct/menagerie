@@ -58,6 +58,8 @@ describe("the budget of things written", () => {
     expect(res.json).toMatchObject({ error: "rate_limited" });
     expect(String(res.json.message)).toMatch(/50 things an hour/);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    // The wait is in the body too, for clients that never see headers.
+    expect(res.json).toMatchObject({ limit: "hour", retry_after_seconds: Number(res.headers.get("retry-after")) });
   });
 });
 

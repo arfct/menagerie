@@ -143,8 +143,9 @@ export const rateLimitWrites: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const r = await hit(c.env, key, isSession ? LIMITS.sessionWrites : LIMITS.tokenWrites);
   c.header("X-RateLimit-Remaining", String(r.remaining));
   if (!r.allowed) {
-    c.header("Retry-After", String(Math.ceil((r.retryAfterMs ?? 60_000) / 1000)));
-    return c.json({ error: "rate_limited", message: "Too many writes this minute; wait a moment. Bulk tools such as add_items, update_items, and mark_things take many things in one call." }, 429);
+    const seconds = Math.ceil((r.retryAfterMs ?? 60_000) / 1000);
+    c.header("Retry-After", String(seconds));
+    return c.json({ error: "rate_limited", message: `Too many writes this minute; try again in ${seconds} seconds. Bulk tools such as add_items, update_items, and mark_things take many things in one call.`, retry_after_seconds: seconds, limit: "minute" }, 429);
   }
   if (!isSession && viewer.tokenId) {
     const b = await spend(c.env, viewer.tokenId, await writeCost(c));
@@ -152,9 +153,10 @@ export const rateLimitWrites: MiddlewareHandler<ApiEnv> = async (c, next) => {
     c.header("X-Budget-Day-Remaining", String(b.dayRemaining));
     if (!b.allowed) {
       const wait = b.retryAfterMs ?? (b.window === "day" ? 24 * HOUR : HOUR);
-      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      const seconds = Math.ceil(wait / 1000);
+      c.header("Retry-After", String(seconds));
       const ceiling = b.window === "day" ? `${scaled(c.env, LIMITS.dailyThings).toLocaleString("en-US")} things a day` : `${scaled(c.env, LIMITS.hourlyThings).toLocaleString("en-US")} things an hour`;
-      return c.json({ error: "rate_limited", message: `This token has written its ${ceiling}. Enough frees up in about ${inMinutes(wait)} minutes.` }, 429);
+      return c.json({ error: "rate_limited", message: `This token has written its ${ceiling}. Enough frees up in about ${inMinutes(wait)} minutes.`, retry_after_seconds: seconds, limit: b.window, hour_remaining: b.hourRemaining, day_remaining: b.dayRemaining }, 429);
     }
   }
   await next();

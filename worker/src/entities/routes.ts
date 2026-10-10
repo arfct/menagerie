@@ -6,6 +6,7 @@ import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
+import type { Hint } from "../resolvers/types";
 import { isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup } from "@menagerie/renderers/registry";
@@ -117,7 +118,7 @@ entities.get("/search", validated("searchEntities"), async (c) => {
 interface ResolveInput {
   type: string;
   subtype?: string;
-  hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } };
+  hint: Hint;
 }
 
 entities.post("/resolve", validated("resolveEntity"), async (c) => {
