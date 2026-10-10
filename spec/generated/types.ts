@@ -369,6 +369,30 @@ export type paths = {
          * @description Accepts a name, a URL, pasted bytes, or an alias URI, and returns
          *     candidates. Does not write. An importer calls this per row, then
          *     `add_items` with the chosen ids (plans/02, Resolvers).
+         *
+         *     The surest hint is an identifier (`hint.uri`); a candidate carries its
+         *     own as `aliases`. Per type: places (Place, Restaurant,
+         *     FoodEstablishment) take google-place:, osm:, or wikidata:; books
+         *     isbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;
+         *     music isrc: (recordings) or upc: (albums); games igdb: (and
+         *     nintendo: for video games); apps bundle:; anything wikidata:. The
+         *     full list, with patterns and examples, is GET /types.
+         *
+         *     For a place, a name alone can match several branches. Candidates
+         *     that share a name carry `same_name` (how many) and a confidence
+         *     too low for `add_items` to store one unasked (plans/32). Give what
+         *     you have apart from the name: `hint.address` (a Takeout row's
+         *     address) or `hint.neighborhood` is searched with the name, and an
+         *     address that matches one branch's own settles it; `hint.near`
+         *     ({lat, lng}) settles it when one branch is clearly the nearest.
+         *     Then check each candidate's address. When two inputs resolve to
+         *     the same place, `add_items` reports the second as a duplicate
+         *     rather than adding it.
+         *
+         *     A candidate not stored yet carries `entity_input`, with `image` when
+         *     a picture was found (a page's og:image; for a place, its website's);
+         *     adding it, or `add_items` with `resolve`, keeps that image as the
+         *     preview.
          */
         post: operations["resolveEntity"];
         delete?: never;
@@ -665,7 +689,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate.
          */
         post: operations["addItems"];
         delete?: never;
@@ -1746,6 +1770,8 @@ export type components = {
             /** @description What this section holds, over the collection's declared type. */
             item_type?: components["schemas"]["MediaType"] | null;
             item_subtype?: string | null;
+            /** @description The things in this section, when read. A member with no section, or one no longer there, counts in the first. */
+            readonly item_count?: number;
         };
         Preview: {
             entity_id: components["schemas"]["Id"];
@@ -1780,6 +1806,13 @@ export type components = {
         Error: {
             /** @description A stable code such as not_found, forbidden, invalid, rate_limited. */
             error: string;
+            /** @description With rate_limited: when to try again, the same as the Retry-After header. */
+            retry_after_seconds?: number;
+            /**
+             * @description With rate_limited: the limit that was reached.
+             * @enum {string}
+             */
+            limit?: "minute" | "hour" | "day";
             message?: string;
             details?: unknown;
         };
@@ -1865,7 +1898,7 @@ export type components = {
             aliases?: components["schemas"]["Alias"][];
             /**
              * Format: uri
-             * @description An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image.
+             * @description An https image to keep as the preview after the save, referenced at its source (plans/29): a page's og:image, or a place's website image. Ignored when the bytes name their own image.
              */
             image?: string;
         };
@@ -1918,7 +1951,9 @@ export type components = {
             subtitle?: string;
             aliases?: components["schemas"]["Alias"][];
             confidence: number;
-            /** @description What createEntity would store, when no entity exists yet. */
+            /** @description How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32). */
+            same_name?: number;
+            /** @description What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with. */
             entity_input?: components["schemas"]["EntityInput"];
         };
         EntityPage: {
@@ -2113,6 +2148,16 @@ export type components = {
             next?: string | null;
             /** @description The order these items came in. */
             sort?: components["schemas"]["ItemSort"];
+            /** @description On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done. */
+            coverage?: {
+                without_picture?: components["schemas"]["Coverage"];
+                without_link?: components["schemas"]["Coverage"];
+                without_note?: components["schemas"]["Coverage"];
+            };
+        };
+        Coverage: {
+            count: number;
+            item_ids: components["schemas"]["Id"][];
         };
         /** @description Exactly one of entity_id, resolve, or entity. */
         ItemInput: {
@@ -2924,10 +2969,15 @@ export interface operations {
                         /** @description The bytes as text, for hash-identified types. */
                         body?: string;
                         page?: components["schemas"]["PageHint"];
+                        /** @description A point to search near; for a place, picks a branch of the same name only when it is clearly the nearest (plans/32). */
                         near?: {
                             lat: number;
                             lng: number;
                         };
+                        /** @description For a place: its street address, held apart from the name. Searched with the name, and a branch whose address matches is chosen over others of the same name (plans/32). */
+                        address?: string;
+                        /** @description For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32). */
+                        neighborhood?: string;
                     };
                 };
             };
@@ -3444,6 +3494,17 @@ export interface operations {
                             index: number;
                             candidates: components["schemas"]["Candidate"][];
                         }[];
+                        /** @description One per input, in the order given. */
+                        results?: {
+                            index: number;
+                            /** @enum {string} */
+                            status: "added" | "already" | "duplicate" | "unresolved";
+                            entity_id?: components["schemas"]["Id"];
+                            /** @description The item the input is now, whether added, already here, or a duplicate. */
+                            item_id?: components["schemas"]["Id"] | null;
+                            /** @description With duplicate: the earlier input's index. */
+                            same_as?: number;
+                        }[];
                     };
                 };
             };
@@ -3629,13 +3690,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The item, with its new entity. */
+            /** @description The item, with its new entity. When the entity given is the one the item already holds (the same bytes and aliases), nothing changes and `unchanged` is true. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Item"];
+                    "application/json": components["schemas"]["Item"] & {
+                        unchanged?: boolean;
+                    };
                 };
             };
             400: components["responses"]["Error"];

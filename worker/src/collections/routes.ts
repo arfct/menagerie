@@ -9,6 +9,7 @@ import { requireScope, type Viewer } from "../auth/viewer";
 import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
+import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
 import { previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
@@ -59,18 +60,45 @@ export function cursorFits(after: MemberCursor | undefined, sort: ItemSort): boo
   return !after || ("sort" in after ? after.sort === sort : sort === "position");
 }
 
+/**
+ * What a collection is missing, over all its things, not one page: those
+ * with no picture, no web address, and no note, counted and the first 100
+ * named. One read answers "is it done?" (plans/06).
+ */
+async function coverageOf(c: Ctx, collectionId: string) {
+  const missing = {
+    picture: "e.preview_src IS NULL AND e.preview_key IS NULL AND e.media_type NOT LIKE 'image/%'",
+    link: `e.media_type <> 'text/uri-list' AND NOT EXISTS (SELECT 1 FROM entity_alias a WHERE a.entity_id = e.id AND a.uri LIKE 'http%') AND (e.body IS NULL OR NOT json_valid(e.body) OR json_type(e.body, '$.url') IS NULL)`,
+    note: "coalesce(json_extract(r.attrs, '$.note'), '') = ''",
+  };
+  const from = "FROM relation r JOIN entity e ON e.id = r.to_id WHERE r.kind = 'member' AND r.from_id = ?";
+  const res = await c.env.DB.batch(
+    Object.values(missing).flatMap((cond) => [
+      c.env.DB.prepare(`SELECT count(*) AS n ${from} AND ${cond}`).bind(collectionId),
+      c.env.DB.prepare(`SELECT r.id ${from} AND ${cond} ORDER BY r.position IS NULL, r.position, r.id LIMIT 100`).bind(collectionId),
+    ]),
+  );
+  const out: Record<string, { count: number; item_ids: string[] }> = {};
+  Object.keys(missing).forEach((k, i) => {
+    const count = ((res[i * 2]?.results ?? [])[0] as { n?: number } | undefined)?.n ?? 0;
+    out[`without_${k}`] = { count, item_ids: ((res[i * 2 + 1]?.results ?? []) as { id: string }[]).map((r) => r.id) };
+  });
+  return out;
+}
+
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: MemberCursor) {
   const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
   const sort = itemSortFor(c, row);
-  // The summary's batch runs alongside the items' two rounds.
-  const [summary, rows, scores] = await Promise.all([
+  // The summary's batch runs alongside the items' two rounds, and the coverage with them on a first page.
+  const [summary, rows, scores, coverage] = await Promise.all([
     serializeSummary(c.env, row, role),
     members(c.env, row, { after, limit: PAGE, tag, sort }),
     row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
+    after ? undefined : coverageOf(c, row.id),
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows, scores);
   const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
-  return { ...summary, items, next, sort };
+  return { ...summary, items, next, sort, ...(coverage ? { coverage } : {}) };
 }
 
 /** What an item carries to another collection when moved or duplicated: its entity, note, and tags. */
@@ -267,7 +295,7 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
 
 interface ItemInput {
   entity_id?: string;
-  resolve?: { type: string; subtype?: string; hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } } };
+  resolve?: { type: string; subtype?: string; hint: Hint };
   entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[]; image?: string };
   note?: string;
   tags?: string[];
@@ -330,13 +358,17 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const viewer = c.var.viewer!;
   const settled: { entityId: string; note?: string | null; tags?: string[] | null; status?: ItemInput["status"] }[] = [];
   const unresolved: { index: number; candidates: unknown[] }[] = [];
+  // Each input's thing, by its place in the list, so every input can be accounted for.
+  const entityAt = new Map<number, string>();
   for (const [index, item] of items.entries()) {
     const s = await settleItem(c.env, viewer, item, c.executionCtx);
-    if ("entityId" in s) settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, status: item.status });
-    else unresolved.push({ index, candidates: s.candidates });
+    if ("entityId" in s) {
+      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, status: item.status });
+      entityAt.set(index, s.entityId);
+    } else unresolved.push({ index, candidates: s.candidates });
   }
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
-  const { added, skipped } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked", section: sectionColumn(parseBody(r.row), section) });
+  const { added, skipped, existing } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked", section: sectionColumn(parseBody(r.row), section) });
   if (r.row.subtype === "saved") {
     // A status given with the add is the mark it stands for (plans/25).
     const { applyMarks } = await import("../marks/apply");
@@ -346,7 +378,19 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   if (added.length) {
     await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "added", attrs: { count: added.length, entity_ids: added.map((a) => a.to_id) } });
   }
-  return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved });
+  // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
+  const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
+  const firstAt = new Map<string, number>();
+  const results = items.map((_, index) => {
+    const entityId = entityAt.get(index);
+    if (!entityId) return { index, status: "unresolved" as const };
+    const earlier = firstAt.get(entityId);
+    if (earlier !== undefined) return { index, status: "duplicate" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? existing.get(entityId) ?? null, same_as: earlier };
+    firstAt.set(entityId, index);
+    if (existing.has(entityId)) return { index, status: "already" as const, entity_id: entityId, item_id: existing.get(entityId)! };
+    return { index, status: "added" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? null };
+  });
+  return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved, results });
 });
 
 collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("write:collections"), async (c) => {
@@ -386,7 +430,8 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
     throw err;
   }
   if (stored.created) schedulePreview(c.env, c.executionCtx, stored.entity);
-  if (stored.entity.id === item.to_id) return c.json((await serializeItems(c.env, viewer, [item]))[0]);
+  // The same bytes and aliases are the same thing: say so, rather than answer as if it had changed.
+  if (stored.entity.id === item.to_id) return c.json({ ...(await serializeItems(c.env, viewer, [item]))[0], unchanged: true });
   const already = await memberOf(c.env, r.row.id, stored.entity.id);
   if (already) return c.json({ error: "conflict", message: "This collection already holds that thing" }, 409);
   const updated = await replaceEntity(c.env, item, stored.entity.id);

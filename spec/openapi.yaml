@@ -470,6 +470,30 @@ paths:
         Accepts a name, a URL, pasted bytes, or an alias URI, and returns
         candidates. Does not write. An importer calls this per row, then
         `add_items` with the chosen ids (plans/02, Resolvers).
+
+        The surest hint is an identifier (`hint.uri`); a candidate carries its
+        own as `aliases`. Per type: places (Place, Restaurant,
+        FoodEstablishment) take google-place:, osm:, or wikidata:; books
+        isbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;
+        music isrc: (recordings) or upc: (albums); games igdb: (and
+        nintendo: for video games); apps bundle:; anything wikidata:. The
+        full list, with patterns and examples, is GET /types.
+
+        For a place, a name alone can match several branches. Candidates
+        that share a name carry `same_name` (how many) and a confidence
+        too low for `add_items` to store one unasked (plans/32). Give what
+        you have apart from the name: `hint.address` (a Takeout row's
+        address) or `hint.neighborhood` is searched with the name, and an
+        address that matches one branch's own settles it; `hint.near`
+        ({lat, lng}) settles it when one branch is clearly the nearest.
+        Then check each candidate's address. When two inputs resolve to
+        the same place, `add_items` reports the second as a duplicate
+        rather than adding it.
+
+        A candidate not stored yet carries `entity_input`, with `image` when
+        a picture was found (a page's og:image; for a place, its website's);
+        adding it, or `add_items` with `resolve`, keeps that image as the
+        preview.
       requestBody:
         required: true
         content:
@@ -492,9 +516,12 @@ paths:
                     near:
                       type: object
                       required: [lat, lng]
+                      description: "A point to search near; for a place, picks a branch of the same name only when it is clearly the nearest (plans/32)."
                       properties:
                         lat: { type: number }
                         lng: { type: number }
+                    address: { type: string, maxLength: 500, description: "For a place: its street address, held apart from the name. Searched with the name, and a branch whose address matches is chosen over others of the same name (plans/32)." }
+                    neighborhood: { type: string, maxLength: 200, description: "For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32)." }
       responses:
         "200":
           description: Candidates, best first.
@@ -870,7 +897,7 @@ paths:
       x-scope: write:collections
       tags: [items]
       summary: Add one or many entities, resolving hints inline
-      description: The bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.
+      description: "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate."
       requestBody:
         required: true
         content:
@@ -905,6 +932,18 @@ paths:
                       properties:
                         index: { type: integer }
                         candidates: { type: array, items: { $ref: "#/components/schemas/Candidate" } }
+                  results:
+                    type: array
+                    description: One per input, in the order given.
+                    items:
+                      type: object
+                      required: [index, status]
+                      properties:
+                        index: { type: integer }
+                        status: { type: string, enum: [added, already, duplicate, unresolved] }
+                        entity_id: { $ref: "#/components/schemas/Id" }
+                        item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: "The item the input is now, whether added, already here, or a duplicate." }
+                        same_as: { type: integer, description: "With duplicate: the earlier input's index." }
         "403": { $ref: "#/components/responses/Error" }
   /collections/{id}/items/move:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -1063,10 +1102,15 @@ paths:
                 entity: { $ref: "#/components/schemas/EntityInput" }
       responses:
         "200":
-          description: The item, with its new entity.
+          description: "The item, with its new entity. When the entity given is the one the item already holds (the same bytes and aliases), nothing changes and `unchanged` is true."
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Item" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Item"
+                  - type: object
+                    properties:
+                      unchanged: { type: boolean }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: The collection already holds that thing as another item. }
@@ -2235,6 +2279,7 @@ components:
         display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }] }
         item_type: { oneOf: [{ $ref: "#/components/schemas/MediaType" }, { type: "null" }], description: "What this section holds, over the collection's declared type." }
         item_subtype: { type: [string, "null"], maxLength: 100 }
+        item_count: { type: integer, readOnly: true, description: "The things in this section, when read. A member with no section, or one no longer there, counts in the first." }
     Preview:
       type: object
       required: [entity_id, media_type]
@@ -2276,6 +2321,8 @@ components:
       required: [error]
       properties:
         error: { type: string, description: "A stable code such as not_found, forbidden, invalid, rate_limited." }
+        retry_after_seconds: { type: integer, description: "With rate_limited: when to try again, the same as the Retry-After header." }
+        limit: { type: string, enum: [minute, hour, day], description: "With rate_limited: the limit that was reached." }
         message: { type: string }
         details: {}
     MarkKind:
@@ -2365,7 +2412,7 @@ components:
         bytes_base64: { type: string, contentEncoding: base64 }
         title: { type: string, maxLength: 200 }
         aliases: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Alias" } }
-        image: { type: string, format: uri, maxLength: 2048, description: "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image." }
+        image: { type: string, format: uri, maxLength: 2048, description: "An https image to keep as the preview after the save, referenced at its source (plans/29): a page's og:image, or a place's website image. Ignored when the bytes name their own image." }
     PageHint:
       type: object
       description: "What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others."
@@ -2405,7 +2452,8 @@ components:
         subtitle: { type: string, description: "Address, author, or other disambiguator." }
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         confidence: { type: number, minimum: 0, maximum: 1 }
-        entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet." }
+        same_name: { type: integer, minimum: 2, description: "How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32)." }
+        entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with." }
     EntityPage:
       type: object
       required: [entity, savers, collections]
@@ -2588,6 +2636,19 @@ components:
             items: { type: array, items: { $ref: "#/components/schemas/Item" } }
             next: { type: [string, "null"] }
             sort: { $ref: "#/components/schemas/ItemSort", description: The order these items came in. }
+            coverage:
+              type: object
+              description: "On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done."
+              properties:
+                without_picture: { $ref: "#/components/schemas/Coverage" }
+                without_link: { $ref: "#/components/schemas/Coverage" }
+                without_note: { $ref: "#/components/schemas/Coverage" }
+    Coverage:
+      type: object
+      required: [count, item_ids]
+      properties:
+        count: { type: integer }
+        item_ids: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Id" } }
     ItemInput:
       type: object
       description: Exactly one of entity_id, resolve, or entity.
