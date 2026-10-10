@@ -30,6 +30,7 @@ import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
 import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
+import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 
@@ -157,8 +158,12 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   }, [c.items, pages.data]);
   const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
   const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!markFilter || Boolean(i.marks?.[markFilter])) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, markFilter, tag]);
-  // The caption counts the collection; a filter counts what is loaded, open-ended while more may come.
-  const counted = typeFilter || markFilter || tag ? `${countOf(c, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
+  const filtered = Boolean(typeFilter || markFilter || tag);
+  // One type across the list says it once, not on every row (plans/35): the whole collection's counts decide for the
+  // unfiltered page, so a later page never changes the answer; a filter decides from what it leaves loaded.
+  const shared = useMemo(() => (filtered ? sharedType(items.map((i) => i.entity)) : sharedType(c.types)), [filtered, items, c.types]);
+  // The caption counts the collection; a filter counts what is loaded, open-ended while more may come, and names the type those share.
+  const counted = filtered ? `${countOf({ type: c.type ?? shared }, items.length)}${hasMore ? "+" : ""}` : countOf(c, c.item_count);
   // The view settings (plans/20) change the page at once and last for this visit; the owner can keep them as the collection's own.
   const [override, setOverride] = useState<Partial<Display> | null>(null);
   const [forId, setForId] = useState(c.id);
@@ -353,6 +358,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                 if (idx === 0 && list.length === 0 && !sec.header?.trim() && (sort === "position" || !hasMore)) return null;
                 const secView = (asView(sec.view) ?? view) === "stack" ? "stack" : (asView(sec.view) ?? view) === "grid" ? "grid" : "list";
                 const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
+                // A section is its own list (plans/35): one type across it is said once under the header, and its rows leave it out.
+                const secShared = sharedType(list.map((i) => i.entity));
                 const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
                 return (
                   <section key={sec.id || "default"} id={anchorOf(sec)} className="section" aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
@@ -387,19 +394,20 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         }
                       />
                     </div>
+                    {secShared && list.length > 0 && <p className="type-label mt-3">{countOf({ type: secShared }, list.length)}</p>}
                     {list.length === 0 ? (
                       <p className="body-medium muted mt-3">Nothing here yet.</p>
                     ) : secView === "grid" ? (
                       <ul className="grid-cards mt-4">
                         {list.map((item) => (
-                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} /></li>
+                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} /></li>
                         ))}
                       </ul>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
-                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} />)}
+                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} />)}
                       </ol>
                     )}
                   </section>
@@ -408,11 +416,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} />
           ) : view === "grid" ? (
             <ul className="grid-cards">
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} /></li>
               ))}
             </ul>
           ) : showsMany ? (
@@ -426,14 +434,14 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} />
               ))}
             </ol>
           )}
@@ -556,7 +564,7 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath }: { items: Item[]; itemPath: (i: Item) => string }) {
+function StackList({ items, itemPath, showType }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
       {items.map((item) => (
@@ -568,7 +576,7 @@ function StackList({ items, itemPath }: { items: Item[]; itemPath: (i: Item) => 
               <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>
             </>
           ) : (
-            <ol><ItemListRow item={item} to={itemPath(item)} /></ol>
+            <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>
           )}
         </li>
       ))}
