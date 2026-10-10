@@ -5,6 +5,7 @@
 //   icon-maskable-512.png  full bleed, the mark inside the safe zone
 //   favicon.ico  16 and 32, for browsers and crawlers that skip SVG
 //   og.png  1200×630, the homepage and about page preview
+// and, outside public/, the extension icons and the iOS app icon.
 // Run: node scripts/brand-images.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -18,23 +19,27 @@ const require = createRequire(import.meta.url);
 await initWasm(readFileSync(require.resolve("@resvg/resvg-wasm/index_bg.wasm")));
 
 const fonts = ["InstrumentSans-Regular", "InstrumentSans-SemiBold", "LibreBaskerville-Italic", "Lora-Italic"].map((f) => readFileSync(path.join(root, "src/exports/fonts", `${f}.bin`)));
-const render = (svg, width) => new Resvg(svg, { fitTo: width ? { mode: "width", value: width } : { mode: "original" }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Instrument Sans" } }).render().asPng();
+// resvg reads a Display P3 color() as black rather than falling back to the
+// plain fill beside it, so rasters drop the style and use the sRGB fill.
+const render = (svg, width) => new Resvg(svg.replace(/ style="fill:[^"]*color\(display-p3[^"]*"/g, ""), { fitTo: width ? { mode: "width", value: width } : { mode: "original" }, font: { fontBuffers: fonts, loadSystemFonts: false, defaultFontFamily: "Instrument Sans" } }).render().asPng();
 
-// The mark from brand/ (plans/14): the rounded tile as is, or full bleed
-// without the corner radius. The favicon is a copy of the source.
-const tile = readFileSync(path.join(root, "../brand/menagerie-mark.svg"), "utf8");
+// The app icon from brand/ (plans/14), drawn full bleed. The tile adds the
+// rounded corners for the places that show the icon as is (the favicon, the
+// manifest, the extension); the platforms that round it themselves get it full
+// bleed. The favicon is the tile.
+const bleed = readFileSync(path.join(root, "../brand/menagerie-icon.svg"), "utf8");
+const tile = bleed.replace('<rect width="120" height="120"', '<rect width="120" height="120" rx="26.25"');
 writeFileSync(pub("favicon.svg"), tile);
-const bleed = tile.replace(/ rx="\d+"/, "");
-// For the maskable icon, shrink the mark into the inner 80% safe zone.
-const maskable = bleed.replace(/<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+) -([\d.]+)\)">/, (_, x, y, s) => {
-  const k = 0.8;
-  return `<g transform="translate(${(64 - (64 - x) * k).toFixed(2)} ${(64 - (64 - y) * k).toFixed(2)}) scale(${(s * k).toFixed(4)} -${(s * k).toFixed(4)})">`;
-});
+// For the maskable icon, shrink the glyphs into the inner 80% safe zone.
+const maskable = bleed.replace('<g id="glyphs">', '<g id="glyphs" transform="translate(12 12) scale(0.8)">');
+if (tile === bleed || maskable === bleed) throw new Error("brand/menagerie-icon.svg changed shape: update brand-images.mjs");
 
 writeFileSync(pub("apple-touch-icon.png"), render(bleed, 180));
 writeFileSync(pub("icon-192.png"), render(tile, 192));
 writeFileSync(pub("icon-512.png"), render(tile, 512));
 writeFileSync(pub("icon-maskable-512.png"), render(maskable, 512));
+// The iOS app icon: full bleed at 1024, since iOS rounds it.
+writeFileSync(path.join(root, "../apple/Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png"), render(bleed, 1024));
 
 // The browser extension's icons, one set per target.
 for (const target of ["chrome", "safari"]) {
@@ -88,4 +93,4 @@ const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" vi
 </g>
 </svg>`;
 writeFileSync(pub("og.png"), render(og));
-console.log("wrote apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png, favicon.ico, og.png");
+console.log("wrote icon-1024.png (iOS), apple-touch-icon.png, icon-192.png, icon-512.png, icon-maskable-512.png, favicon.ico, og.png");
