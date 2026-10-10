@@ -1,4 +1,5 @@
 import { LD_JSON } from "../entities/types";
+import { fetchSnapshot, usable } from "../pages/snapshot";
 import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type ResolveContext, type Resolver } from "./types";
 
 // Places by Google Place ID through Places API (New), then a name near a
@@ -6,10 +7,18 @@ import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type Resolve
 // name and coordinates and searched. The stored entity is JSON-LD Place
 // with the Place ID as alias; Google's terms permit storing Place IDs
 // without limit and other fields for 30 days, which the owner tracks.
+//
+// A candidate's picture is its website's og:image, read through the page
+// snapshot (plans/33): cached for everyone, no Google terms, no cost per
+// call. Google's own photos are not fetched; see the plan for what that
+// would take.
 
 const PLACES = "https://places.googleapis.com/v1";
 const FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.googleMapsUri,places.websiteUri,places.internationalPhoneNumber";
 const DETAIL_FIELDS = FIELDS.replace(/places\./g, "");
+/** All the website fetches of one resolve, together, may add this much to it. */
+const PHOTO_BUDGET_MS = 4000;
+const PHOTO_CONCURRENCY = 3;
 
 export interface GooglePlace {
   id: string;
@@ -40,7 +49,7 @@ export function placeToLd(p: GooglePlace) {
   return ld;
 }
 
-export function candidateFromPlace(p: GooglePlace, confidence: number): Candidate {
+export function candidateFromPlace(p: GooglePlace, confidence: number, image?: string): Candidate {
   const ld = placeToLd(p);
   const aliases = [`google-place:${p.id}`];
   if (p.websiteUri) {
@@ -54,8 +63,51 @@ export function candidateFromPlace(p: GooglePlace, confidence: number): Candidat
     subtitle: p.formattedAddress,
     aliases,
     confidence,
-    entity_input: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify(ld), title: p.displayName?.text, aliases },
+    entity_input: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify(ld), title: p.displayName?.text, aliases, ...(image ? { image } : {}) },
   };
+}
+
+/** The best image the place's website names, from its snapshot; undefined when there is no site, no picture, or no answer. */
+async function websiteImage(ctx: ResolveContext, p: GooglePlace): Promise<string | undefined> {
+  if (!p.websiteUri) return undefined;
+  try {
+    const snap = await fetchSnapshot(ctx.env, p.websiteUri, ctx.fetcher);
+    return usable(snap) ? snap.images[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Website images for a batch of places, a few sites at a time, within one
+ * budget for the whole batch: a site that is slow or down costs its place
+ * the picture and nothing else. Keyed by Place ID.
+ */
+export async function websiteImages(ctx: ResolveContext, places: GooglePlace[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const queue = places.filter((p) => p.websiteUri);
+  if (!queue.length) return out;
+  const worker = async () => {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      const image = await websiteImage(ctx, p);
+      if (image) out.set(p.id, image);
+    }
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, PHOTO_BUDGET_MS);
+  });
+  try {
+    await Promise.race([Promise.all(Array.from({ length: Math.min(PHOTO_CONCURRENCY, queue.length) }, worker)), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return out;
+}
+
+async function candidatesFromPlaces(ctx: ResolveContext, places: GooglePlace[], confidence: (p: GooglePlace, i: number) => number): Promise<Candidate[]> {
+  const images = await websiteImages(ctx, places);
+  return places.map((p, i) => candidateFromPlace(p, confidence(p, i), images.get(p.id)));
 }
 
 /** Name and coordinates from a Google Maps or Apple Maps URL, when present. */
@@ -138,7 +190,7 @@ export const placesResolver: Resolver = {
     if (!key) return [];
     if (hint.uri?.startsWith("google-place:")) {
       const p = await details(ctx, key, hint.uri.slice("google-place:".length));
-      return p ? [candidateFromPlace(p, 1)] : [];
+      return p ? candidatesFromPlaces(ctx, [p], () => 1) : [];
     }
     let query = hint.text;
     let near = hint.near;
@@ -146,17 +198,16 @@ export const placesResolver: Resolver = {
       const parsed = parseMapsUrl(hint.url);
       if (parsed?.placeId) {
         const p = await details(ctx, key, parsed.placeId);
-        if (p) return [candidateFromPlace(p, 1)];
+        if (p) return candidatesFromPlaces(ctx, [p], () => 1);
       }
       if (parsed?.name) query = parsed.name;
       if (parsed?.lat !== undefined && parsed?.lng !== undefined) near = { lat: parsed.lat, lng: parsed.lng };
     }
     if (!query) return [];
     const places = await searchText(ctx, key, query, near);
-    return places.map((p, i) => {
+    return candidatesFromPlaces(ctx, places, (p, i) => {
       const exact = p.displayName?.text?.toLowerCase() === query!.toLowerCase();
-      const conf = i === 0 ? (exact ? 0.95 : near ? 0.85 : 0.7) : Math.max(0.2, 0.6 - i * 0.1);
-      return candidateFromPlace(p, conf);
+      return i === 0 ? (exact ? 0.95 : near ? 0.85 : 0.7) : Math.max(0.2, 0.6 - i * 0.1);
     });
   },
 };
