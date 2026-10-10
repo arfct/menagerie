@@ -7,7 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-/** The brand's three colours from brand/menagerie-mark.svg, on Material's names. */
+/** The brand's green (brand/menagerie-icon.svg), with the site's paper and mint, on Material's names. */
 object Brand {
     val green = Color(0xFF1F5A3F)
     val paper = Color(0xFFECEEE4)

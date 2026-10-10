@@ -7,7 +7,7 @@ _Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-l
 > From [plan 13](13-editors-and-renderers.md) on, "kind" in this plan reads as "type": a thing's type. A collection's `kind` (list, ranked, saved, setup) keeps its name.
 
 
-The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville Italic sets the name and every title, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, and the library is renamed Collections. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
+The brand is a herbarium sheet set entirely in type: a printed label for what a thing is, and a note in the keeper's hand for why it was kept. Three typefaces carry that split. Libre Baskerville sets the name upright and every title in italic, Instrument Sans sets the record and the interface, and Lora Italic sets what a person wrote. Green is the anchor color. The list is renamed the collection, and the library is renamed Collections. The shell moves from a top bar to a 240-pixel column on desktop, under an 80-pixel band that holds the name, the view's title, and the account. On a phone, a menu pushes the page aside. The signed-in landing page is the Gallery: the twenty kinds of thing, with the kinds a person keeps lit and the rest dimmed. Agents are curators: they write and check the label, people write the note, and anything an agent does is signed. The homepage says "collect anything."
 
 ## The thesis: the record and the note are two hands
 
@@ -24,9 +24,9 @@ A herbarium sheet holds three things: the specimen, a printed label (name, place
 
 ## Identity
 
-**Name.** "menagerie." in lowercase Libre Baskerville Italic with a green full stop. The full stop is the only color in the name. It nods to the `me.nager.ie` reading of the domain.
+**Name.** "menagerie." in lowercase upright Libre Baskerville with a green full stop (round 4; it was italic before). The full stop is the only color in the name. It nods to the `me.nager.ie` reading of the domain.
 
-**Two sizes of the name.** The large form is the word alone, without the mark. It heads the desktop column and the open menu on a phone. The small form is the mark alone: an italic "m" and the green full stop, set as type. It stands in for the name where width is short: the phone's top bar, the favicon, the app icon. A drawn join from the m into the full stop is the owner's to make later; until then the mark is typeset, and `public/favicon.svg` carries it as outlines from the font.
+**Two sizes of the name.** The large form is the word alone, without the mark. It heads the desktop column and the open menu on a phone. The small form is the mark alone: the drawn upright "m." in `brand/menagerie-logo.svg`, green with a dark full stop that follows the theme. It stands in for the name where width is short: the phone's top bar and the gallery floor. The app icon, `brand/menagerie-icon.svg`, sets the same glyphs in white with a bright green full stop on the green tile, and every favicon and app icon renders from it.
 
 **Color.** Green anchors the brand because of what a menagerie is: living things, kept with care. The seed is `#1f5a3f` on the gallery's floor `#eceee4`, with ink `#23241f` and dark-theme green `#8fd2a8`. These are plan 09's Material 3 tokens, unchanged. Other colors belong to kinds of thing (a place's red, a recipe's orange), never to the chrome.
 
@@ -34,7 +34,7 @@ A herbarium sheet holds three things: the specimen, a printed label (name, place
 
 | Voice | Face | Used for |
 | --- | --- | --- |
-| The name and titles | Libre Baskerville Italic | the wordmark; the view's title in the top band; collection titles on a page and on cards; homepage headlines |
+| The name and titles | Libre Baskerville, upright for the name, italic for titles | the wordmark (upright); the view's title in the top band; collection titles on a page and on cards; homepage headlines |
 | The record | Instrument Sans, variable 400 to 700 | the interface, item names, labels, metadata, buttons, body copy |
 | The margin | Lora Italic | a person's note on an item, a collection's description, anything signed by a person or an agent |
 
