@@ -9,12 +9,45 @@ import MAPLIBRE_CSS from "./generated/maplibre-css.js";
 import { el, ensureStyle, isDark } from "./el.js";
 import { defineRenderer } from "./harness.js";
 
+// Controls and the note keep out of each other's way and out of the host's
+// corner (plans/34): zoom at the bottom right above the attribution, the
+// note at the top left, and the top right free for the pane's own button.
+// On a touch screen the zoom buttons grow to a finger's width.
 const CSS = `
 .r-map { position: relative; width: 100%; height: 100%; min-height: 240px; }
 .r-map .canvas { position: absolute; inset: 0; }
-.r-map .note { position: absolute; left: 8px; bottom: 8px; font: 12px system-ui; background: rgba(255,255,255,.85); color: #111; padding: 4px 8px; border-radius: 6px; display: none; }
+.r-map .note { position: absolute; left: 8px; top: 8px; right: 64px; width: fit-content; font: 12px system-ui; background: rgba(255,255,255,.85); color: #111; padding: 4px 8px; border-radius: 6px; display: none; }
 .r-map .popup strong { display: block; } .r-map .popup .address { color: #666; }
+.r-map .maplibregl-popup-content { font: 14px/1.3 system-ui; max-width: min(260px, 70vw); }
+@media (pointer: coarse) { .r-map .maplibregl-ctrl-group button { width: 44px; height: 44px; } }
 `;
+
+/** Half the width of a finger: the radius, in CSS pixels, a tap may land from a pin and still hit it (44 px targets). */
+export const HIT_RADIUS = 22;
+
+/**
+ * Whether the map should ask for two fingers to pan and a modifier to
+ * wheel-zoom (MapLibre's cooperative gestures). Only inline on a touch
+ * screen: there the map sits in a page the reader scrolls with one finger,
+ * and a map that swallows that swipe traps the page. A full-page map, or
+ * one driven by a mouse (the side pane on a desk, where the wheel zooming
+ * is the point), keeps plain gestures.
+ */
+export function cooperative(params, coarse) {
+  return params.display === "inline" && coarse;
+}
+
+/** Of the features under a tap, the one nearest the point, so a cluster of close pins picks what the finger meant. */
+export function nearest(features, point, project) {
+  let best = null;
+  let bestD = Infinity;
+  for (const f of features) {
+    const p = project(f.geometry.coordinates);
+    const d = (p.x - point.x) ** 2 + (p.y - point.y) ** 2;
+    if (d < bestD) { bestD = d; best = f; }
+  }
+  return best;
+}
 
 /** A Place body as a pin, or null when it has no coordinates. */
 function placeFeature(body, id, title) {
@@ -42,7 +75,11 @@ function featuresOf(p) {
   return one ? [one] : [];
 }
 let workerReady = null;
+// Whether the render origin has basemap tiles. MapLibre reads a 404 tile as
+// an empty one and fires no error, so the renderer asks once itself.
+let tilesReady = null;
 const valid = (f) => f.geometry?.type === "Point" && f.geometry.coordinates.every((n) => Number.isFinite(n));
+const coarsePointer = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 // One and many draw the same way: pins on a map; the harness keeps this
 // drawing across updates since it answers `update` itself.
@@ -60,6 +97,9 @@ function draw(host, params, port) {
   let map = null;
   let disposed = false;
   let focused = null;
+  // Once the reader has moved the map, later items (a page loaded while
+  // they read) join the pins without yanking the view back to fit them.
+  let moved = false;
 
   const styleFor = async (isDarkNow) => {
     const style = await (await fetch(`${base}/vendor/basemap-${isDarkNow ? "dark" : "light"}.json`)).json();
@@ -67,12 +107,14 @@ function draw(host, params, port) {
     return style;
   };
 
+  // The attribution sits in the bottom corner and the zoom above it; the
+  // padding keeps pins out from under both.
   const frame = (f) => {
     if (f.length === 1) map.jumpTo({ center: f[0].geometry.coordinates, zoom: 14 });
     else if (f.length > 1) {
       const b = new maplibregl.LngLatBounds();
       for (const x of f) b.extend(x.geometry.coordinates);
-      map.fitBounds(b, { padding: 40, maxZoom: 15, duration: 0 });
+      map.fitBounds(b, { padding: { top: 40, left: 40, right: 56, bottom: 64 }, maxZoom: 15, duration: 0 });
     }
   };
   const layers = () => {
@@ -82,6 +124,8 @@ function draw(host, params, port) {
     // The pin the reader is pointing at in the list: a ring around it.
     map.addLayer({ id: "pins-focus", type: "circle", source: "pins", filter: ["==", ["get", "entity_id"], focused ?? ""], paint: { "circle-radius": 12, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5, "circle-stroke-color": ["coalesce", ["get", "color"], "#1f5a3f"] } });
     map.addLayer({ id: "labels", type: "symbol", source: "pins", layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top", "text-font": ["Noto Sans Regular"] }, paint: { "text-color": dark ? "#f5f5f4" : "#1c1917", "text-halo-color": dark ? "#0c0a09" : "#fafaf9", "text-halo-width": 1.2 } });
+    // What a tap lands on: an invisible disc a finger wide around each pin.
+    map.addLayer({ id: "pins-hit", type: "circle", source: "pins", paint: { "circle-radius": HIT_RADIUS, "circle-opacity": 0 } });
   };
 
   (async () => {
@@ -95,35 +139,37 @@ function draw(host, params, port) {
         maplibregl.setWorkerUrl(URL.createObjectURL(new Blob([source], { type: "text/javascript" })) + "#maplibre-gl-worker.cjs");
       });
     }
+    tilesReady ??= fetch(`${base}/tiles/0/0/0.mvt`, { method: "HEAD" }).then((r) => r.ok, () => false);
     await workerReady;
     const style = await styleFor(dark);
     if (disposed) return;
-    map = new maplibregl.Map({ container: canvas, style, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    let tileFailures = 0;
-    map.on("error", (e) => {
-      if (!(e?.error?.status === 404 || /tiles/.test(e?.error?.url ?? ""))) return console.warn("map renderer", e?.error ?? e);
-      {
-        tileFailures++;
-        if (tileFailures === 1) {
-          note.textContent = "Basemap tiles are not set up on this server yet; pins are shown without a map.";
-          note.style.display = "block";
-          canvas.style.background = dark ? "#1c1917" : "#e7e5e4";
-        }
-      }
+    // A pin map stays north-up: no rotate or pitch, which two fingers on a
+    // phone set off by accident.
+    map = new maplibregl.Map({ container: canvas, style, center: [0, 20], zoom: 1, attributionControl: { compact: true }, cooperativeGestures: cooperative(params, coarsePointer()), dragRotate: false, pitchWithRotate: false, touchPitch: false });
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    map.on("error", (e) => console.warn("map renderer", e?.error ?? e));
+    map.on("movestart", (e) => { if (e.originalEvent) moved = true; });
+    // A pane that grows (the phone's bigger map) refits the pins unless the reader has taken the view somewhere.
+    map.on("resize", () => { if (!moved && map.getLayer("pins")) frame(features); });
+    tilesReady.then((ok) => {
+      if (ok || disposed) return;
+      note.textContent = "Basemap tiles are not set up on this server yet; pins are shown without a map.";
+      note.style.display = "block";
+      canvas.style.background = dark ? "#1c1917" : "#e7e5e4";
     });
     map.on("load", () => {
       layers();
-      map.on("click", "pins", (e) => {
-        const f = e.features?.[0];
+      map.on("click", "pins-hit", (e) => {
+        const f = nearest(e.features ?? [], e.point, (c) => map.project(c));
         if (!f) return;
         const p = f.properties ?? {};
         const content = el("div.popup", [el("strong", p.name ?? ""), p.address ? el("span.address", p.address) : null]);
         new maplibregl.Popup({ closeButton: false }).setLngLat(f.geometry.coordinates).setDOMContent(content).addTo(map);
         if (p.entity_id) port.post({ select: p.entity_id });
       });
-      map.on("mouseenter", "pins", () => (map.getCanvas().style.cursor = "pointer"));
-      map.on("mouseleave", "pins", () => (map.getCanvas().style.cursor = ""));
+      map.on("mouseenter", "pins-hit", () => (map.getCanvas().style.cursor = "pointer"));
+      map.on("mouseleave", "pins-hit", () => (map.getCanvas().style.cursor = ""));
       frame(features);
       port.post({ rendered: true });
     });
@@ -139,7 +185,7 @@ function draw(host, params, port) {
         styleFor(dark).then((style) => { if (!disposed) { map.setStyle(style); map.once("style.load", layers); } });
       } else {
         map.getSource("pins")?.setData({ type: "FeatureCollection", features });
-        frame(features);
+        if (!moved) frame(features);
       }
     },
     focus(id) {
