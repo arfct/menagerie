@@ -479,6 +479,15 @@ paths:
         nintendo: for video games); apps bundle:; anything wikidata:. The
         full list, with patterns and examples, is GET /types.
 
+        A Google Maps or Search link of any form works as `hint.url`,
+        short links included (maps.app.goo.gl, goo.gl/maps, g.co/kgs,
+        share.google): it is expanded and read for the place's name,
+        address, point, and ids (plans/38). A place candidate carries
+        `page`, its Google Maps page with the rating and count Google
+        gives. If you read that page's link preview yourself (as a link
+        preview crawler gets it), send its og: tags in `hint.page`; when its
+        name matches, its photo and rating become the place's.
+
         For a place, a name alone can match several branches. Candidates
         that share a name carry `same_name` (how many) and a confidence
         too low for `add_items` to store one unasked (plans/32). Give what
@@ -1054,8 +1063,8 @@ paths:
       x-mcp-tool: update_item
       x-scope: write:collections
       tags: [items]
-      summary: Change an item's note, tags, or source
-      description: Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it.
+      summary: Change an item's note, tags, source, or picture
+      description: Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back.
       requestBody:
         required: true
         content:
@@ -1066,6 +1075,7 @@ paths:
                 note: { type: [string, "null"], maxLength: 5000 }
                 tags: { $ref: "#/components/schemas/Tags" }
                 source: { oneOf: [{ $ref: "#/components/schemas/ItemSource" }, { type: "null" }] }
+                image: { type: [string, "null"], maxLength: 2048, description: "The item's own picture, an http or https image link, in place of the thing's shared one (plans/38); null puts the shared one back." }
                 section: { type: [string, "null"], description: "Moves the item to the end of that section (plans/30); null for the default." }
       responses:
         "200":
@@ -2443,8 +2453,22 @@ components:
         preview_width: { type: [integer, "null"], description: The preview image's width in pixels, when known. }
         preview_height: { type: [integer, "null"], description: The preview image's height in pixels, when known. }
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
+        page:
+          oneOf: [{ $ref: "#/components/schemas/LinkPreview" }, { type: "null" }]
+          description: "The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one."
         body: { type: [string, "null"], description: Present when the bytes are small JSON; otherwise fetch /bytes. }
         created_at: { $ref: "#/components/schemas/Timestamp" }
+    LinkPreview:
+      type: object
+      description: "A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name."
+      required: [url, domain, site_name, rating, rating_count]
+      properties:
+        url: { type: string, format: uri, description: The canonical page. }
+        domain: { type: string, description: "The page's host without www, to show: maps.google.com." }
+        site_name: { type: [string, "null"], description: "The site as it names itself: Google Maps." }
+        rating: { type: [number, "null"], description: "The site's rating, on its own scale (Google's is 1 to 5)." }
+        rating_count: { type: [integer, "null"], description: How many ratings the site counts. }
+        read_at: { type: [string, "null"], description: When the page was last read; null when it has only been named. }
     Candidate:
       type: object
       required: [confidence, media_type]
@@ -2456,6 +2480,7 @@ components:
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         confidence: { type: number, minimum: 0, maximum: 1 }
         same_name: { type: integer, minimum: 2, description: "How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32)." }
+        page: { $ref: "#/components/schemas/LinkPreview", description: "The candidate as a rich link (plans/38), when it has a canonical page." }
         entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with." }
     EntityPage:
       type: object
@@ -2683,6 +2708,7 @@ components:
         note: { type: string, maxLength: 5000 }
         tags: { $ref: "#/components/schemas/Tags" }
         source: { $ref: "#/components/schemas/ItemSource" }
+        image: { type: string, maxLength: 2048, description: "The item's own picture, an http or https image link (plans/38). It shows for this item in place of the thing's shared picture, which it never changes." }
         from_item_id: { $ref: "#/components/schemas/Id", description: "The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public." }
         status: { $ref: "#/components/schemas/Status" }
     Item:
@@ -2710,6 +2736,7 @@ components:
         source:
           oneOf: [{ $ref: "#/components/schemas/ItemSourceView" }, { type: "null" }]
           description: Where the thing came from, when the item records it.
+        image: { type: [string, "null"], description: "The item's own picture, sized for a card, when one was set for it (plans/38); show it in place of entity.preview_url." }
         via: { type: [string, "null"], description: "Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent." }
         reactions: { type: object, additionalProperties: { type: integer } }
         likes: { type: integer, description: "Likes given on this item (plans/22, plans/25)." }

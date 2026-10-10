@@ -81,6 +81,27 @@ final class PageReaderTests: XCTestCase {
         XCTAssertNotNil(seen.request?.value(forHTTPHeaderField: "Accept-Language"))
     }
 
+    func testAsksGoogleForAPlaceAsALinkPreviewDoes() async {
+        let seen = Recorder()
+        let transport = HTTPTransport { request in
+            seen.request = request
+            let html = #"<meta content="Shukette · 4.8★(4981) · Middle Eastern restaurant" property="og:title"><meta content="https://lh3.googleusercontent.com/p/x=w800" property="og:image">"#
+            let response = HTTPURLResponse(url: URL(string: "https://maps.google.com/?q=Shukette&ftid=0x1:0x2")!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/html"])!
+            return (Data(html.utf8), response)
+        }
+        let page = await PageReader.read(URL(string: "https://maps.app.goo.gl/TMdWtF6Rg1BwnHx27?g_st=ic")!, transport: transport)
+        XCTAssertEqual(page?.title, "Shukette · 4.8★(4981) · Middle Eastern restaurant")
+        XCTAssertEqual(page?.meta["og:image"], "https://lh3.googleusercontent.com/p/x=w800")
+        XCTAssertTrue(seen.request?.value(forHTTPHeaderField: "User-Agent")?.contains("facebookexternalhit") == true)
+        XCTAssertEqual(seen.request?.value(forHTTPHeaderField: "Accept-Language"), "en-US,en;q=0.9")
+        for link in ["https://www.google.com/maps/place/Lucali/@40.68,-73.99,17z", "https://maps.google.com/?cid=1", "https://g.co/kgs/abc", "https://www.google.co.uk/search?q=x&kgmid=/g/1"] {
+            XCTAssertTrue(PageReader.isGooglePlaceLink(URL(string: link)!), link)
+        }
+        for link in ["https://www.google.com/", "https://example.com/maps", "https://goo.gl/other"] {
+            XCTAssertFalse(PageReader.isGooglePlaceLink(URL(string: link)!), link)
+        }
+    }
+
     func testReadsNothingFromAWallAnErrorOrAnotherSite() async {
         func page(_ status: Int, _ html: String, at landed: String = "https://example.com/a", type: String = "text/html") async -> PageRead? {
             let transport = HTTPTransport { _ in

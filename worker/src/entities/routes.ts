@@ -17,6 +17,7 @@ import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
 import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
+import { pageOf, schedulePage } from "./page";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
@@ -24,6 +25,12 @@ const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof vi
 // statuses, and notes mount in later steps.
 
 export const entities = new Hono<ApiEnv>();
+
+/** The aliases and the link preview they help work out (plans/38). */
+async function withAliases(env: ApiEnv["Bindings"], row: EntityRow, given?: string[]) {
+  const aliases = given ?? (await getAliases(env, row.id));
+  return { aliases, page: pageOf(row, aliases) };
+}
 
 export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, aliases?: string[]) {
   return {
@@ -34,7 +41,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, a
     size: row.size,
     title: row.title,
     ...previewOf(env, row),
-    aliases: aliases ?? (await getAliases(env, row.id)),
+    ...(await withAliases(env, row, aliases)),
     body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
     created_at: row.created_at,
   };
@@ -90,6 +97,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
     schedulePreview(c.env, c.executionCtx, result.entity, input.image);
+    schedulePage(c.env, c.executionCtx, result.entity);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
@@ -172,7 +180,7 @@ entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:
   if (!PNG_SIGNATURE.every((b, i) => png[i] === b)) return c.json({ error: "invalid", message: "The cover must be a PNG" }, 400);
   const key = `preview/${row.id}/card`;
   await c.env.BYTES.put(key, png as BufferSource, { httpMetadata: { contentType: "image/png", cacheControl: "public, max-age=86400" } });
-  await c.env.DB.prepare("UPDATE entity SET preview_key = ? WHERE id = ?").bind(key, row.id).run();
+  await c.env.DB.prepare("UPDATE entity SET preview_key = ?, preview_origin = 'drawn' WHERE id = ?").bind(key, row.id).run();
   c.executionCtx.waitUntil(hashStored(c.env, row.id, png).catch((err) => console.warn("cover hash", row.id, (err as Error).message)));
   return c.body(null, 204);
 });

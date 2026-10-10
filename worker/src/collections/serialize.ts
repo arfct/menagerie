@@ -3,12 +3,13 @@ import { visibilityPreset, type Role } from "../access/roleFor";
 import { serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
-import { PREVIEW_COLUMNS, previewOf } from "../entities/preview";
+import { CARD_WIDTH, PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
 import { commentCounts, reactionsFor } from "../comments/routes";
 import { firstPartyClientFor } from "../oauth/firstparty";
+import { sizedImage } from "@menagerie/spec/catalog";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -248,6 +249,11 @@ function agentOf(env: Env, r: RelationRow, clientName: string | null): { name: s
   return { name: clientName };
 }
 
+function imageOf(r: RelationRow): string | null {
+  const image = attrsOf<{ image?: string }>(r).image;
+  return image ? sizedImage(image, CARD_WIDTH) : null;
+}
+
 /** Where the thing came from, as the item records it (plans/37); a credited person who has left is dropped. */
 function sourceOf(r: RelationRow, people: Map<string, PersonRow>) {
   const s = attrsOf<{ source?: { name?: string; url?: string; person_id?: string } }>(r).source;
@@ -291,6 +297,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
       agent: agentOf(env, r, vias[i] ?? null),
       source: sourceOf(r, adders),
+      // The item's own picture, when it has one, sized as the thing's would be (plans/38).
+      image: imageOf(r),
       via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
       // A like belongs to the thing and remembers the item it was given on; the heart here is filled when it was given here.

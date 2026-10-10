@@ -1,5 +1,8 @@
 import { LD_JSON } from "../entities/types";
 import { fetchSnapshot, usable } from "../pages/snapshot";
+import { applyCanonicalPage, recallMapsPreview, rememberMapsPreview } from "../entities/page";
+import { findByAlias } from "../entities/store";
+import { cidOf, expandGoogleLink, isGoogleLink, isGoogleShortLink, mapsPageUrl, parseGoogleUrl, readMapsPreview, sameName, type GoogleRef, type MapsPreview } from "./google";
 import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type ResolveContext, type Resolver } from "./types";
 
 // Places by Google Place ID through Places API (New), then a name near a
@@ -8,10 +11,12 @@ import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type Resolve
 // with the Place ID as alias; Google's terms permit storing Place IDs
 // without limit and other fields for 30 days, which the owner tracks.
 //
-// A candidate's picture is its website's og:image, read through the page
-// snapshot (plans/33): cached for everyone, no Google terms, no cost per
-// call. Google's own photos are not fetched; see the plan for what that
-// would take.
+// A place is shown as a rich link to its Maps page (plans/38): its picture
+// and its rating are what that page's link preview gives. Google refuses the
+// Worker that page, so the preview comes from a person's device (the share
+// sheet reads it) and is checked here before it is used or remembered; a
+// place with none falls back to its website's og:image (plans/33). Google
+// links of every form, short links included, are read by ./google.
 
 const PLACES = "https://places.googleapis.com/v1";
 const FIELDS = "places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.googleMapsUri,places.websiteUri,places.internationalPhoneNumber";
@@ -49,13 +54,25 @@ export function placeToLd(p: GooglePlace) {
   return ld;
 }
 
-export function candidateFromPlace(p: GooglePlace, confidence: number, image?: string): Candidate {
+/** A place's link preview, for a candidate (plans/38): its Maps page, and the rating that page gave when last read. */
+export interface PlacePage {
+  url: string;
+  domain: string;
+  site_name: string;
+  rating: number | null;
+  rating_count: number | null;
+}
+
+export function candidateFromPlace(p: GooglePlace, confidence: number, image?: string, page?: PlacePage): Candidate {
   const ld = placeToLd(p);
   const aliases = [`google-place:${p.id}`];
   if (p.websiteUri) {
     const c = canonicalUrl(p.websiteUri);
     if (c) aliases.push(c);
   }
+  // The Maps page by customer id, so any link that leads to it finds the same place.
+  const cid = cidOf(p.googleMapsUri);
+  if (cid) aliases.push(mapsPageUrl(cid));
   return {
     media_type: LD_JSON,
     subtype: "Place",
@@ -63,6 +80,7 @@ export function candidateFromPlace(p: GooglePlace, confidence: number, image?: s
     subtitle: p.formattedAddress,
     aliases,
     confidence,
+    ...(page ? { page } : {}),
     entity_input: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify(ld), title: p.displayName?.text, aliases, ...(image ? { image } : {}) },
   };
 }
@@ -105,9 +123,79 @@ export async function websiteImages(ctx: ResolveContext, places: GooglePlace[]):
   return out;
 }
 
-async function candidatesFromPlaces(ctx: ResolveContext, places: GooglePlace[], confidence: (p: GooglePlace, i: number) => number): Promise<Candidate[]> {
-  const images = await websiteImages(ctx, places);
-  return places.map((p, i) => candidateFromPlace(p, confidence(p, i), images.get(p.id)));
+async function candidatesFromPlaces(ctx: ResolveContext, places: GooglePlace[], confidence: (p: GooglePlace, i: number) => number, preview: MapsPreview | null = null, cid?: string): Promise<Candidate[]> {
+  const looks = await looksFor(ctx, places, preview, cid);
+  return places.map((p, i) => candidateFromPlace(p, confidence(p, i), looks.get(p.id)?.image, looks.get(p.id)?.page));
+}
+
+/**
+ * Each place's picture and link preview (plans/38). A preview a device sent
+ * counts for the place it names: the same name, and the same customer id
+ * when the link had one; it is remembered for that place, and applied to
+ * the place if it is stored, when a signed-in person sent it. Otherwise the
+ * preview last remembered for the place, and then its website's og:image.
+ */
+async function looksFor(ctx: ResolveContext, places: GooglePlace[], preview: MapsPreview | null, linkCid?: string): Promise<Map<string, { image?: string; page?: PlacePage }>> {
+  const out = new Map<string, { image?: string; page?: PlacePage }>();
+  for (const p of places) {
+    const cid = cidOf(p.googleMapsUri);
+    if (!cid) continue;
+    let seen = preview && sameName(preview.name, p.displayName?.text ?? "") && (!linkCid || linkCid === cid) ? preview : null;
+    if (seen && ctx.viewer) {
+      await rememberMapsPreview(ctx.env, cid, seen);
+      const [row] = await findByAlias(ctx.env, `google-place:${p.id}`, [""]);
+      if (row) await applyCanonicalPage(ctx.env, row, { preview: seen, read_at: new Date().toISOString() }, ctx.fetcher);
+    }
+    seen ??= (await recallMapsPreview(ctx.env, cid))?.preview ?? null;
+    out.set(p.id, { image: seen?.image, page: { url: mapsPageUrl(cid), domain: "maps.google.com", site_name: "Google Maps", rating: seen?.rating ?? null, rating_count: seen?.ratingCount ?? null } });
+  }
+  // A place without a Google photo takes its website's picture.
+  const sites = await websiteImages(ctx, places.filter((p) => !out.get(p.id)?.image));
+  for (const [id, image] of sites) out.set(id, { ...out.get(id), image });
+  return out;
+}
+
+/**
+ * A place from its link alone, for when the Places API is not set up
+ * (plans/38): the name, address, and point the link and its preview give,
+ * with the Maps page as its alias when the link names a customer id.
+ */
+function placeFromLink(ref: GoogleRef | null, preview: MapsPreview | null): Candidate[] {
+  const name = preview?.name ?? ref?.name;
+  if (!name) return [];
+  const ld: Record<string, unknown> = { "@context": "https://schema.org", "@type": "Place", name };
+  const address = preview?.address ?? ref?.address;
+  if (address) ld.address = address;
+  if (ref?.lat !== undefined && ref.lng !== undefined) ld.geo = { "@type": "GeoCoordinates", latitude: ref.lat, longitude: ref.lng };
+  if (preview?.category) ld.additionalType = preview.category;
+  const aliases: string[] = [];
+  let page: PlacePage | undefined;
+  if (ref?.cid) {
+    ld.sameAs = mapsPageUrl(ref.cid);
+    aliases.push(mapsPageUrl(ref.cid));
+    page = { url: mapsPageUrl(ref.cid), domain: "maps.google.com", site_name: "Google Maps", rating: preview?.rating ?? null, rating_count: preview?.ratingCount ?? null };
+  }
+  return [{
+    media_type: LD_JSON,
+    subtype: "Place",
+    title: name,
+    subtitle: address,
+    aliases,
+    confidence: ref?.cid && preview ? 0.9 : 0.7,
+    ...(page ? { page } : {}),
+    entity_input: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify(ld), title: name, aliases, ...(preview?.image ? { image: preview.image } : {}) },
+  }];
+}
+
+/** A link's place reference: any Google form, or an Apple Maps link. */
+function refOf(link: string): GoogleRef | null {
+  return parseGoogleUrl(link) ?? parseMapsUrl(link);
+}
+
+/** The og: fields of a page a device sent, with its plain title, description, and image standing in. */
+function ogOf(page: NonNullable<Hint["page"]>): Record<string, string | undefined> {
+  const og = page.og ?? {};
+  return { "og:title": og["og:title"] ?? page.title, "og:description": og["og:description"] ?? page.description, "og:image": og["og:image"] ?? page.image };
 }
 
 /** Name and coordinates from a Google Maps or Apple Maps URL, when present. */
@@ -120,29 +208,11 @@ export function parseMapsUrl(raw: string): { name?: string; lat?: number; lng?: 
   }
   const host = u.hostname.replace(/^www\./, "");
   const out: { name?: string; lat?: number; lng?: number; placeId?: string; cid?: string } = {};
-  if (/(^|\.)google\.[a-z.]+$/.test(host) || host === "maps.app.goo.gl" || host === "goo.gl") {
-    const m = /\/maps\/place\/([^/]+)/.exec(u.pathname);
-    if (m) out.name = decodeURIComponent(m[1]!.replace(/\+/g, " "));
-    const at = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u.pathname + u.search);
-    if (at) {
-      out.lat = Number(at[1]);
-      out.lng = Number(at[2]);
-    }
-    const q = u.searchParams.get("q") ?? u.searchParams.get("query");
-    if (q && !out.name) {
-      const ll = /^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(q);
-      if (ll) {
-        out.lat = Number(ll[1]);
-        out.lng = Number(ll[2]);
-      } else out.name = q;
-    }
-    const pid = u.searchParams.get("query_place_id") ?? u.searchParams.get("place_id");
-    if (pid) out.placeId = pid;
-    const cid = u.searchParams.get("cid");
-    if (cid) out.cid = cid;
-    const hex = /!1s(0x[0-9a-f]+):(0x[0-9a-f]+)/i.exec(u.pathname + u.search);
-    if (hex) out.cid = String(BigInt(hex[2]!));
-    return Object.keys(out).length ? out : null;
+  // Google's every form is ./google's; the name there is the whole query, as this has always read it.
+  const google = parseGoogleUrl(raw);
+  if (google) {
+    const { address, kgmid: _kgmid, ...rest } = google;
+    return { ...rest, ...(rest.name && address ? { name: `${rest.name}, ${address}` } : {}) };
   }
   if (host === "maps.apple.com" || host === "maps.apple") {
     const q = u.searchParams.get("q") ?? u.searchParams.get("name") ?? u.searchParams.get("address");
@@ -183,34 +253,48 @@ export const placesResolver: Resolver = {
     if (subtype === "Place") return true;
     if (subtype) return false;
     if (hint.uri?.startsWith("google-place:")) return true;
-    return Boolean(hint.url && parseMapsUrl(hint.url));
+    const link = hint.url ?? hint.page?.url;
+    return Boolean(link && (isGoogleLink(link) || parseMapsUrl(link)));
   },
   async resolve(ctx, hint: Hint) {
     const key = ctx.env.GOOGLE_PLACES_API_KEY;
-    if (!key) return [];
     if (hint.uri?.startsWith("google-place:")) {
+      if (!key) return [];
       const p = await details(ctx, key, hint.uri.slice("google-place:".length));
       return p ? candidatesFromPlaces(ctx, [p], () => 1) : [];
     }
-    let query = hint.text;
-    let near = hint.near;
-    if (hint.url) {
-      const parsed = parseMapsUrl(hint.url);
-      if (parsed?.placeId) {
-        const p = await details(ctx, key, parsed.placeId);
-        if (p) return candidatesFromPlaces(ctx, [p], () => 1);
-      }
-      if (parsed?.name) query = parsed.name;
-      if (parsed?.lat !== undefined && parsed?.lng !== undefined) near = { lat: parsed.lat, lng: parsed.lng };
+    // A link of any form, a short link expanded from its redirects alone (plans/38).
+    const link = hint.url ?? hint.page?.url;
+    let ref = link ? refOf(link) : null;
+    if (link && !ref && isGoogleShortLink(link)) {
+      const long = await expandGoogleLink(link, ctx.fetcher);
+      ref = long ? refOf(long) : null;
     }
-    if (!query) return [];
-    const name = query;
+    // What a device read of the Maps page, when it sent that; checked against the place before it counts.
+    const preview = link && isGoogleLink(link) && hint.page ? readMapsPreview(ogOf(hint.page)) : null;
+    if (!key) {
+      if (!link || !isGoogleLink(link)) return [];
+      // Without the Places API the link's own customer id is the place: a preview for it, from someone signed in, is remembered for it.
+      if (preview && ref?.cid && ctx.viewer) await rememberMapsPreview(ctx.env, ref.cid, preview);
+      return placeFromLink(ref, preview);
+    }
+    if (ref?.placeId) {
+      const p = await details(ctx, key, ref.placeId);
+      if (p) return candidatesFromPlaces(ctx, [p], () => 1, preview, ref.cid);
+    }
+    const name = ref?.name ?? preview?.name ?? hint.text;
+    if (!name) return [];
+    const near = hint.near ?? (ref?.lat !== undefined && ref.lng !== undefined ? { lat: ref.lat, lng: ref.lng } : undefined);
+    const address = hint.address?.trim() || ref?.address || preview?.address;
     // A locality the caller holds apart from the name goes into the search with it (plans/32).
-    const locality = hint.address?.trim() || hint.neighborhood?.trim();
-    if (locality) query = `${name}, ${locality}`;
-    const places = await searchText(ctx, key, query, near);
-    // Branches ranked by the name and locality (plans/32), each with its website's picture when it has one (plans/33).
-    return rankPlaces(places, name, { near, address: hint.address }, await websiteImages(ctx, places));
+    const locality = address || hint.neighborhood?.trim();
+    const places = await searchText(ctx, key, locality ? `${name}, ${locality}` : name, near);
+    // The hit whose Maps page is the one the link named is that place, whatever its name says (plans/38).
+    const proven = ref?.cid ? places.find((p) => cidOf(p.googleMapsUri) === ref!.cid) : undefined;
+    if (proven) return candidatesFromPlaces(ctx, [proven], () => 1, preview, ref!.cid);
+    // Branches ranked by the name and locality (plans/32), each with its picture and link preview (plans/38).
+    const looks = await looksFor(ctx, places, preview, ref?.cid);
+    return rankPlaces(places, name, { near, address }, new Map([...looks].flatMap(([id, l]) => (l.image ? [[id, l.image] as const] : []))), looks);
   },
 };
 
@@ -227,7 +311,7 @@ const NEAR_MARGIN_M = 1000;
  * marked `same_name`, and unless the hint's address or point singles one
  * out, all of them drop below the auto-add line so add_items asks (plans/32).
  */
-export function rankPlaces(places: GooglePlace[], name: string, hint: { near?: { lat: number; lng: number }; address?: string }, images: Map<string, string> = new Map()): Candidate[] {
+export function rankPlaces(places: GooglePlace[], name: string, hint: { near?: { lat: number; lng: number }; address?: string }, images: Map<string, string> = new Map(), looks: Map<string, { page?: PlacePage }> = new Map()): Candidate[] {
   const key = (p: GooglePlace) => (p.displayName?.text ?? "").trim().toLowerCase();
   const counts = new Map<string, number>();
   for (const p of places) counts.set(key(p), (counts.get(key(p)) ?? 0) + 1);
@@ -244,10 +328,10 @@ export function rankPlaces(places: GooglePlace[], name: string, hint: { near?: {
   }
   return places.map((p, i) => {
     const n = counts.get(key(p))!;
-    if (n < 2) return candidateFromPlace(p, base(p, i), images.get(p.id));
+    if (n < 2) return candidateFromPlace(p, base(p, i), images.get(p.id), looks.get(p.id)?.page);
     // The branch the locality picks is as sure as an exact name; its siblings are choices.
     const conf = singled.has(p) ? Math.max(base(p, i), 0.95) : Math.min(base(p, i), SAME_NAME_CONFIDENCE);
-    return { ...candidateFromPlace(p, conf, images.get(p.id)), same_name: n };
+    return { ...candidateFromPlace(p, conf, images.get(p.id), looks.get(p.id)?.page), same_name: n };
   });
 }
 

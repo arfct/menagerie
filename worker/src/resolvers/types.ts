@@ -40,6 +40,8 @@ export interface Candidate {
   confidence: number;
   /** How many hits share this display name (plans/32): branches of one place a name alone cannot tell apart. */
   same_name?: number;
+  /** The thing's link preview (plans/38): its canonical page, that page's domain and site, and the rating it gives. */
+  page?: { url: string; domain: string; site_name: string | null; rating: number | null; rating_count: number | null };
   entity_input?: EntityInput;
 }
 
