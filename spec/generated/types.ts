@@ -384,10 +384,10 @@ export type paths = {
          *     When two inputs resolve to the same place, `add_items` reports the
          *     second as a duplicate rather than adding it.
          *
-         *     A candidate
-         *     not stored yet carries `entity_input`, with `image` when a picture
-         *     was found (a page's og:image; for a place, its website's); adding
-         *     it, or `add_items` with `resolve`, keeps that image as the preview.
+         *     A candidate not stored yet carries `entity_input`, with `image` when
+         *     a picture was found (a page's og:image; for a place, its website's);
+         *     adding it, or `add_items` with `resolve`, keeps that image as the
+         *     preview.
          */
         post: operations["resolveEntity"];
         delete?: never;
