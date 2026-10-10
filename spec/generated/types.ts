@@ -689,7 +689,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own.
          */
         post: operations["addItems"];
         delete?: never;
@@ -754,8 +754,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Change many items' notes or tags
-         * @description The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. Fields left out stay as they are. To move items between sections, use move_items.
+         * Change many items' notes, tags, or source
+         * @description The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. Fields left out stay as they are. To move items between sections, use move_items.
          */
         post: operations["updateItems"];
         delete?: never;
@@ -785,8 +785,8 @@ export type paths = {
         options?: never;
         head?: never;
         /**
-         * Change an item's note or tags
-         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them.
+         * Change an item's note, tags, or source
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it.
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -2159,6 +2159,22 @@ export type components = {
             count: number;
             item_ids: components["schemas"]["Id"][];
         };
+        /** @description Where the thing came from (plans/37): who or what pointed to it, such as an article, a newsletter, a shop, or a friend's name, with an optional http or https link. Either field alone is enough. Set it when the item was found somewhere worth crediting; it is not the thing's own website. */
+        ItemSource: {
+            /** @description Who or what to credit, as shown: "Eater", "Sam", "The Infatuation". */
+            name?: string | null;
+            /** @description An http or https link to the source. */
+            url?: string | null;
+            /** @description A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile. */
+            person?: string | null;
+        };
+        /** @description An item's source as read back (plans/37). */
+        ItemSourceView: {
+            name: string | null;
+            url: string | null;
+            /** @description The Menagerie person credited; null when none */
+            person: components["schemas"]["Person"] | null;
+        };
         /** @description Exactly one of entity_id, resolve, or entity. */
         ItemInput: {
             entity_id?: components["schemas"]["Id"];
@@ -2170,6 +2186,9 @@ export type components = {
             entity?: components["schemas"]["EntityInput"];
             note?: string;
             tags?: components["schemas"]["Tags"];
+            source?: components["schemas"]["ItemSource"];
+            /** @description The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public. */
+            from_item_id?: components["schemas"]["Id"];
             status?: components["schemas"]["Status"];
         };
         Item: {
@@ -2188,8 +2207,16 @@ export type components = {
             marks?: components["schemas"]["Marks"] | null;
             /** @description 0 to 10, one decimal, derived from rank. */
             score?: number | null;
+            /** @description Who added the thing to this collection. */
             added_by: components["schemas"]["Person"];
-            /** @description Client name when added by an agent. */
+            /** @description The agent the person added it through (plans/37); null when they added it themselves, including through the Menagerie apps and extension. */
+            agent?: {
+                /** @description The agent's name: an OAuth client's, or a personal token's. */
+                name: string;
+            } | null;
+            /** @description Where the thing came from, when the item records it. */
+            source?: components["schemas"]["ItemSourceView"] | null;
+            /** @description Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent. */
             via?: string | null;
             reactions?: {
                 [key: string]: number;
@@ -3256,6 +3283,8 @@ export interface operations {
                     own?: boolean;
                     like?: boolean;
                     item_id?: components["schemas"]["Id"];
+                    /** @description The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37). */
+                    from_item_id?: components["schemas"]["Id"];
                     private?: boolean;
                 };
             };
@@ -3598,6 +3627,7 @@ export interface operations {
                     tags?: components["schemas"]["Tags"];
                     add_tags?: components["schemas"]["Tags"];
                     remove_tags?: components["schemas"]["Tags"];
+                    source?: components["schemas"]["ItemSource"] | null;
                 };
             };
         };
@@ -3655,6 +3685,7 @@ export interface operations {
                 "application/json": {
                     note?: string | null;
                     tags?: components["schemas"]["Tags"];
+                    source?: components["schemas"]["ItemSource"] | null;
                     /** @description Moves the item to the end of that section (plans/30); null for the default. */
                     section?: string | null;
                 };

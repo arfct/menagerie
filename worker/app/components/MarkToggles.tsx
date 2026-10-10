@@ -12,8 +12,8 @@ import { Menu, MenuItem } from "./Menu";
 // Done a second time asks first and counts it. The lock keeps this thing's
 // marks to you. The heart lives with the tags; it is the like mark.
 
-export function MarkToggles({ entity, marks: given }: { entity: Pick<Entity, "id" | "media_type" | "subtype">; marks: Marks | null }) {
-  const act = useAction(entityWrite, { extra: { entity_id: entity.id }, scope: "status" });
+export function MarkToggles({ entity, marks: given, fromItemId = null }: { entity: Pick<Entity, "id" | "media_type" | "subtype">; marks: Marks | null; /** The item the thing is marked from, so Saved credits whoever added it (plans/37). */ fromItemId?: string | null }) {
+  const act = useAction(entityWrite, { extra: { entity_id: entity.id, ...(fromItemId ? { from_item_id: fromItemId } : {}) }, scope: "status" });
   const words = markWordsFor(entity);
   // What the list says wins over what was shown while a write was in flight.
   const [marks, setMarks] = useState<Marks>(given ?? NO_MARKS);

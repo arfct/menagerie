@@ -16,6 +16,7 @@ import { serializePerson } from "../auth/people";
 import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
 import { resolve as resolveType } from "@menagerie/spec/catalog";
+import { creditFrom } from "../collections/credit";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
@@ -210,7 +211,7 @@ entities.put("/:id/marks", validated("setMarks"), requireScope("write:collection
   const row = await getEntity(c.env, c.var.validated.params.id!);
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  const change = c.var.validated.body as MarkChange;
+  const { from_item_id: from, ...change } = c.var.validated.body as MarkChange & { from_item_id?: string };
   // A like given on an item names it; the item must hold this thing and be one the viewer may comment on.
   let item: { id: string; collectionId: string; authorId: string } | null = null;
   if (change.item_id) {
@@ -218,7 +219,8 @@ entities.put("/:id/marks", validated("setMarks"), requireScope("write:collection
     if (!m || m.to_id !== row.id) return c.json({ error: "not_found", message: "No such item holds this thing" }, 404);
     item = { id: m.id, collectionId: m.from_id, authorId: m.author_id };
   }
-  const { marks } = await applyMarks(c.env, viewer, row.id, change, item);
+  const credit = from ? await creditFrom(c.env, viewer, from, row.id) : null;
+  const { marks } = await applyMarks(c.env, viewer, row.id, change, item, credit);
   return c.json({ ...marks, words: resolveType({ media_type: row.media_type, subtype: row.subtype }).marks });
 });
 
