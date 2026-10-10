@@ -85,7 +85,16 @@ export function pageOf(row: Pick<EntityRow, "media_type" | "subtype" | "body" | 
 export async function applyCanonicalPage(env: Env, row: EntityRow, given?: Remembered | null, fetcher: typeof fetch = fetch): Promise<void> {
   const page = canonicalPage(row);
   if (!page) return;
-  const remembered = given ?? (await recallMapsPreview(env, page.cid));
+  let remembered = given ?? (await recallMapsPreview(env, page.cid));
+  // Nothing read this week: the fetcher on Netlify reads the Maps page now, checked against the place's name (plans/39).
+  if (!given && (!remembered || Date.now() - new Date(remembered.read_at).getTime() >= 7 * 86_400_000)) {
+    const { fetchMapsPreview } = await import("../resolvers/places");
+    const fetched = await fetchMapsPreview({ env, fetcher }, page.cid, row.title ?? "", Boolean(remembered));
+    if (fetched) {
+      remembered = { preview: fetched, read_at: new Date().toISOString() };
+      await rememberMapsPreview(env, page.cid, fetched);
+    }
+  }
   const fresh = remembered && (!row.page_fetched_at || remembered.read_at > row.page_fetched_at);
   if (!fresh && row.page_url) return;
   const preview = fresh ? remembered!.preview : null;

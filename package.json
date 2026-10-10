@@ -7,7 +7,8 @@
     "render",
     "spec",
     "renderers",
-    "extension"
+    "extension",
+    "fetcher"
   ],
   "scripts": {
     "dev": "npm run dev -w worker",

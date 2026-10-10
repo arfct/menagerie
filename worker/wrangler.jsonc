@@ -40,6 +40,8 @@
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "1",
     "WEBHOOK_DRY_RUN": "0",
+    // The page fetcher on Netlify (plans/39); its token is the secret OG_FETCHER_TOKEN.
+    "OG_FETCHER_URL": "https://menagerie-fetch.netlify.app/fetch",
     // Public identities the apps' link returns verify against (plans/14):
     // the Apple team id publishes apple-app-site-association, the Android
     // signing certificate fingerprints publish assetlinks.json. The first

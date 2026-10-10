@@ -32,7 +32,7 @@ A shared thing gets a canonical page: the web page its link preview comes from. 
 
 ## Not done
 
-- The browser extension and the web add field can't read Google's preview: the extension's page has only Google's generic tags, and the web can't fetch Google. A link pasted there gets the place, and the photo and rating once anyone has shared that place from a phone.
-- Ratings refresh only when someone shares the place again. The Worker can't read the page on a schedule.
+- The browser extension and the web add field can't read Google's preview themselves. Plan 39's fetcher on Netlify reads it for them.
+- Ratings refresh when someone shares the place again, or when it is added again after a week (plan 39); nothing refreshes them on a schedule yet.
 - Other sites as canonical pages (Yelp, a shop's product page, a book's Open Library page) use the same columns and checks; only Google places are wired.
 - Google's terms on showing its photos and ratings this way are unsettled; #134 keeps the question.

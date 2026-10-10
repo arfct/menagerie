@@ -1,0 +1,10 @@
+{
+  "name": "@menagerie/fetcher",
+  "private": true,
+  "type": "module",
+  "description": "Fetches a page as Apple's link preview does, on Netlify, for the Worker's link previews (plans/39).",
+  "scripts": {
+    "test": "node --test 'tests/*.test.mjs'",
+    "deploy": "netlify deploy --prod --site menagerie-fetch --dir public --functions netlify/functions --no-build"
+  }
+}

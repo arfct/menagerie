@@ -16,3 +16,5 @@ RESEND_API_KEY=
 SEND_FROM_EMAIL=
 # Step 9: places.
 GOOGLE_PLACES_API_KEY=
+# Plan 39: the page fetcher on Netlify. Leave the token empty to fetch every page locally.
+OG_FETCHER_TOKEN=

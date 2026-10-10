@@ -2,7 +2,8 @@ import { LD_JSON } from "../entities/types";
 import { fetchSnapshot, usable } from "../pages/snapshot";
 import { applyCanonicalPage, recallMapsPreview, rememberMapsPreview } from "../entities/page";
 import { findByAlias } from "../entities/store";
-import { cidOf, expandGoogleLink, isGoogleLink, isGoogleShortLink, mapsPageUrl, parseGoogleUrl, readMapsPreview, sameName, type GoogleRef, type MapsPreview } from "./google";
+import { relayConfigured } from "../pages/relay";
+import { cidOf, expandGoogleLink, isGoogleLink, isGoogleShortLink, mapsPageUrl, mapsPreviewUrl, parseGoogleUrl, readMapsPreview, sameName, type GoogleRef, type MapsPreview } from "./google";
 import { canonicalUrl, fetchWithTimeout, type Candidate, type Hint, type ResolveContext, type Resolver } from "./types";
 
 // Places by Google Place ID through Places API (New), then a name near a
@@ -129,30 +130,63 @@ async function candidatesFromPlaces(ctx: ResolveContext, places: GooglePlace[], 
 }
 
 /**
- * Each place's picture and link preview (plans/38). A preview a device sent
- * counts for the place it names: the same name, and the same customer id
- * when the link had one; it is remembered for that place, and applied to
- * the place if it is stored, when a signed-in person sent it. Otherwise the
- * preview last remembered for the place, and then its website's og:image.
+ * Each place's picture and link preview (plans/38, plans/39). First, a
+ * preview a device sent, for the place it names: the same name, and the
+ * same customer id when the link had one; remembered for the place, and
+ * applied to it if stored, when a signed-in person sent it. Then one
+ * remembered within the week. Then, for the top place only, the Maps page
+ * through the fetcher on Netlify, checked the same way and remembered.
+ * Then an older remembered one, and last the place's website picture.
  */
 async function looksFor(ctx: ResolveContext, places: GooglePlace[], preview: MapsPreview | null, linkCid?: string): Promise<Map<string, { image?: string; page?: PlacePage }>> {
   const out = new Map<string, { image?: string; page?: PlacePage }>();
-  for (const p of places) {
+  for (const [i, p] of places.entries()) {
     const cid = cidOf(p.googleMapsUri);
     if (!cid) continue;
-    let seen = preview && sameName(preview.name, p.displayName?.text ?? "") && (!linkCid || linkCid === cid) ? preview : null;
-    if (seen && ctx.viewer) {
-      await rememberMapsPreview(ctx.env, cid, seen);
-      const [row] = await findByAlias(ctx.env, `google-place:${p.id}`, [""]);
-      if (row) await applyCanonicalPage(ctx.env, row, { preview: seen, read_at: new Date().toISOString() }, ctx.fetcher);
+    const name = p.displayName?.text ?? "";
+    let seen = preview && sameName(preview.name, name) && (!linkCid || linkCid === cid) ? preview : null;
+    if (seen && ctx.viewer) await keepPreview(ctx, p, cid, seen);
+    const remembered = seen ? null : await recallMapsPreview(ctx.env, cid);
+    if (!seen && remembered && fresh(remembered.read_at)) seen = remembered.preview;
+    // One fetch per resolve, for the place most likely meant: the first, or the one the link named.
+    if (!seen && (i === 0 || linkCid === cid)) {
+      const fetched = await fetchMapsPreview(ctx, cid, name, Boolean(remembered));
+      if (fetched) {
+        seen = fetched;
+        await keepPreview(ctx, p, cid, fetched);
+      }
     }
-    seen ??= (await recallMapsPreview(ctx.env, cid))?.preview ?? null;
+    seen ??= remembered?.preview ?? null;
     out.set(p.id, { image: seen?.image, page: { url: mapsPageUrl(cid), domain: "maps.google.com", site_name: "Google Maps", rating: seen?.rating ?? null, rating_count: seen?.ratingCount ?? null } });
   }
   // A place without a Google photo takes its website's picture.
   const sites = await websiteImages(ctx, places.filter((p) => !out.get(p.id)?.image));
   for (const [id, image] of sites) out.set(id, { ...out.get(id), image });
   return out;
+}
+
+/** A preview read within the last week; older ones are used only when nothing newer can be had. */
+const fresh = (readAt: string) => Date.now() - new Date(readAt).getTime() < 7 * 86_400_000;
+
+/** Remembers a checked preview for a place and brings the stored place, when there is one, up to it. */
+async function keepPreview(ctx: ResolveContext, p: GooglePlace, cid: string, preview: MapsPreview): Promise<void> {
+  await rememberMapsPreview(ctx.env, cid, preview);
+  const [row] = await findByAlias(ctx.env, `google-place:${p.id}`, [""]);
+  if (row) await applyCanonicalPage(ctx.env, row, { preview, read_at: new Date().toISOString() }, ctx.fetcher);
+}
+
+/**
+ * A place's Maps preview through the fetcher on Netlify (plans/39), asked
+ * for as a share asks so it carries the rating: the server fetched it, so
+ * it needs no device, and it counts only when it names the place.
+ */
+export async function fetchMapsPreview(ctx: Pick<ResolveContext, "env" | "fetcher">, cid: string, name: string, refresh = false): Promise<MapsPreview | null> {
+  if (!relayConfigured(ctx.env)) return null;
+  const snap = await fetchSnapshot(ctx.env, mapsPreviewUrl(cid), ctx.fetcher, { refresh });
+  if (!usable(snap)) return null;
+  const preview = readMapsPreview(snap.meta);
+  // Asked for by the place's own id, the page is the place's; a name, when known, must still agree.
+  return preview && (!name || sameName(preview.name, name)) ? preview : null;
 }
 
 /**
@@ -274,9 +308,15 @@ export const placesResolver: Resolver = {
     const preview = link && isGoogleLink(link) && hint.page ? readMapsPreview(ogOf(hint.page)) : null;
     if (!key) {
       if (!link || !isGoogleLink(link)) return [];
-      // Without the Places API the link's own customer id is the place: a preview for it, from someone signed in, is remembered for it.
+      // Without the Places API the link's own customer id is the place: a preview for it, from someone signed in, is remembered for it;
+      // without one, the fetcher on Netlify reads it (plans/39).
       if (preview && ref?.cid && ctx.viewer) await rememberMapsPreview(ctx.env, ref.cid, preview);
-      return placeFromLink(ref, preview);
+      let seen = preview;
+      if (!seen && ref?.cid) {
+        seen = await fetchMapsPreview(ctx, ref.cid, ref.name ?? "");
+        if (seen) await rememberMapsPreview(ctx.env, ref.cid, seen);
+      }
+      return placeFromLink(ref, seen);
     }
     if (ref?.placeId) {
       const p = await details(ctx, key, ref.placeId);
