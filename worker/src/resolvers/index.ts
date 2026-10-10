@@ -49,7 +49,7 @@ export function sniffSubtype(type: string, subtype: string | null | undefined, h
       /* not JSON */
     }
   }
-  if (hint.near) return "Place";
+  if (hint.near || hint.address || hint.neighborhood) return "Place";
   return null;
 }
 
@@ -77,11 +77,11 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
   const out: Candidate[] = [];
   const seen = new Set<string>();
 
-  const fromRow = async (row: EntityRow, confidence: number, proven = false) => {
+  const fromRow = async (row: EntityRow, confidence: number, proven = false, extra: Pick<Candidate, "same_name"> = {}) => {
     // A caller who sent the exact bytes already has them; the hash match proves it.
     if (seen.has(row.id) || (!proven && !(await canSeeEntity(viewer, row, memberCheck)))) return;
     seen.add(row.id);
-    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases: await getAliases(env, row.id), confidence });
+    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases: await getAliases(env, row.id), confidence, ...extra });
   };
 
   // 1. Exact identity against the store.
@@ -105,11 +105,12 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     }
     for (const c of candidates) {
       // A resolver hit that is already stored under one of its aliases points at the stored row.
+      // Being stored proves the alias, not that the name meant this branch: a same-name hit keeps its lowered confidence (plans/32).
       let matched = false;
       for (const alias of c.aliases ?? []) {
         const rows = await findByAlias(env, alias, scopes);
         if (rows.length) {
-          await fromRow(rows[0]!, Math.max(c.confidence, 0.95));
+          await fromRow(rows[0]!, c.same_name ? c.confidence : Math.max(c.confidence, 0.95), false, c.same_name ? { same_name: c.same_name } : {});
           matched = true;
           break;
         }

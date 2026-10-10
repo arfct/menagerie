@@ -9,6 +9,7 @@ import { requireScope, type Viewer } from "../auth/viewer";
 import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
+import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
 import { previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
@@ -294,7 +295,7 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
 
 interface ItemInput {
   entity_id?: string;
-  resolve?: { type: string; subtype?: string; hint: { text?: string; url?: string; uri?: string; body?: string; near?: { lat: number; lng: number } } };
+  resolve?: { type: string; subtype?: string; hint: Hint };
   entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[]; image?: string };
   note?: string;
   tags?: string[];
