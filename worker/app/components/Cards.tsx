@@ -44,7 +44,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 
 /** An item as a card, for the Grid view. `showType` is false in a single-type list, where the header says the type once (plans/35). */
 export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean }) {
-  const e = item.entity;
+  const e = shownEntity(item);
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   // Opening this item turns its picture into the dialog (ItemOverlay); closing turns it back.
@@ -78,6 +78,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
         <div className="type-label truncate">{typeLine(item, showType)}</div>
         <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
+        <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
@@ -98,6 +99,27 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
       <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" {...menuProps} onClick={mark}>
         {body}
       </Link>
+    </div>
+  );
+}
+
+/** The item's thing with the item's own picture in place of the shared one, when it has one (plans/38). */
+export function shownEntity(item: Item): Item["entity"] {
+  return item.image ? { ...item.entity, preview_url: item.image, preview_hash: null } : item.entity;
+}
+
+/**
+ * A thing as a rich link (plans/38): the rating its canonical page gives,
+ * with the count, then that page's domain, so the rating reads as the site's.
+ * "4.8★ (4,981) · maps.google.com". Linked to the page where `link` is set.
+ */
+export function PageLine({ page, link = false, className = "label-medium muted truncate" }: { page: Item["entity"]["page"]; link?: boolean; className?: string }) {
+  if (!page) return null;
+  const rating = typeof page.rating === "number" ? `${page.rating.toFixed(1)}★${typeof page.rating_count === "number" ? ` (${page.rating_count.toLocaleString("en-US")})` : ""}` : null;
+  const domain = link ? <a href={page.url} className="text-on-surface underline" target="_blank" rel="noopener noreferrer">{page.domain}</a> : page.domain;
+  return (
+    <div className={className} title={rating && page.site_name ? `${rating} on ${page.site_name}` : undefined}>
+      {rating && <>{rating} · </>}{domain}
     </div>
   );
 }
@@ -136,7 +158,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   onPoint?: (id: string | null) => void;
   showType?: boolean;
 }) {
-  const e = item.entity;
+  const e = shownEntity(item);
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   const words = describeEntity(e);
@@ -157,6 +179,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
         <div className="type-label truncate">{typeLine(item, showType)}</div>
         <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
+        <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}

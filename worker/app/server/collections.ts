@@ -258,6 +258,12 @@ export const collectionWrite = createServerFn({ method: "POST" })
       }
       case "note":
         return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { note: String(form.get("note") ?? "").trim() || null } }));
+      case "image": {
+        // The item's own picture (plans/38); empty, or "Use the shared picture", puts the thing's back.
+        let image = String(form.get("image") ?? "").trim();
+        if (image && !/^[a-z][a-z0-9+.-]*:/i.test(image)) image = `https://${image}`;
+        return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { image: form.get("clear") === "1" || !image ? null : image } }));
+      }
       case "source": {
         // A link typed without its scheme gets https; both fields empty, or Remove, clears the source (plans/37).
         const name = String(form.get("source_name") ?? "").trim();

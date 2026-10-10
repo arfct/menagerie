@@ -43,6 +43,13 @@ describe("sizedImage", () => {
     assert.equal(sizedImage("https://images.ctfassets.net/space/asset/hash/a.jpg?w=320&fm=webp", 640), "https://images.ctfassets.net/space/asset/hash/a.jpg?w=320&fm=webp");
   });
 
+  it("asks Google's photo hosts for the width, in place of the size they came with", () => {
+    assert.equal(sizedImage("https://lh3.googleusercontent.com/grass-cs/AABkmLfsr=w203-h203-k-no", 640), "https://lh3.googleusercontent.com/grass-cs/AABkmLfsr=w640-k-no");
+    assert.equal(sizedImage("https://lh3.googleusercontent.com/gps-cs-s/ANWiy9S5=w800-k-no", 640), "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9S5=w640-k-no");
+    assert.equal(sizedImage("https://lh5.ggpht.com/p/AF1QipN", 640), "https://lh5.ggpht.com/p/AF1QipN=w640-k-no");
+    assert.equal(sizedImage("https://lh3.googleusercontent.com/a/photo=s0", 640), "https://lh3.googleusercontent.com/a/photo=w640-k-no");
+  });
+
   it("passes other hosts and unparseable strings through unchanged", () => {
     for (const url of ["https://covers.openlibrary.org/b/id/14647238-L.jpg", "https://example.com/a.jpg?utm_source=x", "not a url"]) assert.equal(sizedImage(url, 640), url);
   });

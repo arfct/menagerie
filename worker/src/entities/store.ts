@@ -28,6 +28,14 @@ export interface EntityRow {
   preview_hash?: string | null;
   preview_width?: number | null;
   preview_height?: number | null;
+  /** Where the picture came from (plans/38): data, page, site, client, or drawn. */
+  preview_origin?: string | null;
+  /** The canonical page the thing's link preview comes from, and what it says that changes (plans/38). */
+  page_url?: string | null;
+  page_site?: string | null;
+  page_rating?: number | null;
+  page_rating_count?: number | null;
+  page_fetched_at?: string | null;
   owner_id: string;
   shard: string;
   created_at: string;

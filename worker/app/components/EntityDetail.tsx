@@ -7,6 +7,7 @@ import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
 import { LikeButton, Thread } from "./Comments";
 import { Avatar } from "./Avatar";
+import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
@@ -59,8 +60,9 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
 }
 
 /** The provenance line, for the second line under the title: "Recipe · example.com · stored 2 hours ago". */
-export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases" | "created_at">): string {
-  const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
+export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases" | "created_at"> & Partial<Pick<Entity, "page">>): string {
+  // A thing with a canonical page is on that page's site (plans/38); else the first web address it carries.
+  const source = e.page?.url ?? e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   return `${typeLabel(e)}${source ? ` · ${hostOf(source)}` : ""} · stored ${timeAgo(e.created_at)}`;
 }
 
@@ -70,6 +72,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const [editingNote, setEditingNote] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
   const [editingSource, setEditingSource] = useState(false);
+  const [editingPicture, setEditingPicture] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
   const search = useSearch({ strict: false }) as { edit?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
@@ -117,7 +120,9 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
-      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource} onEdit={() => setEditingSource(true)} />}
+      {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38). */}
+      <PageLine page={e.page} link className="body-small muted" />
+      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
 
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
       <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
@@ -160,6 +165,22 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </collectionAct.Form>
       )}
       {item && collectionId && editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing onDone={() => setEditingTags(false)} />}
+      {item && collectionId && editingPicture && (
+        <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingPicture(false)}>
+          <input type="hidden" name="intent" value="image" />
+          <input type="hidden" name="item_id" value={item.id} />
+          <label className="flex flex-col gap-1">
+            <span className="field-label">A picture for this item only, by its link</span>
+            <input className="field" name="image" type="text" inputMode="url" defaultValue={item.image ?? ""} maxLength={2048} placeholder="https://" autoFocus autoComplete="off" />
+          </label>
+          {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
+          <div className="flex justify-end gap-2">
+            {item.image && <button type="submit" name="clear" value="1" className="btn btn-text mr-auto">Use the shared picture</button>}
+            <button type="button" className="btn btn-text" onClick={() => setEditingPicture(false)}>Cancel</button>
+            <button type="submit" className="btn btn-filled btn-sm">Save</button>
+          </div>
+        </collectionAct.Form>
+      )}
       {item && collectionId && editingSource && (
         <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingSource(false)}>
           <input type="hidden" name="intent" value="source" />
@@ -200,7 +221,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
  * used, and where the thing came from, linked when the source has a link.
  * Editors add or change the source from here.
  */
-function Attribution({ item, canEdit, editing, onEdit }: { item: Item; canEdit: boolean; editing: boolean; onEdit: () => void }) {
+function Attribution({ item, canEdit, editing, onEdit, onPicture }: { item: Item; canEdit: boolean; editing: boolean; onEdit: () => void; onPicture: () => void }) {
   const who = item.added_by;
   const source = item.source;
   const sourceLabel = source ? source.name || (source.url ? hostOf(source.url) : null) : null;
@@ -222,7 +243,10 @@ function Attribution({ item, canEdit, editing, onEdit }: { item: Item; canEdit: 
         sourceLink && <>{" · from "}{sourceLink}</>
       )}
       {canEdit && !editing && (
-        <button type="button" className="btn btn-text btn-sm ml-1 align-baseline" onClick={onEdit}>{source ? "Edit source" : "Add source"}</button>
+        <>
+          <button type="button" className="btn btn-text btn-sm ml-1 align-baseline" onClick={onEdit}>{source ? "Edit source" : "Add source"}</button>
+          <button type="button" className="btn btn-text btn-sm align-baseline" onClick={onPicture}>{item.image ? "Change picture" : "Use another picture"}</button>
+        </>
       )}
     </p>
   );

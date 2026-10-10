@@ -378,6 +378,15 @@ export type paths = {
          *     nintendo: for video games); apps bundle:; anything wikidata:. The
          *     full list, with patterns and examples, is GET /types.
          *
+         *     A Google Maps or Search link of any form works as `hint.url`,
+         *     short links included (maps.app.goo.gl, goo.gl/maps, g.co/kgs,
+         *     share.google): it is expanded and read for the place's name,
+         *     address, point, and ids (plans/38). A place candidate carries
+         *     `page`, its Google Maps page with the rating and count Google
+         *     gives. If you read that page's link preview yourself (as a link
+         *     preview crawler gets it), send its og: tags in `hint.page`; when its
+         *     name matches, its photo and rating become the place's.
+         *
          *     For a place, a name alone can match several branches. Candidates
          *     that share a name carry `same_name` (how many) and a confidence
          *     too low for `add_items` to store one unasked (plans/32). Give what
@@ -785,8 +794,8 @@ export type paths = {
         options?: never;
         head?: never;
         /**
-         * Change an item's note, tags, or source
-         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it.
+         * Change an item's note, tags, source, or picture
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back.
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -1939,9 +1948,29 @@ export type components = {
             /** @description The preview image's height in pixels */
             preview_height?: number | null;
             aliases?: components["schemas"]["Alias"][];
+            /** @description The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one. */
+            page?: components["schemas"]["LinkPreview"] | null;
             /** @description Present when the bytes are small JSON; otherwise fetch /bytes. */
             body?: string | null;
             created_at: components["schemas"]["Timestamp"];
+        };
+        /** @description A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name. */
+        LinkPreview: {
+            /**
+             * Format: uri
+             * @description The canonical page.
+             */
+            url: string;
+            /** @description The page's host without www, to show: maps.google.com. */
+            domain: string;
+            /** @description The site as it names itself: Google Maps. */
+            site_name: string | null;
+            /** @description The site's rating, on its own scale (Google's is 1 to 5). */
+            rating: number | null;
+            /** @description How many ratings the site counts. */
+            rating_count: number | null;
+            /** @description When the page was last read; null when it has only been named. */
+            read_at?: string | null;
         };
         Candidate: {
             entity_id?: components["schemas"]["Id"];
@@ -1953,6 +1982,8 @@ export type components = {
             confidence: number;
             /** @description How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32). */
             same_name?: number;
+            /** @description The candidate as a rich link (plans/38), when it has a canonical page. */
+            page?: components["schemas"]["LinkPreview"];
             /** @description What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with. */
             entity_input?: components["schemas"]["EntityInput"];
         };
@@ -2187,6 +2218,8 @@ export type components = {
             note?: string;
             tags?: components["schemas"]["Tags"];
             source?: components["schemas"]["ItemSource"];
+            /** @description The item's own picture, an http or https image link (plans/38). It shows for this item in place of the thing's shared picture, which it never changes. */
+            image?: string;
             /** @description The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public. */
             from_item_id?: components["schemas"]["Id"];
             status?: components["schemas"]["Status"];
@@ -2216,6 +2249,8 @@ export type components = {
             } | null;
             /** @description Where the thing came from, when the item records it. */
             source?: components["schemas"]["ItemSourceView"] | null;
+            /** @description The item's own picture, sized for a card, when one was set for it (plans/38); show it in place of entity.preview_url. */
+            image?: string | null;
             /** @description Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent. */
             via?: string | null;
             reactions?: {
@@ -3686,6 +3721,8 @@ export interface operations {
                     note?: string | null;
                     tags?: components["schemas"]["Tags"];
                     source?: components["schemas"]["ItemSource"] | null;
+                    /** @description The item's own picture, an http or https image link, in place of the thing's shared one (plans/38); null puts the shared one back. */
+                    image?: string | null;
                     /** @description Moves the item to the end of that section (plans/30); null for the default. */
                     section?: string | null;
                 };

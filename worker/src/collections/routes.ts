@@ -25,6 +25,8 @@ import {
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
   normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
+import { schedulePage } from "../entities/page";
+import { previewSource } from "../entities/preview";
 
 // /api/collections and the collection parts of /api/me. Every write records
 // activity; every read passes collectionRole (roleFor).
@@ -104,12 +106,12 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
 
 /**
  * What an item carries to another collection when moved or duplicated: its
- * entity, note, tags, and source. Who added it and through what agent are the
+ * entity, note, tags, source, and its own picture. Who added it and through what agent are the
  * mover's, since they added it there (plans/37).
  */
 const carried = (m: { to_id: string | null; attrs: string | null }) => {
-  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource };
-  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null };
+  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource; image?: string };
+  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null, image: a.image ?? null };
 };
 
 type SentSource = { name?: string | null; url?: string | null; person?: string | null } | null;
@@ -338,6 +340,8 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (input.entity_id) {
     const row = await getEntity(env, input.entity_id);
     if (!row || !(await canSeeEntity(viewer, row, (v, id) => visibleThroughCollection(env, v, id)))) return { candidates: [] };
+    // Adding a thing again brings it up to its canonical page, when one was read since (plans/38).
+    schedulePage(env, ctx, row);
     return { entityId: row.id };
   }
   if (input.entity) {
@@ -346,6 +350,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     try {
       const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
       schedulePreview(env, ctx, result.entity, input.entity.image);
+      schedulePage(env, ctx, result.entity);
       return { entityId: result.entity.id };
     } catch (err) {
       // Bytes that don't fit their type come back unresolved, like a hint nothing matched.
@@ -365,7 +370,9 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     const bytes = new TextEncoder().encode(best.entity_input.body);
     try {
       const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
-      schedulePreview(env, ctx, result.entity, best.entity_input.image);
+      // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
+      schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
+      schedulePage(env, ctx, result.entity);
       return { entityId: result.entity.id };
     } catch (err) {
       // A candidate the store refuses (a resolver's alias outside its type's identifiers) comes back as a choice, not a failure.
@@ -382,7 +389,15 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const { items, after, section } = c.var.validated.body as { items: ItemInput[]; after?: string | null; section?: string | null };
   if (section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
   const viewer = c.var.viewer!;
-  const settled: { entityId: string; note?: string | null; tags?: string[] | null; source?: ItemSource | null; status?: ItemInput["status"] }[] = [];
+  const settled: { entityId: string; note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null; status?: ItemInput["status"] }[] = [];
+  // Each item's own picture (plans/38), checked like any picture source before anything is stored.
+  const images: (string | null)[] = [];
+  for (const [index, item] of items.entries()) {
+    const raw = (item as { image?: string | null }).image;
+    const image = raw ? previewSource(raw) : null;
+    if (raw && !image) return c.json({ error: "invalid", message: `items[${index}].image must be an http or https image link on a public host` }, 400);
+    images.push(image?.src ?? null);
+  }
   // Every source is checked before anything is stored, so a bad one costs nothing.
   const sources: { source?: ItemSource | null }[] = [];
   for (const [index, item] of items.entries()) {
@@ -399,7 +414,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
       // A thing saved from someone's item credits them, unless the input names its own source (plans/37).
       const from = (item as { from_item_id?: string }).from_item_id;
       const source = "source" in sources[index]! ? (sources[index]!.source ?? null) : from ? await creditFrom(c.env, viewer, from, s.entityId) : null;
-      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source, status: item.status });
+      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source, image: images[index] ?? null, status: item.status });
       entityAt.set(index, s.entityId);
     } else unresolved.push({ index, candidates: s.candidates });
   }
@@ -434,11 +449,14 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null };
   const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
+  // The item's own picture, in place of the thing's shared one (plans/38); null puts the shared one back.
+  const image = "image" in body ? (body.image ? previewSource(body.image) : null) : undefined;
+  if (body.image && !image) return c.json({ error: "invalid", message: "image must be an http or https image link on a public host" }, 400);
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
-  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source });
+  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source, ...(image !== undefined ? { image: image?.src ?? null } : {}) });
   const viewer = c.var.viewer!;
   if ("section" in body) {
     // To the end of that section (plans/30).
