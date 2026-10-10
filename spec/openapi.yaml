@@ -489,6 +489,11 @@ paths:
         Then check each candidate's address. When two inputs resolve to
         the same place, `add_items` reports the second as a duplicate
         rather than adding it.
+
+        A candidate not stored yet carries `entity_input`, with `image` when
+        a picture was found (a page's og:image; for a place, its website's);
+        adding it, or `add_items` with `resolve`, keeps that image as the
+        preview.
       requestBody:
         required: true
         content:
@@ -2407,7 +2412,7 @@ components:
         bytes_base64: { type: string, contentEncoding: base64 }
         title: { type: string, maxLength: 200 }
         aliases: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Alias" } }
-        image: { type: string, format: uri, maxLength: 2048, description: "An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image." }
+        image: { type: string, format: uri, maxLength: 2048, description: "An https image to keep as the preview after the save, referenced at its source (plans/29): a page's og:image, or a place's website image. Ignored when the bytes name their own image." }
     PageHint:
       type: object
       description: "What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others."
@@ -2448,7 +2453,7 @@ components:
         aliases: { type: array, items: { $ref: "#/components/schemas/Alias" } }
         confidence: { type: number, minimum: 0, maximum: 1 }
         same_name: { type: integer, minimum: 2, description: "How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32)." }
-        entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet." }
+        entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with." }
     EntityPage:
       type: object
       required: [entity, savers, collections]
