@@ -18,6 +18,8 @@ struct SharePayload: Encodable, Sendable {
     var token: String?
     var url: String?
     var title: String?
+    /// The page's description, when the phone read the page itself (`LinkPage`).
+    var description: String?
     var text: String?
     var jsonld: [String] = []
     var og: [String: String] = [:]

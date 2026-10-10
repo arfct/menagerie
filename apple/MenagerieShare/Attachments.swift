@@ -18,8 +18,14 @@ struct SharedAttachments: Sendable {
         for provider in items.flatMap({ $0.attachments ?? [] }) {
             await attachments.add(provider)
         }
+        // Some apps share a link as text alone; a lone link is a link.
+        if attachments.payload.url == nil, let text = attachments.payload.text, let url = webURL(text) {
+            attachments.payload.url = url.absoluteString
+        }
         // Apps often share the link as text as well; the page wants it once.
         if attachments.payload.text == attachments.payload.url { attachments.payload.text = nil }
+        // A link with nothing of its page (from Messages, Mail, most apps) gets its page read on the phone.
+        await LinkPage.fill(&attachments.payload)
         return attachments
     }
 
@@ -110,6 +116,13 @@ struct SharedAttachments: Sendable {
             leftovers.append(EntityInput(mediaType: type.preferredMIMEType ?? "application/octet-stream",
                                          bytesBase64: data.base64EncodedString(), title: Self.stem(url.lastPathComponent)))
         }
+    }
+
+    /// The text as an http or https URL when it is one and nothing else.
+    private static func webURL(_ text: String) -> URL? {
+        guard !text.contains(where: \.isWhitespace), let url = URL(string: text),
+              url.scheme == "http" || url.scheme == "https", url.host?.isEmpty == false else { return nil }
+        return url
     }
 
     private static func fileName(_ name: String, _ type: UTType) -> String {
