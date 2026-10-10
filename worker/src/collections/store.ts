@@ -461,6 +461,37 @@ export interface NewMember {
   entityId: string;
   note?: string | null;
   tags?: string[] | null;
+  source?: ItemSource | null;
+}
+
+/** Where an item's thing came from (plans/37): a name, a link, or both. */
+export interface ItemSource {
+  name?: string;
+  url?: string;
+}
+
+/**
+ * A source as stored: the name trimmed to 200 characters, the link an http
+ * or https URL. Null when neither is left; "invalid" when a link was given
+ * that is not one, so the caller can refuse it rather than drop it.
+ */
+export function normalizeSource(input: { name?: string | null; url?: string | null } | null | undefined): ItemSource | null | "invalid" {
+  if (!input) return null;
+  const out: ItemSource = {};
+  const name = input.name?.trim().replace(/\s+/g, " ").slice(0, 200);
+  if (name) out.name = name;
+  const raw = input.url?.trim();
+  if (raw) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return "invalid";
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "invalid";
+    out.url = url.toString();
+  }
+  return out.name || out.url ? out : null;
 }
 
 /**
@@ -478,9 +509,16 @@ export function normalizeTags(tags: readonly string[] | null | undefined): strin
   return out;
 }
 
-/** An item's attrs with the note and tags it carries, or null when it carries nothing. */
-function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined): string | null {
+/**
+ * An item's attrs with the note, tags, and source it carries, or null when it
+ * carries nothing. Undefined leaves a field as it is; null clears it.
+ */
+function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined, source?: ItemSource | null): string | null {
   const attrs = { ...base };
+  if (source !== undefined) {
+    if (source) attrs.source = source;
+    else delete attrs.source;
+  }
   if (note !== undefined) {
     if (note) attrs.note = note;
     else delete attrs.note;
@@ -536,7 +574,8 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     via_client_id: viaOf(viewer),
     section,
     position: positions[i] ?? null,
-    attrs: memberAttrs({}, w.note ?? null, w.tags ?? null),
+    // The agent rides in attrs as its name when it was added (plans/37), so the item keeps saying who helped.
+    attrs: memberAttrs(viewer.agent ? { agent: viewer.agent } : {}, w.note ?? null, w.tags ?? null, w.source ?? null),
     visibility: "inherit",
     created_at: now,
     updated_at: now,
@@ -554,8 +593,8 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
 }
 
 /** Changes an item's note, its tags, or both; a field left undefined stays as it is. */
-export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null }): Promise<RelationRow> {
-  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags), nowIso(), item.id).run();
+export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null; source?: ItemSource | null }): Promise<RelationRow> {
+  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags, change.source), nowIso(), item.id).run();
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
@@ -614,7 +653,7 @@ async function membersByIds(env: Env, collectionId: string, itemIds: string[]): 
  * `tags` replaces each one's tags; `add` and `remove` change them and keep
  * the rest. One statement per member, sent in batches.
  */
-export async function updateMembers(env: Env, collectionId: string, itemIds: string[], change: { note?: string | null; tags?: string[]; add?: string[]; remove?: string[] }): Promise<{ updated: number; skipped: string[] }> {
+export async function updateMembers(env: Env, collectionId: string, itemIds: string[], change: { note?: string | null; tags?: string[]; add?: string[]; remove?: string[]; source?: ItemSource | null }): Promise<{ updated: number; skipped: string[] }> {
   const rows = await membersByIds(env, collectionId, itemIds);
   const skipped = itemIds.filter((id) => !rows.has(id));
   const add = normalizeTags(change.add);
@@ -624,7 +663,7 @@ export async function updateMembers(env: Env, collectionId: string, itemIds: str
     const attrs = attrsOf(row);
     const current = normalizeTags(Array.isArray(attrs.tags) ? (attrs.tags as string[]) : []);
     const tags = change.tags !== undefined ? change.tags : change.add || change.remove ? [...current.filter((t) => !remove.includes(t)), ...add] : undefined;
-    return env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrs, change.note, tags), now, row.id);
+    return env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrs, change.note, tags, change.source), now, row.id);
   });
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
   if (stmts.length) await touch(env, collectionId);

@@ -22,7 +22,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
+  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -101,11 +101,23 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
   return { ...summary, items, next, sort, ...(coverage ? { coverage } : {}) };
 }
 
-/** What an item carries to another collection when moved or duplicated: its entity, note, and tags. */
+/**
+ * What an item carries to another collection when moved or duplicated: its
+ * entity, note, tags, and source. Who added it and through what agent are the
+ * mover's, since they added it there (plans/37).
+ */
 const carried = (m: { to_id: string | null; attrs: string | null }) => {
-  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[] };
-  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null };
+  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource };
+  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null };
 };
+
+/** The source a request sent: undefined when it sent none, or a 400 for a link that is not http or https. */
+function sentSource(body: object): { source?: ItemSource | null } | Response {
+  if (!("source" in body)) return {};
+  const source = normalizeSource((body as { source?: { name?: string | null; url?: string | null } | null }).source);
+  if (source === "invalid") return Response.json({ error: "invalid", message: "source.url must be an http or https link" }, { status: 400 });
+  return { source };
+}
 
 const parseCursor = decodeCursor;
 
@@ -356,14 +368,18 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const { items, after, section } = c.var.validated.body as { items: ItemInput[]; after?: string | null; section?: string | null };
   if (section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
   const viewer = c.var.viewer!;
-  const settled: { entityId: string; note?: string | null; tags?: string[] | null; status?: ItemInput["status"] }[] = [];
+  const settled: { entityId: string; note?: string | null; tags?: string[] | null; source?: ItemSource | null; status?: ItemInput["status"] }[] = [];
+  // Every link is checked before anything is stored, so a bad one costs nothing.
+  const sources = items.map((item) => sentSource(item));
+  const badSource = sources.findIndex((s) => s instanceof Response);
+  if (badSource >= 0) return c.json({ error: "invalid", message: `items[${badSource}].source.url must be an http or https link` }, 400);
   const unresolved: { index: number; candidates: unknown[] }[] = [];
   // Each input's thing, by its place in the list, so every input can be accounted for.
   const entityAt = new Map<number, string>();
   for (const [index, item] of items.entries()) {
     const s = await settleItem(c.env, viewer, item, c.executionCtx);
     if ("entityId" in s) {
-      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, status: item.status });
+      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source: (sources[index] as { source?: ItemSource | null }).source ?? null, status: item.status });
       entityAt.set(index, s.entityId);
     } else unresolved.push({ index, candidates: s.candidates });
   }
@@ -398,9 +414,11 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null };
+  const source = sentSource(body);
+  if (source instanceof Response) return source;
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
-  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined });
+  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source });
   const viewer = c.var.viewer!;
   if ("section" in body) {
     // To the end of that section (plans/30).
@@ -485,15 +503,18 @@ collections.post("/:id/items/remove", validated("removeItems"), requireScope("wr
 collections.post("/:id/items/update", validated("updateItems"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[] };
+  const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[]; source?: ItemSource | null };
+  const source = sentSource(body);
+  if (source instanceof Response) return source;
   const adjusting = "add_tags" in body || "remove_tags" in body;
   if ("tags" in body && adjusting) return c.json({ error: "invalid", message: "Send tags to replace them, or add_tags and remove_tags to change them, not both" }, 400);
-  if (!("note" in body) && !("tags" in body) && !adjusting) return c.json({ error: "invalid", message: "Nothing to change: send note, tags, add_tags, or remove_tags" }, 400);
+  if (!("note" in body) && !("tags" in body) && !("source" in body) && !adjusting) return c.json({ error: "invalid", message: "Nothing to change: send note, tags, add_tags, remove_tags, or source" }, 400);
   const { updated, skipped } = await updateMembers(c.env, r.row.id, body.item_ids, {
     note: "note" in body ? (body.note ?? null) : undefined,
     tags: "tags" in body ? body.tags : undefined,
     add: body.add_tags,
     remove: body.remove_tags,
+    ...source,
   });
   const viewer = c.var.viewer!;
   if (updated && "note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", attrs: { count: updated } });

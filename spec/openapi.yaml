@@ -897,7 +897,7 @@ paths:
       x-scope: write:collections
       tags: [items]
       summary: Add one or many entities, resolving hints inline
-      description: "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate."
+      description: "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own."
       requestBody:
         required: true
         content:
@@ -1015,8 +1015,8 @@ paths:
       x-mcp-tool: update_items
       x-scope: write:collections
       tags: [items]
-      summary: Change many items' notes or tags
-      description: "The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. Fields left out stay as they are. To move items between sections, use move_items."
+      summary: Change many items' notes, tags, or source
+      description: "The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. Fields left out stay as they are. To move items between sections, use move_items."
       requestBody:
         required: true
         content:
@@ -1030,6 +1030,7 @@ paths:
                 tags: { $ref: "#/components/schemas/Tags" }
                 add_tags: { $ref: "#/components/schemas/Tags" }
                 remove_tags: { $ref: "#/components/schemas/Tags" }
+                source: { oneOf: [{ $ref: "#/components/schemas/ItemSource" }, { type: "null" }] }
       responses:
         "200":
           description: What changed.
@@ -1052,8 +1053,8 @@ paths:
       x-mcp-tool: update_item
       x-scope: write:collections
       tags: [items]
-      summary: Change an item's note or tags
-      description: Fields left out stay as they are. Tags replace the item's tags; an empty list clears them.
+      summary: Change an item's note, tags, or source
+      description: Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it.
       requestBody:
         required: true
         content:
@@ -1063,6 +1064,7 @@ paths:
               properties:
                 note: { type: [string, "null"], maxLength: 5000 }
                 tags: { $ref: "#/components/schemas/Tags" }
+                source: { oneOf: [{ $ref: "#/components/schemas/ItemSource" }, { type: "null" }] }
                 section: { type: [string, "null"], description: "Moves the item to the end of that section (plans/30); null for the default." }
       responses:
         "200":
@@ -2649,6 +2651,12 @@ components:
       properties:
         count: { type: integer }
         item_ids: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Id" } }
+    ItemSource:
+      type: object
+      description: "Where the thing came from (plans/37): who or what pointed to it, such as an article, a newsletter, a shop, or a friend's name, with an optional http or https link. Either field alone is enough. Set it when the item was found somewhere worth crediting; it is not the thing's own website."
+      properties:
+        name: { type: [string, "null"], maxLength: 200, description: "Who or what to credit, as shown: \"Eater\", \"Sam\", \"The Infatuation\"." }
+        url: { type: [string, "null"], maxLength: 2000, description: An http or https link to the source. }
     ItemInput:
       type: object
       description: Exactly one of entity_id, resolve, or entity.
@@ -2664,6 +2672,7 @@ components:
         entity: { $ref: "#/components/schemas/EntityInput" }
         note: { type: string, maxLength: 5000 }
         tags: { $ref: "#/components/schemas/Tags" }
+        source: { $ref: "#/components/schemas/ItemSource" }
         status: { $ref: "#/components/schemas/Status" }
     Item:
       type: object
@@ -2678,8 +2687,19 @@ components:
         status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }], description: "Deprecated: the status the viewer's marks stand for (plans/25)." }
         marks: { oneOf: [{ $ref: "#/components/schemas/Marks" }, { type: "null" }], description: "The viewer's marks on the thing; null signed out (plans/25)." }
         score: { type: [number, "null"], description: "0 to 10, one decimal, derived from rank." }
-        added_by: { $ref: "#/components/schemas/Person" }
-        via: { type: [string, "null"], description: Client name when added by an agent. }
+        added_by: { $ref: "#/components/schemas/Person", description: Who added the thing to this collection. }
+        agent:
+          oneOf:
+            - type: object
+              required: [name]
+              properties:
+                name: { type: string, description: "The agent's name: an OAuth client's, or a personal token's." }
+            - type: "null"
+          description: "The agent the person added it through (plans/37); null when they added it themselves, including through the Menagerie apps and extension."
+        source:
+          oneOf: [{ $ref: "#/components/schemas/ItemSource" }, { type: "null" }]
+          description: Where the thing came from, when the item records it.
+        via: { type: [string, "null"], description: "Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent." }
         reactions: { type: object, additionalProperties: { type: integer } }
         likes: { type: integer, description: "Likes given on this item (plans/22, plans/25)." }
         liked: { type: boolean, description: "Whether the viewer's like is on this item." }

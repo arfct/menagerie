@@ -258,6 +258,14 @@ export const collectionWrite = createServerFn({ method: "POST" })
       }
       case "note":
         return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { note: String(form.get("note") ?? "").trim() || null } }));
+      case "source": {
+        // A link typed without its scheme gets https; both fields empty, or Remove, clears the source (plans/37).
+        const name = String(form.get("source_name") ?? "").trim();
+        let url = String(form.get("source_url") ?? "").trim();
+        if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+        const source = form.get("clear") === "1" || (!name && !url) ? null : { name: name || null, url: url || null };
+        return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { source } }));
+      }
       case "tags": {
         // Comma-separated, as typed; the API normalizes them, so a space inside a tag becomes a hyphen (plans/20).
         const tags = String(form.get("tags") ?? "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean);

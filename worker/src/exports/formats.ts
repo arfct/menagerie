@@ -13,6 +13,8 @@ export interface ExportItem {
   entity: EntityRow;
   body: string | null;
   note: string | null;
+  /** Where the thing came from, as the item records it (plans/37). */
+  source: { name?: string; url?: string } | null;
   position: number | null;
   /** The section's id (plans/30); the first section's for members in the default. */
   section: string;
@@ -26,7 +28,8 @@ export async function collectItems(env: Env, row: CollectionRow, rows: RelationR
     const entity = await getEntity(env, r.to_id!);
     if (!entity) continue;
     const bytes = await readBytes(env, entity);
-    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: (JSON.parse(r.attrs ?? "{}") as { note?: string }).note ?? null, position: r.position, section: sectionIdOf(body, r.section), added_at: r.created_at });
+    const attrs = JSON.parse(r.attrs ?? "{}") as { note?: string; source?: { name?: string; url?: string } };
+    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: attrs.note ?? null, source: attrs.source ?? null, position: r.position, section: sectionIdOf(body, r.section), added_at: r.created_at });
   }
   return out;
 }
@@ -60,6 +63,7 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
         position: i + 1,
         section: sectioned(row) ? it.section : undefined,
         note: it.note ?? undefined,
+        source: it.source ?? undefined,
         item: {
           id: it.entity.id,
           media_type: it.entity.media_type,
@@ -93,7 +97,7 @@ function geoOf(it: ExportItem): Geo | null {
 export function exportGeoJson(row: CollectionRow, items: ExportItem[]): string {
   const features = items.flatMap((it) => {
     const g = geoOf(it);
-    return g ? [{ type: "Feature", geometry: { type: "Point", coordinates: [g.lng, g.lat] }, properties: { name: g.name, address: g.address, note: it.note ?? undefined, section: sectioned(row) ? it.section : undefined, entity_id: it.entity.id } }] : [];
+    return g ? [{ type: "Feature", geometry: { type: "Point", coordinates: [g.lng, g.lat] }, properties: { name: g.name, address: g.address, note: it.note ?? undefined, source: it.source?.name ?? undefined, source_url: it.source?.url ?? undefined, section: sectioned(row) ? it.section : undefined, entity_id: it.entity.id } }] : [];
   });
   return JSON.stringify({ type: "FeatureCollection", name: parseBody(row).title, features }, null, 2);
 }
@@ -105,12 +109,19 @@ export function exportKml(row: CollectionRow, items: ExportItem[]): string {
   const placemarks = items.flatMap((it) => {
     const g = geoOf(it);
     if (!g) return [];
-    const desc = [g.address, it.note].filter(Boolean).join("\n");
+    const desc = [g.address, it.note, sourceLine(it)].filter(Boolean).join("\n");
     return [`    <Placemark><name>${xml(g.name)}</name>${desc ? `<description>${xml(desc)}</description>` : ""}<Point><coordinates>${g.lng},${g.lat},0</coordinates></Point></Placemark>`];
   });
   const description = descriptionOf(body);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${xml(body.title)}</name>${description ? `\n    <description>${xml(description)}</description>` : ""}\n${placemarks.join("\n")}\n  </Document>\n</kml>\n`;
 }
+
+/** "via Eater (https://…)", the source as a line of text, or null. */
+const sourceLine = (it: ExportItem) => {
+  const s = it.source;
+  if (!s?.name && !s?.url) return null;
+  return `via ${s.name ?? s.url}${s.name && s.url ? ` (${s.url})` : ""}`;
+};
 
 const csvCell = (v: unknown) => {
   const s = v === null || v === undefined ? "" : String(v);
@@ -119,8 +130,8 @@ const csvCell = (v: unknown) => {
 
 export function exportCsv(row: CollectionRow, items: ExportItem[], origin: string): string {
   const secs = sectioned(row);
-  // A section column only when the collection has sections (plans/30), so older files read the same.
-  const header = ["position", "title", "type", "note", ...(secs ? ["section"] : []), "latitude", "longitude", "address", "url", "entity_id"];
+  // A section column only when the collection has sections (plans/30), so older files read the same; the source columns go last for the same reason (plans/37).
+  const header = ["position", "title", "type", "note", ...(secs ? ["section"] : []), "latitude", "longitude", "address", "url", "entity_id", "source", "source_url"];
   const lines = items.map((it, i) => {
     const g = geoOf(it);
     let url = "";
@@ -131,7 +142,7 @@ export function exportCsv(row: CollectionRow, items: ExportItem[], origin: strin
         url = "";
       }
     }
-    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", ...(secs ? [it.section] : []), g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${it.entity.id}`, it.entity.id].map(csvCell).join(",");
+    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", ...(secs ? [it.section] : []), g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${it.entity.id}`, it.entity.id, it.source?.name ?? "", it.source?.url ?? ""].map(csvCell).join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";
 }
@@ -155,7 +166,8 @@ export function exportMarkdown(row: CollectionRow, items: ExportItem[], origin: 
         url = "";
       }
     }
-    const parts = [`[${title}](${url || `${origin}/e/${it.entity.id}`})`, d.subtitle, it.note ? `— ${it.note}` : null].filter(Boolean);
+    const via = it.source?.name || it.source?.url ? `via ${it.source.url ? `[${(it.source.name ?? it.source.url).replace(/[[\]]/g, "")}](${it.source.url})` : it.source.name}` : null;
+    const parts = [`[${title}](${url || `${origin}/e/${it.entity.id}`})`, d.subtitle, it.note ? `— ${it.note}` : null, via].filter(Boolean);
     const text = it.entity.media_type === "text/markdown" || it.entity.media_type === "text/plain" ? it.body?.trim() : null;
     // A note's own words go in, indented under its line.
     return `- ${parts.join(" · ")}${text ? `\n${text.split("\n").map((l) => `  ${l}`).join("\n")}` : ""}`;

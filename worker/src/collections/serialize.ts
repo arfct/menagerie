@@ -8,6 +8,7 @@ import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
 import { commentCounts, reactionsFor } from "../comments/routes";
+import { firstPartyClientFor } from "../oauth/firstparty";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -235,6 +236,24 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   });
 }
 
+/**
+ * The agent an item was added through (plans/37): the name stored with it,
+ * or, for items from before names were stored, the client's name unless the
+ * client is one of the product's own apps.
+ */
+function agentOf(env: Env, r: RelationRow, clientName: string | null): { name: string } | null {
+  const stored = attrsOf<{ agent?: string }>(r).agent;
+  if (stored) return { name: stored };
+  if (!r.via_client_id || !clientName || firstPartyClientFor(env, r.via_client_id)) return null;
+  return { name: clientName };
+}
+
+/** Where the thing came from, as the item records it (plans/37). */
+function sourceOf(r: RelationRow): { name: string | null; url: string | null } | null {
+  const s = attrsOf<{ source?: { name?: string; url?: string } }>(r).source;
+  return s && (s.name || s.url) ? { name: s.name ?? null, url: s.url ?? null } : null;
+}
+
 /** Items for a page of member rows: one statement for the rows, then everything else in parallel. */
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
@@ -267,6 +286,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       marks: viewer ? marks.get(e.id) ?? NO_MARKS : null,
       score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
+      agent: agentOf(env, r, vias[i] ?? null),
+      source: sourceOf(r),
       via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
       // A like belongs to the thing and remembers the item it was given on; the heart here is filled when it was given here.

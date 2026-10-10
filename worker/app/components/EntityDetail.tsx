@@ -68,6 +68,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
+  const [editingSource, setEditingSource] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
   const search = useSearch({ strict: false }) as { edit?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
@@ -113,6 +114,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
+      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource} onEdit={() => setEditingSource(true)} />}
 
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
       <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
@@ -155,6 +157,28 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </collectionAct.Form>
       )}
       {item && collectionId && editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing onDone={() => setEditingTags(false)} />}
+      {item && collectionId && editingSource && (
+        <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingSource(false)}>
+          <input type="hidden" name="intent" value="source" />
+          <input type="hidden" name="item_id" value={item.id} />
+          <div className="flex flex-wrap gap-2">
+            <label className="flex grow basis-40 flex-col gap-1">
+              <span className="field-label">Source</span>
+              <input className="field" name="source_name" defaultValue={item.source?.name ?? ""} maxLength={200} placeholder="Eater, a friend, a shop" autoFocus autoComplete="off" />
+            </label>
+            <label className="flex grow basis-56 flex-col gap-1">
+              <span className="field-label">Link, if there is one</span>
+              <input className="field" name="source_url" type="text" inputMode="url" defaultValue={item.source?.url ?? ""} maxLength={2000} placeholder="https://" autoComplete="off" />
+            </label>
+          </div>
+          {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
+          <div className="flex justify-end gap-2">
+            {item.source && <button type="submit" name="clear" value="1" className="btn btn-text mr-auto">Remove</button>}
+            <button type="button" className="btn btn-text" onClick={() => setEditingSource(false)}>Cancel</button>
+            <button type="submit" className="btn btn-filled btn-sm">Save</button>
+          </div>
+        </collectionAct.Form>
+      )}
 
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (
@@ -165,6 +189,34 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
 
       {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
     </div>
+  );
+}
+
+/**
+ * Who added the item and how (plans/37): the person, when, the agent they
+ * used, and where the thing came from, linked when the source has a link.
+ * Editors add or change the source from here.
+ */
+function Attribution({ item, canEdit, editing, onEdit }: { item: Item; canEdit: boolean; editing: boolean; onEdit: () => void }) {
+  const who = item.added_by;
+  const source = item.source;
+  const sourceLabel = source ? source.name || (source.url ? hostOf(source.url) : null) : null;
+  return (
+    <p className="body-small muted">
+      Added by{" "}
+      {who.handle === "deleted" ? <span>a deleted person</span> : <Link to={`/@${who.handle}`} className="text-on-surface">{who.display_name || `@${who.handle}`}</Link>}
+      {" "}{timeAgo(item.created_at)}
+      {item.agent && <> with {item.agent.name}</>}
+      {sourceLabel && (
+        <>
+          {" · from "}
+          {source?.url ? <a href={source.url} className="text-on-surface underline" target="_blank" rel="noopener noreferrer nofollow">{sourceLabel}</a> : <span className="text-on-surface">{sourceLabel}</span>}
+        </>
+      )}
+      {canEdit && !editing && (
+        <button type="button" className="btn btn-text btn-sm ml-1 align-baseline" onClick={onEdit}>{source ? "Edit source" : "Add source"}</button>
+      )}
+    </p>
   );
 }
 
