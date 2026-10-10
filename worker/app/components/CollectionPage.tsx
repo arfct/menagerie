@@ -128,6 +128,13 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   }, [editing, params.edit, setSearch]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
+  const pane = useRef<HTMLDivElement>(null);
+  // On a phone the pane grows in the page, so a bigger map scrolls up under the band; the fixed side pane on a wide screen stays where it is.
+  const toggleMap = () => {
+    setMapExpanded((v) => !v);
+    const p = pane.current;
+    if (p && !mapExpanded && getComputedStyle(p.parentElement!).position !== "fixed") requestAnimationFrame(() => p.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   // The row the pointer is on, which the side map centers (Handle.focus).
   const [pointed, setPointed] = useState<string | null>(null);
   // The collection's thread (plans/22) stands at the page's right edge while open; the band's count follows it.
@@ -409,11 +416,12 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               ))}
             </ul>
           ) : showsMany ? (
-            <div className="many-split side">
+            <div className={`many-split side${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
-                <div className="many-pane">
+                <div className="many-pane" ref={pane}>
                   <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
-                  <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Narrower" : "Wider"} title={mapExpanded ? "Narrower" : "Wider"} onClick={() => setMapExpanded((v) => !v)}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
+                  {/* Wider beside the list, taller above it (plans/34): one button, neutral words. */}
+                  <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Smaller map" : "Bigger map"} title={mapExpanded ? "Smaller map" : "Bigger map"} onClick={toggleMap}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
               <div className="many-list min-w-0">
