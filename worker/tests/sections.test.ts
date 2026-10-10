@@ -123,7 +123,7 @@ describe("sections", () => {
     expect((json.json.itemListElement as Json[]).map((i) => i.section)).toEqual(["intro", "eat"]);
     const csv = await call("GET", `/collections/${id}/export?format=csv`, { headers: a.headers });
     const lines = csv.text.trim().split("\n");
-    expect(lines[0]).toBe("position,title,type,note,section,latitude,longitude,address,url,entity_id");
+    expect(lines[0]).toBe("position,title,type,note,section,latitude,longitude,address,url,entity_id,source,source_url,source_person");
     expect(lines[2]).toMatch(/^2,Kikunoi,Product,book ahead,eat,/);
   });
 });

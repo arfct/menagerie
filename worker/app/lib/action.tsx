@@ -75,7 +75,8 @@ export function useAction<T extends Outcome | null | void>(fn: ServerAction<T>, 
           {...props}
           onSubmit={(e) => {
             e.preventDefault();
-            void submit(new FormData(e.currentTarget));
+            // With the button that submitted it, as a native submit sends its name and value.
+            void submit(new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter));
             onSubmit?.(e);
           }}
         >

@@ -6,6 +6,7 @@ import { collectionWrite } from "../server/collections";
 import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
 import { LikeButton, Thread } from "./Comments";
+import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
 import { canRender, Renderer } from "./Renderer";
@@ -68,6 +69,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
+  const [editingSource, setEditingSource] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
   const search = useSearch({ strict: false }) as { edit?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
@@ -79,6 +81,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
     void collectionAct.submit({ intent: "replace", item_id: item.id, media_type: e.media_type, subtype: e.subtype ?? "", body: draft.body, title: draft.title ?? "", return_to: `${basePath}/e/` });
   };
   const canComment = Boolean(signedIn && role && role !== "view");
+  // Saving a thing found in someone else's item credits them (plans/37).
+  const fromItemId = item && root.me && item.added_by.id !== root.me.id ? item.id : null;
   const note = item?.note ?? null;
   // The thread opens on its own when there is talk; the comment button opens it and puts the caret in it.
   const [threadOpen, setThreadOpen] = useState(() => (item?.comment_count ?? 0) > 0);
@@ -113,6 +117,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
+      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource} onEdit={() => setEditingSource(true)} />}
 
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
       <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
@@ -128,10 +133,10 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           <>
             {canEditNote && !note && <button type="button" className="btn item-action" aria-pressed={editingNote} onClick={() => setEditingNote((v) => !v)}><Icon name="edit" />Add a note</button>}
             {canEditNote && item && collectionId && <button type="button" className="btn item-action" aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}><Icon name="tag" />Tag</button>}
-            <AddToListButton entityId={e.id} editable={editable} />
+            <AddToListButton entityId={e.id} editable={editable} fromItemId={fromItemId} />
             {canEditThing && !editing && <button type="button" className="btn item-action" onClick={() => setEditing(true)}><Icon name="tune" />Edit</button>}
             <span className="grow" />
-            <MarkToggles entity={e} marks={marks} />
+            <MarkToggles entity={e} marks={marks} fromItemId={fromItemId} />
           </>
         ) : (
           <>
@@ -155,6 +160,28 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </collectionAct.Form>
       )}
       {item && collectionId && editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing onDone={() => setEditingTags(false)} />}
+      {item && collectionId && editingSource && (
+        <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingSource(false)}>
+          <input type="hidden" name="intent" value="source" />
+          <input type="hidden" name="item_id" value={item.id} />
+          <div className="flex flex-wrap gap-2">
+            <label className="flex grow basis-40 flex-col gap-1">
+              <span className="field-label">Source</span>
+              <input className="field" name="source_name" defaultValue={item.source?.name ?? (item.source?.person ? `@${item.source.person.handle}` : "")} maxLength={200} placeholder="Eater, a shop, or @someone" autoFocus autoComplete="off" />
+            </label>
+            <label className="flex grow basis-56 flex-col gap-1">
+              <span className="field-label">Link, if there is one</span>
+              <input className="field" name="source_url" type="text" inputMode="url" defaultValue={item.source?.url ?? ""} maxLength={2000} placeholder="https://" autoComplete="off" />
+            </label>
+          </div>
+          {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
+          <div className="flex justify-end gap-2">
+            {item.source && <button type="submit" name="clear" value="1" className="btn btn-text mr-auto">Remove</button>}
+            <button type="button" className="btn btn-text" onClick={() => setEditingSource(false)}>Cancel</button>
+            <button type="submit" className="btn btn-filled btn-sm">Save</button>
+          </div>
+        </collectionAct.Form>
+      )}
 
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (
@@ -168,8 +195,41 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   );
 }
 
-function AddToListButton({ entityId, editable }: { entityId: string; editable: CollectionSummary[] }) {
-  const act = useAction(entityWrite, { extra: { entity_id: entityId }, scope: "items" });
+/**
+ * Who added the item and how (plans/37): the person, when, the agent they
+ * used, and where the thing came from, linked when the source has a link.
+ * Editors add or change the source from here.
+ */
+function Attribution({ item, canEdit, editing, onEdit }: { item: Item; canEdit: boolean; editing: boolean; onEdit: () => void }) {
+  const who = item.added_by;
+  const source = item.source;
+  const sourceLabel = source ? source.name || (source.url ? hostOf(source.url) : null) : null;
+  const sourceLink = sourceLabel && (source?.url ? <a href={source.url} className="text-on-surface underline" target="_blank" rel="noopener noreferrer nofollow">{sourceLabel}</a> : <span className="text-on-surface">{sourceLabel}</span>);
+  return (
+    <p className="body-small muted">
+      Added by{" "}
+      {who.handle === "deleted" ? <span>a deleted person</span> : <Link to={`/@${who.handle}`} className="text-on-surface">{who.display_name || `@${who.handle}`}</Link>}
+      {" "}{timeAgo(item.created_at)}
+      {item.agent && <> with {item.agent.name}</>}
+      {source?.person ? (
+        // A person credited, with their collection after "in" when the credit names one.
+        <>
+          {" · from "}
+          <Link to={`/@${source.person.handle}`} className="inline-flex items-baseline gap-1 text-on-surface"><Avatar person={source.person} size={16} className="self-center" />{source.person.display_name || `@${source.person.handle}`}</Link>
+          {sourceLink && <>{" in "}{sourceLink}</>}
+        </>
+      ) : (
+        sourceLink && <>{" · from "}{sourceLink}</>
+      )}
+      {canEdit && !editing && (
+        <button type="button" className="btn btn-text btn-sm ml-1 align-baseline" onClick={onEdit}>{source ? "Edit source" : "Add source"}</button>
+      )}
+    </p>
+  );
+}
+
+function AddToListButton({ entityId, editable, fromItemId }: { entityId: string; editable: CollectionSummary[]; fromItemId: string | null }) {
+  const act = useAction(entityWrite, { extra: { entity_id: entityId, ...(fromItemId ? { from_item_id: fromItemId } : {}) }, scope: "items" });
   if (editable.length === 0) return null;
   return (
     <Menu trigger={<><Icon name="add" />Add to</>} label="Add to a collection" triggerClassName="btn item-action" align="start">

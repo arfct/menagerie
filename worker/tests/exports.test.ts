@@ -48,7 +48,7 @@ describe("export_collection", () => {
 
     const csv = await call("GET", `/collections/${c.id}/export?format=csv`, { headers: a.headers });
     const lines = csv.text.trim().split("\n");
-    expect(lines[0]).toBe("position,title,type,note,latitude,longitude,address,url,entity_id");
+    expect(lines[0]).toBe("position,title,type,note,latitude,longitude,address,url,entity_id,source,source_url,source_person");
     expect(lines[1]).toMatch(/^1,Sey Coffee,Place,"cardamom bun, ""the"" one",40.7052,-73.9339,18 Grattan St,https:\/\/seycoffee.com,/);
     expect(lines[2]).toMatch(/^2,RG,text\/vnd\.menagerie\.colors,,,,,http:\/\/localhost:5173\/e\//);
 
