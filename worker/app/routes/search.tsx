@@ -5,7 +5,7 @@ import { Thumb } from "../components/Cover";
 import { titleHead } from "../lib/meta";
 import { Link, useGo } from "../lib/nav";
 import { searchQuery } from "../lib/queries";
-import { typeMeta, type Entity } from "../lib/types";
+import { describeEntity, typeMeta, type Entity } from "../lib/types";
 import { personPath } from "../lib/urls";
 import { useRoot } from "../lib/session";
 
@@ -45,13 +45,17 @@ function Search() {
           <ul className="grid-cards">{lists.slice(0, 5).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={root.me?.id} /></li>)}</ul>
         </section>
       )}
+      {/* Each group is one type, and its heading says it; a row shows its subtitle (plans/20, 35), never the type again. */}
       {[...byType.entries()].map(([label, items]) => (
         <section key={label} className="mt-8">
           <h2 className="type-label mb-3">{label}</h2>
           <ul className="flex flex-col">
-            {items.slice(0, 5).map((e) => (
-              <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{e.title ?? typeMeta(e).label}</span><span className="label-medium muted">{typeMeta(e).label}</span></span></Link></li>
-            ))}
+            {items.slice(0, 5).map((e) => {
+              const words = describeEntity(e);
+              return (
+                <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{words.title ?? typeMeta(e).label}</span>{words.subtitle && <span className="label-medium muted block truncate">{words.subtitle}</span>}</span></Link></li>
+              );
+            })}
           </ul>
         </section>
       ))}

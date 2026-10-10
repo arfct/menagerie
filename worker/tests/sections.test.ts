@@ -20,7 +20,7 @@ describe("sections", () => {
     const c = await call("POST", "/collections", { headers: a.headers, body: { title: "Desk", description: "What is on it." } });
     expect(c.status).toBe(201);
     expect(c.json.description).toBe("What is on it.");
-    expect(c.json.sections).toEqual([{ id: "", header: "What is on it.", view: null, display: null, item_type: null, item_subtype: null }]);
+    expect(c.json.sections).toEqual([{ id: "", header: "What is on it.", view: null, display: null, item_type: null, item_subtype: null, item_count: 0 }]);
     const x = await thing(a.headers, "Lamp");
     const added = await call("POST", `/collections/${c.json.id}/items`, { headers: a.headers, body: { items: [{ entity_id: x }] } });
     expect((added.json.added as Json[])[0]!.section).toBeNull();

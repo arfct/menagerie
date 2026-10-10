@@ -12,6 +12,10 @@ export interface Hint {
   uri?: string;
   body?: string;
   near?: { lat: number; lng: number };
+  /** A place's street address, when the caller has it apart from the name (plans/32): searched with the name and checked against each hit's address. */
+  address?: string;
+  /** A neighborhood or town, when that is all the caller has (plans/32): searched with the name. */
+  neighborhood?: string;
   /** What the caller already has of the page at `url` (plans/10, step 3): the extension, the share sheet, an agent. */
   page?: PageHint;
 }
@@ -34,6 +38,8 @@ export interface Candidate {
   subtitle?: string;
   aliases?: string[];
   confidence: number;
+  /** How many hits share this display name (plans/32): branches of one place a name alone cannot tell apart. */
+  same_name?: number;
   entity_input?: EntityInput;
 }
 

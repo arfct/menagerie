@@ -5,7 +5,8 @@ import { CoverMosaic, EntityImage, Thumb } from "./Cover";
 import { useRoot } from "../lib/session";
 import { Icon } from "./Icon";
 import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
-import { countOf, describeEntity, markWord, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
+import { countOf, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
+import { typeLine } from "../lib/listing";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
@@ -40,8 +41,8 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   );
 }
 
-/** An item as a card, for the Grid view. */
-export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display }) {
+/** An item as a card, for the Grid view. `showType` is false in a single-type list, where the header says the type once (plans/35). */
+export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean }) {
   const e = item.entity;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
@@ -73,7 +74,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
       )}
       <div className={`${display.preview === "none" ? "relative" : "mt-2"} ${display.caption === "center" ? "text-center" : ""}`} style={display.preview === "none" ? heroStyle : undefined}>
         {display.preview === "none" && tick}
-        <div className="type-label truncate">{typeLine(item)}</div>
+        <div className="type-label truncate">{typeLine(item, showType)}</div>
         <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
@@ -114,21 +115,18 @@ function iconFor(e: Item["entity"]): IconName {
   }
 }
 
-/** The label line above an item's title, set as type: type, status, score, and how many comments it has (plans/22). */
-function typeLine(item: Item): string {
-  const n = item.comment_count ?? 0;
-  return [typeLabel(item.entity), markWord(item.entity, item.marks), typeof item.score === "number" ? item.score.toFixed(1) : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
-}
-
 /**
  * An item as a list row, laid out like a herbarium sheet's label (brand round
  * 3): the type in tracked capitals, the name, then the person's note in the
- * margin voice, indented under the record. No boxes.
+ * margin voice, indented under the record. No boxes. In a single-type list
+ * the type line leaves the type out (plans/35) but keeps its height, so the
+ * handle, the tick, and the rank stay level with the name.
  */
-export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint }: {
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint, showType = true }: {
   item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none";
   /** Called as the pointer comes onto the row, and with null as it leaves (the side map follows it). */
   onPoint?: (id: string | null) => void;
+  showType?: boolean;
 }) {
   const e = item.entity;
   const me = useRoot()?.me;
@@ -148,7 +146,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
         <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
       </span>
       <div className="min-w-0 grow">
-        <div className="type-label truncate">{typeLine(item)}</div>
+        <div className="type-label truncate">{typeLine(item, showType)}</div>
         <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
