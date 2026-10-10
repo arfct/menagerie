@@ -55,4 +55,4 @@ The first upload needs the app record to exist in App Store Connect for `com.art
 
 ## Icon
 
-`Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png` is `brand/menagerie-mark.svg` rendered full bleed (corner radius removed; iOS rounds it). To re-render, from `worker/`: load `@resvg/resvg-wasm`, strip ` rx="28"` from the SVG, render at 1024, as `worker/scripts/brand-images.mjs` does for the web icons. The accent color is the mark's green, `#1f5a3f`.
+`Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png` is `brand/menagerie-icon.svg` rendered full bleed at 1024 (iOS rounds it). `brand/sync.sh` renders it with the web icons. The accent color is the icon's green, `#1f5a3f`.

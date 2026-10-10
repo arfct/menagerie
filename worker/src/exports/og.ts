@@ -45,7 +45,7 @@ export function cardSvg(input: CardInput): string {
   const linesTop = titleTop + (title.length - 1) * 84 + 82;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="${PAPER}"/>
-<text x="80" y="104" font-family="Libre Baskerville" font-style="italic" font-size="38" fill="${INK}">menagerie<tspan fill="${GREEN}">.</tspan></text>
+<text x="80" y="104" font-family="Libre Baskerville" font-style="normal" font-size="38" fill="${INK}">menagerie<tspan fill="${GREEN}">.</tspan></text>
 ${input.subtitle ? `<text x="82" y="${titleTop - 82}" font-family="Instrument Sans" font-weight="600" font-size="22" letter-spacing="2.4" fill="${GREEN}">${esc(input.subtitle.toUpperCase())}</text>` : ""}
 ${title.map((t, i) => `<text x="80" y="${titleTop + i * 84}" font-family="Libre Baskerville" font-style="italic" font-size="72" fill="${INK}">${esc(t)}</text>`).join("\n")}
 ${lines.map((l, i) => `<text x="82" y="${linesTop + i * 44}" font-family="Instrument Sans" font-size="30" fill="${INK}">${esc(l)}</text>`).join("\n")}

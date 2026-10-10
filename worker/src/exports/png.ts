@@ -2,6 +2,7 @@ import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
 import sansRegular from "./fonts/InstrumentSans-Regular.bin";
 import sansSemiBold from "./fonts/InstrumentSans-SemiBold.bin";
+import nameRegular from "./fonts/LibreBaskerville-Regular.bin";
 import nameItalic from "./fonts/LibreBaskerville-Italic.bin";
 import marginItalic from "./fonts/Lora-Italic.bin";
 
@@ -10,7 +11,7 @@ import marginItalic from "./fonts/Lora-Italic.bin";
 // are PNGs that every unfurler accepts, with no outside renderer.
 
 let ready: Promise<void> | null = null;
-const fonts = [sansRegular, sansSemiBold, nameItalic, marginItalic].map((b) => new Uint8Array(b));
+const fonts = [sansRegular, sansSemiBold, nameRegular, nameItalic, marginItalic].map((b) => new Uint8Array(b));
 
 export async function svgToPng(svg: string): Promise<Uint8Array> {
   ready ??= initWasm(resvgWasm);

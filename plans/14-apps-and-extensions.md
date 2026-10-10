@@ -81,7 +81,7 @@ How each host connects is the same question for every Artifact product, so the a
 
 ### Brand renders from one SVG
 
-`brand/menagerie-mark.svg` and the wordmark are the sources. `brand/sync.sh` renders the web icons already in `worker/public`, the Icon Composer layers, the Android adaptive icon layers, and the extension's four PNG sizes. The outputs are committed so a checkout builds without the script.
+`brand/menagerie-icon.svg` (the app icon) and `brand/menagerie-logo.svg` (the upright "m." the site shows) are the sources, with the wordmark. `brand/sync.sh` renders the web icons already in `worker/public`, the Icon Composer layers, the Android adaptive icon layers, and the extension's four PNG sizes. The outputs are committed so a checkout builds without the script.
 
 ### What the web product gains
 
