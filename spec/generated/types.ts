@@ -2165,6 +2165,15 @@ export type components = {
             name?: string | null;
             /** @description An http or https link to the source. */
             url?: string | null;
+            /** @description A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile. */
+            person?: string | null;
+        };
+        /** @description An item's source as read back (plans/37). */
+        ItemSourceView: {
+            name: string | null;
+            url: string | null;
+            /** @description The Menagerie person credited; null when none */
+            person: components["schemas"]["Person"] | null;
         };
         /** @description Exactly one of entity_id, resolve, or entity. */
         ItemInput: {
@@ -2178,6 +2187,8 @@ export type components = {
             note?: string;
             tags?: components["schemas"]["Tags"];
             source?: components["schemas"]["ItemSource"];
+            /** @description The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public. */
+            from_item_id?: components["schemas"]["Id"];
             status?: components["schemas"]["Status"];
         };
         Item: {
@@ -2204,7 +2215,7 @@ export type components = {
                 name: string;
             } | null;
             /** @description Where the thing came from, when the item records it. */
-            source?: components["schemas"]["ItemSource"] | null;
+            source?: components["schemas"]["ItemSourceView"] | null;
             /** @description Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent. */
             via?: string | null;
             reactions?: {
@@ -3272,6 +3283,8 @@ export interface operations {
                     own?: boolean;
                     like?: boolean;
                     item_id?: components["schemas"]["Id"];
+                    /** @description The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37). */
+                    from_item_id?: components["schemas"]["Id"];
                     private?: boolean;
                 };
             };

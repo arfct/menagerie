@@ -14,6 +14,7 @@ import { bytesFromInput } from "../entities/routes";
 import { previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { creditFrom } from "./credit";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
 import { threadsFor } from "../comments/routes";
 import { rankedMembers, scoreFor } from "../ranking";
@@ -111,11 +112,24 @@ const carried = (m: { to_id: string | null; attrs: string | null }) => {
   return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null };
 };
 
-/** The source a request sent: undefined when it sent none, or a 400 for a link that is not http or https. */
-function sentSource(body: object): { source?: ItemSource | null } | Response {
+type SentSource = { name?: string | null; url?: string | null; person?: string | null } | null;
+
+/**
+ * The source a request sent: undefined when it sent none, its person's
+ * handle turned into the person, or a 400 naming what is wrong: a link that
+ * is not http or https, or a handle that names no one.
+ */
+async function sentSource(env: ApiEnv["Bindings"], body: object, at = "source"): Promise<{ source?: ItemSource | null } | Response> {
   if (!("source" in body)) return {};
-  const source = normalizeSource((body as { source?: { name?: string | null; url?: string | null } | null }).source);
-  if (source === "invalid") return Response.json({ error: "invalid", message: "source.url must be an http or https link" }, { status: 400 });
+  const sent = (body as { source?: SentSource }).source;
+  let personId: string | null = null;
+  if (sent?.person?.trim()) {
+    const person = await getPersonByHandle(env, sent.person.trim().replace(/^@/, "").toLowerCase());
+    if (!person) return Response.json({ error: "invalid", message: `${at}.person names no one on Menagerie` }, { status: 400 });
+    personId = person.id;
+  }
+  const source = normalizeSource(sent ? { name: sent.name, url: sent.url, person_id: personId } : null);
+  if (source === "invalid") return Response.json({ error: "invalid", message: `${at}.url must be an http or https link` }, { status: 400 });
   return { source };
 }
 
@@ -369,17 +383,23 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   if (section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
   const viewer = c.var.viewer!;
   const settled: { entityId: string; note?: string | null; tags?: string[] | null; source?: ItemSource | null; status?: ItemInput["status"] }[] = [];
-  // Every link is checked before anything is stored, so a bad one costs nothing.
-  const sources = items.map((item) => sentSource(item));
-  const badSource = sources.findIndex((s) => s instanceof Response);
-  if (badSource >= 0) return c.json({ error: "invalid", message: `items[${badSource}].source.url must be an http or https link` }, 400);
+  // Every source is checked before anything is stored, so a bad one costs nothing.
+  const sources: { source?: ItemSource | null }[] = [];
+  for (const [index, item] of items.entries()) {
+    const s = await sentSource(c.env, item, `items[${index}].source`);
+    if (s instanceof Response) return s;
+    sources.push(s);
+  }
   const unresolved: { index: number; candidates: unknown[] }[] = [];
   // Each input's thing, by its place in the list, so every input can be accounted for.
   const entityAt = new Map<number, string>();
   for (const [index, item] of items.entries()) {
     const s = await settleItem(c.env, viewer, item, c.executionCtx);
     if ("entityId" in s) {
-      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source: (sources[index] as { source?: ItemSource | null }).source ?? null, status: item.status });
+      // A thing saved from someone's item credits them, unless the input names its own source (plans/37).
+      const from = (item as { from_item_id?: string }).from_item_id;
+      const source = "source" in sources[index]! ? (sources[index]!.source ?? null) : from ? await creditFrom(c.env, viewer, from, s.entityId) : null;
+      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source, status: item.status });
       entityAt.set(index, s.entityId);
     } else unresolved.push({ index, candidates: s.candidates });
   }
@@ -415,7 +435,7 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
   const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null };
-  const source = sentSource(body);
+  const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
   let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source });
@@ -504,7 +524,7 @@ collections.post("/:id/items/update", validated("updateItems"), requireScope("wr
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
   const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[]; source?: ItemSource | null };
-  const source = sentSource(body);
+  const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
   const adjusting = "add_tags" in body || "remove_tags" in body;
   if ("tags" in body && adjusting) return c.json({ error: "invalid", message: "Send tags to replace them, or add_tags and remove_tags to change them, not both" }, 400);

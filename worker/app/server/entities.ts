@@ -45,6 +45,7 @@ export const entityWrite = createServerFn({ method: "POST" })
       const json: Record<string, unknown> = {};
       for (const k of ["want", "done", "own", "like", "private"]) if (form.has(k)) json[k] = form.get(k) === "1";
       if (form.get("item_id")) json.item_id = String(form.get("item_id"));
+      if (form.get("from_item_id")) json.from_item_id = String(form.get("from_item_id"));
       const res = await apiCall<Marks>(`/entities/${id}/marks`, { method: "PUT", json });
       return res.ok ? { marks: res.data } : { error: "Could not save that" };
     }
@@ -55,7 +56,8 @@ export const entityWrite = createServerFn({ method: "POST" })
         if (!created.ok) return { error: "Could not create a collection" };
         collectionId = created.data.id;
       }
-      const res = await apiCall<{ added: Item[]; skipped: string[] }>(`/collections/${collectionId}/items`, { method: "POST", json: { items: [{ entity_id: id }] } });
+      const from = String(form.get("from_item_id") ?? "");
+      const res = await apiCall<{ added: Item[]; skipped: string[] }>(`/collections/${collectionId}/items`, { method: "POST", json: { items: [{ entity_id: id, ...(from ? { from_item_id: from } : {}) }] } });
       if (!res.ok) return { error: "Could not add" };
       if (collectionId !== form.get("collection_id")) return { redirect: `/c/${collectionId}` };
       return { message: res.data.added.length ? "Added" : "Already in that collection" };

@@ -743,6 +743,7 @@ paths:
                 own: { type: boolean }
                 like: { type: boolean }
                 item_id: { $ref: "#/components/schemas/Id" }
+                from_item_id: { $ref: "#/components/schemas/Id", description: "The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37)." }
                 private: { type: boolean }
       responses:
         "200":
@@ -2657,6 +2658,15 @@ components:
       properties:
         name: { type: [string, "null"], maxLength: 200, description: "Who or what to credit, as shown: \"Eater\", \"Sam\", \"The Infatuation\"." }
         url: { type: [string, "null"], maxLength: 2000, description: An http or https link to the source. }
+        person: { type: [string, "null"], maxLength: 100, description: "A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile." }
+    ItemSourceView:
+      type: object
+      description: An item's source as read back (plans/37).
+      required: [name, url, person]
+      properties:
+        name: { type: [string, "null"] }
+        url: { type: [string, "null"] }
+        person: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }], description: The Menagerie person credited; null when none, or when they have left. }
     ItemInput:
       type: object
       description: Exactly one of entity_id, resolve, or entity.
@@ -2673,6 +2683,7 @@ components:
         note: { type: string, maxLength: 5000 }
         tags: { $ref: "#/components/schemas/Tags" }
         source: { $ref: "#/components/schemas/ItemSource" }
+        from_item_id: { $ref: "#/components/schemas/Id", description: "The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public." }
         status: { $ref: "#/components/schemas/Status" }
     Item:
       type: object
@@ -2697,7 +2708,7 @@ components:
             - type: "null"
           description: "The agent the person added it through (plans/37); null when they added it themselves, including through the Menagerie apps and extension."
         source:
-          oneOf: [{ $ref: "#/components/schemas/ItemSource" }, { type: "null" }]
+          oneOf: [{ $ref: "#/components/schemas/ItemSourceView" }, { type: "null" }]
           description: Where the thing came from, when the item records it.
         via: { type: [string, "null"], description: "Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent." }
         reactions: { type: object, additionalProperties: { type: integer } }

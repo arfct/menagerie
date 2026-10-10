@@ -1478,6 +1478,11 @@
             "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
             "description": "ULID."
           },
+          "from_item_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37)."
+          },
           "private": {
             "type": "boolean"
           }
@@ -2651,8 +2656,21 @@
                       ],
                       "maxLength": 2000,
                       "description": "An http or https link to the source."
+                    },
+                    "person": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 100,
+                      "description": "A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile."
                     }
                   }
+                },
+                "from_item_id": {
+                  "type": "string",
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                  "description": "The item in another collection this thing was found in. Without a source of its own, the new item credits whoever added it there, and names and links their collection when it is public."
                 },
                 "status": {
                   "type": "string",
@@ -2914,6 +2932,14 @@
                     ],
                     "maxLength": 2000,
                     "description": "An http or https link to the source."
+                  },
+                  "person": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile."
                   }
                 }
               },
@@ -3013,6 +3039,14 @@
                     ],
                     "maxLength": 2000,
                     "description": "An http or https link to the source."
+                  },
+                  "person": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 100,
+                    "description": "A Menagerie person to credit, by handle, with or without the @. Shown with their avatar and a link to their profile."
                   }
                 }
               },

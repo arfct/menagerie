@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { DEFAULT_DISPLAY } from "@menagerie/spec/catalog";
 import { countOf, describeEntity, iconName, typeLabel, typeMeta, type CollectionSummary, type Display, type IconName, type Item } from "../lib/types";
 import { typeLine } from "../lib/listing";
+import { hostOf } from "../lib/format";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
@@ -78,6 +79,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
         <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
+        <SourceLine source={item.source} />
         {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
     </>
@@ -98,6 +100,12 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
       </Link>
     </div>
   );
+}
+
+/** Where the thing came from (plans/37), quietly, under the tags: a person, a name, or a link's site. */
+function SourceLine({ source }: { source: Item["source"] }) {
+  const label = source?.person ? source.person.display_name || `@${source.person.handle}` : source?.name || (source?.url ? hostOf(source.url) : null);
+  return label ? <div className="label-medium muted truncate">via {label}</div> : null;
 }
 
 /** An item's tags, quietly, under its title (plans/20). */
@@ -150,6 +158,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
         <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
         {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
+        <SourceLine source={item.source} />
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
       </div>
       {trailing}

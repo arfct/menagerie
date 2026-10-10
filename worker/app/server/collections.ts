@@ -263,7 +263,9 @@ export const collectionWrite = createServerFn({ method: "POST" })
         const name = String(form.get("source_name") ?? "").trim();
         let url = String(form.get("source_url") ?? "").trim();
         if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
-        const source = form.get("clear") === "1" || (!name && !url) ? null : { name: name || null, url: url || null };
+        // A name that is a handle ("@sam") credits that person instead.
+        const handle = /^@[a-z0-9][a-z0-9_-]*$/i.test(name) ? name.slice(1) : null;
+        const source = form.get("clear") === "1" || (!name && !url) ? null : { name: handle ? null : name || null, url: url || null, ...(handle ? { person: handle } : {}) };
         return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { source } }));
       }
       case "tags": {

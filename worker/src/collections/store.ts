@@ -464,10 +464,11 @@ export interface NewMember {
   source?: ItemSource | null;
 }
 
-/** Where an item's thing came from (plans/37): a name, a link, or both. */
+/** Where an item's thing came from (plans/37): a name, a link, a Menagerie person, or any of them together. */
 export interface ItemSource {
   name?: string;
   url?: string;
+  person_id?: string;
 }
 
 /**
@@ -475,9 +476,10 @@ export interface ItemSource {
  * or https URL. Null when neither is left; "invalid" when a link was given
  * that is not one, so the caller can refuse it rather than drop it.
  */
-export function normalizeSource(input: { name?: string | null; url?: string | null } | null | undefined): ItemSource | null | "invalid" {
+export function normalizeSource(input: { name?: string | null; url?: string | null; person_id?: string | null } | null | undefined): ItemSource | null | "invalid" {
   if (!input) return null;
   const out: ItemSource = {};
+  if (input.person_id) out.person_id = input.person_id;
   const name = input.name?.trim().replace(/\s+/g, " ").slice(0, 200);
   if (name) out.name = name;
   const raw = input.url?.trim();
@@ -491,7 +493,7 @@ export function normalizeSource(input: { name?: string | null; url?: string | nu
     if (url.protocol !== "http:" && url.protocol !== "https:") return "invalid";
     out.url = url.toString();
   }
-  return out.name || out.url ? out : null;
+  return out.name || out.url || out.person_id ? out : null;
 }
 
 /**

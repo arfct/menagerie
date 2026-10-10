@@ -248,10 +248,12 @@ function agentOf(env: Env, r: RelationRow, clientName: string | null): { name: s
   return { name: clientName };
 }
 
-/** Where the thing came from, as the item records it (plans/37). */
-function sourceOf(r: RelationRow): { name: string | null; url: string | null } | null {
-  const s = attrsOf<{ source?: { name?: string; url?: string } }>(r).source;
-  return s && (s.name || s.url) ? { name: s.name ?? null, url: s.url ?? null } : null;
+/** Where the thing came from, as the item records it (plans/37); a credited person who has left is dropped. */
+function sourceOf(r: RelationRow, people: Map<string, PersonRow>) {
+  const s = attrsOf<{ source?: { name?: string; url?: string; person_id?: string } }>(r).source;
+  const person = s?.person_id ? people.get(s.person_id) : undefined;
+  if (!s || !(s.name || s.url || person)) return null;
+  return { name: s.name ?? null, url: s.url ?? null, person: person ? serializePerson(person) : null };
 }
 
 /** Items for a page of member rows: one statement for the rows, then everything else in parallel. */
@@ -264,7 +266,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     marksFor(env, viewer, entityIds),
     reactionsFor(env, itemIds),
     getAliasesFor(env, entityIds),
-    peopleById(env, rows.map((r) => r.author_id)),
+    // The adders and the people sources credit (plans/37), in one lookup.
+    peopleById(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")]),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
     itemIds.length ? env.DB.batch<{ item_id: string; n: number }>(likeCountsQuery(env, itemIds)).then((res) => new Map(res.flatMap((x) => x.results).map((x) => [x.item_id, x.n]))) : new Map<string, number>(),
     commentCounts(env, itemIds),
@@ -287,7 +290,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       score: scores?.get(e.id) ?? null,
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
       agent: agentOf(env, r, vias[i] ?? null),
-      source: sourceOf(r),
+      source: sourceOf(r, adders),
       via: vias[i] ?? null,
       reactions: reactions.get(r.id) ?? {},
       // A like belongs to the thing and remembers the item it was given on; the heart here is filled when it was given here.

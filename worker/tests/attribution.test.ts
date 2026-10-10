@@ -66,8 +66,8 @@ describe("an item's source", () => {
       body: { items: [thing("kettle", { source: { name: " Eater ", url: "https://eater.com/best" } }), thing("pan", { source: { name: "Sam" } }), thing("pot")] },
     });
     let got = await items(id, ada.headers);
-    expect(got.kettle!.source).toEqual({ name: "Eater", url: "https://eater.com/best" });
-    expect(got.pan!.source).toEqual({ name: "Sam", url: null });
+    expect(got.kettle!.source).toEqual({ name: "Eater", url: "https://eater.com/best", person: null });
+    expect(got.pan!.source).toEqual({ name: "Sam", url: null, person: null });
     expect(got.pot!.source).toBeNull();
 
     // Changing the source keeps the note, and the other way around.
@@ -75,13 +75,13 @@ describe("an item's source", () => {
     await call("PATCH", `/collections/${id}/items/${got.pan!.id}`, { headers: ada.headers, body: { source: { url: "https://example.com/pans" } } });
     await call("PATCH", `/collections/${id}/items/${got.kettle!.id}`, { headers: ada.headers, body: { source: null } });
     got = await items(id, ada.headers);
-    expect(got.pan).toMatchObject({ note: "From the market", source: { name: null, url: "https://example.com/pans" } });
+    expect(got.pan).toMatchObject({ note: "From the market", source: { name: null, url: "https://example.com/pans", person: null } });
     expect(got.kettle!.source).toBeNull();
 
     const r = await call("POST", `/collections/${id}/items/update`, { headers: ada.headers, body: { item_ids: [got.kettle!.id, got.pot!.id], source: { name: "The Infatuation", url: "https://theinfatuation.com/list" } } });
     expect(r.json).toEqual({ updated: 2, skipped: [] });
     got = await items(id, ada.headers);
-    expect(got.kettle!.source).toEqual({ name: "The Infatuation", url: "https://theinfatuation.com/list" });
+    expect(got.kettle!.source).toEqual({ name: "The Infatuation", url: "https://theinfatuation.com/list", person: null });
     expect(got.pot!.source).toEqual(got.kettle!.source);
   });
 
@@ -106,18 +106,18 @@ describe("an item's source", () => {
     const lamp = (await items(from, ada.headers)).lamp!;
     await call("POST", `/collections/${from}/items/move`, { headers: ada.headers, body: { item_ids: [lamp.id], to } });
     const moved = (await items(to, ada.headers)).lamp!;
-    expect(moved.source).toEqual({ name: "Apartment Therapy", url: null });
+    expect(moved.source).toEqual({ name: "Apartment Therapy", url: null, person: null });
     expect(moved.agent).toEqual({ name: "test" });
   });
 
   it("goes out with the collection's exports", async () => {
     const ada = await makePerson("exporter");
     const id = await list(ada.headers);
-    await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [thing("Kettle", { source: { name: "Eater", url: "https://eater.com/best" } }), thing("Pan", { source: { name: "Sam" } })] } });
+    await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [thing("Kettle", { source: { name: "Eater", url: "https://eater.com/best", person: null } }), thing("Pan", { source: { name: "Sam" } })] } });
     const csv = (await call("GET", `/collections/${id}/export?format=csv`, { headers: ada.headers })).text.trim().split("\n");
-    expect(csv[0]!.endsWith(",source,source_url")).toBe(true);
-    expect(csv[1]!.endsWith(",Eater,https://eater.com/best")).toBe(true);
-    expect(csv[2]!.endsWith(",Sam,")).toBe(true);
+    expect(csv[0]!.endsWith(",source,source_url,source_person")).toBe(true);
+    expect(csv[1]!.endsWith(",Eater,https://eater.com/best,")).toBe(true);
+    expect(csv[2]!.endsWith(",Sam,,")).toBe(true);
     const md = (await call("GET", `/collections/${id}/export?format=markdown`, { headers: ada.headers })).text;
     expect(md).toContain("via [Eater](https://eater.com/best)");
     expect(md).toContain("via Sam");
@@ -125,3 +125,67 @@ describe("an item's source", () => {
     expect((json.itemListElement as Json[])[0]!.source).toEqual({ name: "Eater", url: "https://eater.com/best" });
   });
 });
+
+describe("crediting a person", () => {
+  it("takes a handle as the source's person, shows them, and refuses a handle that names no one", async () => {
+    const ada = await makePerson("crediter");
+    const sam = await makePerson("sam");
+    const id = await list(ada.headers);
+    await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [thing("Bowl", { source: { person: `@${sam.handle}` } })] } });
+    const bowl = (await items(id, ada.headers)).Bowl!;
+    expect(bowl.source).toMatchObject({ name: null, url: null, person: { id: sam.id, handle: sam.handle } });
+    const bad = await call("PATCH", `/collections/${id}/items/${bowl.id}`, { headers: ada.headers, body: { source: { person: "nobody-here-at-all" } } });
+    expect(bad.status).toBe(400);
+    expect(String(bad.json.message)).toMatch(/names no one/);
+  });
+
+  it("credits whoever added the item a thing was saved from, naming their collection only when it is public", async () => {
+    const sam = await makePerson("finder");
+    const ada = await makePerson("saver");
+    const open = (await call("POST", "/collections", { headers: sam.headers, body: { title: "Sam's pizza" } })).json;
+    const closed = (await call("POST", "/collections", { headers: sam.headers, body: { title: "Secret spots" } })).json;
+    await call("POST", `/collections/${open.id}/grants`, { headers: sam.headers, body: { principal_kind: "public", role: "view" } });
+    await call("POST", `/collections/${closed.id}/grants`, { headers: sam.headers, body: { principal_kind: "person", principal_id: ada.handle, role: "view" } });
+    const fromOpen = ((await call("POST", `/collections/${open.id}/items`, { headers: sam.headers, body: { items: [thing("Lucali")] } })).json.added as Json[])[0]!;
+    const fromClosed = ((await call("POST", `/collections/${closed.id}/items`, { headers: sam.headers, body: { items: [thing("Hidden bar")] } })).json.added as Json[])[0]!;
+
+    const mine = await list(ada.headers);
+    await call("POST", `/collections/${mine}/items`, {
+      headers: ada.headers,
+      body: { items: [{ entity_id: (fromOpen.entity as Json).id, from_item_id: fromOpen.id }, { entity_id: (fromClosed.entity as Json).id, from_item_id: fromClosed.id }] },
+    });
+    const got = await items(mine, ada.headers);
+    expect(got.Lucali!.source).toMatchObject({ name: "Sam's pizza", url: `${env.PUBLIC_ORIGIN}/@${sam.handle}/${open.slug}`, person: { id: sam.id } });
+    // A list shared only with Ada is never named where her own items show.
+    expect(got["Hidden bar"]!.source).toMatchObject({ name: null, url: null, person: { id: sam.id } });
+  });
+
+  it("credits nothing for a thing the viewer added themselves, and lets a source given outright win", async () => {
+    const ada = await makePerson("self");
+    const first = await list(ada.headers);
+    const own = ((await call("POST", `/collections/${first}/items`, { headers: ada.headers, body: { items: [thing("Mug")] } })).json.added as Json[])[0]!;
+    const second = await list(ada.headers);
+    await call("POST", `/collections/${second}/items`, { headers: ada.headers, body: { items: [{ entity_id: (own.entity as Json).id, from_item_id: own.id }] } });
+    expect((await items(second, ada.headers)).Mug!.source).toBeNull();
+
+    const sam = await makePerson("other");
+    const theirs = await list(sam.headers);
+    await call("POST", `/collections/${theirs}/grants`, { headers: sam.headers, body: { principal_kind: "public", role: "view" } });
+    const cup = ((await call("POST", `/collections/${theirs}/items`, { headers: sam.headers, body: { items: [thing("Cup")] } })).json.added as Json[])[0]!;
+    await call("POST", `/collections/${second}/items`, { headers: ada.headers, body: { items: [{ entity_id: (cup.entity as Json).id, from_item_id: cup.id, source: { name: "A shop" } }] } });
+    expect((await items(second, ada.headers)).Cup!.source).toEqual({ name: "A shop", url: null, person: null });
+  });
+
+  it("credits the item a thing was marked from when marking keeps it in Saved", async () => {
+    const sam = await makePerson("marked-from");
+    const ada = await makePerson("marker");
+    const theirs = await list(sam.headers);
+    await call("POST", `/collections/${theirs}/grants`, { headers: sam.headers, body: { principal_kind: "public", role: "view" } });
+    const lamp = ((await call("POST", `/collections/${theirs}/items`, { headers: sam.headers, body: { items: [thing("Lamp")] } })).json.added as Json[])[0]!;
+    await call("PUT", `/entities/${(lamp.entity as Json).id}/marks`, { headers: ada.headers, body: { want: true, from_item_id: lamp.id } });
+    const saved = (await call("GET", "/me/saved", { headers: ada.headers })).json.items as Json[];
+    const kept = saved.find((i) => (i.entity as Json).title === "Lamp")!;
+    expect(kept.source).toMatchObject({ name: "Finds", person: { id: sam.id } });
+  });
+});
+
