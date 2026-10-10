@@ -51,8 +51,9 @@ export function mcpApp(opts: McpOptions = {}) {
     const messages = Array.isArray(payload) ? payload : [payload];
     const rate = await hit(c.env, `mcp:${viewer.tokenId ?? viewer.personId}`, LIMITS.mcpCalls);
     if (!rate.allowed) {
-      c.header("Retry-After", String(Math.ceil((rate.retryAfterMs ?? 60_000) / 1000)));
-      return c.json(fail(null, -32000, "Over 360 requests this minute; wait a moment. Bulk tools (add_items, update_items, set_order, mark_things) take many things in one call."), 429);
+      const seconds = Math.ceil((rate.retryAfterMs ?? 60_000) / 1000);
+      c.header("Retry-After", String(seconds));
+      return c.json(fail(null, -32000, `Over 360 requests this minute; try again in ${seconds} seconds. Bulk tools (add_items, update_items, set_order, mark_things) take many things in one call.`, { retry_after_seconds: seconds, limit: "minute" }), 429);
     }
     if (messages.length === 1 && isRequest(messages[0]) && messages[0].method === "subscriptions/listen") {
       const req = messages[0];

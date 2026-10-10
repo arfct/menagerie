@@ -45,6 +45,21 @@ export async function clientName(env: Env, clientId: string | null): Promise<str
 const deletedPerson = (id: string) => ({ id, handle: "deleted", display_name: "Deleted person" });
 
 type TypeCount = { media_type: string; subtype: string | null; count: number };
+
+/**
+ * Each section with the number of things in it. A member whose section is
+ * null, or names one no longer there, is in the first section, as the page
+ * shows it (plans/30).
+ */
+function withCounts<S extends { id: string }>(sections: S[], counts: Map<string | null, number> | undefined): { sec: S; n: number }[] {
+  const ids = new Set(sections.map((s) => s.id));
+  const out = sections.map((sec) => ({ sec, n: 0 }));
+  for (const [section, n] of counts ?? []) {
+    const at = section && ids.has(section) ? out.findIndex((x) => x.sec.id === section) : 0;
+    out[at]!.n += n;
+  }
+  return out;
+}
 type Preview = { entity_id: string; media_type: string; subtype: string | null; title: string | null } & ReturnType<typeof previewOf>;
 type PreviewRow = Pick<EntityRow, "id" | "media_type" | "preview_key" | "preview_src" | "preview_hash" | "preview_width" | "preview_height">;
 
@@ -66,7 +81,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
 
   const stmts: D1PreparedStatement[] = [];
-  const kinds: ("grants" | "types" | "previews" | "derived" | "tags" | "comments" | "owners" | "covers")[] = [];
+  const kinds: ("grants" | "types" | "previews" | "derived" | "tags" | "comments" | "owners" | "covers" | "sectionCounts")[] = [];
   for (const c of chunks(ids)) {
     const list = inList(c.length);
     stmts.push(env.DB.prepare(`SELECT resource_id, principal_kind, principal_id, role, granted_by, created_at FROM access_grant WHERE resource_kind = 'entity' AND resource_id IN (${list}) ORDER BY created_at`).bind(...c));
@@ -116,6 +131,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       ).bind(...c, ...c),
     );
     kinds.push("comments");
+    // How many things each section holds (plans/30), counted as the page places them.
+    stmts.push(env.DB.prepare(`SELECT from_id, section, count(*) AS n FROM relation WHERE kind = 'member' AND from_id IN (${list}) GROUP BY from_id, section`).bind(...c));
+    kinds.push("sectionCounts");
   }
   for (const c of chunks(ownerIds)) {
     stmts.push(env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
@@ -133,6 +151,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const derived = new Map<string, string>();
   const tags = new Map<string, { tag: string; count: number }[]>();
   const comments = new Map<string, number>();
+  const sectionCounts = new Map<string, Map<string | null, number>>();
   const owners = new Map<string, PersonRow>();
   const covers = new Map<string, string | null>();
   results.forEach((res, i) => {
@@ -156,6 +175,11 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
         const list = tags.get(t.from_id) ?? [];
         if (list.length < 50) list.push({ tag: t.tag, count: t.count });
         tags.set(t.from_id, list);
+      } else if (kind === "sectionCounts") {
+        const x = r as { from_id: string; section: string | null; n: number };
+        const m = sectionCounts.get(x.from_id) ?? new Map<string | null, number>();
+        m.set(x.section, x.n);
+        sectionCounts.set(x.from_id, m);
       } else if (kind === "comments") {
         const x = r as { collection_id: string; count: number };
         comments.set(x.collection_id, (comments.get(x.collection_id) ?? 0) + x.count);
@@ -187,7 +211,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       default_sort: body.default_sort ?? null,
       // The first section's header, as a line (plans/30).
       description: descriptionOf(body),
-      sections: sectionsOf(body).map((sec) => ({ id: sec.id, header: sec.header ?? null, view: sec.view ?? null, display: sec.display ?? null, item_type: sec.item_type ?? null, item_subtype: sec.item_subtype ?? null })),
+      sections: withCounts(sectionsOf(body), sectionCounts.get(row.id)).map(({ sec, n }) => ({ id: sec.id, header: sec.header ?? null, view: sec.view ?? null, display: sec.display ?? null, item_type: sec.item_type ?? null, item_subtype: sec.item_subtype ?? null, item_count: n })),
       cover_url: coverUrl,
       previews: previews.get(row.id) ?? [],
       region: body.region ?? null,
