@@ -369,6 +369,20 @@ export type paths = {
          * @description Accepts a name, a URL, pasted bytes, or an alias URI, and returns
          *     candidates. Does not write. An importer calls this per row, then
          *     `add_items` with the chosen ids (plans/02, Resolvers).
+         *
+         *     The surest hint is an identifier (`hint.uri`); a candidate carries its
+         *     own as `aliases`. Per type: places (Place, Restaurant,
+         *     FoodEstablishment) take google-place:, osm:, or wikidata:; books
+         *     isbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;
+         *     music isrc: (recordings) or upc: (albums); games igdb: (and
+         *     nintendo: for video games); apps bundle:; anything wikidata:. The
+         *     full list, with patterns and examples, is GET /types.
+         *
+         *     For a place, a name alone can match several branches. Add the
+         *     neighborhood or street to `hint.text` ("Win Son, Williamsburg"), or
+         *     give `hint.near` ({lat, lng}); then check each candidate's address.
+         *     When two inputs resolve to the same place, `add_items` reports the
+         *     second as a duplicate rather than adding it.
          */
         post: operations["resolveEntity"];
         delete?: never;
@@ -665,7 +679,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; already-present entities are skipped and reported.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. Two inputs that resolve to the same thing, such as two branches of one place given by name alone, come back as a duplicate: give an address, a `near`, or the place's identifier to tell them apart.
          */
         post: operations["addItems"];
         delete?: never;
@@ -1746,6 +1760,8 @@ export type components = {
             /** @description What this section holds, over the collection's declared type. */
             item_type?: components["schemas"]["MediaType"] | null;
             item_subtype?: string | null;
+            /** @description The things in this section, when read. A member with no section, or one no longer there, counts in the first. */
+            readonly item_count?: number;
         };
         Preview: {
             entity_id: components["schemas"]["Id"];
@@ -1780,6 +1796,13 @@ export type components = {
         Error: {
             /** @description A stable code such as not_found, forbidden, invalid, rate_limited. */
             error: string;
+            /** @description With rate_limited: when to try again, the same as the Retry-After header. */
+            retry_after_seconds?: number;
+            /**
+             * @description With rate_limited: the limit that was reached.
+             * @enum {string}
+             */
+            limit?: "minute" | "hour" | "day";
             message?: string;
             details?: unknown;
         };
@@ -2113,6 +2136,16 @@ export type components = {
             next?: string | null;
             /** @description The order these items came in. */
             sort?: components["schemas"]["ItemSort"];
+            /** @description On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done. */
+            coverage?: {
+                without_picture?: components["schemas"]["Coverage"];
+                without_link?: components["schemas"]["Coverage"];
+                without_note?: components["schemas"]["Coverage"];
+            };
+        };
+        Coverage: {
+            count: number;
+            item_ids: components["schemas"]["Id"][];
         };
         /** @description Exactly one of entity_id, resolve, or entity. */
         ItemInput: {
@@ -3444,6 +3477,17 @@ export interface operations {
                             index: number;
                             candidates: components["schemas"]["Candidate"][];
                         }[];
+                        /** @description One per input, in the order given. */
+                        results?: {
+                            index: number;
+                            /** @enum {string} */
+                            status: "added" | "already" | "duplicate" | "unresolved";
+                            entity_id?: components["schemas"]["Id"];
+                            /** @description The item the input is now, whether added, already here, or a duplicate. */
+                            item_id?: components["schemas"]["Id"] | null;
+                            /** @description With duplicate: the earlier input's index. */
+                            same_as?: number;
+                        }[];
                     };
                 };
             };
@@ -3629,13 +3673,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The item, with its new entity. */
+            /** @description The item, with its new entity. When the entity given is the one the item already holds (the same bytes and aliases), nothing changes and `unchanged` is true. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Item"];
+                    "application/json": components["schemas"]["Item"] & {
+                        unchanged?: boolean;
+                    };
                 };
             };
             400: components["responses"]["Error"];

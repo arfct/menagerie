@@ -102,7 +102,8 @@ const BUDGET: [path: () => string, rounds: number, trips: number, as?: () => Rec
   [() => "/collections", 3, 4],
   [() => "/collections?shared=true", 2, 3],
   [() => "/collections?followed=true", 3, 4],
-  [() => `/collections/${collectionId}`, 4, 12],
+  // 13 trips: the first page's coverage (plans/06, "is it done?") is one more batch, run alongside the others, so no more rounds.
+  [() => `/collections/${collectionId}`, 4, 13],
   [() => `/collections/${collectionId}/comments`, 4, 7],
   [() => `/collections/${collectionId}/activity?limit=10`, 4, 6],
   [() => `/collections/${collectionId}/acl`, 5, 6],

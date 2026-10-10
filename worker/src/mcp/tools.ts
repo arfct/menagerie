@@ -82,9 +82,22 @@ export async function requestStateValid(env: Env, viewer: Viewer, t: Tool, args:
 }
 
 /** Builds the API request for a tool call and runs it in process. */
+/** The arguments a tool doesn't take; a call naming one is refused rather than run without it. */
+export function unknownArguments(t: Tool, args: Record<string, unknown>): string[] {
+  const allowed = new Set([...Object.keys(t.inputSchema.properties ?? {}), "requestState", "confirm"]);
+  return Object.keys(args).filter((k) => !allowed.has(k));
+}
+
 export async function dispatch(env: Env, ctx: ExecutionContext, authorization: string, t: Tool, args: Record<string, unknown>): Promise<CallResult> {
   const op = operationById.get(t.operationId);
   if (!op) return { content: [{ type: "text", text: `No operation for ${t.name}` }], isError: true };
+  // An argument a tool doesn't take would be dropped without a word, and the call would seem to have done what was asked.
+  const unknown = unknownArguments(t, args);
+  if (unknown.length) {
+    const takes = Object.keys(t.inputSchema.properties ?? {});
+    const paging = unknown.some((k) => ["page", "offset", "limit", "per_page", "page_size", "start"].includes(k)) && takes.includes("cursor") ? " To page, pass the `next` value from the previous result as `cursor`." : "";
+    return { content: [{ type: "text", text: `invalid: ${t.name} doesn't take ${unknown.map((k) => `\`${k}\``).join(", ")}. It takes ${takes.map((k) => `\`${k}\``).join(", ")}.${paging}` }], isError: true };
+  }
   let path = honoPath(op.path);
   const query = new URLSearchParams();
   const body: Record<string, unknown> = {};
