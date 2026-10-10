@@ -18,6 +18,8 @@ interface Payload {
   token?: string;
   url?: string;
   title?: string;
+  /** The page's description, when the host read the page itself. */
+  description?: string;
   text?: string;
   jsonld?: string[];
   og?: Record<string, string>;
@@ -127,7 +129,7 @@ function Share() {
   // A URL goes to the server with the page the host read, so the server picks the thing, its identifiers, and its image;
   // structured data with no URL is pasted as it is.
   const initial = useMemo(() => (payload ? (payload.url ?? pickJsonLd(payload.jsonld) ?? payload.text ?? "") : ""), [payload]);
-  const page = useMemo(() => (payload?.url ? { url: payload.url, title: payload.title, og: payload.og, jsonld: payload.jsonld } : null), [payload]);
+  const page = useMemo(() => (payload?.url ? { url: payload.url, title: payload.title, description: payload.description, og: payload.og, jsonld: payload.jsonld } : null), [payload]);
   const files = useMemo(() => {
     if (!payload) return [];
     const images = (payload.images ?? []).map((i) => toFile(i.name, i.media_type, i.base64));
