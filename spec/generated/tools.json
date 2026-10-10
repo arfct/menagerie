@@ -333,7 +333,7 @@
   {
     "name": "resolve_entity",
     "operationId": "resolveEntity",
-    "description": "Turn messy input into candidate entities with confidence\n\nAccepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).\n\nThe surest hint is an identifier (`hint.uri`); a candidate carries its\nown as `aliases`. Per type: places (Place, Restaurant,\nFoodEstablishment) take google-place:, osm:, or wikidata:; books\nisbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;\nmusic isrc: (recordings) or upc: (albums); games igdb: (and\nnintendo: for video games); apps bundle:; anything wikidata:. The\nfull list, with patterns and examples, is GET /types.\n\nFor a place, a name alone can match several branches. Add the\nneighborhood or street to `hint.text` (\"Win Son, Williamsburg\"), or\ngive `hint.near` ({lat, lng}); then check each candidate's address.\nWhen two inputs resolve to the same place, `add_items` reports the\nsecond as a duplicate rather than adding it.\n\nA candidate not stored yet carries `entity_input`, with `image` when\na picture was found (a page's og:image; for a place, its website's);\nadding it, or `add_items` with `resolve`, keeps that image as the\npreview.",
+    "description": "Turn messy input into candidate entities with confidence\n\nAccepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).\n\nThe surest hint is an identifier (`hint.uri`); a candidate carries its\nown as `aliases`. Per type: places (Place, Restaurant,\nFoodEstablishment) take google-place:, osm:, or wikidata:; books\nisbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;\nmusic isrc: (recordings) or upc: (albums); games igdb: (and\nnintendo: for video games); apps bundle:; anything wikidata:. The\nfull list, with patterns and examples, is GET /types.\n\nFor a place, a name alone can match several branches. Candidates\nthat share a name carry `same_name` (how many) and a confidence\ntoo low for `add_items` to store one unasked (plans/32). Give what\nyou have apart from the name: `hint.address` (a Takeout row's\naddress) or `hint.neighborhood` is searched with the name, and an\naddress that matches one branch's own settles it; `hint.near`\n({lat, lng}) settles it when one branch is clearly the nearest.\nThen check each candidate's address. When two inputs resolve to\nthe same place, `add_items` reports the second as a duplicate\nrather than adding it.\n\nA candidate not stored yet carries `entity_input`, with `image` when\na picture was found (a page's og:image; for a place, its website's);\nadding it, or `add_items` with `resolve`, keeps that image as the\npreview.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -417,6 +417,7 @@
                 "lat",
                 "lng"
               ],
+              "description": "A point to search near; for a place, picks a branch of the same name only when it is clearly the nearest (plans/32).",
               "properties": {
                 "lat": {
                   "type": "number"
@@ -425,6 +426,16 @@
                   "type": "number"
                 }
               }
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "For a place: its street address, held apart from the name. Searched with the name, and a branch whose address matches is chosen over others of the same name (plans/32)."
+            },
+            "neighborhood": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32)."
             }
           }
         }
@@ -1710,7 +1721,7 @@
   {
     "name": "add_items",
     "operationId": "addItems",
-    "description": "Add one or many entities, resolving hints inline\n\nThe bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. Two inputs that resolve to the same thing, such as two branches of one place given by name alone, come back as a duplicate: give an address, a `near`, or the place's identifier to tell them apart.",
+    "description": "Add one or many entities, resolving hints inline\n\nThe bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate.",
     "inputSchema": {
       "type": "object",
       "properties": {

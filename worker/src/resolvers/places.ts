@@ -204,10 +204,95 @@ export const placesResolver: Resolver = {
       if (parsed?.lat !== undefined && parsed?.lng !== undefined) near = { lat: parsed.lat, lng: parsed.lng };
     }
     if (!query) return [];
+    const name = query;
+    // A locality the caller holds apart from the name goes into the search with it (plans/32).
+    const locality = hint.address?.trim() || hint.neighborhood?.trim();
+    if (locality) query = `${name}, ${locality}`;
     const places = await searchText(ctx, key, query, near);
-    return candidatesFromPlaces(ctx, places, (p, i) => {
-      const exact = p.displayName?.text?.toLowerCase() === query!.toLowerCase();
-      return i === 0 ? (exact ? 0.95 : near ? 0.85 : 0.7) : Math.max(0.2, 0.6 - i * 0.1);
-    });
+    // Branches ranked by the name and locality (plans/32), each with its website's picture when it has one (plans/33).
+    return rankPlaces(places, name, { near, address: hint.address }, await websiteImages(ctx, places));
   },
 };
+
+/** Confidence at which a hit that shares its name with another is handed back as a choice, never stored unasked (plans/32). */
+export const SAME_NAME_CONFIDENCE = 0.6;
+
+/** A point this much nearer than the next branch of the same name picks that branch; closer than that, a point is a bias, not a choice. */
+const NEAR_MARGIN_M = 1000;
+
+/**
+ * Candidates from a text search, best first. The first hit is confident
+ * (an exact name, a name near a point, or a name alone), the rest trail
+ * off. Hits that share a display name are branches of one place: each is
+ * marked `same_name`, and unless the hint's address or point singles one
+ * out, all of them drop below the auto-add line so add_items asks (plans/32).
+ */
+export function rankPlaces(places: GooglePlace[], name: string, hint: { near?: { lat: number; lng: number }; address?: string }, images: Map<string, string> = new Map()): Candidate[] {
+  const key = (p: GooglePlace) => (p.displayName?.text ?? "").trim().toLowerCase();
+  const counts = new Map<string, number>();
+  for (const p of places) counts.set(key(p), (counts.get(key(p)) ?? 0) + 1);
+  const base = (p: GooglePlace, i: number) => {
+    const exact = key(p) === name.trim().toLowerCase();
+    return i === 0 ? (exact ? 0.95 : hint.near ? 0.85 : 0.7) : Math.max(0.2, 0.6 - i * 0.1);
+  };
+  const singled = new Set<GooglePlace>();
+  for (const [k, n] of counts) {
+    if (n < 2) continue;
+    const branches = places.filter((p) => key(p) === k);
+    const one = singleOut(branches, hint);
+    if (one) singled.add(one);
+  }
+  return places.map((p, i) => {
+    const n = counts.get(key(p))!;
+    if (n < 2) return candidateFromPlace(p, base(p, i), images.get(p.id));
+    // The branch the locality picks is as sure as an exact name; its siblings are choices.
+    const conf = singled.has(p) ? Math.max(base(p, i), 0.95) : Math.min(base(p, i), SAME_NAME_CONFIDENCE);
+    return { ...candidateFromPlace(p, conf, images.get(p.id)), same_name: n };
+  });
+}
+
+/** Among branches sharing a name, the one the hint's address matches, or the one its point is clearly nearest; null when neither tells. */
+function singleOut(branches: GooglePlace[], hint: { near?: { lat: number; lng: number }; address?: string }): GooglePlace | null {
+  if (hint.address) {
+    const matched = branches.filter((p) => addressMatches(hint.address!, p.formattedAddress ?? ""));
+    if (matched.length === 1) return matched[0]!;
+    // Two branches both at the address given cannot be told apart; none matching leaves the point to decide.
+    if (matched.length > 1) return null;
+  }
+  if (hint.near) {
+    const near = hint.near;
+    const placed = branches.filter((p) => p.location).map((p) => ({ p, d: distanceM(near, { lat: p.location!.latitude, lng: p.location!.longitude }) })).sort((a, b) => a.d - b.d);
+    if (placed.length === branches.length && placed.length > 1 && placed[1]!.d - placed[0]!.d > NEAR_MARGIN_M) return placed[0]!.p;
+  }
+  return null;
+}
+
+/** Words of an address, lowercased, punctuation dropped. */
+function addressTokens(s: string): string[] {
+  return s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+}
+
+/**
+ * Does a formatted address agree with the address a caller gave? A street
+ * number is decisive when the hint has one: it must appear, with at least
+ * one word of the street. Without a number ("Brooklyn, NY"), every word of
+ * the hint must appear, which two branches in one borough both satisfy,
+ * so neither is singled out and add_items still asks.
+ */
+export function addressMatches(hint: string, formatted: string): boolean {
+  const want = addressTokens(hint);
+  const have = new Set(addressTokens(formatted));
+  if (!want.length || !have.size) return false;
+  const number = want.find((t) => /^\d+[a-z]?$/.test(t));
+  if (number) return have.has(number) && want.some((t) => t !== number && t.length >= 3 && have.has(t));
+  return want.every((t) => have.has(t));
+}
+
+/** Great-circle distance in meters. */
+function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
