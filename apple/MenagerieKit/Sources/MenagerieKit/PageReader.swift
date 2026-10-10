@@ -48,8 +48,11 @@ public enum PageReader {
         guard url.scheme == "http" || url.scheme == "https" else { return nil }
         var request = URLRequest(url: url)
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", forHTTPHeaderField: "Accept")
-        request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        // Google gives a Maps page's real preview (the place's photo, its rating) only to a link-preview
+        // crawler, and the server reads it in English (plans/38); every other site gets Safari.
+        let preview = isGooglePlaceLink(url)
+        request.setValue(preview ? "en-US,en;q=0.9" : acceptLanguage, forHTTPHeaderField: "Accept-Language")
+        request.setValue(preview ? linkPreviewAgent : userAgent, forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await transport.send(request),
               (200..<300).contains(response.statusCode),
               isHTML(response.value(forHTTPHeaderField: "Content-Type")) else { return nil }
@@ -134,6 +137,21 @@ public enum PageReader {
         return "Mozilla/5.0 (Macintosh; Intel Mac OS X \(os)) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(v.majorVersion).0 Safari/605.1.15"
         #endif
     }
+
+    /// The request a link preview makes, as Messages does: the one Google answers with a place's own preview.
+    static let linkPreviewAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0"
+
+    /// A Google Maps or Search link for a place, short or long.
+    public static func isGooglePlaceLink(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        if host == "maps.app.goo.gl" || host == "share.google" { return true }
+        if host == "goo.gl" { return url.path.hasPrefix("/maps") }
+        if host == "g.co" { return url.path.hasPrefix("/kgs/") || url.path.hasPrefix("/maps/") }
+        let google = first(googleHostPattern, in: host) != nil
+        return google && (host.hasPrefix("maps.") || url.path.hasPrefix("/maps") || url.path == "/search")
+    }
+
+    private static let googleHostPattern = regex(#"(^|\.)google\.(com|[a-z]{2,3}|com?\.[a-z]{2})$"#)
 
     static var acceptLanguage: String {
         let languages = Locale.preferredLanguages.prefix(3)

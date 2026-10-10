@@ -11,6 +11,7 @@ import { placesResolver, parseMapsUrl } from "./places";
 import { productsResolver } from "./products";
 import { recipesResolver } from "./recipes";
 import type { Candidate, Hint, Resolver } from "./types";
+import { pageOf } from "../entities/page";
 
 // resolve_entity: exact identity first (alias URI, URL, bytes) against what
 // is stored, then the type's resolver for anything new, then a title search.
@@ -81,7 +82,10 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     // A caller who sent the exact bytes already has them; the hash match proves it.
     if (seen.has(row.id) || (!proven && !(await canSeeEntity(viewer, row, memberCheck)))) return;
     seen.add(row.id);
-    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases: await getAliases(env, row.id), confidence, ...extra });
+    const aliases = await getAliases(env, row.id);
+    // A stored thing shows its link preview as the row holds it (plans/38).
+    const page = pageOf(row, aliases);
+    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count } } : {}), ...extra });
   };
 
   // 1. Exact identity against the store.

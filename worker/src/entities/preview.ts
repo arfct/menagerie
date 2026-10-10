@@ -100,34 +100,62 @@ export async function hashStored(env: Env, id: string, bytes: Uint8Array): Promi
   if (hashed) await saveHash(env, id, hashed);
 }
 
+/** Where a picture came from, ranked (plans/38): a picture is replaced only by one from higher up. */
+const RANK = { drawn: 5, data: 4, page: 3, site: 2, client: 1 } as const;
+export type PictureOrigin = keyof typeof RANK;
+/** The rank of the picture a row holds, in SQL; a picture from before origins ranks as a client's. */
+const RANK_SQL = `CASE coalesce(preview_origin, 'client') WHEN 'drawn' THEN 5 WHEN 'data' THEN 4 WHEN 'page' THEN 3 WHEN 'site' THEN 2 ELSE 1 END`;
+
 /**
- * Settles a thing's preview once: an upload is hashed from its bytes; a
- * thing whose data names an image, or that was offered one (a link's
- * og:image), keeps the source and then its hash. A second call is a no-op.
+ * Offers a thing a picture from `origin`, kept when the thing has none or
+ * the one it has ranks lower (plans/38): the canonical page's picture
+ * replaces one a client offered first, and nothing replaces the thing's own.
+ * Uploads and drawn covers are never replaced. Then the picture is hashed,
+ * as plans/29 does. True when the picture was taken.
  */
-export async function hashPreview(env: Env, row: EntityRow, fetcher: typeof fetch = fetch, offered?: string | null): Promise<void> {
-  if (row.preview_src || row.preview_hash) return;
+export async function offerPicture(env: Env, row: Pick<EntityRow, "id">, offered: string, origin: PictureOrigin, fetcher: typeof fetch = fetch): Promise<boolean> {
+  const source = previewSource(offered);
+  if (!source) return false;
+  // The same picture offered from higher up keeps its hash and takes the better origin.
+  const raised = await env.DB.prepare(`UPDATE entity SET preview_origin = ? WHERE id = ? AND preview_src = ? AND ${RANK_SQL} < ?`).bind(origin, row.id, source.src, RANK[origin]).run();
+  if (raised.meta.changes) return true;
+  // The source is kept first, so the picture shows even when its hash can't be made.
+  const kept = await env.DB.prepare(
+    `UPDATE entity SET preview_src = ?, preview_origin = ?, preview_hash = NULL, preview_width = NULL, preview_height = NULL
+     WHERE id = ? AND media_type NOT LIKE 'image/%' AND preview_key IS NULL AND coalesce(preview_src, '') <> ? AND (preview_src IS NULL OR ${RANK_SQL} < ?)`,
+  )
+    .bind(source.src, origin, row.id, source.src, RANK[origin])
+    .run();
+  if (!kept.meta.changes) return false;
+  if (env.PREVIEW_FETCH === "0") return true;
+  const hashed = await fetchAndHash(source.src, fetcher);
+  if (hashed) await saveHash(env, row.id, hashed);
+  // An http source tried as https and not answering there gives no preview.
+  else if (source.upgraded) await env.DB.prepare("UPDATE entity SET preview_src = NULL, preview_origin = NULL WHERE id = ? AND preview_src = ?").bind(row.id, source.src).run();
+  return true;
+}
+
+/**
+ * Settles a thing's preview: an upload is hashed from its bytes; a thing
+ * whose data names an image takes that one, which nothing outranks; else
+ * the one it was offered, from `origin`, if it outranks what the thing has
+ * (plans/29, plans/38). Calling again with the same picture is a no-op.
+ */
+export async function hashPreview(env: Env, row: EntityRow, fetcher: typeof fetch = fetch, offered?: string | null, origin: PictureOrigin = "client"): Promise<void> {
   if (row.media_type.startsWith("image/")) {
+    if (row.preview_hash) return;
     const bytes = await readBytes(env, row);
     if (bytes) await hashStored(env, row.id, bytes);
     return;
   }
-  // The image the bytes name wins; else the one the page or the client offered.
-  const source = previewSource(imageUrlOf(row) ?? offered);
-  if (!source) return;
-  // The source is kept first, so the picture shows even when its hash can't be made.
-  const kept = await env.DB.prepare("UPDATE entity SET preview_src = ? WHERE id = ? AND preview_src IS NULL").bind(source.src, row.id).run();
-  if (!kept.meta.changes) return;
-  if (env.PREVIEW_FETCH === "0") return;
-  const hashed = await fetchAndHash(source.src, fetcher);
-  if (hashed) await saveHash(env, row.id, hashed);
-  // An http source tried as https and not answering there gives no preview.
-  else if (source.upgraded) await env.DB.prepare("UPDATE entity SET preview_src = NULL WHERE id = ? AND preview_src = ?").bind(row.id, source.src).run();
+  const own = imageUrlOf(row);
+  if (own) await offerPicture(env, row, own, "data", fetcher);
+  else if (offered) await offerPicture(env, row, offered, origin, fetcher);
 }
 
-/** Queues the preview behind the response. */
-export function schedulePreview(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow, image?: string | null): void {
-  if (!ctx || row.preview_src || row.preview_hash) return;
-  if (!row.media_type.startsWith("image/") && !imageUrlOf(row) && !image) return;
-  ctx.waitUntil(hashPreview(env, row, fetch, image).catch((err) => console.warn("preview", row.id, (err as Error).message)));
+/** Queues the preview behind the response; `origin` says where an offered picture came from (plans/38). */
+export function schedulePreview(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow, image?: string | null, origin: PictureOrigin = "client"): void {
+  if (!ctx) return;
+  if (row.media_type.startsWith("image/") ? row.preview_hash : !imageUrlOf(row) && !image) return;
+  ctx.waitUntil(hashPreview(env, row, fetch, image, origin).catch((err) => console.warn("preview", row.id, (err as Error).message)));
 }

@@ -50,7 +50,8 @@ describe("places", () => {
     const cands = await resolveHint(withKey, { personId: a.id, clientId: "session", via: null, scopes: ["read"], tokenId: null }, { type: LD_JSON, hint: { url: "https://www.google.com/maps/place/Sey+Coffee/@40.7052,-73.9339,17z" } }, { fetcher: placesFetcher(log) });
     expect(log[0]).toMatch(/searchText/);
     expect(cands[0]).toMatchObject({ title: "Sey Coffee", subtype: "Place", confidence: 0.95 });
-    expect(cands[0]!.aliases).toEqual(["google-place:ChIJsey123", "https://www.seycoffee.com/"]);
+    // The Maps page by customer id is an alias too (plans/38).
+    expect(cands[0]!.aliases).toEqual(["google-place:ChIJsey123", "https://www.seycoffee.com/", "https://maps.google.com/?cid=1"]);
     expect(cands[1]!.confidence).toBeLessThan(cands[0]!.confidence);
   });
 

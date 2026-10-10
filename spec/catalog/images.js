@@ -60,6 +60,13 @@ export function sizedImage(url, width) {
     else if (!/^v\d+$/.test(first) || after.includes("/")) u.pathname = `${before}/upload/c_limit,w_${width}/${after}`;
     return u.toString();
   }
+  if (/^lh\d\.googleusercontent\.com$/.test(host) || /(^|\.)ggpht\.com$/.test(host)) {
+    // Google's photo hosts take the size after the last "=" (plans/38): w203-h203-k-no, s0, w800-k-no. A width replaces it; none gets one.
+    const sized = u.pathname.match(/=([a-z0-9-]+)$/i);
+    if (sized && !/(^|-)(w|h|s)\d+/.test(sized[1])) return url;
+    u.pathname = sized ? u.pathname.slice(0, -sized[0].length) + `=w${width}-k-no` : `${u.pathname}=w${width}-k-no`;
+    return u.toString();
+  }
   if (host === "images.ctfassets.net") {
     // Contentful's image API takes a width; one already asked for that is smaller stays.
     const w = Number(u.searchParams.get("w"));
