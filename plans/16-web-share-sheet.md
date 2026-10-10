@@ -20,6 +20,7 @@ The page is `/share`, rendered bare (no shell). It defines `window.menagerie` be
   { version: 1,
     token?: string,                      // the host's OAuth access token; exchanged for a session
     url?: string, title?: string, text?: string,
+    description?: string,                // the page's description, when the host read the page itself
     jsonld?: string[],                   // text of each application/ld+json script on the page
     og?: { [property: string]: string },
     images?: [{ name: string, media_type: string, base64: string }],
@@ -36,6 +37,8 @@ The page is `/share`, rendered bare (no shell). It defines `window.menagerie` be
   | `open` | `url` | opens the URL in the app or the browser, then dismisses |
   | `cancel` | | dismisses |
   | `error` | `message` | shows it and dismisses |
+
+Where a host was handed a bare link (Messages, Mail, and most apps share only the URL), it reads the page itself and fills `title`, `description`, `og`, and `jsonld` as Safari's preprocessing script does. On iOS, `LinkPage` in the share extension fetches the page from the phone, which a bot wall in front of the Worker usually lets through. It follows a shortened link to where it leads, and drops a page that lands on another site, such as a consent page. When the phone gets a wall, or a thin page with a title and nothing else (an app's shell titled "Instagram"), Apple's LinkPresentation framework supplies the title: the one Messages showed in the conversation. Android has no equivalent yet.
 
 The page buffers a payload that arrives before it is listening, and the host re-sends on `ready`, so the order never matters. The token travels only to the product's own origin, and the host refuses navigation away from that origin (a tap on an outside link opens the browser instead).
 
