@@ -378,11 +378,16 @@ export type paths = {
          *     nintendo: for video games); apps bundle:; anything wikidata:. The
          *     full list, with patterns and examples, is GET /types.
          *
-         *     For a place, a name alone can match several branches. Add the
-         *     neighborhood or street to `hint.text` ("Win Son, Williamsburg"), or
-         *     give `hint.near` ({lat, lng}); then check each candidate's address.
-         *     When two inputs resolve to the same place, `add_items` reports the
-         *     second as a duplicate rather than adding it.
+         *     For a place, a name alone can match several branches. Candidates
+         *     that share a name carry `same_name` (how many) and a confidence
+         *     too low for `add_items` to store one unasked (plans/32). Give what
+         *     you have apart from the name: `hint.address` (a Takeout row's
+         *     address) or `hint.neighborhood` is searched with the name, and an
+         *     address that matches one branch's own settles it; `hint.near`
+         *     ({lat, lng}) settles it when one branch is clearly the nearest.
+         *     Then check each candidate's address. When two inputs resolve to
+         *     the same place, `add_items` reports the second as a duplicate
+         *     rather than adding it.
          */
         post: operations["resolveEntity"];
         delete?: never;
@@ -679,7 +684,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. Two inputs that resolve to the same thing, such as two branches of one place given by name alone, come back as a duplicate: give an address, a `near`, or the place's identifier to tell them apart.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate.
          */
         post: operations["addItems"];
         delete?: never;
@@ -1941,6 +1946,8 @@ export type components = {
             subtitle?: string;
             aliases?: components["schemas"]["Alias"][];
             confidence: number;
+            /** @description How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32). */
+            same_name?: number;
             /** @description What createEntity would store, when no entity exists yet. */
             entity_input?: components["schemas"]["EntityInput"];
         };
@@ -2957,10 +2964,15 @@ export interface operations {
                         /** @description The bytes as text, for hash-identified types. */
                         body?: string;
                         page?: components["schemas"]["PageHint"];
+                        /** @description A point to search near; for a place, picks a branch of the same name only when it is clearly the nearest (plans/32). */
                         near?: {
                             lat: number;
                             lng: number;
                         };
+                        /** @description For a place: its street address, held apart from the name. Searched with the name, and a branch whose address matches is chosen over others of the same name (plans/32). */
+                        address?: string;
+                        /** @description For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32). */
+                        neighborhood?: string;
                     };
                 };
             };
