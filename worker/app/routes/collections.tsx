@@ -57,7 +57,7 @@ function Collections() {
                 saved={sort === savedSort}
                 savedLabel="Saved as your default"
                 onReset={() => choose(savedSort)}
-                resetLabel="Your default"
+                resetLabel="Use your default"
               />
             </Menu>
           } />

@@ -1,5 +1,5 @@
 import { Popover as Base } from "@base-ui/react/popover";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 // A panel anchored to its trigger (plans/31), for content that is not a
 // menu: a list of changes, a form. On Base UI's Popover, which places it,
@@ -20,26 +20,20 @@ export function Popover({ trigger, children, label, align = "end", side = "botto
   onOpenChange?: (open: boolean) => void;
 }) {
   const opened = useRef(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const [container, setContainer] = useState<HTMLElement | undefined>(undefined);
   return (
     <Base.Root
       open={open}
       onOpenChange={(o) => {
-        if (o) {
-          // Inside a native <dialog> the panel must mount in the dialog, which is in the top layer.
-          setContainer((button.current?.closest("dialog[open]") as HTMLElement | null) ?? undefined);
-          if (!opened.current) {
-            opened.current = true;
-            onOpen?.();
-          }
+        if (o && !opened.current) {
+          opened.current = true;
+          onOpen?.();
         }
         onOpenChange?.(o);
       }}
       modal={false}
     >
-      <Base.Trigger ref={button} className={triggerClassName} aria-label={label}>{trigger}</Base.Trigger>
-      <Base.Portal container={container}>
+      <Base.Trigger className={triggerClassName} aria-label={label}>{trigger}</Base.Trigger>
+      <Base.Portal>
         <Base.Positioner className="menu-positioner" side={side} align={align} sideOffset={4} collisionPadding={8}>
           <Base.Popup className={`popover ${className}`} aria-label={label}>{children}</Base.Popup>
         </Base.Positioner>
