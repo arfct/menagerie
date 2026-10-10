@@ -13,19 +13,27 @@ Two Workers, one D1 database, two R2 buckets, and two Durable Object classes, al
 
 ## Every deploy
 
+Automatic. A push to `main` runs CI (`.github/workflows/ci.yml`); when the `check` job passes, the `deploy` job applies the D1 migrations, confirms none are left pending, deploys both Workers, and checks `/api/health`. Deploys run one at a time and are never cancelled. The job uses the org's `CLOUDFLARE_API_TOKEN` Actions secret, which needs Workers Scripts edit, D1 edit, and account read on the Artifact account.
+
+Remote D1 calls sometimes fail with Cloudflare's code 7403, so the migration step retries, and the job stops before deploying unless `wrangler d1 migrations list` reports nothing pending.
+
+By hand, only when Actions can't (a broken runner, a hotfix from a branch):
+
 ```
 npm ci
 npm run typecheck && npm run lint && npm test
-npm run build
-cd worker && npx wrangler d1 migrations apply collections --remote && npx wrangler deploy
-cd ../render && npx wrangler deploy
+cd worker && npx wrangler d1 migrations apply collections --remote
+npx wrangler d1 migrations list collections --remote   # must say "No migrations to apply"
+cd .. && npm run deploy
 ```
+
+Run the migration as its own step and read its output: piped or chained, a failed migration can let the deploy run anyway. A deploy from a branch is overwritten by the next push to `main`, so merge it soon after.
 
 The first deploy of the product Worker runs the Durable Object migrations for `CollectionCoordinator` and `TokenRateLimiter`.
 
 ## Checks after deploy
 
-- `GET /api/health` answers `{ok: true, tables: 25}`.
+- `GET /api/health` answers `{ok: true, tables: 27}` (the deploy job checks `ok`).
 - The render origin answers `/` with the frame CSP and `/tiles/3/2/3.mvt` with a tile or a 404 message.
 - A collection shared by link opens logged out and its `og:image` renders.
 - An MCP host discovers `/.well-known/oauth-protected-resource` and completes consent.

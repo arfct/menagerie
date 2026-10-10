@@ -10,7 +10,7 @@ import { useRoot } from "../lib/session";
 import { useAsk } from "./Ask";
 import { useSnackbar } from "./Snackbar";
 import { Icon } from "./Icon";
-import { keepFocusUnlessDialog, MenuItem, MenuRadio, MenuSeparator, Submenu } from "./Menu";
+import { MenuItem, MenuRadio, MenuSeparator, returnFocus, Submenu } from "./Menu";
 
 // The context menu: one at a time for the whole app, opened by a right
 // click, a long press on touch, the keyboard's menu key or Shift+F10, or a
@@ -76,19 +76,17 @@ function Entries({ entries }: { entries: MenuEntry[] }) {
 }
 
 function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void }) {
-  // A dialog in the top layer covers a body portal; the menu mounts in the dialog it opened from.
-  const container = (opened.origin?.closest("dialog[open]") as HTMLElement | null) ?? undefined;
   return (
     <Base.Root
       open
       onOpenChange={(o) => {
         if (o) return;
         onClose();
-        if (keepFocusUnlessDialog()) opened.origin?.focus?.();
+        if (returnFocus()) opened.origin?.focus?.();
       }}
       modal={false}
     >
-      <Base.Portal container={container}>
+      <Base.Portal>
         <Base.Positioner className="menu-positioner" anchor={opened.anchor} side={opened.anchored ? "bottom" : "right"} align={opened.anchored ? "end" : "start"} sideOffset={opened.anchored ? 4 : 2} collisionPadding={8}>
           <Base.Popup
             className="menu-popup context-menu"

@@ -1,5 +1,5 @@
 import { Menu as Base } from "@base-ui/react/menu";
-import { useRef, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link } from "../lib/nav";
 import { Icon } from "./Icon";
 import type { IconName } from "../lib/types";
@@ -8,19 +8,20 @@ import type { IconName } from "../lib/types";
 // with items in rows that keep an icon column at the left, groups with a
 // label, radio groups (a pulldown selector in a menu), and submenus. Base
 // UI handles placement, dismissal, typeahead, arrow keys, and focus; the
-// look is the app's, in app.css on its data attributes. A menu opened
-// inside a <dialog> renders inside that dialog, which is in the top
-// layer, where a portal to the body would be covered.
+// look is the app's, in app.css on its data attributes.
 
 type Align = "start" | "end" | "center";
 type Side = "top" | "bottom" | "left" | "right" | "inline-start" | "inline-end";
 
-/** On close, focus goes back to the trigger, unless the choice opened a dialog, which has it now. */
-export const keepFocusUnlessDialog = () => !document.querySelector(".dialog");
-
-/** The element a popup mounts in: the open <dialog> the trigger sits in, else the body. */
-function containerFor(el: HTMLElement | null): HTMLElement | null {
-  return (el?.closest("dialog[open]") as HTMLElement | null) ?? null;
+/**
+ * Whether a closing menu gives focus back to its trigger: not when the
+ * choice opened something that takes focus itself (a dialog, the Add
+ * flow), and not when focus has already moved on to it.
+ */
+export function returnFocus(): boolean {
+  if (document.querySelector(".dialog, .add-popover")) return false;
+  const at = document.activeElement;
+  return !at || at === document.body || Boolean(at.closest(".menu-popup"));
 }
 
 export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "", open, onOpenChange }: {
@@ -34,16 +35,14 @@ export function Menu({ trigger, children, align = "end", side = "bottom", label 
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [container, setContainer] = useState<HTMLElement | null>(null);
   return (
-    <Base.Root open={open} onOpenChange={(o) => { if (o) setContainer(containerFor(button.current)); onOpenChange?.(o); }} modal={false}>
-      <Base.Trigger ref={button} className={triggerClassName} aria-label={label}>
+    <Base.Root open={open} onOpenChange={onOpenChange} modal={false}>
+      <Base.Trigger className={triggerClassName} aria-label={label}>
         {trigger ?? <Icon name="more" />}
       </Base.Trigger>
-      <Base.Portal container={container ?? undefined}>
+      <Base.Portal>
         <Base.Positioner className="menu-positioner" side={side} align={align} sideOffset={4} collisionPadding={8}>
-          <Base.Popup className={`menu-popup ${menuClassName}`} finalFocus={keepFocusUnlessDialog}>{children}</Base.Popup>
+          <Base.Popup className={`menu-popup ${menuClassName}`} finalFocus={returnFocus}>{children}</Base.Popup>
         </Base.Positioner>
       </Base.Portal>
     </Base.Root>
@@ -68,8 +67,9 @@ export function MenuItem({ icon, children, onClick, danger, type = "button", dis
       disabled={disabled}
       onClick={onClick}
       closeOnClick={!keepOpen}
-      // A submit item is a real submit button, so the form around it posts on the click.
+      // A submit item is a real submit button, so the form around it posts on the click; Base UI is told so.
       render={type === "submit" ? <button type="submit" /> : undefined}
+      nativeButton={type === "submit"}
     >
       <Row icon={icon}>{children}</Row>
     </Base.Item>

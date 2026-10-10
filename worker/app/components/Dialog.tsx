@@ -41,12 +41,12 @@ export function Dialog({ title, children, onClose, wide, actions }: { title: Rea
         <Base.Backdrop className="dialog-backdrop" />
         <Base.Popup
           className={`dialog ${wide ? "dialog-wide" : ""}`}
-          aria-label={typeof title === "string" ? title : undefined}
           data-below={below || undefined}
           style={{ "--nested-dialogs": below } as CSSProperties}
         >
           <div className="dialog-body">
-            <h2 className="headline-small">{title}</h2>
+            {/* The title names the dialog for assistive technology, whatever it holds. */}
+            <Base.Title className="headline-small">{title}</Base.Title>
             <div className="mt-4 flex flex-col gap-4">{children}</div>
             {actions && <div className="mt-6 flex justify-end gap-2">{actions}</div>}
           </div>
