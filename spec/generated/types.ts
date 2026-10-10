@@ -388,6 +388,11 @@ export type paths = {
          *     Then check each candidate's address. When two inputs resolve to
          *     the same place, `add_items` reports the second as a duplicate
          *     rather than adding it.
+         *
+         *     A candidate not stored yet carries `entity_input`, with `image` when
+         *     a picture was found (a page's og:image; for a place, its website's);
+         *     adding it, or `add_items` with `resolve`, keeps that image as the
+         *     preview.
          */
         post: operations["resolveEntity"];
         delete?: never;
@@ -1893,7 +1898,7 @@ export type components = {
             aliases?: components["schemas"]["Alias"][];
             /**
              * Format: uri
-             * @description An https image to copy as the preview after the save (a page's og:image); never stored as a hotlink. Ignored when the bytes name their own image.
+             * @description An https image to keep as the preview after the save, referenced at its source (plans/29): a page's og:image, or a place's website image. Ignored when the bytes name their own image.
              */
             image?: string;
         };
@@ -1948,7 +1953,7 @@ export type components = {
             confidence: number;
             /** @description How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32). */
             same_name?: number;
-            /** @description What createEntity would store, when no entity exists yet. */
+            /** @description What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with. */
             entity_input?: components["schemas"]["EntityInput"];
         };
         EntityPage: {
