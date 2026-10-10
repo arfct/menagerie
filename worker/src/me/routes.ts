@@ -8,6 +8,11 @@ import { deleteAccount } from "./delete";
 import { clearSessionCookie } from "../auth/session";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { ensureInviteLink } from "../sharing/routes";
+import { canSeeEntity } from "../entities/access";
+import { entitiesById } from "../collections/serialize";
+import { visibleThroughCollection } from "../collections/store";
+import { applyMarksMany } from "../marks/apply";
+import type { MarkChange } from "../marks/store";
 
 // /api/me: the signed-in person, their profile, and their tokens. Saved,
 // feed, notifications, and friends mount here in later steps.
@@ -43,6 +48,22 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 
 /** Distinct things across the collections the viewer owns, counted by kind, for the Gallery (plans/11). */
 // The rail's list of the viewer's own collections: one statement, no summaries, newest change first.
+// The bulk form of set_marks (plans/06, bulk tools): the same marks on many things the viewer can see.
+me.put("/marks", validated("markThings"), requireScope("write:collections"), async (c) => {
+  const viewer = c.var.viewer!;
+  const { entity_ids, ...change } = c.var.validated.body as MarkChange & { entity_ids: string[] };
+  const rows = await entitiesById(c.env, entity_ids);
+  const visible: string[] = [];
+  const skipped: string[] = [];
+  for (const id of entity_ids) {
+    const row = rows.get(id);
+    if (row && !row.deleted_at && (await canSeeEntity(viewer, row, (v, eid) => visibleThroughCollection(c.env, v, eid)))) visible.push(id);
+    else skipped.push(id);
+  }
+  const marked = visible.length ? await applyMarksMany(c.env, viewer, visible, change) : 0;
+  return c.json({ marked, skipped });
+});
+
 me.post("/friend-link", validated("createFriendLink"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer!;
   const { regenerate } = (c.var.validated.body ?? {}) as { regenerate?: boolean };

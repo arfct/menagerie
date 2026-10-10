@@ -522,6 +522,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the viewer's marks on many things
+         * @description The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.
+         */
+        put: operations["markThings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}/marks": {
         parameters: {
             query?: never;
@@ -698,6 +718,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/items/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change many items' notes or tags
+         * @description The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. Fields left out stay as they are. To move items between sections, use move_items.
+         */
+        post: operations["updateItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/items/{item_id}": {
         parameters: {
             query?: never;
@@ -764,6 +806,28 @@ export type paths = {
          * @description Writes one row, the moved item's fractional position (plans/02).
          */
         post: operations["reorder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put many items in an order
+         * @description The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison.
+         */
+        post: operations["setOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3061,6 +3125,42 @@ export interface operations {
             };
         };
     };
+    markThings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_ids: components["schemas"]["Id"][];
+                    want?: boolean;
+                    done?: boolean;
+                    own?: boolean;
+                    like?: boolean;
+                    private?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        marked: number;
+                        /** @description Entity ids the viewer can't see. */
+                        skipped: components["schemas"]["Id"][];
+                    };
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
     getMarks: {
         parameters: {
             query?: never;
@@ -3420,6 +3520,44 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    updateItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item_ids: components["schemas"]["Id"][];
+                    note?: string | null;
+                    tags?: components["schemas"]["Tags"];
+                    add_tags?: components["schemas"]["Tags"];
+                    remove_tags?: components["schemas"]["Tags"];
+                };
+            };
+        };
+        responses: {
+            /** @description What changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        updated: number;
+                        /** @description Item ids not in this collection. */
+                        skipped: components["schemas"]["Id"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
     removeItem: {
         parameters: {
             query?: never;
@@ -3541,6 +3679,43 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
+        };
+    };
+    setOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description First to last. */
+                    item_ids: components["schemas"]["Id"][];
+                    /** @description The section they start; null for the default (plans/30). */
+                    section?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description What moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ordered: number;
+                        /** @description Item ids not in this collection. */
+                        skipped: components["schemas"]["Id"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     duplicateCollection: {

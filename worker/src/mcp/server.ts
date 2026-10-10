@@ -52,7 +52,7 @@ export function mcpApp(opts: McpOptions = {}) {
     const rate = await hit(c.env, `mcp:${viewer.tokenId ?? viewer.personId}`, LIMITS.mcpCalls);
     if (!rate.allowed) {
       c.header("Retry-After", String(Math.ceil((rate.retryAfterMs ?? 60_000) / 1000)));
-      return c.json(fail(null, -32000, "Rate limited; wait a minute. Bulk tools take many items per call."), 429);
+      return c.json(fail(null, -32000, "Over 360 requests this minute; wait a moment. Bulk tools (add_items, update_items, set_order, mark_things) take many things in one call."), 429);
     }
     if (messages.length === 1 && isRequest(messages[0]) && messages[0].method === "subscriptions/listen") {
       const req = messages[0];
@@ -89,7 +89,9 @@ async function handle(env: Env, ctx: ExecutionContext, viewer: Viewer, authoriza
           serverInfo: SERVER_INFO,
           instructions:
             "You act as the connected person: you see and change exactly what they can. Use resolve_entity before add_items; ask when confidence is low. " +
-            "Tools that widen an audience or delete return input_required; show the message and retry with requestState once the person agrees.",
+            "Tools that widen an audience or delete return input_required; show the message and retry with requestState once the person agrees. " +
+            "Limits, per token: 360 requests and 360 writes a minute, and 5,000 things written an hour and 20,000 a day (a write costs the number of things in it). " +
+            "Use the bulk tools (add_items, update_items, move_items, remove_items, set_order, mark_things) rather than one call per thing; on a 429, wait as its message says.",
         });
       case "ping":
         return ok(id, {});
