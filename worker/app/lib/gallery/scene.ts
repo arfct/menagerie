@@ -4,6 +4,7 @@ import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.
 import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { LOGO_M, LOGO_STOP, LOGO_VIEWBOX } from "../logo";
 import { GALLERY_TYPES } from "./types";
 
 // A small isometric display case: a miniature per entity type,
@@ -248,28 +249,20 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** The mark, "m." in the name's italic, as a texture to lie on the floor. */
+/** The mark, the logo's upright "m.", as a texture to lie on the floor. */
 async function markTexture(ink: string, accent: string): Promise<THREE.CanvasTexture> {
-  const font = 'italic 400 360px "Libre Baskerville", Baskerville, Georgia, serif';
-  try {
-    await document.fonts.load(font);
-  } catch {
-    // Falls back to Georgia's italic if the face can't load.
-  }
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
-  ctx.font = font;
-  ctx.textBaseline = "alphabetic";
-  const mW = ctx.measureText("m").width;
-  const dotW = ctx.measureText(".").width;
-  const x = (canvas.width - mW - dotW) / 2;
-  const y = 340;
+  // About as wide as the italic "m." it replaced (370 px), centred, the baseline at 340.
+  const scale = 370 / LOGO_VIEWBOX.width;
+  ctx.translate((canvas.width - LOGO_VIEWBOX.width * scale) / 2, 340 - 38.88 * scale);
+  ctx.scale(scale, scale);
   ctx.fillStyle = ink;
-  ctx.fillText("m", x, y);
+  ctx.fill(new Path2D(LOGO_M));
   ctx.fillStyle = accent;
-  ctx.fillText(".", x + mW, y);
+  ctx.fill(new Path2D(LOGO_STOP));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
