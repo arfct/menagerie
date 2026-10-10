@@ -501,18 +501,26 @@ export interface AddOptions {
 }
 
 /** Inserts members that are not already present; returns the new rows in order. */
-export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null, opts: AddOptions = {}): Promise<{ added: RelationRow[]; skipped: string[] }> {
-  const wanted = [...new Map(items.map((i) => [i.entityId, i])).values()];
-  const existing = new Set<string>();
+export async function addMembers(env: Env, viewer: Viewer, collectionId: string, items: NewMember[], after?: string | null, opts: AddOptions = {}): Promise<{ added: RelationRow[]; skipped: string[]; existing: Map<string, string> }> {
+  // A thing named twice is added once, as the first naming has it: its note, its tags, its place.
+  const wanted: NewMember[] = [];
+  const seen = new Set<string>();
+  for (const i of items) {
+    if (seen.has(i.entityId)) continue;
+    seen.add(i.entityId);
+    wanted.push(i);
+  }
+  // The things already here, with the item each one is.
+  const existing = new Map<string, string>();
   // The collection id is bound ahead of each list, so each list has room for one less.
   for (const batch of chunked(wanted, 2)) {
-    const rows = await env.DB.prepare(`SELECT to_id FROM relation WHERE kind = 'member' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
+    const rows = await env.DB.prepare(`SELECT id, to_id FROM relation WHERE kind = 'member' AND from_id = ? AND to_id IN (${batch.map(() => "?").join(", ")})`)
       .bind(collectionId, ...batch.map((b) => b.entityId))
-      .all<{ to_id: string }>();
-    for (const r of rows.results) existing.add(r.to_id);
+      .all<{ id: string; to_id: string }>();
+    for (const r of rows.results) existing.set(r.to_id, r.id);
   }
   const fresh = wanted.filter((w) => !existing.has(w.entityId));
-  if (fresh.length === 0) return { added: [], skipped: [...existing] };
+  if (fresh.length === 0) return { added: [], skipped: [...existing.keys()], existing };
   const anchor = after ? await memberById(env, collectionId, after) : null;
   if (after && !anchor) throw new Error("anchor_not_found");
   const section = anchor ? anchor.section : (opts.section ?? null);
@@ -542,7 +550,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
       .run();
   }
   await touch(env, collectionId);
-  return { added: rows, skipped: [...existing] };
+  return { added: rows, skipped: [...existing.keys()], existing };
 }
 
 /** Changes an item's note, its tags, or both; a field left undefined stays as it is. */
