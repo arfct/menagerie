@@ -678,6 +678,62 @@
     ]
   },
   {
+    "name": "mark_things",
+    "operationId": "markThings",
+    "description": "Set or clear the viewer's marks on many things\n\nThe bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        },
+        "want": {
+          "type": "boolean"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "like": {
+          "type": "boolean"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entity_ids"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
     "name": "set_marks",
     "operationId": "setMarks",
     "description": "Set or clear the viewer's marks on a thing\n\nEach of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.",
@@ -1910,6 +1966,89 @@
     ]
   },
   {
+    "name": "update_items",
+    "operationId": "updateItems",
+    "description": "Change many items' notes or tags\n\nThe bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. Fields left out stay as they are. To move items between sections, use move_items.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 5000
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+        },
+        "add_tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+        },
+        "remove_tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+        }
+      },
+      "required": [
+        "id",
+        "item_ids"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
     "name": "update_item",
     "operationId": "updateItem",
     "description": "Change an item's note or tags\n\nFields left out stay as they are. Tags replace the item's tags; an empty list clears them.",
@@ -2152,6 +2291,61 @@
         "id",
         "item_id",
         "after"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "set_order",
+    "operationId": "setOrder",
+    "description": "Put many items in an order\n\nThe bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "item_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "description": "First to last."
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The section they start; null for the default (plans/30)."
+        }
+      },
+      "required": [
+        "id",
+        "item_ids"
       ],
       "additionalProperties": false
     },

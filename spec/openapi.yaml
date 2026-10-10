@@ -13,6 +13,18 @@ info:
 
     The web UI, the MCP server, and any other client are generated or thin
     clients over this document (plans/02).
+
+    Limits. Reads are not limited. Writes (POST, PUT, PATCH, DELETE) are, per
+    token: 360 a minute, and 5,000 things written an hour and 20,000 a day,
+    where a write costs the number of things in its `items`, `item_ids`,
+    `entity_ids`, or `members` (else 1). MCP requests are 360 a minute per
+    token; a batch of JSON-RPC messages is one request, but each tool call in
+    it that writes is a write. A browser session may write 600 times a minute.
+    Past a limit the answer is 429 with `error: rate_limited`, a message
+    saying when to try again, and `Retry-After` in seconds. Writes from a
+    token also return `X-Budget-Hour-Remaining` and `X-Budget-Day-Remaining`.
+    The bulk operations (addItems, updateItems, moveItems, removeItems,
+    setOrder, markThings) are the way to change many things.
   license:
     name: MIT
     identifier: MIT
@@ -623,6 +635,40 @@ paths:
                 properties:
                   url: { type: string, format: uri }
             "*/*": { schema: { type: string, format: binary } }
+  /me/marks:
+    put:
+      operationId: markThings
+      x-mcp-tool: mark_things
+      x-scope: write:collections
+      tags: [annotations]
+      summary: Set or clear the viewer's marks on many things
+      description: "The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_ids]
+              properties:
+                entity_ids: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { $ref: "#/components/schemas/Id" } }
+                want: { type: boolean }
+                done: { type: boolean }
+                own: { type: boolean }
+                like: { type: boolean }
+                private: { type: boolean }
+      responses:
+        "200":
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [marked, skipped]
+                properties:
+                  marked: { type: integer }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Entity ids the viewer can't see. }
+        "429": { $ref: "#/components/responses/Error" }
   /entities/{id}/marks:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
@@ -923,6 +969,41 @@ paths:
                 properties:
                   removed: { type: integer }
         "403": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/update:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: updateItems
+      x-mcp-tool: update_items
+      x-scope: write:collections
+      tags: [items]
+      summary: Change many items' notes or tags
+      description: "The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. Fields left out stay as they are. To move items between sections, use move_items."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids]
+              properties:
+                item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
+                note: { type: [string, "null"], maxLength: 5000 }
+                tags: { $ref: "#/components/schemas/Tags" }
+                add_tags: { $ref: "#/components/schemas/Tags" }
+                remove_tags: { $ref: "#/components/schemas/Tags" }
+      responses:
+        "200":
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated, skipped]
+                properties:
+                  updated: { type: integer }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Item ids not in this collection. }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /collections/{id}/items/{item_id}:
     parameters:
       - $ref: "#/components/parameters/id"
@@ -1015,6 +1096,38 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Item" }
+  /collections/{id}/order:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: setOrder
+      x-mcp-tool: set_order
+      x-scope: write:collections
+      tags: [items]
+      summary: Put many items in an order
+      description: "The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids]
+              properties:
+                item_ids: { type: array, minItems: 1, maxItems: 500, uniqueItems: true, items: { $ref: "#/components/schemas/Id" }, description: First to last. }
+                section: { type: [string, "null"], description: "The section they start; null for the default (plans/30)." }
+      responses:
+        "200":
+          description: What moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ordered, skipped]
+                properties:
+                  ordered: { type: integer }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Item ids not in this collection. }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /collections/{id}/duplicate:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:

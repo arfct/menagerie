@@ -588,6 +588,69 @@ export async function moveMember(env: Env, collectionId: string, itemId: string,
   return { ...item, position, section: target };
 }
 
+/** A collection's members by id, for the bulk changes; ids not in it are left out. */
+async function membersByIds(env: Env, collectionId: string, itemIds: string[]): Promise<Map<string, RelationRow>> {
+  const out = new Map<string, RelationRow>();
+  // 99 ids a statement: the collection id is bound ahead of them, under D1's 100.
+  const ids = [...new Set(itemIds)];
+  for (let i = 0; i < ids.length; i += 99) {
+    const batch = ids.slice(i, i + 99);
+    const res = await env.DB.prepare(`SELECT * FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${batch.map(() => "?").join(", ")})`).bind(collectionId, ...batch).all<RelationRow>();
+    for (const row of res.results) out.set(row.id, row);
+  }
+  return out;
+}
+
+/**
+ * The same note or tags change on many members (plans/06, bulk tools):
+ * `tags` replaces each one's tags; `add` and `remove` change them and keep
+ * the rest. One statement per member, sent in batches.
+ */
+export async function updateMembers(env: Env, collectionId: string, itemIds: string[], change: { note?: string | null; tags?: string[]; add?: string[]; remove?: string[] }): Promise<{ updated: number; skipped: string[] }> {
+  const rows = await membersByIds(env, collectionId, itemIds);
+  const skipped = itemIds.filter((id) => !rows.has(id));
+  const add = normalizeTags(change.add);
+  const remove = normalizeTags(change.remove);
+  const now = nowIso();
+  const stmts = [...rows.values()].map((row) => {
+    const attrs = attrsOf(row);
+    const current = normalizeTags(Array.isArray(attrs.tags) ? (attrs.tags as string[]) : []);
+    const tags = change.tags !== undefined ? change.tags : change.add || change.remove ? [...current.filter((t) => !remove.includes(t)), ...add] : undefined;
+    return env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrs, change.note, tags), now, row.id);
+  });
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  if (stmts.length) await touch(env, collectionId);
+  return { updated: stmts.length, skipped };
+}
+
+/**
+ * Puts members first in their section, in the order given; the members not
+ * named keep their order after them. With `section` they move into it and
+ * start it; without, each starts its own section (plans/30).
+ */
+export async function orderMembers(env: Env, collectionId: string, itemIds: string[], section?: string | null): Promise<{ ordered: number; skipped: string[] }> {
+  const rows = await membersByIds(env, collectionId, itemIds);
+  const skipped = itemIds.filter((id) => !rows.has(id));
+  const groups = new Map<string | null, string[]>();
+  for (const id of itemIds) {
+    const row = rows.get(id);
+    if (!row) continue;
+    const target = section === undefined ? row.section : section;
+    groups.set(target, [...(groups.get(target) ?? []), id]);
+  }
+  const now = nowIso();
+  const stmts: D1PreparedStatement[] = [];
+  for (const [target, ids] of groups) {
+    // Below every position in the section, so they come first whatever they were before.
+    const first = await env.DB.prepare(`SELECT min(position) AS p FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(target)}`).bind(collectionId, ...sectionBinds(target)).first<{ p: number | null }>();
+    const base = (first?.p ?? 0) - ids.length - 1;
+    ids.forEach((id, i) => stmts.push(env.DB.prepare("UPDATE relation SET position = ?, section = ?, updated_at = ? WHERE id = ?").bind(base + i + 1, target, now, id)));
+  }
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  if (stmts.length) await touch(env, collectionId);
+  return { ordered: stmts.length, skipped };
+}
+
 /** Puts members at the end of a section, in the order given (plans/30). */
 export async function appendToSection(env: Env, collectionId: string, itemIds: string[], section: string | null): Promise<RelationRow[]> {
   const last = await lastPosition(env, collectionId, section);

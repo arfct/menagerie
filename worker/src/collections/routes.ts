@@ -20,7 +20,7 @@ import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMa
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember,
+  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
   normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 
@@ -436,6 +436,26 @@ collections.post("/:id/items/remove", validated("removeItems"), requireScope("wr
   return c.json({ removed });
 });
 
+// The bulk form of update_item (plans/06, bulk tools): one change to many items, one activity row per kind of change.
+collections.post("/:id/items/update", validated("updateItems"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[] };
+  const adjusting = "add_tags" in body || "remove_tags" in body;
+  if ("tags" in body && adjusting) return c.json({ error: "invalid", message: "Send tags to replace them, or add_tags and remove_tags to change them, not both" }, 400);
+  if (!("note" in body) && !("tags" in body) && !adjusting) return c.json({ error: "invalid", message: "Nothing to change: send note, tags, add_tags, or remove_tags" }, 400);
+  const { updated, skipped } = await updateMembers(c.env, r.row.id, body.item_ids, {
+    note: "note" in body ? (body.note ?? null) : undefined,
+    tags: "tags" in body ? body.tags : undefined,
+    add: body.add_tags,
+    remove: body.remove_tags,
+  });
+  const viewer = c.var.viewer!;
+  if (updated && "note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", attrs: { count: updated } });
+  if (updated && ("tags" in body || adjusting)) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", attrs: { count: updated, ...("tags" in body ? { tags: normalizeTags(body.tags) } : { added: normalizeTags(body.add_tags), removed: normalizeTags(body.remove_tags) }) } });
+  return c.json({ updated, skipped });
+});
+
 collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
@@ -462,6 +482,19 @@ collections.post("/:id/reorder", validated("reorder"), requireScope("write:colle
     if ((err as Error).message === "item_not_found" || (err as Error).message === "anchor_not_found") return c.json({ error: "not_found" }, 404);
     throw err;
   }
+});
+
+// The bulk form of reorder: the items first, in the order given (plans/30).
+collections.post("/:id/order", validated("setOrder"), requireScope("write:collections"), async (c) => {
+  const r = await load(c, "edit");
+  if (r instanceof Response) return r;
+  if (r.row.subtype === "ranked") return c.json({ error: "invalid", message: "Ranked collections order by comparison" }, 400);
+  const { item_ids, section } = c.var.validated.body as { item_ids: string[]; section?: string | null };
+  const body = parseBody(r.row);
+  if (section && !sectionsOf(body).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
+  const { ordered, skipped } = await orderMembers(c.env, r.row.id, item_ids, section === undefined ? undefined : sectionColumn(body, section));
+  if (ordered) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "reordered", attrs: { count: ordered } });
+  return c.json({ ordered, skipped });
 });
 
 collections.post("/:id/duplicate", validated("duplicateCollection"), requireScope("write:collections"), async (c) => {

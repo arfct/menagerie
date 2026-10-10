@@ -30,3 +30,27 @@ export async function applyMarks(env: Env, viewer: Viewer, entityId: string, cha
   }
   return result;
 }
+
+/**
+ * The bulk form (plans/06, bulk tools): the same change to many things, the
+ * person's profile and Saved looked up once. Each mark turned on is still
+ * its own activity row, as Friends reads them one by one. A like given here
+ * names no item.
+ */
+export async function applyMarksMany(env: Env, viewer: Viewer, entityIds: string[], change: MarkChange): Promise<number> {
+  const person = await getPerson(env, viewer.personId);
+  if (person) await ensureProfile(env, person);
+  const marking = change.want || change.done || change.own || change.like;
+  const saved = marking ? await savedFor(env, viewer) : null;
+  const unsaved: string[] = [];
+  for (const entityId of entityIds) {
+    const result = await setMarks(env, viewer, entityId, { ...change, item_id: undefined });
+    if (!saved) continue;
+    if (!(await memberOf(env, saved.id, entityId))) unsaved.push(entityId);
+    for (const kind of result.turnedOn) {
+      await record(env, { resourceKind: "entity", resourceId: saved.id, viewer, verb: "marked", targetKind: "entity", targetId: entityId, attrs: { kind, private: result.marks.private } });
+    }
+  }
+  if (saved && unsaved.length) await addMembers(env, viewer, saved.id, unsaved.map((entityId) => ({ entityId })));
+  return entityIds.length;
+}
