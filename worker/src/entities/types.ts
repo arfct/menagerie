@@ -65,6 +65,12 @@ export const TYPES: EntityType[] = [
   { key: "contact", mediaType: "text/vcard", mode: "personal", publicRecord: false },
   // A marble is drawn from its record, a color and a seed (plans/12); each is someone's own.
   { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false },
+  // A contact is someone's own record of a person, never shared or merged with a public Person (plans/43).
+  { key: "contact", mediaType: LD_JSON, subtype: "Contact", mode: "personal", publicRecord: false },
+  // A typeface is a public record of a family, found by its specimen page or Google Fonts name (plans/43).
+  { key: "typeface", mediaType: LD_JSON, subtype: "Typeface", mode: "global_override", publicRecord: true },
+  // A route is a link to the page that keeps the track (plans/43).
+  { key: "route", mediaType: LD_JSON, subtype: "Route", mode: "global_override", publicRecord: false },
 ];
 
 const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false };

@@ -19,4 +19,5 @@ export const RENDERERS = {
   "/r/keyboard.js": () => import("./keyboard.js"),
   "/r/filters.js": () => import("./filters.js"),
   "/r/search.js": () => import("./search.js"),
+  "/r/typeface.js": () => import("./typeface.js"),
 };

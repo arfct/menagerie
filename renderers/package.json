@@ -25,7 +25,11 @@
     "./marble": "./src/marble/params.ts",
     "./palette": "./src/palette/body.ts",
     "./prompt": "./src/prompt/body.ts",
-    "./marble-scene": "./src/marble/scene.ts"
+    "./marble-scene": "./src/marble/scene.ts",
+    "./vcard": {
+      "types": "./src/vcard.d.ts",
+      "default": "./src/vcard.js"
+    }
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",

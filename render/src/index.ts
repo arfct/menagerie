@@ -22,7 +22,7 @@ const CSP = (ancestors: string, self: string) =>
     "default-src 'self'",
     // Renderers are modules from this origin; user HTML runs inside a nested sandboxed srcdoc frame and needs inline scripts.
     "script-src 'self' 'unsafe-inline' blob:",
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src * data: blob:",
     "media-src * data: blob:",
     "font-src * data:",
