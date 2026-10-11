@@ -5,17 +5,33 @@ import { authorizeUrl, codeChallenge, exchangeCode, randomToken, revokeToken } f
 import { platform } from "./platform";
 import type { MenuClick, MenuItem, Tab } from "./platform/types";
 import { findCandidates } from "./save";
+import { getSettings, SETTINGS_KEY, type Settings } from "./settings";
 import { tokenStore } from "./tokens";
 import type { PageData, SaveRequest, WorkerMessage } from "./types";
 
-const MENUS: readonly MenuItem[] = [
+/** The right-click items, which the settings can turn off (plans/41). */
+const SAVE_MENUS: readonly MenuItem[] = [
   { id: "page", title: "Save page to Menagerie", contexts: ["page"] },
   { id: "link", title: "Save link to Menagerie", contexts: ["link"] },
   { id: "selection", title: "Save selection to Menagerie", contexts: ["selection"] },
   { id: "image", title: "Save image to Menagerie", contexts: ["image"] },
-  // On the toolbar button's own menu; Chrome only, as Safari has no side panel.
-  ...(platform.sidePanel ? [{ id: "sidepanel", title: "Open side panel", contexts: ["action"] } satisfies MenuItem] : []),
 ];
+/** On the toolbar button's own menu, always: the side panel (Chrome only, as Safari has none), and the share sheet when the button opens the panel. */
+const actionMenus = (s: Settings): MenuItem[] => [
+  ...(platform.sidePanel ? [{ id: "sidepanel", title: "Open side panel", contexts: ["action"] } satisfies MenuItem] : []),
+  ...(s.toolbar === "panel" ? [{ id: "sheet", title: "Save this page", contexts: ["action"] } satisfies MenuItem] : []),
+];
+
+const POPUP = "popup.html";
+
+/** The settings, in force: the right-click items, and what the toolbar button opens. */
+async function applySettings(): Promise<void> {
+  const s = await getSettings();
+  await platform.contextMenus.reset([...(s.menus ? SAVE_MENUS : []), ...actionMenus(s)]);
+  // The side panel opens from the button only when the button has no popup.
+  await platform.action.setPopup(s.toolbar === "panel" ? "" : POPUP);
+  await platform.sidePanel?.setOpenOnAction(s.toolbar === "panel").catch(() => undefined);
+}
 
 /** A context-menu request waiting for the popup to pick it up. */
 const PENDING_KEY = "pending";
@@ -28,10 +44,21 @@ interface PendingOAuth {
   redirectUri: string;
 }
 
-platform.onInstalled(() => void platform.contextMenus.reset(MENUS));
-platform.onStartup(() => void platform.contextMenus.reset(MENUS));
+platform.onInstalled(() => void applySettings());
+platform.onStartup(() => void applySettings());
+platform.local.watch(SETTINGS_KEY, () => void applySettings());
+
+// The side panel's own shortcut (plans/41); straight away, while the key press still counts as a user gesture.
+platform.commands?.onCommand((name, tab) => {
+  if (name === "open-side-panel" && platform.sidePanel && tab?.windowId !== undefined) void platform.sidePanel.open(tab.windowId).catch(() => undefined);
+});
 
 platform.contextMenus.onClicked((click, tab) => {
+  if (click.menuItemId === "sheet") {
+    // The toolbar opens the panel, so this item is how the share sheet opens from the button.
+    void openSheet();
+    return;
+  }
   if (click.menuItemId === "sidepanel") {
     // Straight away, while the click still counts as a user gesture.
     if (platform.sidePanel && tab?.windowId !== undefined) void platform.sidePanel.open(tab.windowId).catch(() => undefined);
@@ -131,9 +158,22 @@ function requestFor(click: MenuClick, tab?: Tab): SaveRequest | null {
   }
 }
 
+/**
+ * Opens the share sheet in the popup. When the toolbar button opens the side
+ * panel it has no popup, so the popup is set for this one opening and taken
+ * away again once it is showing.
+ */
+async function openSheet(): Promise<boolean> {
+  const panel = (await getSettings()).toolbar === "panel";
+  if (panel) await platform.action.setPopup(POPUP);
+  const opened = await platform.action.openPopup();
+  if (panel) await platform.action.setPopup("");
+  return opened;
+}
+
 async function handleMenu(request: SaveRequest): Promise<void> {
   await platform.session.set(PENDING_KEY, request);
-  if (await platform.action.openPopup()) return;
+  if (await openSheet()) return;
   // No popup to show from here (Safari, older Chrome): save to Saved and say so on the badge.
   await platform.session.remove(PENDING_KEY);
   await headlessSave(request);

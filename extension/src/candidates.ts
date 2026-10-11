@@ -63,13 +63,6 @@ export function linkCandidate(url: string): Candidate {
   return { media_type: "text/uri-list", confidence: 1, title, subtitle: "Saved as a link", entity_input: { media_type: "text/uri-list", body: url, title, aliases: [url] } };
 }
 
-/** One candidate, or a top one at ≥0.9 that leads the next by 0.1. */
-export function isClear(candidates: Candidate[]): boolean {
-  const [a, b] = candidates;
-  if (!a) return false;
-  return candidates.length === 1 || (a.confidence >= 0.9 && (b?.confidence ?? 0) < a.confidence - 0.1);
-}
-
 const MEDIA_LABELS: Record<string, string> = { "text/uri-list": "Link", "text/markdown": "Note", "application/ld+json": "Data" };
 
 /** A type's name for people: the schema.org subtype spaced out, or the media type's plain name. */

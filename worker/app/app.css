@@ -881,3 +881,9 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .save-options .opt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; }
 .save-options .opt-chips .mark-row { display: contents; }
 .share-footer { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px; margin-top: auto; padding: 16px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--md-surface) 28%); }
+
+/* The extension's side panel (plans/41): the site in a narrow column, the tab first, then the collections as rows with their covers. */
+.panel-page { display: flex; flex-direction: column; gap: 24px; min-height: 100dvh; padding: 16px 16px 24px; }
+.panel-row { gap: 12px; padding: 8px 10px; margin: 0 -10px; }
+.panel-cover { flex: none; width: 44px; height: 44px; }
+.panel-cover .cover { width: 44px; height: 44px; aspect-ratio: auto; border-radius: 10px; }

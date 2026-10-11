@@ -70,7 +70,11 @@ export interface Platform {
   runtime: {
     sendMessage<T>(message: unknown): Promise<T>;
     onMessage(handler: MessageHandler): void;
+    /** Opens the extension's settings page. */
+    openOptions(): Promise<void>;
   };
+  /** The manifest's keyboard commands; the handler gets the command's name and the tab it was pressed in. */
+  commands: { onCommand(handler: (name: string, tab?: Tab) => void): void } | null;
   contextMenus: {
     reset(items: readonly MenuItem[]): Promise<void>;
     onClicked(handler: (click: MenuClick, tab?: Tab) => void): void;
@@ -79,12 +83,18 @@ export interface Platform {
     /** False where the browser cannot open the popup from code. */
     openPopup(): Promise<boolean>;
     setBadge(text: string): Promise<void>;
+    /** The page the toolbar button opens; "" opens none, so a click goes to the side panel instead. */
+    setPopup(path: string): Promise<void>;
   };
   /**
    * Null where the browser has no side panel (Safari). `open` needs a user
    * gesture, so call it first in a click handler, before any await.
    */
-  sidePanel: { open(windowId: number): Promise<void> } | null;
+  sidePanel: {
+    open(windowId: number): Promise<void>;
+    /** Whether a click on the toolbar button opens the side panel (when the button has no popup). */
+    setOpenOnAction(open: boolean): Promise<void>;
+  } | null;
   onInstalled(handler: () => void): void;
   onStartup(handler: () => void): void;
 }
