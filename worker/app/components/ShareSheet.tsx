@@ -70,9 +70,11 @@ interface Placed {
 }
 
 /**
- * After the save: where the thing is (Saved, at first) and a picker to put it
- * somewhere else. Picking a collection moves what this share added; a thing
- * that was already there before stays, and is added to the new place too.
+ * After the save: where the thing is (Saved, at first), a picker to put it
+ * somewhere else, and a note and tags for it. Picking a collection moves
+ * what this share added; a thing that was already there before stays, and
+ * is added to the new place too. The note and tags are written when a field
+ * is left and before the sheet closes, and travel when the thing moves.
  */
 export function ShareSaved({ result, collections, origin, send }: { result: SaveResult; collections: CollectionSummary[]; origin: string; send: (m: Record<string, unknown>) => void }) {
   const editable = collections.filter((c) => c.role === "admin" || c.role === "edit");
@@ -81,15 +83,63 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moved, setMoved] = useState(false);
+  const [note, setNote] = useState("");
+  const [tags, setTags] = useState("");
+  // What has been written to the items where they are now, so a field left unchanged writes nothing.
+  const [written, setWritten] = useState({ note: "", tags: "" });
+  const [wrote, setWrote] = useState(false);
   const here = editable.find((c) => c.id === placed.collectionId) ?? null;
   const name = (c: CollectionSummary | null) => (!c ? result.name : c.kind === "saved" ? "Saved" : c.title);
   const path = here ? collectionPath(here) : result.path;
   const added = placed.items.some((i) => i.ours);
 
+  const tagList = (t: string) => t.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+
+  /**
+   * Writes the note and tags to the items where they are now. What this share
+   * added takes them as given; a thing that was already there keeps its own
+   * tags and gains these, and takes the note only when one was written.
+   */
+  async function write(at: Placed = placed, force = false): Promise<boolean> {
+    const noteChanged = force ? Boolean(note.trim()) : note !== written.note;
+    const tagsChanged = force ? tagList(tags).length > 0 : tags !== written.tags;
+    if (!noteChanged && !tagsChanged) return true;
+    const ours = at.items.filter((i) => i.ours && i.item_id).map((i) => i.item_id);
+    const theirs = at.items.filter((i) => !i.ours && i.item_id).map((i) => i.item_id);
+    const calls: Record<string, unknown>[] = [];
+    if (ours.length) calls.push({ item_ids: ours, ...(noteChanged ? { note: note.trim() || null } : {}), ...(tagsChanged ? { tags: tagList(tags) } : {}) });
+    if (theirs.length && ((noteChanged && note.trim()) || (tagsChanged && tagList(tags).length))) calls.push({ item_ids: theirs, ...(noteChanged && note.trim() ? { note: note.trim() } : {}), ...(tagsChanged && tagList(tags).length ? { add_tags: tagList(tags) } : {}) });
+    try {
+      for (const body of calls) {
+        const r = await fetch(`/api/collections/${at.collectionId}/items/update`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        if (!r.ok) throw new Error(String(r.status));
+      }
+      setWritten({ note, tags });
+      if (calls.length) setWrote(true);
+      return true;
+    } catch {
+      setError("Could not save the note and tags. Try again.");
+      return false;
+    }
+  }
+
+  /** Closes the sheet, or opens the app, after the note and tags are written. */
+  async function finish(message: Record<string, unknown>) {
+    setBusy(true);
+    const ok = await write();
+    setBusy(false);
+    if (ok) send(message);
+  }
+
   async function place(to: string) {
     if (to === placed.collectionId || busy) return;
     setBusy(true);
     setError(null);
+    // What is written travels with what this share added; write it first so the move carries it.
+    if (!(await write())) {
+      setBusy(false);
+      return;
+    }
     try {
       const ours = placed.items.filter((i) => i.ours && i.item_id);
       const theirs = placed.items.filter((i) => !(i.ours && i.item_id));
@@ -110,8 +160,11 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
         const d = (await r.json()) as { results: { status: string; item_id?: string | null; entity_id?: string }[] };
         for (const res of d.results) if (res.entity_id) next.push({ item_id: res.item_id ?? "", entity_id: res.entity_id, ours: res.status === "added" });
       }
-      setPlaced({ collectionId: to, items: next });
+      const now = { collectionId: to, items: next };
+      setPlaced(now);
       setMoved(true);
+      // A thing added to the new place, rather than moved there, gets the note and tags written again.
+      if (theirs.length) await write({ collectionId: to, items: now.items.filter((i) => theirs.some((t) => t.entity_id === i.entity_id)) }, true);
     } catch {
       setError("Could not move it there. Try again.");
     } finally {
@@ -131,10 +184,19 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
         </select>
         <span id="share-place-note" className="body-small muted">{busy ? "Moving…" : "Pick a collection to move it there."}</span>
       </label>
+      <label className="flex flex-col gap-1">
+        <span className="field-label">Note</span>
+        <textarea className="field margin-note" rows={3} maxLength={5000} value={note} placeholder="Why you kept it" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={busy} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="field-label">Tags, separated by commas</span>
+        <input className="field" value={tags} placeholder="to try, brunch, seattle" autoComplete="off" autoCapitalize="none" onChange={(e) => setTags(e.target.value)} onBlur={() => void write()} disabled={busy} />
+        {wrote && note === written.note && tags === written.tags && <span className="body-small muted">Note and tags saved</span>}
+      </label>
       {error && <p className="body-medium text-error">{error}</p>}
       <div className="flex gap-2">
-        {path && <button type="button" className="btn btn-filled" disabled={busy} onClick={() => send({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
-        <button type="button" className="btn btn-tonal" disabled={busy} onClick={() => send({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
+        {path && <button type="button" className="btn btn-filled" disabled={busy} onClick={() => void finish({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
+        <button type="button" className="btn btn-tonal" disabled={busy} onClick={() => void finish({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
       </div>
     </div>
   );
