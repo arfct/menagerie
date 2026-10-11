@@ -180,7 +180,7 @@ function Share() {
         {!result && <button type="button" className="btn btn-text btn-sm" aria-label="Cancel" onClick={() => send({ type: "cancel" })}><Icon name="close" /></button>}
       </header>
       {/* What the phone passed in, drawn the way iOS draws a link (plans/40). */}
-      {payload?.url && <div className="mb-4"><LinkPreviewCard link={payload} /></div>}
+      {payload?.url && <div className="mb-3"><LinkPreviewCard link={payload} /></div>}
       {body}
     </main>
   );

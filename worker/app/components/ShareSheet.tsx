@@ -174,16 +174,22 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="body-large">{moved ? `Moved to ${name(here)}` : added ? `Saved to ${name(here)}` : `Already in ${name(here)}`}</p>
-      <label className="flex flex-col gap-1">
-        <span className="field-label">Collection</span>
-        <select className="field" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy} aria-describedby="share-place-note">
-          {ordered.map((c) => (
-            <option key={c.id} value={c.id}>{name(c)}</option>
-          ))}
-        </select>
-        <span id="share-place-note" className="body-small muted">{busy ? "Moving…" : "Pick a collection to move it there."}</span>
-      </label>
+      {/* Where it is, as an iOS settings row: the label, the value, and the menu chevrons; the native picker lies over the row, so a tap opens iOS's own menu. */}
+      <div>
+        <div className="ios-group">
+          <label className="ios-row">
+            <span className="ios-row-label">Collection</span>
+            <span className="ios-row-value">{busy ? "Moving…" : name(here)}</span>
+            <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <select className="ios-row-select" aria-label="Collection" aria-describedby="share-place-note" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
+              {ordered.map((c) => (
+                <option key={c.id} value={c.id}>{name(c)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p id="share-place-note" className="ios-footnote">{moved ? `Moved to ${name(here)}.` : added ? `Saved to ${name(here)}.` : `Already in ${name(here)}.`} Pick a collection to move it there.</p>
+      </div>
       <label className="flex flex-col gap-1">
         <span className="field-label">Note</span>
         <textarea className="field margin-note" rows={3} maxLength={5000} value={note} placeholder="Why you kept it" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={busy} />
