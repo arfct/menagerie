@@ -33,6 +33,8 @@ export const TYPES: EntityType[] = [
   { key: "album", mediaType: LD_JSON, subtype: "MusicAlbum", mode: "global", publicRecord: true },
   { key: "track", mediaType: LD_JSON, subtype: "MusicRecording", mode: "global", publicRecord: true },
   { key: "book", mediaType: LD_JSON, subtype: "Book", mode: "global_override", publicRecord: true },
+  // A web page as a thing (plans/42): the page's own metadata, identified by its canonical URL.
+  { key: "page", mediaType: LD_JSON, subtype: "WebPage", mode: "global_override", publicRecord: false },
   { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
   { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
   { key: "markdown", mediaType: "text/markdown", mode: "global", publicRecord: false },

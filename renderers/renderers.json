@@ -27,8 +27,15 @@
         "preview"
       ]
     },
+    "application/ld+json;WebPage": {
+      "script": "/r/page.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
     "text/uri-list": {
-      "script": "/r/card.js",
+      "script": "/r/page.js",
       "modes": [
         "one",
         "preview"

@@ -85,7 +85,7 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     const aliases = await getAliases(env, row.id);
     // A stored thing shows its link preview as the row holds it (plans/38).
     const page = pageOf(row, aliases);
-    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count } } : {}), ...extra });
+    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count, embeddable: page.embeddable } } : {}), ...extra });
   };
 
   // 1. Exact identity against the store.

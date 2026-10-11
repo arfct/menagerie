@@ -22,6 +22,16 @@ export interface RenderItem {
   preview?: RenderPreview;
 }
 
+/** A thing's canonical page as the product keeps it (plans/38, plans/42): where it is, the site, the rating the site gives, and whether the page's own headers let it be framed. */
+export interface RenderPage {
+  url: string;
+  domain: string;
+  site_name: string | null;
+  rating: number | null;
+  rating_count: number | null;
+  embeddable: boolean | null;
+}
+
 export interface RenderParams {
   media_type: string;
   subtype: string | null;
@@ -32,6 +42,8 @@ export interface RenderParams {
   body?: string;
   /** The thing's picture, in modes one and preview, when it has one. */
   preview?: RenderPreview;
+  /** The thing's canonical page, in modes one and preview, when it has one. */
+  page?: RenderPage;
   /** The things, in collection order, in mode many. */
   items?: RenderItem[];
   next?: string | null;

@@ -28,5 +28,6 @@ export interface Registry {
 }
 export function normalize(entry: RawEntry): Entry;
 export function normalize(entry: null | undefined): null;
-export function lookup(registry: Registry, mediaType: string, subtype?: string | null): Entry;
+/** The entry that answers, with `matched`: the registry key it came from (the type's own, or a fallback such as `text/plain` or the any-type entry). */
+export function lookup(registry: Registry, mediaType: string, subtype?: string | null): Entry & { matched: string };
 export function makers(registry: Registry): { key: string; media_type: string; subtype: string | null; entry: Entry }[];

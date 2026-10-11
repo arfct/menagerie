@@ -49,7 +49,10 @@ describe("the catalog", () => {
     assert.equal(isKnown("Restaurant"), true);
     assert.equal(isKnown("Thing"), false);
     assert.equal(isKnown("CreativeWork"), false, "abstract");
-    assert.equal(isKnown("WebPage"), false, "a page's own block is not the thing on it");
+    assert.equal(isKnown("WebPage"), false, "a page's own block is not the thing on it: the entry says extract: false (plans/42)");
+    assert.equal(resolve(ld("WebPage")).key, "link", "yet the type itself is described");
+    assert.equal(resolve(ld("WebPage")).display.ratio, "1.91 / 1");
+    assert.equal(sameType(ld("WebPage"), { media_type: "text/uri-list" }), true, "a page and a bare link are one kind");
     assert.equal(isKnown("Article"), false);
     assert.equal(isKnown("Game"), true);
     assert.equal(isKnown("Spaceship"), false);

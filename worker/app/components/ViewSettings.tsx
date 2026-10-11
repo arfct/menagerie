@@ -17,7 +17,7 @@ const PREVIEWS: [Display["preview"], string][] = [["image", "Pictures"], ["text"
 const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left", "Top left"]];
 const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
 const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
-const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"]];
+const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"], ["1.91 / 1", "Wide"], ["2 / 3", "Tall"]];
 
 export interface SortChoice<T extends string> { value: T; options: [T, string][]; onSort: (v: T) => void }
 

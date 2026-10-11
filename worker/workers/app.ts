@@ -49,7 +49,10 @@ function secure(res: Response, env: Env, pathname = ""): Response {
       // MapLibre starts its worker from a blob.
       `connect-src 'self' blob: ${env.RENDER_ORIGIN} https://protomaps.github.io`,
       "worker-src 'self' blob:",
-      `frame-src ${env.RENDER_ORIGIN}`,
+      // The render origin's sandboxed frames, and any https page a reader
+      // asks to see in place (plans/42): the page renderer frames the live
+      // site only on a click, sandboxed, with no referrer.
+      `frame-src ${env.RENDER_ORIGIN} https:`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com https://appleid.apple.com",

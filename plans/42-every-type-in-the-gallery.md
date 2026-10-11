@@ -187,7 +187,14 @@ The body is the URL and the row has the title and the picture; add `page_descrip
 - **Gray.** The name of the page type in copy ("Link" in the catalog, "Bookmark" in the Gallery; this plan keeps "Link" and aliases the Gallery's key, as it does today). Whether `WebPage` is the subtype for everything or `og:type` should pick `Article`, `VideoObject`, `MusicRecording`; this plan says `WebPage` for all, since a refinement is a later resolver. Whether a prompt is its own media type or a note with a tag; its own type, so a collection can declare it. Whether the two-script registry entry for sites is cleaner than a page-trusted `site.js` that mounts a sandboxed frame for `one`; the two-script entry keeps "a page module never embeds content" absolute.
 - **Not verified.** The share of saved pages that allow framing (measured from the snapshot cache before the copy promises it). Apple's rate limit under a shared egress address (the day's cache is the hedge). That the `apps:` namespace in Gmail's export has not changed since it was documented. Open Library's cover coverage for recent editions.
 
-## Reopens when
+## What the build settled (proposal 1, pages)
+
+- **No subtitle, the domain instead.** The plan said `card: ["publisher"]` so rows would read "The Verge". Every page already gets plan 38's page line (its domain, linked in the item view), and a page whose site has no name would have read "theverge.com" twice. The entry's card is empty; the renderer's `one` draws the site's name beside the domain where they differ.
+- **`isKnown` honors `extract: false`.** The three extractors and the `ld` resolver already ask `isKnown`, so the guard is one condition there rather than a check in each; `resolve().known` reads false for WebPage, which nothing else read.
+- **The frame answer settles after the response.** The candidate carries `embeddable` from the snapshot, but a client stores the candidate's `entity_input` in a later request, which has no snapshot. `schedulePage` runs for a WebPage as it does for a place: `applyCanonicalPage` reads the page's cached snapshot (fetched again only if the cache has gone) and writes `page_url`, `page_site`, and `page_frame` once; a row with an answer keeps it.
+- **`lookup` says what matched.** The Gallery lights a type when the registry answered with the type's own entry (not `text/plain` or `*/*`); the five hand-set `supported` flags are gone.
+- **Checked against real pages.** theverge.com and MDN refuse frames (`X-Frame-Options`), Wikipedia and a GitHub Pages site allow them; the Wikipedia article renders live in the item dialog on "Show the page" and the box grows to fit.
+- **Not done here.** `manyEntryFor` on a declared, empty collection; the share of pages that allow framing (measure from the snapshot cache); `og:type` refinements.
 
 A type needs a fifth mode, or `many` for a mix. A site's embed is asked for more than its page. #121 is answered and a page carries its text. A source for wine or for lifting workouts appears. A `preview` tile needs the product's fonts and tokens inside the frame, which page trust was meant to avoid.
 

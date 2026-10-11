@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
-import type { Handle, Mount, RenderItem, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
+import type { Handle, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
@@ -18,8 +18,8 @@ import { resolvedTheme } from "../lib/theme";
 // same params and talks back through the same messages.
 
 export type RendererProps = {
-  /** The thing, or for `many`, any object naming the items' type; its preview fields, when present, reach the renderer. */
-  entity: Pick<Entity, "id" | "media_type" | "subtype" | "title"> & Partial<Pick<Entity, "preview_url" | "preview_hash" | "preview_width" | "preview_height">>;
+  /** The thing, or for `many`, any object naming the items' type; its preview and page fields, when present, reach the renderer. */
+  entity: Pick<Entity, "id" | "media_type" | "subtype" | "title"> & Partial<Pick<Entity, "preview_url" | "preview_hash" | "preview_width" | "preview_height" | "page">>;
   /** The bytes as text, when the caller has them; otherwise fetched. */
   body?: string | null;
   items?: RenderItem[];
@@ -86,6 +86,12 @@ function previewFor(entity: RendererProps["entity"]): RenderPreview | undefined 
   return entity.preview_url ? { url: entity.preview_url, hash: entity.preview_hash ?? null, width: entity.preview_width ?? null, height: entity.preview_height ?? null } : undefined;
 }
 
+/** The thing's canonical page (plans/38, plans/42), as renderers take it. */
+function pageFor(entity: RendererProps["entity"]): RenderPage | undefined {
+  const p = entity.page;
+  return p ? { url: p.url, domain: p.domain, site_name: p.site_name, rating: p.rating, rating_count: p.rating_count, embeddable: p.embeddable } : undefined;
+}
+
 function useLatest<T>(value: T) {
   const ref = useRef(value);
   useEffect(() => {
@@ -119,6 +125,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   const base = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
   const preview = previewFor(entity);
+  const page = pageFor(entity);
   const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
     media_type: entity.media_type,
     subtype: entity.subtype ?? null,
@@ -128,6 +135,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     base,
     ...(text !== undefined ? { body: text } : {}),
     ...(preview ? { preview } : {}),
+    ...(page ? { page } : {}),
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
     ...(readonly ? { readonly: true } : {}),
@@ -166,7 +174,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
       handle.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base, preview?.url, preview?.hash]);
+  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base, preview?.url, preview?.hash, page?.url, page?.embeddable]);
 
   useEffect(() => {
     handle.current?.focus?.(focus ?? null);
@@ -195,6 +203,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
   const renderOrigin = root?.renderOrigin ?? "";
   const itemsKey = items ? JSON.stringify(items.map((i) => i.id)) : "";
   const preview = previewFor(entity);
+  const page = pageFor(entity);
 
   useEffect(() => {
     let cancelled = false;
@@ -203,7 +212,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
     let sent = false;
     let lastText: string | undefined;
     const post = (text: string | undefined) =>
-      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(preview ? { preview } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
+      frame.contentWindow?.postMessage({ ...(text !== undefined ? { body: text } : {}), ...(preview ? { preview } : {}), ...(page ? { page } : {}), ...(items ? { items } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline" }, "*");
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.contentWindow || (e.origin !== "null" && e.origin !== renderOrigin)) return;
       if (e.data?.ready && !sent) send();

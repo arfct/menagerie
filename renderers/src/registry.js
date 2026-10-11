@@ -25,17 +25,17 @@ export function normalize(entry) {
   return { ...entry, modes: modes.includes("one") ? modes : ["one", ...modes], trust: entry.trust === "frame" ? "frame" : "page" };
 }
 
-/** The entry for a media type and subtype, or the generic fallback. */
+/** The entry for a media type and subtype, or the generic fallback. `matched` is the registry key that answered, so a caller can tell a type's own entry from the text or any-type fallbacks. */
 export function lookup(registry, mediaType, subtype) {
   const r = registry.renderers;
   const mt = (mediaType || "").toLowerCase().split(";")[0];
-  return normalize(
-    (subtype && r[`${mt};${subtype}`]) ||
-      r[mt] ||
-      (mt.endsWith("+json") || mt === "application/json" ? r["application/json"] : null) ||
-      (mt.startsWith("text/") ? r["text/plain"] : null) ||
-      r["*/*"],
-  );
+  const key =
+    (subtype && r[`${mt};${subtype}`] && `${mt};${subtype}`) ||
+    (r[mt] && mt) ||
+    ((mt.endsWith("+json") || mt === "application/json") && r["application/json"] && "application/json") ||
+    (mt.startsWith("text/") && r["text/plain"] && "text/plain") ||
+    "*/*";
+  return { ...normalize(r[key]), matched: key };
 }
 
 /** Every entry that can make a thing, with the media type to make it as, for the Add composer. */

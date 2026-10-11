@@ -1969,6 +1969,8 @@ export type components = {
             rating: number | null;
             /** @description How many ratings the site counts. */
             rating_count: number | null;
+            /** @description Whether the page's own headers allow it in a frame on another site (no X-Frame-Options, no frame-ancestors), read when the page was last fetched; null when not read (plans/41). */
+            embeddable: boolean | null;
             /** @description When the page was last read; null when it has only been named. */
             read_at?: string | null;
         };
@@ -2082,10 +2084,10 @@ export type components = {
              */
             caption?: "start" | "center";
             /**
-             * @description The shape of a card's picture: square, portrait, or landscape (plans/24).
+             * @description The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41).
              * @enum {string}
              */
-            ratio?: "1 / 1" | "4 / 5" | "3 / 2";
+            ratio?: "1 / 1" | "4 / 5" | "3 / 2" | "1.91 / 1" | "2 / 3";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */
