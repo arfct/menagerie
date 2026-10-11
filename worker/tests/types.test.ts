@@ -20,7 +20,7 @@ describe("the type catalog", () => {
     const vg = types.find((t) => t.type === "VideoGame")!;
     expect(vg.key).toBe("game");
     expect(vg.chain).toEqual(["VideoGame", "Game", "CreativeWork", "Thing"]);
-    expect(vg.identity.map((i) => i.scheme)).toEqual(["nintendo", "igdb", "wikidata"]);
+    expect(vg.identity.map((i) => i.scheme)).toEqual(["nintendo", "igdb", "apple", "wikidata"]);
     expect(vg.card).toEqual(["gamePlatform", "publisher", "datePublished"]);
     expect(types.some((t) => t.type === "Thing")).toBe(false);
   });
@@ -53,7 +53,7 @@ describe("the type catalog", () => {
     const p = await makePerson("collector");
     const bare = await call("POST", "/entities", { headers: p.headers, body: game("Golden Sun") });
     expect(bare.status).toBe(201);
-    expect(bare.json.warnings).toEqual([expect.stringMatching(/Video game saved without an identifier; nintendo:, igdb:, wikidata:/)]);
+    expect(bare.json.warnings).toEqual([expect.stringMatching(/Video game saved without an identifier; nintendo:, igdb:, apple:, wikidata:/)]);
     const first = await call("POST", "/entities", { headers: p.headers, body: game("Pokémon Emerald", ["nintendo:AGB-BPEE-USA", "https://en.wikipedia.org/wiki/Pokémon_Emerald"]) });
     expect(first.status).toBe(201);
     expect(first.json.warnings).toBeUndefined();

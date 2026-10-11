@@ -32,7 +32,7 @@ describe("the catalog", () => {
     assert.deepEqual(resolve({ media_type: "application/x-unknown" }).marks, { want: { label: "Want", verb: "wants", again: "Want again" }, done: null, own: null });
     assert.equal(resolve({ media_type: "image/png" }).marks.want, null);
     assert.deepEqual(game.card, ["gamePlatform", "publisher", "datePublished"]);
-    assert.deepEqual(game.identity.map((i) => i.scheme), ["nintendo", "igdb", "wikidata"]);
+    assert.deepEqual(game.identity.map((i) => i.scheme), ["nintendo", "igdb", "apple", "wikidata"]);
     assert.equal(game.ranked, true);
   });
 
@@ -40,7 +40,7 @@ describe("the catalog", () => {
     const board = resolve(ld("BoardGame"));
     assert.equal(board.known, true, "in the tree, no entry of its own");
     assert.equal(board.key, "game");
-    assert.deepEqual(board.identity.map((i) => i.scheme), ["igdb", "wikidata"]);
+    assert.deepEqual(board.identity.map((i) => i.scheme), ["igdb", "apple", "wikidata"], "every work may carry an Apple id (plans/42)");
     const cafe = resolve(ld("CafeOrCoffeeShop"));
     assert.equal(cafe.known, true);
     assert.equal(cafe.key, "place");
@@ -99,7 +99,11 @@ describe("the catalog", () => {
   it("lists every entry resolved, JSON-LD types first", () => {
     const list = listTypes();
     assert.equal(list[0].type, "Place", "the abstract roots are left out");
-    assert.ok(list.some((t) => t.type === "VideoGame" && t.identity.length === 3));
+    assert.ok(list.some((t) => t.type === "VideoGame" && t.identity.length === 4));
+    assert.ok(list.some((t) => t.type === "Wine" && t.key === "wine" && t.chain.includes("Product")), "wine is a product (plans/42)");
+    assert.equal(checkAlias(ld("Book"), "apple:364709193"), null);
+    assert.equal(resolve(ld("Book")).display.ratio, "2 / 3", "covers are tall");
+    assert.equal(resolve(ld("SoftwareApplication")).display.frame, false, "an app's icon is its own frame");
     assert.ok(list.some((t) => t.type === "text/vnd.menagerie.colors"));
   });
 

@@ -67,6 +67,10 @@ function placeholderFor(t: TypeRef | null): string {
     case "image": return "Paste an image link, or attach a photo";
     case "palette": return "Paste colors, such as #1f5a3f #eceee4";
     case "marble": return "Paste a link, or make one below";
+    case "book": return "Type a book's name or ISBN, or paste its link";
+    case "film": return "Type a film's name, or paste its link";
+    case "music": return "Type an album or a song, or paste its link";
+    case "app": return "Type an app's name, or paste its App Store link";
     default: return `Paste a link to a ${m.label.toLowerCase()}, or type its name`;
   }
 }
