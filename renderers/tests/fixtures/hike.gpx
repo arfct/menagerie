@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="menagerie fixtures" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
+  <metadata>
+    <name>Dipsea &amp; Steep Ravine loop</name>
+    <desc><![CDATA[A hike with no times: elevation only.]]></desc>
+  </metadata>
+  <trk>
+    <name>Dipsea &amp; Steep Ravine loop</name>
+    <type>hiking</type>
+    <trkseg>
+      <trkpt lat="37.8940" lon="-122.6360"><ele>120</ele></trkpt>
+      <trkpt lat="37.8952" lon="-122.6375"><ele>121</ele></trkpt>
+      <trkpt lat="37.8965" lon="-122.6392"><ele>150</ele></trkpt>
+      <trkpt lat="37.8978" lon="-122.6410"><ele>149</ele></trkpt>
+      <trkpt lat="37.8990" lon="-122.6430"><ele>210</ele></trkpt>
+      <trkpt lat="37.9004" lon="-122.6448"><ele>260</ele></trkpt>
+      <trkpt lat="37.9018" lon="-122.6465"><ele>330</ele><extensions><gpxx:TrackPointExtension><gpxx:Temperature>18</gpxx:Temperature></gpxx:TrackPointExtension></extensions></trkpt>
+      <trkpt lat="37.9030" lon="-122.6440"><ele>331</ele></trkpt>
+      <trkpt lat="37.9040" lon="-122.6410"><ele>300</ele></trkpt>
+      <trkpt lat="37.9032" lon="-122.6385"><ele>240</ele></trkpt>
+      <trkpt lat="37.9015" lon="-122.6370"><ele>180</ele></trkpt>
+      <trkpt lat="37.8995" lon="-122.6362"><ele>130</ele></trkpt>
+      <trkpt lat="37.8975" lon="-122.6355"><ele>118</ele></trkpt>
+      <trkpt lat="37.8955" lon="-122.6352"><ele>120</ele></trkpt>
+      <trkpt lat='37.8940' lon='-122.6360'><ele>120</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

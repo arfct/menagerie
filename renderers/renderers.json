@@ -95,6 +95,17 @@
     "application/geo+json": {
       "script": "/r/map.js"
     },
+    "application/gpx+xml": {
+      "script": "/r/map.js",
+      "modes": [
+        "one",
+        "many"
+      ],
+      "many": {
+        "label": "Map",
+        "icon": "map"
+      }
+    },
     "application/vnd.menagerie+json": {
       "script": "/r/list.js",
       "style": "/r/generic.css",

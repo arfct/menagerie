@@ -63,3 +63,8 @@ export function typeByKey(key: string): EntityType | undefined {
 export function isJsonMediaType(mediaType: string): boolean {
   return mediaType === "application/json" || mediaType.endsWith("+json");
 }
+
+/** Types whose body rides on the entity in listings: JSON, which a row's describe() reads, and GPX, which a collection's map draws from its items (plans/42, 5). */
+export function carriesBody(mediaType: string): boolean {
+  return isJsonMediaType(mediaType) || mediaType === "application/gpx+xml";
+}

@@ -25,7 +25,7 @@
     "text/plain": {"key": "text", "label": "Text", "plural": "Texts", "icon": "text", "display": {"preview": "text"}, "marks": {"want": null}},
     "text/markdown": {"key": "text", "label": "Note", "plural": "Notes", "icon": "text", "display": {"preview": "text"}, "marks": {"want": null}},
     "text/uri-list": {"key": "link", "label": "Link", "plural": "Links", "icon": "link", "about": "Links to anything, kept as their address until the page is read.", "display": {"view": "grid", "ratio": "1.91 / 1"}, "marks": {"want": {"label": "Read later", "verb": "wants to read"}, "done": {"label": "Read", "verb": "read"}}},
-    "application/gpx+xml": {"key": "trail", "label": "Route", "plural": "Routes", "icon": "map", "about": "Routes on a map, with the distance and the climb.", "marks": {"want": {"label": "Want to go", "verb": "wants to go on"}, "done": {"label": "Done", "verb": "did"}}},
+    "application/gpx+xml": {"key": "trail", "label": "Route", "plural": "Routes", "icon": "map", "about": "Routes on a map, with the distance and the climb.", "display": {"view": "many"}, "marks": {"want": {"label": "Want to go", "verb": "wants to go on"}, "done": {"label": "Done", "verb": "did"}}},
     "application/geo+json": {"key": "place", "label": "Map", "plural": "Maps", "icon": "map", "marks": {"want": null}},
     "application/vnd.menagerie+json": {"key": "list", "label": "Collection", "plural": "Collections", "icon": "collections", "marks": {"want": null}},
     "application/json": {"key": "json", "label": "Data", "plural": "Data", "icon": "code", "marks": {"want": null}},
