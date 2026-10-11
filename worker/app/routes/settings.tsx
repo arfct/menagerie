@@ -99,10 +99,7 @@ function Settings() {
         )}
         <act.Form className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="token" />
-          <div>
-            <label className="field-label" htmlFor="name">New personal token</label>
-            <input id="name" className="field" name="name" placeholder="What will use it, such as Claude Code" required maxLength={80} />
-          </div>
+          <input id="name" className="field" name="name" aria-label="New personal token: what will use it" placeholder="New token: what will use it, such as Claude Code" required maxLength={80} />
           <fieldset className="flex flex-col gap-1 body-medium">
             <legend className="field-label">Scopes</legend>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="read" defaultChecked /> read: see what you can see</label>
