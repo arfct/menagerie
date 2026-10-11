@@ -1873,9 +1873,11 @@
                 "enum": [
                   "1 / 1",
                   "4 / 5",
-                  "3 / 2"
+                  "3 / 2",
+                  "1.91 / 1",
+                  "2 / 3"
                 ],
-                "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
               }
             }
           },
@@ -1974,9 +1976,11 @@
                           "enum": [
                             "1 / 1",
                             "4 / 5",
-                            "3 / 2"
+                            "3 / 2",
+                            "1.91 / 1",
+                            "2 / 3"
                           ],
-                          "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                          "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
                         }
                       }
                     },
@@ -2251,9 +2255,11 @@
                           "enum": [
                             "1 / 1",
                             "4 / 5",
-                            "3 / 2"
+                            "3 / 2",
+                            "1.91 / 1",
+                            "2 / 3"
                           ],
-                          "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                          "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
                         }
                       }
                     },
@@ -2454,9 +2460,11 @@
                     "enum": [
                       "1 / 1",
                       "4 / 5",
-                      "3 / 2"
+                      "3 / 2",
+                      "1.91 / 1",
+                      "2 / 3"
                     ],
-                    "description": "The shape of a card's picture: square, portrait, or landscape (plans/24)."
+                    "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
                   }
                 }
               },

@@ -4,7 +4,7 @@
 // web address is dropped, so content can't smuggle a script scheme into a
 // link. There is no way to insert markup here on purpose.
 
-const LINK_SCHEMES = /^(https?:|mailto:)/i;
+const LINK_SCHEMES = /^(https?:|mailto:|tel:)/i;
 const MEDIA_SCHEMES = /^(https?:|data:image\/|blob:)/i;
 
 /** A URL safe to use as a link, or null. */

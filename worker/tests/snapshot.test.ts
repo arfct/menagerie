@@ -88,18 +88,43 @@ describe("the page snapshot", () => {
 });
 
 describe("resolvers on the snapshot", () => {
-  it("turns any page into a titled, imaged link with both URLs as aliases", async () => {
+  it("turns any page into a WebPage thing with the page's own metadata and both URLs as aliases (plans/42)", async () => {
     const fetcher = site({ "https://glass.example/why-marbles-roll?utm_source=feed": ARTICLE });
     const [c] = await resolveHint(env, null, { type: LD, hint: { url: "https://glass.example/why-marbles-roll?utm_source=feed" } }, { fetcher });
-    expect(c).toMatchObject({ media_type: "text/uri-list", title: "Why marbles roll", subtitle: "Glass Weekly · A short history of glass toys.", confidence: 0.85 });
+    expect(c).toMatchObject({ media_type: LD, subtype: "WebPage", title: "Why marbles roll", subtitle: "Glass Weekly · A short history of glass toys.", confidence: 0.85 });
     expect(c!.aliases).toEqual(["https://www.glass.example/why-marbles-roll", "https://glass.example/why-marbles-roll"]);
-    expect(c!.entity_input).toMatchObject({ body: "https://www.glass.example/why-marbles-roll", image: "https://glass.example/img/marbles.jpg" });
+    expect(c!.entity_input).toMatchObject({ media_type: LD, subtype: "WebPage", image: "https://glass.example/img/marbles.jpg" });
+    const body = JSON.parse(c!.entity_input!.body) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      "@type": "WebPage",
+      url: "https://www.glass.example/why-marbles-roll",
+      name: "Why marbles roll",
+      description: "A short history of glass toys.",
+      image: "https://glass.example/img/marbles.jpg",
+      inLanguage: "en",
+      publisher: { "@type": "Organization", name: "Glass Weekly", logo: "https://glass.example/fav.png" },
+      author: { "@type": "Person", name: "R. Glass" },
+    });
+    // The page's own WebPage block never became the thing: the link resolver built this one, with the description only it sets.
+    expect(c!.page).toEqual({ url: "https://www.glass.example/why-marbles-roll", domain: "glass.example", site_name: "Glass Weekly", rating: null, rating_count: null, embeddable: true });
   });
 
   it("no longer calls an ordinary page a product", async () => {
     const fetcher = site({ "https://glass.example/plain": ARTICLE });
     const [c] = await resolveHint(env, null, { type: LD, hint: { url: "https://glass.example/plain" } }, { fetcher });
-    expect(c!.media_type).toBe("text/uri-list");
+    expect(c!.subtype).toBe("WebPage");
+  });
+
+  it("reads whether the page may be framed from its headers", async () => {
+    const fetcher = site({
+      "https://walled.example/xfo": { status: 200, headers: { "content-type": "text/html", "x-frame-options": "SAMEORIGIN" }, body: ARTICLE },
+      "https://walled.example/csp": { status: 200, headers: { "content-type": "text/html", "content-security-policy": "default-src 'self'; frame-ancestors 'self' https://partner.example" }, body: ARTICLE },
+      "https://open.example/any": { status: 200, headers: { "content-type": "text/html", "content-security-policy": "frame-ancestors *" }, body: ARTICLE },
+    });
+    const embeddable = async (url: string) => (await resolveHint(env, null, { type: LD, hint: { url } }, { fetcher }))[0]!.page!.embeddable;
+    expect(await embeddable("https://walled.example/xfo")).toBe(false);
+    expect(await embeddable("https://walled.example/csp")).toBe(false);
+    expect(await embeddable("https://open.example/any")).toBe(true);
   });
 
   it("takes any JSON-LD type the catalog knows as itself, cleaned, with its image", async () => {
@@ -126,7 +151,9 @@ describe("resolvers on the snapshot", () => {
     const log: string[] = [];
     const fetcher = site({}, log);
     const [c] = await resolveHint(env, null, { type: LD, hint: { url: "https://quiet.example/post", page: { url: "https://quiet.example/post", title: "Quiet post", og: { "og:image": "https://quiet.example/p.jpg" } } } }, { fetcher });
-    expect(c).toMatchObject({ media_type: "text/uri-list", title: "Quiet post" });
+    expect(c).toMatchObject({ subtype: "WebPage", title: "Quiet post" });
+    // The phone's page carried no headers, so whether it may be framed is not known.
+    expect(c!.page!.embeddable).toBeNull();
     expect(log).toEqual([]);
   });
 });
@@ -141,8 +168,9 @@ describe("walls and error pages", () => {
     expect(amazon).toMatchObject({ subtype: "Product", title: "Amazon B0BSHF7WHW", confidence: 0.3 });
     expect(amazon!.entity_input!.image).toBeUndefined();
     const [repo] = await resolveHint(env, null, { type: LD, hint: { url: "https://github.com/private/repo" } }, { fetcher });
-    expect(repo).toMatchObject({ media_type: "text/uri-list", title: "github.com/private/repo", confidence: 0.5 });
+    expect(repo).toMatchObject({ subtype: "WebPage", title: "github.com/private/repo", confidence: 0.5 });
     expect(repo!.entity_input!.image).toBeUndefined();
+    expect(JSON.parse(repo!.entity_input!.body)).toEqual({ "@context": "https://schema.org", "@type": "WebPage", url: "https://github.com/private/repo", name: "github.com/private/repo", publisher: { "@type": "Organization", name: "github.com" } });
   });
 
   it("with the extension's page, the walled product arrives with its real name", async () => {

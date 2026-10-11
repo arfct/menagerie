@@ -93,13 +93,20 @@ describe("marbles through the API", () => {
     // An entry that names neither: one mode, page trust.
     const json = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/json"]!;
     expect(json).toMatchObject({ modes: ["one"], trust: "page" });
-    const html = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["text/html"]!;
-    expect(html).toMatchObject({ modes: ["one"], trust: "frame" });
+    const html = (res.json.renderers as Record<string, { modes: string[]; trust: string; scripts?: Record<string, string> }>)["text/html"]!;
+    // A site draws in the frame and is written in the page (plans/42): the second script answers edit and preview, made absolute like the first.
+    expect(html).toMatchObject({ modes: ["one", "edit", "preview"], trust: "frame" });
+    expect(html.scripts?.edit).toMatch(/^https?:\/\/.+\/r\/site\.js$/);
+    expect(html.scripts?.preview).toMatch(/^https?:\/\/.+\/r\/site\.js$/);
+    const font = (res.json.renderers as Record<string, { script: string; modes: string[]; trust: string }>)["font/ttf"]!;
+    expect(font).toMatchObject({ modes: ["one", "preview"], trust: "page" });
+    expect(font.script).toMatch(/\/r\/font\.js$/);
   });
 
   it("keeps drawn covers to the types that draw previews", async () => {
     const ada = await makePerson("ada");
-    const site = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "text/html", body: "<p>Hello</p>" } });
+    // A site's tile is drawn by its page-trusted preview (plans/42), so the type with no preview mode here is plain JSON.
+    const site = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "application/json", body: '{"hello":1}' } });
     const res = await call("PUT", `/entities/${site.json.id}/preview`, { headers: ada.headers, body: { png_base64: b64(PNG) } });
     expect(res.status).toBe(400);
   });

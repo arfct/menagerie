@@ -62,6 +62,8 @@ export interface PlacePage {
   site_name: string;
   rating: number | null;
   rating_count: number | null;
+  /** Google refuses frames; a Maps page is never read for its headers. */
+  embeddable: null;
 }
 
 export function candidateFromPlace(p: GooglePlace, confidence: number, image?: string, page?: PlacePage): Candidate {
@@ -157,7 +159,7 @@ async function looksFor(ctx: ResolveContext, places: GooglePlace[], preview: Map
       }
     }
     seen ??= remembered?.preview ?? null;
-    out.set(p.id, { image: seen?.image, page: { url: mapsPageUrl(cid), domain: "maps.google.com", site_name: "Google Maps", rating: seen?.rating ?? null, rating_count: seen?.ratingCount ?? null } });
+    out.set(p.id, { image: seen?.image, page: { url: mapsPageUrl(cid), domain: "maps.google.com", site_name: "Google Maps", rating: seen?.rating ?? null, rating_count: seen?.ratingCount ?? null, embeddable: null } });
   }
   // A place without a Google photo takes its website's picture.
   const sites = await websiteImages(ctx, places.filter((p) => !out.get(p.id)?.image));
@@ -207,7 +209,7 @@ function placeFromLink(ref: GoogleRef | null, preview: MapsPreview | null): Cand
   if (ref?.cid) {
     ld.sameAs = mapsPageUrl(ref.cid);
     aliases.push(mapsPageUrl(ref.cid));
-    page = { url: mapsPageUrl(ref.cid), domain: "maps.google.com", site_name: "Google Maps", rating: preview?.rating ?? null, rating_count: preview?.ratingCount ?? null };
+    page = { url: mapsPageUrl(ref.cid), domain: "maps.google.com", site_name: "Google Maps", rating: preview?.rating ?? null, rating_count: preview?.ratingCount ?? null, embeddable: null };
   }
   return [{
     media_type: LD_JSON,

@@ -4,13 +4,14 @@ import { useRouter } from "@tanstack/react-router";
 import { Link, useGo } from "../lib/nav";
 import { afterWrite } from "../lib/queries";
 import { Icon } from "./Icon";
-import { Renderer } from "./Renderer";
+import { DraftDrawing, Renderer } from "./Renderer";
 import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
+import { ACCEPT, bytesType, sniffText, textType } from "../lib/file-types";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
 // composer box wherever it appears: the popover behind every plus, the Add
@@ -23,8 +24,6 @@ import { collectionPath } from "../lib/urls";
 // anywhere on the page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
-const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
-const TEXT_TYPES = new Set(Object.values(BY_EXT));
 /** The types a person can make here: every renderer with an edit mode. */
 const MAKERS = makers(registry);
 
@@ -37,20 +36,24 @@ function toBase64(file: Blob): Promise<string> {
   });
 }
 
-/** A file as a candidate: photos as their bytes, notes, routes, and map data as text. */
+/** A file as a candidate: photos and fonts as their bytes; notes, routes, map data, contacts, configs, layouts, filters, and searches as text. */
 async function fileCandidate(f: File): Promise<Candidate> {
-  const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-  const type = BY_EXT[ext] ?? f.type;
   if (f.size > MAX_BYTES) throw new Error(`${f.name} is over 25 MB.`);
   const named = f.name.replace(/\.[^.]+$/, "");
   const title = !named || /^image$/i.test(named) ? "Pasted image" : named;
   const size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`;
-  if (type.startsWith("image/") && type !== "image/svg+xml") {
-    return { media_type: type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
+  if (f.type.startsWith("image/") && f.type !== "image/svg+xml") {
+    return { media_type: f.type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: f.type, bytes_base64: await toBase64(f), title } };
   }
-  if (TEXT_TYPES.has(type) || type.startsWith("text/")) {
-    const media_type = TEXT_TYPES.has(type) ? type : "text/plain";
-    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body: await f.text(), title } };
+  const binary = bytesType(f.name);
+  if (binary) {
+    return { media_type: binary, confidence: 1, title, subtitle: size, entity_input: { media_type: binary, bytes_base64: await toBase64(f), title } };
+  }
+  const byName = textType(f.name, f.type);
+  if (byName) {
+    const body = await f.text();
+    const media_type = sniffText(byName, body);
+    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body, title } };
   }
   throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
 }
@@ -67,6 +70,11 @@ function placeholderFor(t: TypeRef | null): string {
     case "image": return "Paste an image link, or attach a photo";
     case "palette": return "Paste colors, such as #1f5a3f #eceee4";
     case "marble": return "Paste a link, or make one below";
+    case "contact": return "Drop a .vcf file, or add one below";
+    case "book": return "Type a book's name or ISBN, or paste its link";
+    case "film": return "Type a film's name, or paste its link";
+    case "music": return "Type an album or a song, or paste its link";
+    case "app": return "Type an app's name, or paste its App Store link";
     default: return `Paste a link to a ${m.label.toLowerCase()}, or type its name`;
   }
 }
@@ -372,7 +380,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   };
   const pickers = (
     <>
-      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept="image/*,.md,.markdown,.txt,.json,.geojson,.gpx,.html,.htm,text/*" />
+      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept={ACCEPT} />
       <input ref={cameraPicker} type="file" hidden onChange={onFiles} accept="image/*" capture="environment" />
     </>
   );
@@ -509,11 +517,13 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   );
 }
 
-/** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit). */
+/** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit), and under it the drawing of the draft when the type draws in the frame (plans/42). */
 function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
+  const entity = { id: "", media_type: maker.media_type, subtype: maker.subtype, title: null };
   return (
     <div className="flex flex-col gap-4">
-      <Renderer entity={{ id: "", media_type: maker.media_type, subtype: maker.subtype, title: null }} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
+      <Renderer entity={entity} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
+      <DraftDrawing entity={entity} draft={draft} />
       <div className="flex flex-wrap items-center gap-2">
         {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
         <span className="grow" />

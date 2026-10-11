@@ -7,7 +7,8 @@ export function renderersFor(origin: string) {
   const base = origin.replace(/\/$/, "");
   const entries = Object.entries(registry.renderers).map(([key, raw]) => {
     const e = normalize(raw);
-    return [key, { ...e, script: base + e.script, ...(e.style ? { style: base + e.style } : {}) }];
+    const scripts = e.scripts ? { scripts: Object.fromEntries(Object.entries(e.scripts).map(([mode, path]) => [mode, base + path])) } : {};
+    return [key, { ...e, script: base + e.script, ...(e.style ? { style: base + e.style } : {}), ...scripts }];
   });
   return { origin: base, renderers: Object.fromEntries(entries) };
 }

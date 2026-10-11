@@ -155,6 +155,7 @@ paths:
                       required: [script, modes, trust]
                       properties:
                         script: { type: string, format: uri }
+                        scripts: { type: object, description: "A frame-trusted entry's page-trusted modules for edit and preview (plans/42): the drawing runs content in the frame, the editor and the tile do not.", properties: { edit: { type: string, format: uri }, preview: { type: string, format: uri } } }
                         style: { type: string, format: uri }
                         modes: { type: array, items: { type: string, enum: [one, many, preview, edit] } }
                         trust: { type: string, enum: [page, frame] }
@@ -2456,18 +2457,19 @@ components:
         page:
           oneOf: [{ $ref: "#/components/schemas/LinkPreview" }, { type: "null" }]
           description: "The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one."
-        body: { type: [string, "null"], description: Present when the bytes are small JSON; otherwise fetch /bytes. }
+        body: { type: [string, "null"], description: "Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes." }
         created_at: { $ref: "#/components/schemas/Timestamp" }
     LinkPreview:
       type: object
       description: "A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name."
-      required: [url, domain, site_name, rating, rating_count]
+      required: [url, domain, site_name, rating, rating_count, embeddable]
       properties:
         url: { type: string, format: uri, description: The canonical page. }
         domain: { type: string, description: "The page's host without www, to show: maps.google.com." }
         site_name: { type: [string, "null"], description: "The site as it names itself: Google Maps." }
         rating: { type: [number, "null"], description: "The site's rating, on its own scale (Google's is 1 to 5)." }
         rating_count: { type: [integer, "null"], description: How many ratings the site counts. }
+        embeddable: { type: [boolean, "null"], description: "Whether the page's own headers allow it in a frame on another site (no X-Frame-Options, no frame-ancestors), read when the page was last fetched; null when not read (plans/41)." }
         read_at: { type: [string, "null"], description: When the page was last read; null when it has only been named. }
     Candidate:
       type: object
@@ -2567,7 +2569,7 @@ components:
         align: { type: string, enum: [center, top-left], description: "Where a picture sits in its frame: centered and cropped, or anchored top left, as for type specimens." }
         frame: { type: boolean, description: "Whether a card's picture sits on a tinted, rounded frame." }
         caption: { type: string, enum: [start, center], description: "How a card's caption aligns." }
-        ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2"], description: "The shape of a card's picture: square, portrait, or landscape (plans/24)." }
+        ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2", "1.91 / 1", "2 / 3"], description: "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)." }
     CatalogType:
       type: object
       required: [type, media_type, subtype, key, label, plural, icon, statuses, marks, card, ranked, display, identity, chain, known]

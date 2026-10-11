@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="menagerie fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Water on the ridge</name></metadata>
+  <wpt lat="37.9240" lon="-122.5960">
+    <ele>700</ele>
+    <name>Rock Spring</name>
+    <desc>Spring-fed trough; filter it.</desc>
+    <sym>Drinking Water</sym>
+  </wpt>
+  <wpt lat="37.9080" lon="-122.6230">
+    <name>Pantoll fountain</name>
+    <cmt>Tap by the ranger station</cmt>
+  </wpt>
+  <wpt lat="37.9280" lon="-122.5790"/>
+</gpx>

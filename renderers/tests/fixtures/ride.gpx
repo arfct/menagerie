@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="menagerie fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Morning ride</name><time>2026-10-04T14:00:00Z</time></metadata>
+  <trk>
+    <name>Morning ride</name>
+    <type>cycling</type>
+    <trkseg>
+      <trkpt lat="37.7700" lon="-122.4500"><ele>20</ele><time>2026-10-04T14:00:00Z</time></trkpt>
+      <trkpt lat="37.7900" lon="-122.4500"><ele>22</ele><time>2026-10-04T14:10:00Z</time></trkpt>
+      <trkpt lat="37.8100" lon="-122.4500"><ele>45</ele><time>2026-10-04T14:20:00Z</time></trkpt>
+      <trkpt lat="37.8300" lon="-122.4500"><ele>30</ele><time>2026-10-04T14:30:00Z</time></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="37.8300" lon="-122.4700"><ele>30</ele><time>2026-10-04T14:40:00Z</time></trkpt>
+      <trkpt lat="37.8100" lon="-122.4700"><ele>60</ele><time>2026-10-04T14:50:00Z</time></trkpt>
+      <trkpt lat="37.7900" lon="-122.4700"><ele>15</ele><time>2026-10-04T15:00:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

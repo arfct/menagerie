@@ -36,6 +36,8 @@ export interface EntityRow {
   page_rating?: number | null;
   page_rating_count?: number | null;
   page_fetched_at?: string | null;
+  /** Whether the page lets another site frame it (plans/42): 1, 0, or null for not read. */
+  page_frame?: number | null;
   owner_id: string;
   shard: string;
   created_at: string;
