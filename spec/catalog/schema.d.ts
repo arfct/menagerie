@@ -1,5 +1,5 @@
 // Types for spec/catalog/schema.js (plans/43).
-import type { Identity, Resolved, TypeRef } from "./index.d.ts";
+import type { Identity, Resolved, TypeRef } from "./index.js";
 
 export interface Options {
   /** Whether the product draws a media type and subtype as the type today; what to write is the first form it draws. */

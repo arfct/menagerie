@@ -1,6 +1,6 @@
-import { listTypes } from "@menagerie/spec/catalog";
 import { Hono } from "hono";
 import type { Env } from "../../workers/env";
+import { schemaFor, typesForAgents } from "../vocab";
 import { authRoutes } from "../auth/routes";
 import { rateLimitWrites } from "../auth/ratelimit";
 import { sharedLog } from "./sharedlog";
@@ -40,10 +40,17 @@ api.get("/health", validated("health"), async (c) => {
 });
 
 api.get("/renderers", validated("getRenderers"), (c) => c.json(renderersFor(c.env.RENDER_ORIGIN)));
-// The type catalog (plans/18), public and cacheable: what an agent reads before it adds a type the first time.
+// The type catalog (plans/18, plans/43), public and cacheable: every type by both of its names, and one type's schema, read before writing it.
 api.get("/types", validated("listTypeCatalog"), (c) => {
   c.header("cache-control", "public, max-age=300");
-  return c.json({ types: listTypes() });
+  return c.json({ types: typesForAgents() });
+});
+api.get("/types/:type", validated("getTypeSchema"), (c) => {
+  const name = c.var.validated.params.type!;
+  const schema = schemaFor(name);
+  if (!schema) return c.json({ error: "not_found", message: `No type is named "${name}". Name a class (Recipe, Palette, artifact:Palette), a media type (text/markdown), or application/ld+json;<Class>; list_types lists them all.` }, 404);
+  c.header("cache-control", "public, max-age=300");
+  return c.json(schema);
 });
 api.route("/auth", authRoutes());
 api.route("/me", me);

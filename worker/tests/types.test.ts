@@ -77,3 +77,73 @@ describe("the type catalog", () => {
     expect(got.json).toMatchObject({ type: { media_type: "application/ld+json", subtype: "Game" }, type_source: "declared" });
   });
 });
+
+// Plan 43: every type by both names, one type's schema for agents, and
+// write problems reported against an Artifact type's schema, not refused.
+describe("the vocabulary for agents", () => {
+  it("lists each type once with its class, what to write, its media types, and its schema page", async () => {
+    const res = await call("GET", "/types");
+    const types = res.json.types as { type: string; class: string | null; write: { media_type: string; subtype: string | null } | null; media_types: string[]; former_media_types: string[]; schema_url: string | null; shape: string | null; makeable: boolean }[];
+    const book = types.find((t) => t.type === "Book")!;
+    expect(book).toMatchObject({ class: "schema:Book", schema_url: "https://schema.org/Book", write: { media_type: "application/ld+json", subtype: "Book" } });
+    // A palette is one type: its JSON-LD entry, written in the form the product draws until its renderer moves.
+    const palettes = types.filter((t) => t.class === "artifact:Palette");
+    expect(palettes).toHaveLength(1);
+    expect(palettes[0]).toMatchObject({ schema_url: "https://types.artifact.com/Palette", write: { media_type: "text/vnd.menagerie.colors", subtype: null }, makeable: true });
+    expect(palettes[0]!.shape).toMatch(/^name, colors\[\]: \{colorValue, name\}/);
+    expect(types.some((t) => t.type === "text/vnd.menagerie.colors")).toBe(false);
+    expect(types.find((t) => t.type === "text/markdown")).toMatchObject({ class: "schema:TextDigitalDocument", write: { media_type: "text/markdown", subtype: null } });
+  });
+
+  it("answers one type's schema by its class or any media type, and 404s a name no type has", async () => {
+    const byClass = await call("GET", "/types/Marble");
+    expect(byClass.status).toBe(200);
+    expect(byClass.json).toMatchObject({ class: "artifact:Marble", chain: ["Marble", "VisualArtwork", "CreativeWork", "Thing"], schema_url: "https://types.artifact.com/Marble" });
+    const markdown = await call("GET", `/types/${encodeURIComponent("text/markdown")}`);
+    expect(markdown.json).toMatchObject({ class: "schema:TextDigitalDocument", json_schema: null });
+    const vcard = await call("GET", `/types/${encodeURIComponent("text/vcard")}`);
+    expect(vcard.json.class).toBe("artifact:Contact");
+    const wine = await call("GET", "/types/Wine");
+    expect(wine.json).toMatchObject({ write: { media_type: "application/ld+json", subtype: "Wine" }, context: "https://types.artifact.com/context.jsonld", shaped: true });
+    expect((wine.json.json_schema as { required: string[] }).required).toEqual(["@type", "name"]);
+    expect((wine.json.properties as { name: string; source: string }[]).find((p) => p.name === "vintage")?.source).toBe("artifact");
+    const none = await call("GET", "/types/Nope");
+    expect(none.status).toBe(404);
+    expect(none.json.message).toMatch(/list_types/);
+  });
+
+  it("is a tool and a resource template", async () => {
+    const p = await makePerson("schemer");
+    const mcp = mcpApp();
+    const rpc = async (method: string, params?: Json) => (await (await mcp.request("http://x/", { method: "POST", headers: { ...p.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }, { ...env, SESSION_SECRET: "t" }, ctx)).json()) as { result?: Json };
+    const tools = (await rpc("tools/list")).result!.tools as { name: string }[];
+    expect(tools.some((t) => t.name === "get_type_schema")).toBe(true);
+    const called = (await rpc("tools/call", { name: "get_type_schema", arguments: { type: "application/gpx+xml" } })).result as { structuredContent: { class: string } };
+    expect(called.structuredContent.class).toBe("artifact:Route");
+    const read = (await rpc("resources/read", { uri: `${SCHEME}://types/text/vcard` })).result!.contents as { text: string }[];
+    expect(JSON.parse(read[0]!.text).class).toBe("artifact:Contact");
+  });
+
+  it("stores a body that misses its type's schema and reports where, on create and on add", async () => {
+    const p = await makePerson("winemaker");
+    const wine = (body: Json) => ({ media_type: "application/ld+json", subtype: "Wine", body: JSON.stringify(body), title: "Barolo" });
+    const created = await call("POST", "/entities", { headers: p.headers, body: wine({ "@type": "Wine", vintage: "2019" }) });
+    expect(created.status).toBe(201);
+    expect((created.json.problems as { path: string; expected: string }[]).map((x) => [x.path, x.expected])).toEqual([
+      ["/name", "string"],
+      ["/vintage", "integer"],
+    ]);
+    const clean = await call("POST", "/entities", { headers: p.headers, body: wine({ "@context": "https://types.artifact.com/context.jsonld", "@type": "Wine", name: "Barolo", vintage: 2019 }) });
+    expect(clean.json.problems).toBeUndefined();
+    // A schema.org type's body is never checked beyond being JSON.
+    const book = await call("POST", "/entities", { headers: p.headers, body: { media_type: "application/ld+json", subtype: "Book", body: JSON.stringify({ "@type": "Book", name: 7 }), title: "Seven" } });
+    expect(book.json.problems).toBeUndefined();
+    const col = await call("POST", "/collections", { headers: p.headers, body: { title: "Cellar" } });
+    const add = await call("POST", `/collections/${col.json.id}/items`, { headers: p.headers, body: { items: [{ entity: wine({ "@type": "Wine", name: "Nebbiolo", grapeVariety: 3 }) }, { entity: wine({ "@type": "Wine", name: "Dolcetto" }) }] } });
+    expect(add.status).toBe(200);
+    const results = add.json.results as { status: string; problems?: { path: string }[] }[];
+    expect(results.map((r) => r.status)).toEqual(["added", "added"]);
+    expect(results[0]!.problems!.map((x) => x.path)).toEqual(["/grapeVariety"]);
+    expect(results[1]!.problems).toBeUndefined();
+  });
+});

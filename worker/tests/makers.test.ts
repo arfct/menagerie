@@ -27,8 +27,8 @@ describe("palettes and contacts", () => {
     const bytes = await call("GET", `/entities/${byType["text/vcard"]!.id}/bytes`, { headers: a.headers });
     expect(bytes.status).toBe(200);
     expect(bytes.text).toBe(vcard);
-    // The catalog names both.
+    // The catalog names it once, by its class and its media types (plans/43), written as a vCard while that is what the product draws.
     const types = (await call("GET", "/types", { headers: a.headers })).json.types as Json[];
-    expect(types.find((t) => t.media_type === "text/vcard")).toMatchObject({ key: "contact", label: "Contact", plural: "Contacts", icon: "person" });
+    expect(types.find((t) => t.class === "artifact:Contact")).toMatchObject({ key: "contact", label: "Contact", plural: "Contacts", icon: "person", media_types: ["application/ld+json", "text/vcard"], write: { media_type: "text/vcard", subtype: null } });
   });
 });

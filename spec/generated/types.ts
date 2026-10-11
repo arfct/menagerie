@@ -48,9 +48,29 @@ export type paths = {
         };
         /**
          * The type catalog, with inheritance applied
-         * @description Every type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row.
+         * @description Every type the product describes (plans/18, plans/43), each once, by both of its names: its class in the vocabulary (`schema:Recipe`, `artifact:Palette`) and the media types it is stored as. For each: what to `write` now (media type and subtype), whether the product can make one, its schema page, a one-line `shape` for types with an Artifact shape, its name, icon, marks, the fields its card shows, its ancestors, and the identifiers it may carry (scheme, pattern, example). Call `get_type_schema` for a type before writing it the first time: it gives the properties, a JSON Schema, and an example.
          */
         get: operations["listTypeCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/types/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One type's schema, by its class or any of its media types
+         * @description Everything needed to write a thing of a type (plans/43). `type` is any name the type has: a class (`Recipe`, `Palette`, `artifact:Palette`, `https://schema.org/Book`), a media type (`text/markdown`, `text/vcard`, `image/png`), JSON-LD with its subtype (`application/ld+json;Palette`), or a media type the type was stored as before. URL-encode a media type's slash in the path (`text%2Fmarkdown`). The answer says what to `write` now (media type and subtype), the class chain, the identifiers the type may carry, and for JSON-LD types each property with its meaning, its range (enumeration members inline), whether it is required or shown on cards, a JSON Schema (draft 2020-12) to check a body against, an example body, and the `@context` to use. Types from schema.org list their common and card properties; their page lists the rest. A body that misses an Artifact type's schema is still stored, and the write answers with `problems`.
+         */
+        get: operations["getTypeSchema"];
         put?: never;
         post?: never;
         delete?: never;
@@ -421,7 +441,7 @@ export type paths = {
         put?: never;
         /**
          * Store typed bytes, idempotent on (media type, content hash)
-         * @description A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".
+         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes, and an example. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".
          */
         post: operations["createEntity"];
         delete?: never;
@@ -698,7 +718,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.
          */
         post: operations["addItems"];
         delete?: never;
@@ -1953,6 +1973,10 @@ export type components = {
             /** @description Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes. */
             body?: string | null;
             created_at: components["schemas"]["Timestamp"];
+            /** @description On create only: what would make the thing better, such as an identifier its type declares. */
+            warnings?: string[];
+            /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
+            problems?: components["schemas"]["BodyProblem"][];
         };
         /** @description A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name. */
         LinkPreview: {
@@ -2119,6 +2143,87 @@ export type components = {
             /** @description The type and its ancestors, nearest first. */
             chain: string[];
             known: boolean;
+            /** @description The type's class in the vocabulary (plans/43): `schema:Recipe`, `artifact:Palette`; null for a media type the vocabulary has not placed. */
+            class?: string | null;
+            /**
+             * Format: uri
+             * @description The class's page: on schema.org, or on types.artifact.com for Artifact's own.
+             */
+            schema_url?: string | null;
+            /** @description What to write for a thing of the type now: the media type and subtype the product draws it as. */
+            write?: components["schemas"]["TypeRef"] | null;
+            /** @description Media types things of the type are stored as; application/ld+json for JSON-LD types. */
+            media_types?: string[];
+            /** @description Media types still read but no longer written. */
+            former_media_types?: string[];
+            /** @description For a type with an Artifact shape, a one-line outline: `name, colors[]: {colorValue, name}, description?`. Optional properties end in ?. */
+            shape?: string | null;
+            /** @description Whether the product has an editor that makes one. */
+            makeable?: boolean;
+        };
+        /** @description One type, as an agent reads it before writing (plans/43). */
+        TypeSchema: {
+            class: string | null;
+            /** @description The class's bare name, or the media type when there is no class. */
+            name: string;
+            label: string;
+            /** @description What the class means, from its vocabulary. */
+            comment: string;
+            /** @enum {string|null} */
+            source: "schema.org" | "artifact" | null;
+            /** Format: uri */
+            schema_url: string | null;
+            /** @description What to write now. */
+            write: components["schemas"]["TypeRef"] | null;
+            media_types: string[];
+            former_media_types: string[];
+            /** @description The class and its ancestors, nearest first. */
+            chain: string[];
+            identity: {
+                scheme: string;
+                label: string;
+                pattern?: string;
+                example: string;
+            }[];
+            card: string[];
+            /** @description Whether bodies of the type are checked against `json_schema`. */
+            shaped: boolean;
+            properties: {
+                name: string;
+                id: string | null;
+                label: string;
+                comment: string;
+                /** @description The classes or data types a value may be: Text, URL, Integer, Person, Color. */
+                range: string[];
+                /** @description For an enumeration, the values it takes. */
+                members: string[];
+                /** @enum {string} */
+                source: "schema.org" | "artifact";
+                url: string | null;
+                required: boolean;
+                /** @description Shown on the type's cards, so worth filling. */
+                recommended: boolean;
+                /** @description Its values are a list whose order matters. */
+                ordered: boolean;
+            }[];
+            /** @description A JSON Schema (draft 2020-12) for a body of the type; null for types stored as their own bytes. */
+            json_schema: Record<string, never> | null;
+            /** @description One body that fits, for types with an Artifact shape; null otherwise. */
+            example: unknown;
+            /** @description The `@context` to put in a JSON-LD body. */
+            context: string | null;
+            /** @description Anything to know before writing, such as a type moving to JSON-LD and what to write until it has. */
+            note: string | null;
+        };
+        /** @description Where a body misses its type's schema (plans/43). The thing is stored anyway; fix the body and write it again to replace it. */
+        BodyProblem: {
+            /** @description JSON Pointer into the body: /colors/1/colorValue. */
+            path: string;
+            expected: string;
+            found: string;
+            type: string;
+            schema_url: string | null;
+            message: string;
         };
         TypeRef: {
             media_type: components["schemas"]["MediaType"];
@@ -2537,6 +2642,30 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getTypeSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The type's class or media type, as above. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The type's schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypeSchema"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     getRenderers: {
@@ -3577,6 +3706,8 @@ export interface operations {
                             item_id?: components["schemas"]["Id"] | null;
                             /** @description With duplicate: the earlier input's index. */
                             same_as?: number;
+                            /** @description For an input given as `entity`: where its body misses its type's schema (get_type_schema). Added anyway. */
+                            problems?: components["schemas"]["BodyProblem"][];
                         }[];
                     };
                 };

@@ -148,7 +148,7 @@
     "path": "/types",
     "mount": "api",
     "summary": "The type catalog, with inheritance applied",
-    "description": "Every type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row.",
+    "description": "Every type the product describes (plans/18, plans/43), each once, by both of its names: its class in the vocabulary (`schema:Recipe`, `artifact:Palette`) and the media types it is stored as. For each: what to `write` now (media type and subtype), whether the product can make one, its schema page, a one-line `shape` for types with an Artifact shape, its name, icon, marks, the fields its card shows, its ancestors, and the identifiers it may carry (scheme, pattern, example). Call `get_type_schema` for a type before writing it the first time: it gives the properties, a JSON Schema, and an example.",
     "tags": [
       "types"
     ],
@@ -161,6 +161,40 @@
     "body": null,
     "responses": [
       "200"
+    ]
+  },
+  {
+    "operationId": "getTypeSchema",
+    "method": "GET",
+    "path": "/types/{type}",
+    "mount": "api",
+    "summary": "One type's schema, by its class or any of its media types",
+    "description": "Everything needed to write a thing of a type (plans/43). `type` is any name the type has: a class (`Recipe`, `Palette`, `artifact:Palette`, `https://schema.org/Book`), a media type (`text/markdown`, `text/vcard`, `image/png`), JSON-LD with its subtype (`application/ld+json;Palette`), or a media type the type was stored as before. URL-encode a media type's slash in the path (`text%2Fmarkdown`). The answer says what to `write` now (media type and subtype), the class chain, the identifiers the type may carry, and for JSON-LD types each property with its meaning, its range (enumeration members inline), whether it is required or shown on cards, a JSON Schema (draft 2020-12) to check a body against, an example body, and the `@context` to use. Types from schema.org list their common and card properties; their page lists the rest. A body that misses an Artifact type's schema is still stored, and the write answers with `problems`.",
+    "tags": [
+      "types"
+    ],
+    "tool": "get_type_schema",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": true,
+    "params": [
+      {
+        "name": "type",
+        "in": "path",
+        "required": true,
+        "description": "The type's class or media type, as above.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
     ]
   },
   {
@@ -981,7 +1015,7 @@
     "path": "/entities",
     "mount": "api",
     "summary": "Store typed bytes, idempotent on (media type, content hash)",
-    "description": "A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {\"color\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"style\" (swirl, catseye, or ribbon), \"swirls\" (1 or 2), and \"second\" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as \"Blue swirl\".",
+    "description": "Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes, and an example. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {\"color\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"style\" (swirl, catseye, or ribbon), \"swirls\" (1 or 2), and \"second\" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as \"Blue swirl\".",
     "tags": [
       "entities"
     ],
@@ -2522,7 +2556,7 @@
     "path": "/collections/{id}/items",
     "mount": "api",
     "summary": "Add one or many entities, resolving hints inline",
-    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own.",
+    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.",
     "tags": [
       "items"
     ],

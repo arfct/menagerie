@@ -26,6 +26,7 @@ import {
   normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 import { schedulePage } from "../entities/page";
+import { bodyProblems } from "../vocab";
 import { previewSource } from "../entities/preview";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -432,14 +433,20 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
   const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
   const firstAt = new Map<string, number>();
+  // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
+  const problemsAt = (index: number) => {
+    const e = items[index]!.entity;
+    const problems = e ? bodyProblems(e.media_type, e.subtype ?? null, e.body) : [];
+    return problems.length ? { problems } : {};
+  };
   const results = items.map((_, index) => {
     const entityId = entityAt.get(index);
     if (!entityId) return { index, status: "unresolved" as const };
     const earlier = firstAt.get(entityId);
-    if (earlier !== undefined) return { index, status: "duplicate" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? existing.get(entityId) ?? null, same_as: earlier };
+    if (earlier !== undefined) return { index, status: "duplicate" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? existing.get(entityId) ?? null, same_as: earlier, ...problemsAt(index) };
     firstAt.set(entityId, index);
-    if (existing.has(entityId)) return { index, status: "already" as const, entity_id: entityId, item_id: existing.get(entityId)! };
-    return { index, status: "added" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? null };
+    if (existing.has(entityId)) return { index, status: "already" as const, entity_id: entityId, item_id: existing.get(entityId)!, ...problemsAt(index) };
+    return { index, status: "added" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? null, ...problemsAt(index) };
   });
   return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved, results });
 });

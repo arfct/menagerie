@@ -119,7 +119,7 @@ paths:
       tags: [types]
       security: []
       summary: The type catalog, with inheritance applied
-      description: "Every type the product describes (plans/18): its name, icon, statuses, the fields its card shows, whether it ranks, its ancestors in schema.org's tree, and the identifiers it may carry (scheme, pattern, example). Read it before adding a type for the first time, so the thing carries an identifier that lets two saves of it become one row."
+      description: "Every type the product describes (plans/18, plans/43), each once, by both of its names: its class in the vocabulary (`schema:Recipe`, `artifact:Palette`) and the media types it is stored as. For each: what to `write` now (media type and subtype), whether the product can make one, its schema page, a one-line `shape` for types with an Artifact shape, its name, icon, marks, the fields its card shows, its ancestors, and the identifiers it may carry (scheme, pattern, example). Call `get_type_schema` for a type before writing it the first time: it gives the properties, a JSON Schema, and an example."
       responses:
         "200":
           description: The catalog.
@@ -132,6 +132,24 @@ paths:
                   types:
                     type: array
                     items: { $ref: "#/components/schemas/CatalogType" }
+  /types/{type}:
+    get:
+      operationId: getTypeSchema
+      x-mcp-tool: get_type_schema
+      x-scope: read
+      tags: [types]
+      security: []
+      summary: One type's schema, by its class or any of its media types
+      description: "Everything needed to write a thing of a type (plans/43). `type` is any name the type has: a class (`Recipe`, `Palette`, `artifact:Palette`, `https://schema.org/Book`), a media type (`text/markdown`, `text/vcard`, `image/png`), JSON-LD with its subtype (`application/ld+json;Palette`), or a media type the type was stored as before. URL-encode a media type's slash in the path (`text%2Fmarkdown`). The answer says what to `write` now (media type and subtype), the class chain, the identifiers the type may carry, and for JSON-LD types each property with its meaning, its range (enumeration members inline), whether it is required or shown on cards, a JSON Schema (draft 2020-12) to check a body against, an example body, and the `@context` to use. Types from schema.org list their common and card properties; their page lists the rest. A body that misses an Artifact type's schema is still stored, and the write answers with `problems`."
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 }, description: "The type's class or media type, as above." }
+      responses:
+        "200":
+          description: The type's schema.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TypeSchema" }
+        "404": { $ref: "#/components/responses/Error" }
   /renderers:
     get:
       operationId: getRenderers
@@ -552,7 +570,7 @@ paths:
       x-scope: write:collections
       tags: [entities]
       summary: Store typed bytes, idempotent on (media type, content hash)
-      description: 'A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".'
+      description: 'Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes, and an example. A body that misses an Artifact type''s schema is stored anyway and the answer carries `problems`. A marble (plans/12) is application/vnd.menagerie.marble+json with a body such as {"color": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "style" (swirl, catseye, or ribbon), "swirls" (1 or 2), and "second" (a hex color). The seed draws everything else. Without a title, it is named by color and style, such as "Blue swirl".'
       requestBody:
         required: true
         content:
@@ -908,7 +926,7 @@ paths:
       x-scope: write:collections
       tags: [items]
       summary: Add one or many entities, resolving hints inline
-      description: "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own."
+      description: "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`."
       requestBody:
         required: true
         content:
@@ -955,6 +973,7 @@ paths:
                         entity_id: { $ref: "#/components/schemas/Id" }
                         item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: "The item the input is now, whether added, already here, or a duplicate." }
                         same_as: { type: integer, description: "With duplicate: the earlier input's index." }
+                        problems: { type: array, items: { $ref: "#/components/schemas/BodyProblem" }, description: "For an input given as `entity`: where its body misses its type's schema (get_type_schema). Added anyway." }
         "403": { $ref: "#/components/responses/Error" }
   /collections/{id}/items/move:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -2459,6 +2478,8 @@ components:
           description: "The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one."
         body: { type: [string, "null"], description: "Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes." }
         created_at: { $ref: "#/components/schemas/Timestamp" }
+        warnings: { type: array, items: { type: string }, description: "On create only: what would make the thing better, such as an identifier its type declares." }
+        problems: { type: array, items: { $ref: "#/components/schemas/BodyProblem" }, description: "On create only: where the body misses its type's schema (get_type_schema). Stored anyway." }
     LinkPreview:
       type: object
       description: "A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name."
@@ -2600,6 +2621,72 @@ components:
               example: { type: string }
         chain: { type: array, items: { type: string }, description: "The type and its ancestors, nearest first." }
         known: { type: boolean }
+        class: { type: [string, "null"], description: "The type's class in the vocabulary (plans/43): `schema:Recipe`, `artifact:Palette`; null for a media type the vocabulary has not placed." }
+        schema_url: { type: [string, "null"], format: uri, description: "The class's page: on schema.org, or on types.artifact.com for Artifact's own." }
+        write: { oneOf: [{ $ref: "#/components/schemas/TypeRef" }, { type: "null" }], description: "What to write for a thing of the type now: the media type and subtype the product draws it as." }
+        media_types: { type: array, items: { type: string }, description: "Media types things of the type are stored as; application/ld+json for JSON-LD types." }
+        former_media_types: { type: array, items: { type: string }, description: Media types still read but no longer written. }
+        shape: { type: [string, "null"], description: "For a type with an Artifact shape, a one-line outline: `name, colors[]: {colorValue, name}, description?`. Optional properties end in ?." }
+        makeable: { type: boolean, description: Whether the product has an editor that makes one. }
+    TypeSchema:
+      type: object
+      description: "One type, as an agent reads it before writing (plans/43)."
+      required: [class, name, label, comment, source, schema_url, write, media_types, former_media_types, chain, identity, card, shaped, properties, json_schema, example, context, note]
+      properties:
+        class: { type: [string, "null"] }
+        name: { type: string, description: "The class's bare name, or the media type when there is no class." }
+        label: { type: string }
+        comment: { type: string, description: "What the class means, from its vocabulary." }
+        source: { type: [string, "null"], enum: [schema.org, artifact, null] }
+        schema_url: { type: [string, "null"], format: uri }
+        write: { oneOf: [{ $ref: "#/components/schemas/TypeRef" }, { type: "null" }], description: What to write now. }
+        media_types: { type: array, items: { type: string } }
+        former_media_types: { type: array, items: { type: string } }
+        chain: { type: array, items: { type: string }, description: "The class and its ancestors, nearest first." }
+        identity:
+          type: array
+          items:
+            type: object
+            required: [scheme, label, example]
+            properties:
+              scheme: { type: string }
+              label: { type: string }
+              pattern: { type: string }
+              example: { type: string }
+        card: { type: array, items: { type: string } }
+        shaped: { type: boolean, description: "Whether bodies of the type are checked against `json_schema`." }
+        properties:
+          type: array
+          items:
+            type: object
+            required: [name, id, label, comment, range, members, source, url, required, recommended, ordered]
+            properties:
+              name: { type: string }
+              id: { type: [string, "null"] }
+              label: { type: string }
+              comment: { type: string }
+              range: { type: array, items: { type: string }, description: "The classes or data types a value may be: Text, URL, Integer, Person, Color." }
+              members: { type: array, items: { type: string }, description: "For an enumeration, the values it takes." }
+              source: { type: string, enum: [schema.org, artifact] }
+              url: { type: [string, "null"] }
+              required: { type: boolean }
+              recommended: { type: boolean, description: "Shown on the type's cards, so worth filling." }
+              ordered: { type: boolean, description: "Its values are a list whose order matters." }
+        json_schema: { type: [object, "null"], description: "A JSON Schema (draft 2020-12) for a body of the type; null for types stored as their own bytes." }
+        example: { description: "One body that fits, for types with an Artifact shape; null otherwise." }
+        context: { type: [string, "null"], description: "The `@context` to put in a JSON-LD body." }
+        note: { type: [string, "null"], description: "Anything to know before writing, such as a type moving to JSON-LD and what to write until it has." }
+    BodyProblem:
+      type: object
+      description: "Where a body misses its type's schema (plans/43). The thing is stored anyway; fix the body and write it again to replace it."
+      required: [path, expected, found, type, schema_url, message]
+      properties:
+        path: { type: string, description: "JSON Pointer into the body: /colors/1/colorValue." }
+        expected: { type: string }
+        found: { type: string }
+        type: { type: string }
+        schema_url: { type: [string, "null"] }
+        message: { type: string }
     TypeRef:
       type: object
       required: [media_type, subtype]

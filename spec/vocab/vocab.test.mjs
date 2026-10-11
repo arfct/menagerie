@@ -104,9 +104,10 @@ describe("a type's schema", () => {
 
   it("references nested shapes by $defs, which do not require their own @type", () => {
     const s = typeSchema("Palette");
-    const defs = /** @type {any} */ (s?.json_schema)?.$defs;
-    assert.deepEqual(defs.Color.required, ["colorValue"]);
-    assert.deepEqual(/** @type {any} */ (s?.json_schema).properties.colors.items, { $ref: "#/$defs/Color" });
+    assert.ok(s?.json_schema);
+    const schema = /** @type {any} */ (s.json_schema);
+    assert.deepEqual(schema.$defs.Color.required, ["colorValue"]);
+    assert.deepEqual(schema.properties.colors.items, { $ref: "#/$defs/Color" });
     assert.equal(shapeLine("Palette"), "name, colors[]: {colorValue, name}, description?, creator?, keywords?, url?");
   });
 

@@ -4,7 +4,7 @@ _Plan 43. 2026-10-11. Proposed. Siblings: [18](18-type-catalog.md) (the catalog 
 
 ## Summary
 
-Menagerie's own types (palettes, marbles, prompts) are stored in formats only Menagerie reads, and the file types plan 42 added (GPX, vCard, fonts) put files at the center where a record would serve better. This plan moves every type Menagerie owns to JSON-LD and defines the terms schema.org lacks in one vocabulary, `spec/vocab/types.jsonld`, written in schema.org's own structure: classes with `rdfs:subClassOf`, properties with `schema:domainIncludes` and `schema:rangeIncludes`, enumerations as subclasses of `schema:Enumeration`. Every term extends a schema.org term, so a reader that knows only schema.org still reads a palette as a CreativeWork and a wine as a Product. The vocabulary lives on a neutral Artifact home, `https://types.artifact.com/`, so itty-bitty and later products share it, and our own media types use the matching vendor tree, `vnd.artifact.*`. The vocabulary also says which media types each class is stored as, which unions the two name spaces: a type is found by its class (`Recipe`, `Palette`) or by its media type (`text/markdown`, `text/vcard`), and agents look either up with one tool before they write.
+Menagerie's own types (palettes, marbles, prompts) are stored in formats only Menagerie reads, and the file types plan 42 added (GPX, vCard, fonts) put files at the center where a record would serve better. This plan moves every type Menagerie owns to JSON-LD and defines the terms schema.org lacks in one vocabulary, `spec/vocab/types.json`, written in schema.org's own structure: classes with `rdfs:subClassOf`, properties with `schema:domainIncludes` and `schema:rangeIncludes`, enumerations as subclasses of `schema:Enumeration`. Every term extends a schema.org term, so a reader that knows only schema.org still reads a palette as a CreativeWork and a wine as a Product. The vocabulary lives on a neutral Artifact home, `https://types.artifact.com/`, so itty-bitty and later products share it, and our own media types use the matching vendor tree, `vnd.artifact.*`. The vocabulary also says which media types each class is stored as, which unions the two name spaces: a type is found by its class (`Recipe`, `Palette`) or by its media type (`text/markdown`, `text/vcard`), and agents look either up with one tool before they write.
 
 ## The overlay
 
@@ -14,12 +14,14 @@ Menagerie's own types (palettes, marbles, prompts) are stored in formats only Me
 
 | File | What it holds |
 |---|---|
-| `types.jsonld` | The terms, in schema.org's structure, and the media types of every class Menagerie stores (ours and schema.org's). Hand-written; the source of truth for meaning. |
-| `context.jsonld` (generated) | The JSON-LD context a body names: schema.org as `@vocab`, each Artifact term mapped to its `https://types.artifact.com/` IRI. |
-| `schemaorg.jsonld` (generated, pinned) | The slice of schema.org the catalog uses: every class in the catalog's `parents` table and every property named in a `card` or a type's shape, with label, comment, domain, and range, from a pinned schema.org release. Vendored so the build and agent answers never fetch schema.org. |
-| `index.js` | `term(id)`, `classChain(type)`, `propertiesOf(type)`, `shapeOf(type)`, `classForMediaType(mt)`: the vocabulary read with inheritance, as `spec/catalog/index.js` reads the catalog. |
+| `types.json` | The terms, in schema.org's structure, and the media types of every class Menagerie stores (ours and schema.org's). Hand-written; the source of truth for meaning. JSON-LD, named `.json` so every bundler and Node import it as JSON. |
+| `context.json` (generated) | The JSON-LD context a body names: schema.org as `@vocab`, each Artifact term mapped to its `https://types.artifact.com/` IRI. Served as `context.jsonld`. |
+| `schemaorg.json` (generated, pinned) | The slice of schema.org the catalog uses: every core class with its parents, the properties whose domain reaches a class the catalog or overlay names or that a card or shape names, the members of the enumerations they range over, and the names of every schema.org term for the collision check. From the release in `SCHEMAORG_VERSION`, by `npm run vocab:schemaorg -w spec`; committed, so the build and agent answers never fetch schema.org. |
+| `index.js` | `term(id)`, `classChain(type)`, `ancestors(type)`, `propertiesOf(type)`, `membersOf(enum)`, `classForMediaType(mt)`, `context()`, `validate()`: the vocabulary read with inheritance, as `spec/catalog/index.js` reads the catalog. |
 
-`npm run build -w spec` generates the context and the schema.org slice (from a schema.org release named in `spec/vocab/SCHEMAORG_VERSION`), the way it generates `spec/generated/`. The catalog and the vocabulary stay two files on purpose: the vocabulary says what a term means and is shared outward; the catalog says how the product shows and identifies a type (labels, icons, marks, display, identity schemes) and is product policy.
+`spec/catalog/schema.js` joins the two: `findType(name)` by either name, `typeSchema(name)` (what agents read), `checkBody(name, body)` (write problems), `catalogTypes()` (what `list_types` lists), and `validateAgainstVocabulary()`.
+
+`npm run build -w spec` validates the vocabulary and generates the context, the way it generates `spec/generated/`; `npm run check -w spec` fails when the context is stale. The catalog and the vocabulary stay two files on purpose: the vocabulary says what a term means and is shared outward; the catalog says how the product shows and identifies a type (labels, icons, marks, display, identity schemes, `shape` and `example`) and is product policy.
 
 ### Where it is served
 
@@ -66,7 +68,7 @@ A media type belongs to one class; a class may have several media types. So ever
 
 The context maps `Palette`, `colors`, and `colorValue` to `https://types.artifact.com/…` and everything else to schema.org, so a body reads as schema.org with more words and a JSON-LD processor expands it correctly. Stored as `application/ld+json` with subtype `Palette`, like every other JSON-LD thing; the store already writes JSON as canonical JSON (`canonicalJson` in `entities/store.ts`), so hash identity holds whatever key order a client sends.
 
-### The terms (draft in `spec/vocab/types.jsonld`)
+### The terms (in `spec/vocab/types.json`)
 
 | Class | Extends | Its own properties | Reuses from schema.org |
 |---|---|---|---|
@@ -103,9 +105,9 @@ The descriptions on `add_items`, `create_entity`, and the `import_from` prompt c
 
 ## Steps
 
-1. **Vocabulary and its tools.** `types.jsonld` (drafted), `SCHEMAORG_VERSION`, the build that generates `context.jsonld` and `schemaorg.jsonld`, `spec/vocab/index.js` with tests: every class reaches a schema.org class; every property's domain and range resolve; no name collides with schema.org; enumerations have members; no media type belongs to two classes.
-2. **The catalog on the vocabulary.** Catalog entries for the new subtypes (`Palette`, `Marble`, `Prompt`, `Typeface`, `Contact`, `Route`, `Wine`) keyed by subtype under `application/ld+json`, parents read from the vocabulary's `rdfs:subClassOf` rather than repeated; `shape` and `example` on each entry; `validate()` checks a catalog parent agrees with the vocabulary and that every media type in the catalog has a class.
-3. **Agents.** `list_types` fields; `GET /types/{type}` taking either name, with `json_schema`; the MCP tool and resource template; `problems` on writes; spec, generated tools, skill, `/llms.txt`.
+1. **Vocabulary and its tools.** `types.json`, `SCHEMAORG_VERSION`, the vendored `schemaorg.json`, the generated `context.json`, `spec/vocab/index.js` with tests: every class reaches a schema.org class; every property's domain and range resolve; no name collides with schema.org; enumerations have members; no media type belongs to two classes. _Built._
+2. **The catalog on the vocabulary.** Catalog entries for the new subtypes (`Palette`, `Marble`, `Prompt`, `Typeface`, `Contact`, `Route`, `Wine`) keyed by subtype under `application/ld+json`, parents read from the vocabulary's `rdfs:subClassOf` rather than repeated; `shape` and `example` on each entry; `validate()` checks a catalog parent agrees with the vocabulary and that every media type in the catalog has a class. _Built, with parents still written in the catalog and checked against the vocabulary rather than read from it._
+3. **Agents.** `list_types` fields; `GET /types/{type}` taking either name, with `json_schema`; the MCP tool and resource template; `problems` on writes; spec, generated tools, skill, `/llms.txt`. _Built; see below._
 4. **The public vocabulary.** The Worker answers `types.artifact.com` from the generated files; the owner binds the hostname.
 5. **Types move.**
    - **Palette, marble, prompt** store as JSON-LD; their renderers read both shapes for one release (as `page.js` reads `text/uri-list`), resolvers and makers write the new one, and the server keeps accepting the former media types from older clients by converting them on write.
@@ -113,6 +115,16 @@ The descriptions on `add_items`, `create_entity`, and the `import_from` prompt c
    - **Typeface** is a link: Google Fonts specimen URLs and foundry pages resolve to a `Typeface` (Google Fonts by family name with no key, from the specimen page's metadata; foundry pages from the snapshot by host), drawn by its specimen picture, with a live specimen only for Google Fonts, whose faces load from `fonts.gstatic.com` (CSP `font-src` and `style-src` gain Google's hosts). Font file upload is removed.
    - **Route** is a link: AllTrails, Strava, Komoot, and Gaia pages resolve to a `Route` from the snapshot, with distance and climb where the page's metadata gives them. GPX stays readable by `map.js` for agents and old rows; the Add flow stops offering it.
 6. **Downplay files.** The Gallery's dimmed set and the Add flow's file picker drop keyboard, mail filter, search, and the config types; their renderers stay registered so old rows draw.
+
+## What the build settled (steps 1 to 3)
+
+- **What to write follows what is drawn.** The vocabulary states where a type is going (a palette is `application/ld+json;Palette`, its old media type former); the product says what it draws today. `findType` takes a `drawable` test, and the Worker answers it from the renderer registry: an Artifact class needs a renderer of its own, a schema.org class is drawn by the generic card. So until palette, marble, prompt, contact, and route renderers read JSON-LD (step 5), `write` for each says its current media type and `get_type_schema` carries a `note` and no JSON Schema; the moment a renderer registers `application/ld+json;Palette`, `write` flips with no other change. Typeface has no drawn form but JSON-LD, so it is written as JSON-LD now and drawn by the generic card.
+- **One type, folded.** `list_types` lists a media-type entry under the class that has a JSON-LD entry of its own (vCard under Contact, GPX under Route, the palette and marble types under theirs), so each type appears once. Text, notes, configs, and images stay media-type entries, now with a class (`TextDigitalDocument`, `SoftwareSourceCode`, `ImageObject`).
+- **Shapes live in the catalog, meaning in the vocabulary.** A shape lists properties by vocabulary name and which are required; ranges, comments, and enumeration members come from the vocabulary. Nested shapes (a palette's `Color`) are abstract catalog entries and appear in the JSON Schema as `$defs`, without a required `@type`. Every property takes one value or a list, as JSON-LD does, except `ordered` ones, which are lists (and `@list` in the context).
+- **Checking is a small interpreter of the schema it writes** (type, enum, anyOf, items, contains, required, properties, `$ref`), in the spec package, so the Worker, tests, and any client check a body the same way without a dependency. Problems carry a JSON Pointer, what was expected in words ("integer", "one of SwirlMarble, CatseyeMarble, RibbonMarble"), what was found, and the schema page. Only Artifact shapes are checked; schema.org bodies pass as they are.
+- **The schema.org slice is 385 KB** (830 classes, 512 properties, 77 enumeration members, 3,256 names, from 30.1). Properties used outside their declared domain (a route's `schema:distance`, declared on actions) come in by being named in a card or shape.
+- **A media type's slash in the path** is URL-encoded (`/types/text%2Fmarkdown`); the MCP resource template takes it either way.
+- **Not done.** Step 4 (serving types.artifact.com) waits on the hostname; step 5 (moving the types) and step 6. The Worker does not yet check `bytes_base64` JSON-LD bodies, only `body`.
 
 ## What this is not
 

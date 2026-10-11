@@ -5,6 +5,7 @@ import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { bodyProblems } from "../vocab";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { carriesBody, isJsonMediaType, typeFor } from "./types";
@@ -112,7 +113,9 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
-    return c.json(warning ? { ...body, warnings: [warning] } : body, result.created ? 201 : 200);
+    // Reported, not refused (plans/43): the thing is stored, and the answer says where it misses its type's schema.
+    const problems = bodyProblems(input.media_type, input.subtype ?? null, input.body);
+    return c.json({ ...body, ...(warning ? { warnings: [warning] } : {}), ...(problems.length ? { problems } : {}) }, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
     if (err instanceof InvalidEntity) return c.json({ error: "invalid", message: err.message }, 400);
