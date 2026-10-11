@@ -4,6 +4,7 @@ import { runWithWorker } from "../app/lib/cloudflare.server";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
+import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 
 export { CollectionCoordinator } from "../src/collections/coordinator";
 export { TokenRateLimiter } from "../src/auth/ratelimit";
@@ -69,6 +70,8 @@ function secure(res: Response, env: Env): Response {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // The shared vocabulary's home (plans/43): its own small site, https only.
+    if (TYPES_HOSTS.has(url.hostname)) return typesSite(request);
     if (FORMER_HOSTS.has(url.hostname)) {
       return Response.redirect(`${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`, 301);
     }
