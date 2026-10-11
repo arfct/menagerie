@@ -6,6 +6,7 @@ import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { bodyProblems } from "../vocab";
+import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { carriesBody, isJsonMediaType, typeFor } from "./types";
@@ -82,7 +83,8 @@ export function bytesFromInput(input: EntityInput): Uint8Array | null {
 }
 
 entities.post("/", validated("createEntity"), requireScope("write:collections"), async (c) => {
-  const input = c.var.validated.body as EntityInput;
+  // A former media type is stored as the vocabulary's body (plans/43, 5).
+  const input = contactInput(c.var.validated.body as EntityInput);
   const bytes = bytesFromInput(input);
   if (!bytes) return c.json({ error: "invalid", message: "Exactly one of body or bytes_base64" }, 400);
   if (isJsonMediaType(input.media_type)) {

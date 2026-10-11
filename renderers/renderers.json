@@ -60,11 +60,8 @@
       "script": "/r/contact.js",
       "modes": [
         "one",
-        "preview",
-        "edit"
-      ],
-      "label": "Contact",
-      "make": "Add"
+        "preview"
+      ]
     },
     "text/html": {
       "script": "/r/html.js",
@@ -264,6 +261,35 @@
       "many": {
         "label": "Tray",
         "icon": "marble"
+      }
+    },
+    "application/ld+json;Contact": {
+      "script": "/r/contact.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Contact",
+      "make": "Add"
+    },
+    "application/ld+json;Typeface": {
+      "script": "/r/typeface.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/ld+json;Route": {
+      "script": "/r/map.js",
+      "modes": [
+        "one",
+        "many",
+        "preview"
+      ],
+      "many": {
+        "label": "Map",
+        "icon": "map"
       }
     }
   }

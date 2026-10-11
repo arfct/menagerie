@@ -27,6 +27,7 @@ import {
 } from "./store";
 import { schedulePage } from "../entities/page";
 import { bodyProblems } from "../vocab";
+import { contactInput } from "../vocab/convert";
 import { previewSource } from "../entities/preview";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -346,11 +347,13 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     return { entityId: row.id };
   }
   if (input.entity) {
-    const bytes = bytesFromInput(input.entity);
+    // A former media type is stored as the vocabulary's body (plans/43, 5).
+    const entity = contactInput(input.entity);
+    const bytes = bytesFromInput(entity);
     if (!bytes) return { candidates: [] };
     try {
-      const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
-      schedulePreview(env, ctx, result.entity, input.entity.image);
+      const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
+      schedulePreview(env, ctx, result.entity, entity.image);
       schedulePage(env, ctx, result.entity);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -436,7 +439,8 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
   const problemsAt = (index: number) => {
     const e = items[index]!.entity;
-    const problems = e ? bodyProblems(e.media_type, e.subtype ?? null, e.body) : [];
+    const written = e ? contactInput(e) : null;
+    const problems = written ? bodyProblems(written.media_type, written.subtype ?? null, written.body) : [];
     return problems.length ? { problems } : {};
   };
   const results = items.map((_, index) => {
@@ -481,7 +485,8 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const { entity } = c.var.validated.body as { entity: Parameters<typeof bytesFromInput>[0] };
+  const { entity: sent } = c.var.validated.body as { entity: Parameters<typeof bytesFromInput>[0] };
+  const entity = contactInput(sent);
   const bytes = bytesFromInput(entity);
   if (!bytes) return c.json({ error: "invalid", message: "Exactly one of body or bytes_base64" }, 400);
   const viewer = c.var.viewer!;
