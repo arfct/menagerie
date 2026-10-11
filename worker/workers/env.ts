@@ -19,6 +19,9 @@ export interface Env {
   RESEND_API_KEY?: string;
   SEND_FROM_EMAIL?: string;
   GOOGLE_PLACES_API_KEY?: string;
+  /** The page fetcher on Netlify (plans/39), and the token it answers; unset, the Worker fetches every page itself. */
+  OG_FETCHER_URL?: string;
+  OG_FETCHER_TOKEN?: string;
   /** Comma-separated SHA-256 fingerprints of the Android signing certificates; unset serves no assetlinks.json. */
   ANDROID_CERT_SHA256?: string;
   /** ChatGPT's domain-verification token; unset serves no challenge. */

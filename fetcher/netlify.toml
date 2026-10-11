@@ -1,0 +1,8 @@
+# The Menagerie page fetcher (plans/39): one function, deployed with
+# `npm run deploy -w fetcher`. FETCH_TOKEN is a Netlify environment variable.
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

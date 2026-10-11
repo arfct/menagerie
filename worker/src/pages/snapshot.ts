@@ -1,6 +1,8 @@
 import type { Env } from "../../workers/env";
 import { sha256Hex } from "../db/ids";
-import { guardedFetch, isInternalHost, readCapped } from "../images/guard";
+import { fetchable, guardedFetch, isInternalHost, readCapped } from "../images/guard";
+import { isGooglePage } from "../resolvers/google";
+import { relayConfigured, relayFetch } from "./relay";
 import { canonicalLink, decodeEntities, jsonLdBlocks, metaTags, titleTag } from "../resolvers/html";
 import { canonicalUrl } from "../resolvers/types";
 
@@ -39,7 +41,7 @@ export interface PageSnapshot {
   status: number;
   content_type: string | null;
   fetched_at: string;
-  source: "worker" | "page" | "both";
+  source: "worker" | "page" | "both" | "relay";
 }
 
 /** What a client that already has the page can send (plans/10, step 3). */
@@ -226,6 +228,21 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
     const hit = await cachedSnapshot(env, url);
     if (hit) return hit;
   }
+  // Google refuses the Worker its Maps and Search pages outright (plans/38), so those go to the fetcher first.
+  const google = isGooglePage(url) && relayConfigured(env);
+  let snap = google ? null : await ownSnapshot(url, fetcher);
+  // A page that walls the Worker off, or won't answer it, is asked for again from outside Cloudflare (plans/39).
+  if ((google || !usable(snap)) && relayConfigured(env)) {
+    const relayed = await relaySnapshot(env, url, fetcher);
+    if (relayed && (usable(relayed) || !snap)) snap = relayed;
+  }
+  if (!snap) return null;
+  await env.BYTES.put(await cacheKey(url), JSON.stringify(snap), { httpMetadata: { contentType: "application/json" } });
+  return snap;
+}
+
+/** The Worker's own fetch of a page, parsed; null when the address is refused or the fetch fails outright. */
+async function ownSnapshot(url: string, fetcher: typeof fetch): Promise<PageSnapshot | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let got: { res: Response; finalUrl: string } | null;
   try {
@@ -236,12 +253,12 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
   if (!got) return null;
   const { res, finalUrl } = got;
   const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase() || null;
-  let snap: PageSnapshot;
   if (type && type.startsWith("image/") && type !== "image/svg+xml") {
     // A link straight to an image: the image is the thing to show.
-    snap = { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null, images: [finalUrl] };
     await res.body?.cancel().catch(() => undefined);
-  } else if (!type || type === "text/html" || type === "application/xhtml+xml") {
+    return { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null, images: [finalUrl] };
+  }
+  if (!type || type === "text/html" || type === "application/xhtml+xml") {
     let html: Uint8Array;
     try {
       html = (await readCapped(res, MAX_HTML_BYTES, signal)).bytes;
@@ -249,13 +266,23 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
       return null;
     }
     // A page past the cap is read as far as the cap: the head, where the metadata is, comes first.
-    snap = snapshotFromHtml(new TextDecoder().decode(html), url, finalUrl, res.status, type);
-  } else {
-    snap = { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null };
-    await res.body?.cancel().catch(() => undefined);
+    return snapshotFromHtml(new TextDecoder().decode(html), url, finalUrl, res.status, type);
   }
-  await env.BYTES.put(await cacheKey(url), JSON.stringify(snap), { httpMetadata: { contentType: "application/json" } });
-  return snap;
+  await res.body?.cancel().catch(() => undefined);
+  return { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null };
+}
+
+/** The page through the fetcher on Netlify, parsed the same way; null when the fetcher has nothing. */
+async function relaySnapshot(env: Env, url: string, fetcher: typeof fetch): Promise<PageSnapshot | null> {
+  const r = await relayFetch(env, url, fetcher);
+  if (!r) return null;
+  const type = r.content_type;
+  // The fetcher follows redirects itself; its final address passes the Worker's guard before anything names it.
+  const finalUrl = fetchable(r.final_url) ? r.final_url : url;
+  const snap = type && type.startsWith("image/") && type !== "image/svg+xml"
+    ? { ...snapshotFromHtml("", url, finalUrl, r.status, type), title: null, images: [finalUrl] }
+    : snapshotFromHtml(r.html ?? "", url, finalUrl, r.status, type);
+  return { ...snap, source: "relay" };
 }
 
 /** The aliases a page earns: its canonical URL and the URL as given, both canonicalized, and the final one. */

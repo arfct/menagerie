@@ -110,6 +110,28 @@ export function mapsPageUrl(cid: string): string {
   return `https://maps.google.com/?cid=${cid}`;
 }
 
+/**
+ * The flags a Maps app share link carries (`lucs`), captured 2026-10-10.
+ * Google gives a link preview of a place its rating, count, and category
+ * only when the page is asked for the way a share asks for it: the share
+ * marker `g_st` and this list together (plans/39). The list is the same for
+ * every place; when Google changes it, expand any fresh share link to read
+ * the new one.
+ */
+const SHARE_FLAGS = ",94297699,94231188,94280568,100821555,47071704,94218641,94282134,100835699,94286869,100820247,100822504,100804975,100838877,121816461";
+
+/** The Maps page for a place, by customer id, asked for as a share asks: its preview carries the rating, count, category, and a photo. */
+export function mapsPreviewUrl(cid: string): string {
+  return `https://maps.google.com/?cid=${cid}&g_st=ic&lucs=${encodeURIComponent(SHARE_FLAGS)}`;
+}
+
+/** Whether a URL is a Google Maps or Search page, the kind Google refuses the Worker (plans/38). */
+export function isGooglePage(raw: string): boolean {
+  const u = urlOf(raw);
+  if (!u || !isGoogleHost(u.hostname)) return false;
+  return u.hostname.startsWith("maps.") || u.pathname.startsWith("/maps") || u.pathname === "/search";
+}
+
 /** The customer id in a Maps page URL such as the Places API's googleMapsUri, or null. */
 export function cidOf(raw: string | null | undefined): string | null {
   return raw ? (parseGoogleUrl(raw)?.cid ?? null) : null;

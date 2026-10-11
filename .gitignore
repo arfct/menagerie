@@ -23,3 +23,4 @@ android/keystore/
 extension/dist/
 extension/targets/chrome/key.pem
 apple/**/build/
+.netlify/
