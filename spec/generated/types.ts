@@ -1950,7 +1950,7 @@ export type components = {
             aliases?: components["schemas"]["Alias"][];
             /** @description The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one. */
             page?: components["schemas"]["LinkPreview"] | null;
-            /** @description Present when the bytes are small JSON; otherwise fetch /bytes. */
+            /** @description Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes. */
             body?: string | null;
             created_at: components["schemas"]["Timestamp"];
         };

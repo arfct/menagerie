@@ -45,8 +45,26 @@
       "script": "/r/colors.js",
       "modes": [
         "one",
-        "preview"
-      ]
+        "many",
+        "preview",
+        "edit"
+      ],
+      "label": "Palette",
+      "make": "Mix",
+      "many": {
+        "label": "Wall",
+        "icon": "palette"
+      }
+    },
+    "text/vcard": {
+      "script": "/r/contact.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Contact",
+      "make": "Add"
     },
     "text/html": {
       "script": "/r/html.js",
