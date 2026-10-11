@@ -41,7 +41,7 @@
         "preview"
       ]
     },
-    "text/vnd.menagerie.colors": {
+    "application/ld+json;Palette": {
       "script": "/r/colors.js",
       "modes": [
         "one",
@@ -51,6 +51,18 @@
       ],
       "label": "Palette",
       "make": "Mix",
+      "many": {
+        "label": "Wall",
+        "icon": "palette"
+      }
+    },
+    "text/vnd.menagerie.colors": {
+      "script": "/r/colors.js",
+      "modes": [
+        "one",
+        "many",
+        "preview"
+      ],
       "many": {
         "label": "Wall",
         "icon": "palette"
@@ -127,7 +139,7 @@
       "label": "Note",
       "make": "Write"
     },
-    "text/vnd.menagerie.prompt": {
+    "application/ld+json;Prompt": {
       "script": "/r/markdown.js",
       "modes": [
         "one",
@@ -136,6 +148,13 @@
       ],
       "label": "Prompt",
       "make": "Write"
+    },
+    "text/vnd.menagerie.prompt": {
+      "script": "/r/markdown.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/x-shellscript": {
       "script": "/r/code.js",
@@ -251,7 +270,7 @@
       "style": "/r/generic.css",
       "trust": "frame"
     },
-    "application/vnd.menagerie.marble+json": {
+    "application/ld+json;Marble": {
       "script": "/r/marble.js",
       "modes": [
         "one",
@@ -261,6 +280,18 @@
       ],
       "label": "Marble",
       "make": "Make",
+      "many": {
+        "label": "Tray",
+        "icon": "marble"
+      }
+    },
+    "application/vnd.menagerie.marble+json": {
+      "script": "/r/marble.js",
+      "modes": [
+        "one",
+        "many",
+        "preview"
+      ],
       "many": {
         "label": "Tray",
         "icon": "marble"

@@ -36,6 +36,10 @@ export const TYPES: EntityType[] = [
   // A web page as a thing (plans/42): the page's own metadata, identified by its canonical URL.
   { key: "page", mediaType: LD_JSON, subtype: "WebPage", mode: "global_override", publicRecord: false },
   { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
+  // Palettes, marbles, and prompts as JSON-LD (plans/43), stored as their former media types were; the former lines stay for old rows.
+  { key: "palette", mediaType: LD_JSON, subtype: "Palette", mode: "global", publicRecord: false },
+  { key: "marble", mediaType: LD_JSON, subtype: "Marble", mode: "personal", publicRecord: false },
+  { key: "prompt", mediaType: LD_JSON, subtype: "Prompt", mode: "global", publicRecord: false },
   { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
   // A font is its file (plans/42): the same bytes saved by two people are one thing.
   { key: "font", mediaType: "font/ttf", mode: "global", publicRecord: false },

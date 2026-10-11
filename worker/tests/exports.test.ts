@@ -50,7 +50,7 @@ describe("export_collection", () => {
     const lines = csv.text.trim().split("\n");
     expect(lines[0]).toBe("position,title,type,note,latitude,longitude,address,url,entity_id,source,source_url,source_person");
     expect(lines[1]).toMatch(/^1,Sey Coffee,Place,"cardamom bun, ""the"" one",40.7052,-73.9339,18 Grattan St,https:\/\/seycoffee.com,/);
-    expect(lines[2]).toMatch(/^2,RG,text\/vnd\.menagerie\.colors,,,,,http:\/\/localhost:5173\/e\//);
+    expect(lines[2]).toMatch(/^2,RG,Palette,,,,,http:\/\/localhost:5173\/e\//);
 
     // Cached under the activity seq; a change writes a new key.
     const keys = await env.BYTES.list({ prefix: `export/${c.id}/` });

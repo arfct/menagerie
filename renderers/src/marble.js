@@ -1,12 +1,13 @@
-// Marble renderer for application/vnd.menagerie.marble+json (plans/12,
-// plans/13): the record is a color and a seed, and the marble is drawn from
-// it live. One: the marble up close; drag to turn it. Many: a tray of a
+// Marble renderer for application/ld+json;Marble and the former
+// application/vnd.menagerie.marble+json (plans/12, plans/13, plans/43): the
+// record is a color and a seed, read from either shape by readMarble, and
+// the marble is drawn from it live. One: the marble up close; drag to turn it. Many: a tray of a
 // collection's marbles, in order; pick one to open it. Preview: a still on
 // a clear background, drawn once through one shared context so a grid of
 // forty costs forty pictures, not forty WebGL contexts. Edit: the maker,
 // a tray of random marbles to choose from (the options stay hidden for
-// now), posting the chosen one as the draft.
-import { MARBLE_VERSION, marbleName, marbleParams, parseMarble } from "./marble/params.ts";
+// now), posting the chosen one as the draft, a JSON-LD Marble.
+import { MARBLE_VERSION, marbleBody, marbleParams, readMarble } from "./marble/params.ts";
 import { drawMarbleStill, mountMarbles } from "./marble/scene.ts";
 import { el, isDark, tokenHex } from "./el.js";
 import { defineRenderer } from "./harness.js";
@@ -31,15 +32,16 @@ const CSS = `
 const STARTERS = ["#2563eb", "#1f5a3f", "#dc2626", "#f59e0b", "#7c3aed", "#0891b2", "#db2777", "#ea580c"];
 const randomSeed = () => Math.floor(Math.random() * 0x100000000);
 
-function specOf(body) {
+function readBody(body) {
   if (!body) return null;
   try {
-    const r = parseMarble(JSON.parse(body));
-    return "spec" in r ? r.spec : null;
+    const r = readMarble(JSON.parse(body));
+    return "spec" in r ? r : null;
   } catch {
     return null;
   }
 }
+const specOf = (body) => readBody(body)?.spec ?? null;
 
 function describe(spec) {
   const p = marbleParams(spec);
@@ -87,9 +89,11 @@ async function preview(host, p, port) {
 const randomTray = (n) => Array.from({ length: n }, (_, i) => ({ color: STARTERS[(i + Math.floor(Math.random() * STARTERS.length)) % STARTERS.length], seed: randomSeed(), v: MARBLE_VERSION }));
 
 function edit(host, p, port) {
-  const start = specOf(p.body);
-  // Editing keeps the marble itself first in the tray; making starts from fifteen strangers.
+  const read = readBody(p.body);
+  const start = read?.spec ?? null;
+  // Editing keeps the marble itself first in the tray, with its name; making starts from fifteen strangers.
   let tray = start ? [{ ...start }, ...randomTray(14)] : randomTray(15);
+  const own = start ? tray[0] : null;
   let chosen = 0;
   let scene = null;
   let trayScene = null;
@@ -109,11 +113,12 @@ function edit(host, p, port) {
   const draw = () => {
     const s = tray[chosen];
     const { p: mp } = describe(s);
-    name.textContent = marbleName(s);
+    const body = marbleBody(s, s === own ? read.name : null);
+    name.textContent = body.name;
     about.textContent = `${mp.swirls === 1 ? "One color" : "Two colors"}, ${mp.baseKind === "milk" ? "on milky glass" : mp.baseKind === "clear" ? "in clear glass" : "on a pale base"}.`;
     scene?.dispose();
     scene = mountMarbles(view, [s], { drag: true, transparent: true, floor: floorOf(host, p), margin: 0.84 });
-    port.post({ draft: { body: JSON.stringify(s), title: marbleName(s) } });
+    port.post({ draft: { body: JSON.stringify(body), title: body.name, subtype: "Marble" } });
   };
   drawTray();
   draw();

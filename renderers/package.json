@@ -23,6 +23,8 @@
       "default": "./scripts/link.js"
     },
     "./marble": "./src/marble/params.ts",
+    "./palette": "./src/palette/body.ts",
+    "./prompt": "./src/prompt/body.ts",
     "./marble-scene": "./src/marble/scene.ts"
   },
   "dependencies": {

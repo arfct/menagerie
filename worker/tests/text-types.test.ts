@@ -58,10 +58,11 @@ describe("text types store globally by hash", () => {
     const ea = ((first.json.added as Json[])[0]!.entity as Json).id;
     const eb = ((second.json.added as Json[])[0]!.entity as Json).id;
     expect(ea).toBe(eb);
+    // Written as the former prompt type, it is stored as a JSON-LD Prompt (plans/43).
     const bytes = await call("GET", `/entities/${ea}/bytes`, { headers: b.headers });
     expect(bytes.status).toBe(200);
-    expect(bytes.text).toBe(body);
+    expect(JSON.parse(bytes.text)).toEqual({ "@context": "https://types.artifact.com/context.jsonld", "@type": "Prompt", name: "Editor", promptKind: "SystemPrompt", text: "You are an editor." });
     const list = await call("GET", `/collections/${ca.id}`, { headers: a.headers });
-    expect(((list.json.items as Json[])[0]!.entity as Json).media_type).toBe("text/vnd.menagerie.prompt");
+    expect(((list.json.items as Json[])[0]!.entity as Json)).toMatchObject({ media_type: "application/ld+json", subtype: "Prompt" });
   });
 });

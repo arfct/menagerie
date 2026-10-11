@@ -86,10 +86,11 @@ describe("the vocabulary for agents", () => {
     const types = res.json.types as { type: string; class: string | null; write: { media_type: string; subtype: string | null } | null; media_types: string[]; former_media_types: string[]; schema_url: string | null; shape: string | null; makeable: boolean }[];
     const book = types.find((t) => t.type === "Book")!;
     expect(book).toMatchObject({ class: "schema:Book", schema_url: "https://schema.org/Book", write: { media_type: "application/ld+json", subtype: "Book" } });
-    // A palette is one type: its JSON-LD entry, written in the form the product draws until its renderer moves.
+    // A palette is one type: its JSON-LD entry, written as JSON-LD now that its renderer draws it (plans/43, 5), its list format former.
     const palettes = types.filter((t) => t.class === "artifact:Palette");
     expect(palettes).toHaveLength(1);
-    expect(palettes[0]).toMatchObject({ schema_url: "https://types.artifact.com/Palette", write: { media_type: "text/vnd.menagerie.colors", subtype: null }, makeable: true });
+    expect(palettes[0]).toMatchObject({ schema_url: "https://types.artifact.com/Palette", write: { media_type: "application/ld+json", subtype: "Palette" }, makeable: true, former_media_types: ["text/vnd.menagerie.colors"] });
+    for (const cls of ["Marble", "Prompt"]) expect(types.find((t) => t.class === `artifact:${cls}`), cls).toMatchObject({ write: { media_type: "application/ld+json", subtype: cls }, makeable: true });
     expect(palettes[0]!.shape).toMatch(/^name, colors\[\]: \{colorValue, name\}/);
     expect(types.some((t) => t.type === "text/vnd.menagerie.colors")).toBe(false);
     expect(types.find((t) => t.type === "text/markdown")).toMatchObject({ class: "schema:TextDigitalDocument", write: { media_type: "text/markdown", subtype: null } });
@@ -99,6 +100,14 @@ describe("the vocabulary for agents", () => {
     const byClass = await call("GET", "/types/Marble");
     expect(byClass.status).toBe(200);
     expect(byClass.json).toMatchObject({ class: "artifact:Marble", chain: ["Marble", "VisualArtwork", "CreativeWork", "Thing"], schema_url: "https://types.artifact.com/Marble" });
+    // Drawn as JSON-LD (plans/43, 5): the answer says to write it so, with its schema and example, by its class or its former media type.
+    expect(byClass.json).toMatchObject({ write: { media_type: "application/ld+json", subtype: "Marble" }, context: "https://types.artifact.com/context.jsonld", example: { "@type": "Marble" } });
+    expect((byClass.json.json_schema as { required: string[] }).required).toEqual(["@type", "baseColor", "seed"]);
+    for (const former of ["text/vnd.menagerie.colors", "text/vnd.menagerie.prompt"]) {
+      const res = await call("GET", `/types/${encodeURIComponent(former)}`);
+      expect((res.json.write as { subtype: string }).subtype, former).toBe(former.endsWith("colors") ? "Palette" : "Prompt");
+      expect(res.json.json_schema).not.toBeNull();
+    }
     const markdown = await call("GET", `/types/${encodeURIComponent("text/markdown")}`);
     expect(markdown.json).toMatchObject({ class: "schema:TextDigitalDocument", json_schema: null });
     const vcard = await call("GET", `/types/${encodeURIComponent("text/vcard")}`);
