@@ -19,6 +19,7 @@ import { Route as ImportRouteImport } from './routes/import'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as NewRouteImport } from './routes/new'
+import { Route as PanelRouteImport } from './routes/panel'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SearchRouteImport } from './routes/search'
@@ -93,6 +94,11 @@ const LogoutRoute = LogoutRouteImport.update({
 const NewRoute = NewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PanelRoute = PanelRouteImport.update({
+  id: '/panel',
+  path: '/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -232,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new': typeof NewRoute
+  '/panel': typeof PanelRoute
   '/privacy': typeof PrivacyRoute
   '/saved': typeof SavedRouteWithChildren
   '/search': typeof SearchRoute
@@ -269,6 +276,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new': typeof NewRoute
+  '/panel': typeof PanelRoute
   '/privacy': typeof PrivacyRoute
   '/saved': typeof SavedRouteWithChildren
   '/search': typeof SearchRoute
@@ -307,6 +315,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/logout': typeof LogoutRoute
   '/new': typeof NewRoute
+  '/panel': typeof PanelRoute
   '/privacy': typeof PrivacyRoute
   '/saved': typeof SavedRouteWithChildren
   '/search': typeof SearchRoute
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new'
+    | '/panel'
     | '/privacy'
     | '/saved'
     | '/search'
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new'
+    | '/panel'
     | '/privacy'
     | '/saved'
     | '/search'
@@ -420,6 +431,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/logout'
     | '/new'
+    | '/panel'
     | '/privacy'
     | '/saved'
     | '/search'
@@ -458,6 +470,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   LogoutRoute: typeof LogoutRoute
   NewRoute: typeof NewRoute
+  PanelRoute: typeof PanelRoute
   PrivacyRoute: typeof PrivacyRoute
   SavedRoute: typeof SavedRouteWithChildren
   SearchRoute: typeof SearchRoute
@@ -545,6 +558,13 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/new'
       preLoaderRoute: typeof NewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/panel': {
+      id: '/panel'
+      path: '/panel'
+      fullPath: '/panel'
+      preLoaderRoute: typeof PanelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -774,6 +794,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   LogoutRoute: LogoutRoute,
   NewRoute: NewRoute,
+  PanelRoute: PanelRoute,
   PrivacyRoute: PrivacyRoute,
   SavedRoute: SavedRouteWithChildren,
   SearchRoute: SearchRoute,

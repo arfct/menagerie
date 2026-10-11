@@ -23,15 +23,17 @@ const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi"]);
 
 /** The document's security headers, as plans/13 set them for page-trusted renderers. */
 /**
- * Who may frame a page: nobody, except that the share sheet (/share) may be
- * framed by the Menagerie browser extensions, whose popup hosts it (plans/41).
+ * Who may frame a page: the Menagerie browser extensions and nobody else
+ * (plans/41). The popup frames the share sheet; the side panel frames /panel
+ * and whatever page of the site the person opens from it. Only the bridge
+ * pages (/share, /panel) listen to their frame, and only to these origins.
  * Safari's extension origins carry a per-install id, so its scheme stands in.
  */
-function frameAncestors(pathname: string): string {
-  return pathname === "/share" ? `frame-ancestors chrome-extension://${APP_IDS.chromeExtension} safari-web-extension:` : "frame-ancestors 'none'";
+function frameAncestors(): string {
+  return `frame-ancestors chrome-extension://${APP_IDS.chromeExtension} safari-web-extension:`;
 }
 
-function secure(res: Response, env: Env, pathname = ""): Response {
+function secure(res: Response, env: Env): Response {
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
   const out = new Response(res.body, res);
   out.headers.set(
@@ -53,7 +55,7 @@ function secure(res: Response, env: Env, pathname = ""): Response {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com https://appleid.apple.com",
-      frameAncestors(pathname),
+      frameAncestors(),
     ].join("; "),
   );
   out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -86,6 +88,6 @@ export default {
     // Loaders and server functions read the Worker's env, context, and the
     // request from this store (app/lib/cloudflare.server.ts).
     const res = await runWithWorker({ env, ctx, request }, () => start(request));
-    return secure(res, env, pathname);
+    return secure(res, env);
   },
 } satisfies ExportedHandler<Env>;

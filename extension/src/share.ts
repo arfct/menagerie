@@ -36,7 +36,10 @@ export function payloadFor(request: SaveRequest, page: PageData | undefined, tok
 
 /** Whether a message from the framed page is one the popup acts on, with what it needs. */
 export type PageMessage =
-  | { type: "ready" }
+  /** The page is listening; `page` says which: the share sheet, or the side panel's page (plans/41). */
+  | { type: "ready"; page: "share" | "panel" }
+  /** The side panel's page asks for the share sheet for the tab in front of it. */
+  | { type: "save" }
   | { type: "done" }
   | { type: "cancel" }
   | { type: "signin" }
@@ -45,10 +48,13 @@ export type PageMessage =
   | { type: "error"; message?: string };
 
 export function pageMessage(data: unknown): PageMessage | null {
-  const m = (data as { menagerie?: { type?: unknown; url?: unknown; message?: unknown } } | null)?.menagerie;
+  const m = (data as { menagerie?: { type?: unknown; url?: unknown; message?: unknown; page?: unknown } } | null)?.menagerie;
   if (!m || typeof m.type !== "string") return null;
   switch (m.type) {
     case "ready":
+      // A page from before `page` was sent is the share sheet.
+      return { type: "ready", page: m.page === "panel" ? "panel" : "share" };
+    case "save":
     case "done":
     case "cancel":
     case "signin":

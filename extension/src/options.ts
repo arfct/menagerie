@@ -1,4 +1,4 @@
-import { el } from "./dom";
+import { el, wordmark } from "./dom";
 import { platform } from "./platform";
 import { getSettings, setSettings, type Settings } from "./settings";
 
@@ -18,7 +18,7 @@ function render(s: Settings): void {
     render(await setSettings(change));
     app.querySelector(".status")!.textContent = "Saved";
   };
-  const sections: HTMLElement[] = [el("h2", {}, "Menagerie")];
+  const sections: HTMLElement[] = [wordmark(), el("h2", {}, "Settings")];
   if (platform.sidePanel) {
     sections.push(
       el(
