@@ -2,7 +2,7 @@ import { linkTitle, mediaLabel } from "./candidates";
 import { api } from "./client";
 import { panelCollections } from "./collections";
 import { collectionUrl, entityUrl, ORIGIN } from "./config";
-import { busy, el, external } from "./dom";
+import { busy, el, external, wordmark } from "./dom";
 import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { step, startFollowing, type FollowEvent, type FollowState } from "./follow";
 import { SignedOut } from "./http";
@@ -50,13 +50,17 @@ function render(): void {
   if (mode !== "signedIn") return app.replaceChildren(signedOutView());
   renderAdd();
   renderList();
-  app.replaceChildren(addSection, listSection, footer());
+  app.replaceChildren(head(), addSection, listSection, footer());
 }
+
+/** The name at the top, as the website's band has it. */
+const head = (): HTMLElement => el("header", { class: "panel-head" }, wordmark());
 
 function signedOutView(): HTMLElement {
   return el(
     "div",
-    {},
+    { class: "stack" },
+    head(),
     el("p", { class: "muted" }, mode === "signingIn" ? "Finish signing in in the window that opened." : "Sign in to see your collections and save pages, links, and selections to Menagerie."),
     el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void signIn() }, "Sign in")),
   );
@@ -166,7 +170,8 @@ function itemRow(e: ItemEntity): HTMLElement {
     "a",
     { class: "row", href: entityUrl(e.id), target: "_blank", rel: "noopener" },
     thumb(e),
-    el("span", {}, el("span", { class: "title", title: e.title ?? "" }, e.title || "Untitled"), el("span", { class: "meta" }, mediaLabel(e.media_type, e.subtype))),
+    // The type over the name, as the website's rows set them.
+    el("span", {}, el("span", { class: "type-label" }, mediaLabel(e.media_type, e.subtype)), el("span", { class: "title", title: e.title ?? "" }, e.title || "Untitled")),
   );
 }
 

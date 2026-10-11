@@ -1,6 +1,6 @@
 import { api } from "./client";
 import { ORIGIN } from "./config";
-import { busy, el, external } from "./dom";
+import { busy, el, external, wordmark } from "./dom";
 import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
@@ -52,7 +52,8 @@ function view(s: State): HTMLElement {
     case "signedOut":
       return el(
         "div",
-        {},
+        { class: "stack" },
+        wordmark(),
         el("p", { class: "muted" }, s.started ? "Finish signing in in the window that opened, then open this again." : "Sign in to save pages, links, and selections to Menagerie."),
         el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void signIn() }, "Sign in")),
       );
@@ -67,7 +68,7 @@ function view(s: State): HTMLElement {
       return el("div", { class: "sheet-wrap" }, frame, footer());
     }
     case "error":
-      return el("div", {}, el("p", {}, s.message), el("div", { class: "actions" }, ...(s.retry ? [el("button", { onclick: s.retry }, "Try again")] : [])), footer());
+      return el("div", { class: "stack" }, wordmark(), el("p", {}, s.message), el("div", { class: "actions" }, ...(s.retry ? [el("button", { class: "primary", onclick: s.retry }, "Try again")] : [])), footer());
   }
 }
 
