@@ -61,7 +61,8 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
 body.sheet { width: 400px; }
 body.sheet main { padding: 0; gap: 0; }
 .sheet-wrap { display: flex; flex-direction: column; }
-.share-frame { display: block; width: 400px; height: 560px; border: 0; background: transparent; }
+.share-frame { display: block; width: 100%; height: 560px; border: 0; background: transparent; }
+body.sheet .share-frame { width: 400px; }
 body.sheet footer { padding: 6px 14px 10px; }
 
 /* The settings page (plans/41). */
