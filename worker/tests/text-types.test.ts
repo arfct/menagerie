@@ -1,41 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { sniffText, textType } from "../app/lib/file-types";
+import { ACCEPT, textType } from "../app/lib/file-types";
 import { typeFor } from "../src/entities/types";
 import { call, makePerson, type Json } from "./helpers";
 
 // Text types (plans/42): prompts, configs, keyboards, mail filters, and
-// searches store as global things by their hash, and a dropped file finds
-// its type by extension, with a look at the text for .xml and .json.
-
-const FEED = `<?xml version='1.0' encoding='UTF-8'?><feed xmlns='http://www.w3.org/2005/Atom' xmlns:apps='http://schemas.google.com/apps/2006'><entry><apps:property name='from' value='a@b'/><apps:property name='shouldArchive' value='true'/></entry></feed>`;
-const OSD = `<?xml version="1.0"?><OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"><ShortName>X</ShortName><Url type="text/html" template="https://x.example/?q={searchTerms}"/></OpenSearchDescription>`;
+// searches store as global things by their hash. The Add flow offers only
+// what a person writes or keeps as a document (plans/43, step 6): a config
+// or any other text file it drops is plain text, and fonts and routes are
+// links, not files.
 
 describe("dropped files find their type", () => {
-  it("by extension, as text", () => {
+  it("by extension, as text; anything else textual is plain text", () => {
     expect(textType("notes.md", "")).toBe("text/markdown");
-    expect(textType(".zshrc.sh", "")).toBe("text/x-shellscript");
-    expect(textType("starship.toml", "")).toBe("application/toml");
-    expect(textType("ci.yml", "application/octet-stream")).toBe("application/yaml");
-    expect(textType("config.ini", "")).toBe("application/x-ini");
-    expect(textType("site.css", "text/css")).toBe("text/css");
+    expect(textType("ada.vcf", "")).toBe("text/vcard");
+    expect(textType("site.html", "")).toBe("text/html");
     expect(textType("other.rst", "text/x-rst")).toBe("text/plain");
+    expect(textType(".zshrc.sh", "text/x-sh")).toBe("text/plain");
     expect(textType("archive.zip", "application/zip")).toBe(null);
   });
 
-  it("an .xml is a mail filter export or a search by its text, else plain text", () => {
-    expect(sniffText("application/xml", FEED)).toBe("application/atom+xml");
-    expect(sniffText("application/xml", OSD)).toBe("application/opensearchdescription+xml");
-    expect(sniffText("application/xml", "<feed xmlns='http://www.w3.org/2005/Atom'><entry/></feed>")).toBe("text/plain");
-    expect(sniffText("application/xml", "<note/>")).toBe("text/plain");
-  });
-
-  it("a .json is a keyboard when it is a KLE array, else data", () => {
-    expect(sniffText("application/json", JSON.stringify([{ name: "x" }, ["Esc", { w: 2 }, "Tab"]]))).toBe("application/vnd.menagerie.keyboard+json");
-    expect(sniffText("application/json", JSON.stringify({ name: "x", layout: [["a"]] }))).toBe("application/vnd.menagerie.keyboard+json");
-    expect(sniffText("application/json", JSON.stringify({ a: 1 }))).toBe("application/json");
-    expect(sniffText("application/json", JSON.stringify([1, 2]))).toBe("application/json");
-    expect(sniffText("application/json", "not json")).toBe("application/json");
-    expect(sniffText("text/markdown", "# x")).toBe("text/markdown");
+  it("does not offer the file-only types, fonts, or routes", () => {
+    expect(textType("starship.toml", "application/toml")).toBe(null);
+    expect(textType("trail.gpx", "application/gpx+xml")).toBe(null);
+    expect(textType("filters.xml", "application/xml")).toBe(null);
+    for (const ext of [".gpx", ".ttf", ".otf", ".woff2", ".toml", ".xml"]) expect(ACCEPT.split(",")).not.toContain(ext);
+    for (const ext of [".md", ".vcf", ".json", ".html"]) expect(ACCEPT.split(",")).toContain(ext);
   });
 });
 

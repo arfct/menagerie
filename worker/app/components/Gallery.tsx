@@ -56,7 +56,7 @@ for (const t of listTypes()) if (t.about && TYPES[t.key]) TYPES[t.key] = { plura
 
 const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
 // The app's type keys that the gallery draws under another name.
-const ALIASES: Record<string, string> = { link: "bookmark", config: "terminal" };
+const ALIASES: Record<string, string> = { link: "bookmark" };
 const CATALOG_KEY: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [v, k]));
 /**
  * A type is supported when the registry has a renderer for it beyond the

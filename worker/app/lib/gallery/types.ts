@@ -2,7 +2,10 @@
 // order (ties broken as the table breaks them), then the marble (plans/12),
 // the first type that exists only in Menagerie. Whether a type is supported
 // is read from the renderer registry, not kept here (plans/42): a type is
-// lit when it has a renderer of its own.
+// lit when it has a renderer of its own. The file-only types (terminal and
+// keyboard configs, Gmail filters, Chrome searches) are off the shelf
+// (plans/43, step 6): their renderers stay, so saved ones still draw, but the
+// Gallery no longer advertises them.
 //
 // This is a side project, not a plan-07 step: a visual proposal for the
 // entity-type gallery, not a decision to change the friends-first homepage
@@ -35,12 +38,8 @@ export const GALLERY_TYPES: GalleryType[] = [
   { key: "wine", label: "Wine", rank: 9, color: 0x9f1239 },
   { key: "bookmark", label: "Bookmark", rank: 12, color: 0xec4899 },
   { key: "site", label: "Small HTML site", rank: 12, color: 0x06b6d4 },
-  { key: "terminal", label: "Terminal config", rank: 14, color: 0x4ade80 },
   { key: "contact", label: "Contact", rank: 14, color: 0x14b8a6 },
   { key: "font", label: "Font", rank: 16, color: 0xd946ef },
-  { key: "keyboard", label: "Keyboard config", rank: 17, color: 0xfacc15 },
-  { key: "gmail", label: "Gmail filter", rank: 17, color: 0xa855f7 },
   { key: "workout", label: "Workout", rank: 19, color: 0xa3e635 },
-  { key: "search", label: "Chrome search", rank: 20, color: 0x3b82f6 },
   { key: "marble", label: "Marble", rank: 21, color: 0x0369a1 },
 ];
