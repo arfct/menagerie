@@ -90,7 +90,9 @@ export function createPlatform(api: Api): Platform {
           return true;
         });
       },
+      openOptions: () => api.runtime.openOptionsPage(),
     },
+    commands: api.commands?.onCommand ? { onCommand: (handler) => api.commands.onCommand.addListener((name, tab) => handler(name, tab)) } : null,
     contextMenus: {
       async reset(items) {
         await api.contextMenus.removeAll();
@@ -112,9 +114,15 @@ export function createPlatform(api: Api): Platform {
         }
       },
       setBadge: (text) => api.action.setBadgeText({ text }),
+      setPopup: (path) => api.action.setPopup({ popup: path }),
     },
     // No await before open: the browser checks for the user gesture when it is called.
-    sidePanel: api.sidePanel?.open ? { open: (windowId) => api.sidePanel.open({ windowId }) } : null,
+    sidePanel: api.sidePanel?.open
+      ? {
+          open: (windowId) => api.sidePanel.open({ windowId }),
+          setOpenOnAction: (open) => api.sidePanel.setPanelBehavior({ openPanelOnActionClick: open }),
+        }
+      : null,
     onInstalled: (handler) => api.runtime.onInstalled.addListener(() => handler()),
     onStartup: (handler) => api.runtime.onStartup.addListener(() => handler()),
   };

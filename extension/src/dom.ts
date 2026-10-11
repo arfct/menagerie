@@ -1,6 +1,3 @@
-import { typeLabel } from "./candidates";
-import type { Candidate } from "./types";
-
 // The few DOM helpers the popup and the side panel share. No framework: the views are small.
 
 type Props = Record<string, unknown> & { class?: string };
@@ -19,8 +16,3 @@ export const busy = (text: string): HTMLElement => el("p", { class: "note" }, el
 /** A link that opens in a new tab. */
 export const external = (href: string, ...children: (Node | string)[]): HTMLAnchorElement => el("a", { href, target: "_blank", rel: "noopener" }, ...children);
 
-export function candidateCard(c: Candidate, onclick?: () => void): HTMLElement {
-  const meta = [typeLabel(c), c.subtitle].filter(Boolean).join(" · ");
-  const inner = [el("span", { class: "title", title: c.title ?? "" }, c.title ?? "Untitled"), el("span", { class: "meta" }, meta)];
-  return onclick ? el("button", { onclick }, ...inner) : el("div", { class: "card" }, ...inner);
-}

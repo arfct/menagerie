@@ -21,6 +21,7 @@
     }
   },
   "background": { "service_worker": "worker.js", "type": "module" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
   "permissions": ["storage", "activeTab", "contextMenus", "scripting"],
   "host_permissions": ["https://menagerie.fyi/*"],
   "content_scripts": [

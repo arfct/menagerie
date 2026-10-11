@@ -63,3 +63,10 @@ body.sheet main { padding: 0; gap: 0; }
 .sheet-wrap { display: flex; flex-direction: column; }
 .share-frame { display: block; width: 400px; height: 560px; border: 0; background: transparent; }
 body.sheet footer { padding: 6px 14px 10px; }
+
+/* The settings page (plans/41). */
+body.options { width: auto; max-width: 520px; }
+body.options main { gap: 14px; padding: 18px; }
+fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+legend { margin-bottom: 6px; font-weight: 600; }
+.choice { display: flex; align-items: center; gap: 8px; cursor: pointer; }
