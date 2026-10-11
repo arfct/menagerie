@@ -4,7 +4,7 @@ _Plan 40. 2026-10-10. Built. Siblings: [16](16-web-share-sheet.md) (the share sh
 
 ## Summary
 
-The share sheet saved a thing straight to the collection the person had open last, before they could choose. It now works the way a browser bookmark does: the thing lands in Saved at once, and the sheet shows where it is with a collection picker. Picking a collection moves it there. Above it, the sheet draws the link the way iOS draws a link preview, from exactly what the phone passed in.
+The share sheet saved a thing straight to the collection the person had open last, before they could choose. It now works the way a browser bookmark does: the thing lands in Saved at once, and the sheet shows where it is with a collection picker, a note, and tags. Picking a collection moves it there, note and tags with it. Above it, the sheet draws the link the way iOS draws a link preview, from exactly what the phone passed in.
 
 ## Decisions
 
