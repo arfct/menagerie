@@ -841,3 +841,13 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .section:hover .section-actions, .section:focus-within .section-actions, .section-actions:has([aria-expanded="true"]) { opacity: 1; }
 @media (pointer: coarse) { .section-actions { opacity: 1; } }
 .view-trigger { width: auto; gap: 0; padding-inline: 8px 4px; }
+
+/* The link as the share sheet received it, drawn the way iOS draws a link preview (plans/40): the picture full width at 1.91:1, then the title, the description, and the site, in the system font, on the system's gray. */
+.link-preview { --lp-bg: #e9e9eb; --lp-secondary: #6e6e73; --lp-image-bg: #d1d1d6; margin: 0; overflow: hidden; border-radius: 14px; background: var(--lp-bg); color: #000; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
+:root[data-theme="dark"] .link-preview { --lp-bg: #262628; --lp-secondary: #98989f; --lp-image-bg: #3a3a3c; color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .link-preview { --lp-bg: #262628; --lp-secondary: #98989f; --lp-image-bg: #3a3a3c; color: #fff; } }
+.link-preview img { display: block; width: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; background: var(--lp-image-bg); }
+.link-preview .lp-text { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 11px; }
+.link-preview .lp-title { font-size: 15px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.link-preview .lp-desc { font-size: 13px; line-height: 1.3; color: var(--lp-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.link-preview .lp-domain { font-size: 13px; line-height: 1.3; color: var(--lp-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

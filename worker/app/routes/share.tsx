@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AddFlow, type SaveResult } from "../components/AddFlow";
 import { Icon } from "../components/Icon";
+import { LinkPreviewCard, ShareSaved } from "../components/ShareSheet";
 import { Wordmark } from "../components/Wordmark";
 import { titleHead } from "../lib/meta";
 import { afterWrite, sharePageQuery } from "../lib/queries";
@@ -138,17 +139,12 @@ function Share() {
   }, [payload]);
   const send = (m: Record<string, unknown>) => window.menagerie?.send(m);
 
+  // A share saves to Saved first, the way a new bookmark lands in its default folder; the saved view moves it from there (plans/40).
+  const saved = collections.find((c) => c.kind === "saved") ?? null;
+
   let body: React.ReactNode;
   if (result) {
-    body = (
-      <div className="flex flex-col gap-4">
-        <p className="body-large">{result.added === 0 ? `Already in ${result.name}` : `Saved to ${result.name}`}</p>
-        <div className="flex gap-2">
-          {result.path && <button type="button" className="btn btn-filled" onClick={() => send({ type: "open", url: `${origin}${result.path}` })}>Open in Menagerie</button>}
-          <button type="button" className="btn btn-tonal" onClick={() => send({ type: "done", ...result })}>Done</button>
-        </div>
-      </div>
-    );
+    body = <ShareSaved result={result} collections={collections} origin={origin} send={send} />;
   } else if (!payload) {
     body = <p className="body-medium muted">Connecting…</p>;
   } else if (!signedIn) {
@@ -172,7 +168,7 @@ function Share() {
       </div>
     );
   } else {
-    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
+    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} inCollection={saved} announce={false} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
   }
 
   return (
@@ -183,6 +179,8 @@ function Share() {
         <span className="grow" />
         {!result && <button type="button" className="btn btn-text btn-sm" aria-label="Cancel" onClick={() => send({ type: "cancel" })}><Icon name="close" /></button>}
       </header>
+      {/* What the phone passed in, drawn the way iOS draws a link (plans/40). */}
+      {payload?.url && <div className="mb-4"><LinkPreviewCard link={payload} /></div>}
       {body}
     </main>
   );
