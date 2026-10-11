@@ -37,6 +37,11 @@ export const TYPES: EntityType[] = [
   { key: "page", mediaType: LD_JSON, subtype: "WebPage", mode: "global_override", publicRecord: false },
   { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
   { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
+  // A font is its file (plans/42): the same bytes saved by two people are one thing.
+  { key: "font", mediaType: "font/ttf", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/otf", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/woff", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/woff2", mode: "global", publicRecord: false },
   { key: "markdown", mediaType: "text/markdown", mode: "global", publicRecord: false },
   { key: "text", mediaType: "text/plain", mode: "global", publicRecord: false },
   { key: "gpx", mediaType: "application/gpx+xml", mode: "global", publicRecord: false },
