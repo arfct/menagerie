@@ -4,7 +4,8 @@ import { busy, el, external } from "./dom";
 import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
-import { pageMessage, payloadFor, type SharePayload } from "./share";
+import { payloadFor, type SharePayload } from "./share";
+import { sheetFrame } from "./sheet";
 import { tokenStore } from "./tokens";
 import type { PageData, SaveRequest } from "./types";
 
@@ -21,8 +22,6 @@ type State =
   | { kind: "error"; message: string; retry?: () => void };
 
 const app = document.getElementById("app")!;
-let frame: HTMLIFrameElement | null = null;
-let payload: SharePayload | null = null;
 
 // Known before any click: opening the side panel has to happen inside the click's user gesture.
 let windowId: number | undefined;
@@ -43,7 +42,7 @@ function openSidePanel(): void {
 
 function footer(): HTMLElement {
   const panel = platform.sidePanel ? [el("button", { class: "link", onclick: openSidePanel }, "Open side panel")] : [];
-  return el("footer", {}, external(ORIGIN, "Open Menagerie"), ...panel, el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
+  return el("footer", {}, external(ORIGIN, "Open Menagerie"), ...panel, el("button", { class: "link", onclick: () => void platform.runtime.openOptions() }, "Settings"), el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
 }
 
 function view(s: State): HTMLElement {
@@ -59,39 +58,18 @@ function view(s: State): HTMLElement {
       );
     case "sheet": {
       // The share page, framed; it may be framed only by the Menagerie extensions (its frame-ancestors).
-      frame = el("iframe", { class: "share-frame", src: `${ORIGIN}/share`, title: "Save to Menagerie", allow: "clipboard-read; clipboard-write" }) as HTMLIFrameElement;
+      const { frame } = sheetFrame(s.payload, {
+        close: () => window.close(),
+        openTab: (url) => void platform.tabs.create(url).then(() => window.close()),
+        signIn: () => void signIn(),
+        error: (message) => set({ kind: "error", message }),
+      });
       return el("div", { class: "sheet-wrap" }, frame, footer());
     }
     case "error":
       return el("div", {}, el("p", {}, s.message), el("div", { class: "actions" }, ...(s.retry ? [el("button", { onclick: s.retry }, "Try again")] : [])), footer());
   }
 }
-
-// The framed page's messages, from its origin and its window only.
-window.addEventListener("message", (e) => {
-  if (e.origin !== ORIGIN || !frame || e.source !== frame.contentWindow) return;
-  const m = pageMessage(e.data);
-  if (!m) return;
-  switch (m.type) {
-    case "ready":
-      // Sent on every ready: the page buffers, so a second delivery is harmless.
-      if (payload) frame.contentWindow?.postMessage({ menagerieHost: { payload } }, ORIGIN);
-      return;
-    case "done":
-    case "cancel":
-      window.close();
-      return;
-    case "open":
-    case "browse":
-      void platform.tabs.create(m.url).then(() => window.close());
-      return;
-    case "signin":
-      void signIn();
-      return;
-    case "error":
-      set({ kind: "error", message: m.message ?? "Menagerie could not save that." });
-  }
-});
 
 async function start(): Promise<void> {
   if (!(await tokenStore.get())) return set({ kind: "signedOut" });
@@ -101,8 +79,7 @@ async function start(): Promise<void> {
     const request = pending ?? (await pageRequest());
     if (!request) return set({ kind: "error", message: "Open a web page to save it." });
     const page = request.kind === "page" ? await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: request.tabId }).catch(() => undefined) : undefined;
-    payload = payloadFor(request, page, await api.accessToken());
-    set({ kind: "sheet", payload });
+    set({ kind: "sheet", payload: payloadFor(request, page, await api.accessToken()) });
   } catch (e) {
     if (e instanceof SignedOut) return set({ kind: "signedOut" });
     set({ kind: "error", message: errorText(e), retry: () => void start() });

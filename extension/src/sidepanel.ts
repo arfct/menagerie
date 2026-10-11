@@ -1,25 +1,26 @@
-import { isClear, linkTitle, mediaLabel } from "./candidates";
+import { linkTitle, mediaLabel } from "./candidates";
 import { api } from "./client";
-import { addTargets, panelCollections } from "./collections";
+import { panelCollections } from "./collections";
 import { collectionUrl, entityUrl, ORIGIN } from "./config";
-import { busy, candidateCard, el, external } from "./dom";
-import { candidatesFor, errorText, saveCandidate, signIn as requestSignIn, signOut as requestSignOut, type Saved } from "./flow";
+import { busy, el, external } from "./dom";
+import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { step, startFollowing, type FollowEvent, type FollowState } from "./follow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
 import type { Tab } from "./platform/types";
 import { tokenStore, TOKENS_KEY } from "./tokens";
-import type { Candidate, CollectionSummary, CollectionWithItems, ItemEntity } from "./types";
+import { payloadFor } from "./share";
+import { sheetFrame } from "./sheet";
+import type { CollectionSummary, CollectionWithItems, ItemEntity, PageData } from "./types";
 
 // The Chrome side panel: the person's collections, one opened in place, and
-// an add for whichever tab is active in this window. Plain DOM, as the popup.
+// the tab that is active in this window, with Save, which opens the same
+// share sheet as the popup and the phone (plans/41). Plain DOM, as the popup.
 
 type AddState =
   | { kind: "idle" }
-  | { kind: "resolving" }
-  | { kind: "pick"; candidates: Candidate[] }
-  | { kind: "saving" }
-  | { kind: "saved"; saved: Saved }
+  | { kind: "loading" }
+  | { kind: "sheet"; frame: HTMLIFrameElement; dispose(): void }
   | { kind: "error"; message: string; retry?: () => void };
 
 type ListState =
@@ -35,13 +36,10 @@ const listSection = el("section", { ariaLabel: "Your collections" });
 let mode: "loading" | "signedOut" | "signingIn" | "signedIn" = "loading";
 let follow: FollowState | null = null;
 let add: AddState = { kind: "idle" };
-/** What the last save did, kept in view after the add moves on to another tab. */
-let notice: Saved | null = null;
-/** Bumped when the add starts over, so a lookup for the page before is dropped. */
+/** Bumped when the add starts over, so a sheet opening for the page before is dropped. */
 let addRun = 0;
 let list: ListState = { kind: "loading" };
 let collections: CollectionSummary[] = [];
-let targetId: string | undefined;
 /** Object URLs for preview images, by entity id; the previews need the token, so they load through fetch. */
 const thumbs = new Map<string, Promise<string>>();
 
@@ -65,7 +63,7 @@ function signedOutView(): HTMLElement {
 }
 
 function footer(): HTMLElement {
-  return el("footer", {}, external(ORIGIN, "Open Menagerie"), el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
+  return el("footer", {}, external(ORIGIN, "Open Menagerie"), el("button", { class: "link", onclick: () => void platform.runtime.openOptions() }, "Settings"), el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
 }
 
 const tab = (): Tab | null => follow?.tab ?? null;
@@ -100,43 +98,17 @@ function renderAdd(): void {
     children.push(el("div", { class: "card" }, el("span", { class: "title", title: t.title ?? "" }, t.title || linkTitle(t.url)), el("span", { class: "meta" }, new URL(t.url).host)));
     children.push(addBody(t));
   }
-  if (notice) children.push(noticeView(notice));
   addSection.replaceChildren(...children);
 }
 
 function addBody(t: Tab & { id: number; url: string }): HTMLElement {
   switch (add.kind) {
-    case "idle": {
-      const targets = addTargets(collections);
-      if (!targets.some((c) => c.id === targetId)) targetId = targets[0]?.id;
-      const select = el("select", { id: "target", disabled: targets.length === 0, onchange: () => (targetId = select.value) }, ...targets.map((c) => el("option", { value: c.id, selected: c.id === targetId }, c.title)));
-      return el(
-        "div",
-        { class: "target" },
-        el("label", { htmlFor: "target" }, "Add to"),
-        select,
-        el("button", { class: "primary", disabled: targets.length === 0, onclick: () => void resolve(t) }, "Add"),
-      );
-    }
-    case "resolving":
+    case "idle":
+      return el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void openSheet(t) }, "Save"));
+    case "loading":
       return busy("Looking at the page…");
-    case "pick":
-      return el(
-        "div",
-        { class: "list" },
-        el("h3", {}, `Which one goes in ${collections.find((c) => c.id === targetId)?.title ?? "Saved"}?`),
-        el("ul", { class: "list" }, ...add.candidates.map((c) => el("li", {}, candidateCard(c, () => void save(c))))),
-        el("div", { class: "actions" }, el("button", { class: "link", onclick: () => setAdd({ kind: "idle" }) }, "Cancel")),
-      );
-    case "saving":
-      return busy("Saving…");
-    case "saved": {
-      const { saved } = add;
-      const actions = el("div", { class: "actions" });
-      if (saved.entityId) actions.append(external(entityUrl(saved.entityId), "Open in Menagerie"));
-      actions.append(el("button", { class: "link", onclick: () => setAdd({ kind: "idle" }) }, "Add to another collection…"));
-      return el("div", { class: "list" }, el("h2", {}, savedLine(saved)), candidateCard(saved.candidate), actions);
-    }
+    case "sheet":
+      return add.frame;
     case "error":
       return el(
         "div",
@@ -145,15 +117,6 @@ function addBody(t: Tab & { id: number; url: string }): HTMLElement {
         el("div", { class: "actions" }, ...(add.retry ? [el("button", { onclick: add.retry }, "Try again")] : []), el("button", { class: "link", onclick: () => setAdd({ kind: "idle" }) }, "Cancel")),
       );
   }
-}
-
-const savedLine = (s: Saved): string => (s.already ? `Already in ${s.collection.title}` : `Saved to ${s.collection.title}`);
-
-function noticeView(s: Saved): HTMLElement {
-  const what = s.candidate.title ? `“${s.candidate.title}”` : "The last page";
-  const line = el("p", { class: "notice" }, s.already ? `${what} was already in ${s.collection.title}` : `Saved ${what} to ${s.collection.title}`);
-  if (s.entityId) line.append(" · ", external(entityUrl(s.entityId), "Open"));
-  return line;
 }
 
 function renderList(): void {
@@ -238,34 +201,31 @@ function fail(e: unknown, retry?: () => void): void {
   setAdd({ kind: "error", message: errorText(e), retry });
 }
 
-async function resolve(t: Tab & { id: number; url: string }): Promise<void> {
+/** The share sheet for this tab: the page as the content script reads it, with a fresh token, framed in place of the Save button. */
+async function openSheet(t: Tab & { id: number; url: string }): Promise<void> {
   const run = ++addRun;
-  notice = null;
-  setAdd({ kind: "resolving" });
+  setAdd({ kind: "loading" });
   try {
-    const candidates = await candidatesFor({ kind: "page", url: t.url, tabId: t.id });
+    const page = await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: t.id }).catch(() => undefined);
+    const payload = payloadFor({ kind: "page", url: t.url, tabId: t.id }, page, await api.accessToken());
     if (run !== addRun) return;
-    if (candidates.length === 0) return setAdd({ kind: "error", message: "Nothing matched.", retry: () => void resolve(t) });
-    if (isClear(candidates)) return save(candidates[0]!);
-    setAdd({ kind: "pick", candidates });
+    const sheet = sheetFrame(payload, {
+      close: () => closeSheet(true),
+      openTab: (url) => void platform.tabs.create(url),
+      signIn: () => void signIn(),
+      error: (message) => fail(new Error(message)),
+    }, 600);
+    setAdd({ kind: "sheet", ...sheet });
   } catch (e) {
-    if (run === addRun) fail(e, () => void resolve(t));
+    if (run === addRun) fail(e, () => void openSheet(t));
   }
 }
 
-async function save(candidate: Candidate): Promise<void> {
-  const target = collections.find((c) => c.id === targetId);
-  setAdd({ kind: "saving" });
-  dispatch({ type: "busy", busy: true });
-  try {
-    const saved = await saveCandidate(candidate, target);
-    setAdd({ kind: "saved", saved });
-    void refreshAfterSave(saved.collection.id);
-  } catch (e) {
-    fail(e, () => void save(candidate));
-  } finally {
-    dispatch({ type: "busy", busy: false });
-  }
+/** Back to Save; after a finished sheet the collections are read again, since the save changed them. */
+function closeSheet(finished: boolean): void {
+  if (add.kind === "sheet") add.dispose();
+  setAdd({ kind: "idle" });
+  if (finished) void refreshAfterSave();
 }
 
 /** The tab moved on: a different page starts the add over; a new title only redraws. */
@@ -274,8 +234,9 @@ function dispatch(e: FollowEvent): void {
   const { state, change } = step(follow, e);
   follow = state;
   if (change === "page") {
+    // A different page: the sheet open for the last one is done with.
     addRun++;
-    if (add.kind === "saved") notice = add.saved;
+    if (add.kind === "sheet") add.dispose();
     add = { kind: "idle" };
   }
   if (change && mode === "signedIn") renderAdd();
@@ -333,12 +294,12 @@ async function openCollection(summary: CollectionSummary): Promise<void> {
   }
 }
 
-/** A save changes counts and order, and the open collection's items when it was the target. */
-async function refreshAfterSave(collectionId: string): Promise<void> {
+/** A save changes counts and order, and the open collection's items. */
+async function refreshAfterSave(): Promise<void> {
   await loadCollections();
-  if (list.kind === "open" && list.summary.id === collectionId) {
-    const summary = collections.find((c) => c.id === collectionId) ?? list.summary;
-    await openCollection(summary);
+  if (list.kind === "open") {
+    const id = list.summary.id;
+    await openCollection(collections.find((c) => c.id === id) ?? list.summary);
   }
 }
 
@@ -349,7 +310,6 @@ async function boot(): Promise<void> {
   if (!signedIn) {
     if (mode !== "signingIn") mode = "signedOut";
     collections = [];
-    notice = null;
     clearThumbs();
     return render();
   }

@@ -17,8 +17,11 @@ src/
   client.ts        the api instance the popup, side panel, and worker share
   candidates.ts    the local JSON-LD candidate, the link fallback, the "clear candidate" rule, type labels
   save.ts          candidates for a request, the way AddFlow.tsx finds them
-  flow.ts          the side panel's save flow: read the page, find candidates, add one
-  share.ts         the popup's share payload and the share page's messages (plans/41)
+  flow.ts          sign-in and sign-out through the worker, and error text
+  share.ts         the share payload and the share page's messages (plans/41)
+  sheet.ts         the share sheet in a frame, for the popup and the side panel
+  settings.ts      what the toolbar button opens, and the right-click items; applied by the worker
+  options.{html,ts}  the settings page
   dom.ts           el(), the spinner line, the candidate card
   collections.ts   the side panel's order (Saved, then most recently updated) and its add targets
   follow.ts        the side panel's tab-following rules, free of the browser for tests
@@ -58,15 +61,19 @@ The toolbar popup is the share sheet (plans/41): the website's `/share` page in 
 4. The page exchanges the token for a session and runs the sheet: it saves to Saved, then the collection row, note, tags, and marks act on the saved item.
 5. The page's messages come back the same way: `done` and `cancel` close the popup, `open` and `browse` open a tab, `signin` starts the extension's sign-in.
 
-Context menu items on the page, a link, a selection, and an image store the request and open the popup. Where the browser cannot open the popup from code, the worker saves to Saved itself and flashes the badge. `Ctrl+Shift+S` (`⌘⇧S` on a Mac) opens the popup.
+Context menu items on the page, a link, a selection, and an image store the request and open the popup (or, when the toolbar button opens the side panel, set the popup for that one opening). Where the browser cannot open the popup from code, the worker saves to Saved itself and flashes the badge. `Ctrl+Shift+S` (`⌘⇧S` on a Mac) opens the popup.
+
+## Settings
+
+The settings page (`options.html`, the extension's Options) holds two choices, kept in `storage.local` and applied by the worker on install, on startup, and on every change: what the toolbar button opens (the share sheet, or in Chrome the side panel), and whether the right-click Save items show. It lists the shortcuts, which Chrome lets people change at `chrome://extensions/shortcuts`. The popup and the side panel link to it.
 
 ## Side panel (Chrome)
 
-The Chrome target declares `side_panel.default_path` (`sidepanel.html`) and the `sidePanel` permission; Vite builds the panel only for `--mode chrome`, so `dist/safari` has no panel and no new permission. The toolbar button still opens the popup. The extension doesn't call `setPanelBehavior`, so `openPanelOnActionClick` stays off. To open the panel, use "Open side panel" in the popup's footer, or right-click the toolbar button and choose "Open side panel". Chrome's own side panel menu lists it too.
+The Chrome target declares `side_panel.default_path` (`sidepanel.html`) and the `sidePanel` permission; Vite builds the panel only for `--mode chrome`, so `dist/safari` has no panel and no new permission. To open the panel: ⌥⇧M (Alt+Shift+M, the `open-side-panel` command), "Open side panel" in the popup's footer, or right-click the toolbar button and choose "Open side panel". Chrome's own side panel menu lists it too. With the setting "The toolbar button opens: the side panel", the worker takes the popup off the button (`action.setPopup("")`) and turns on `openPanelOnActionClick`; the button's own menu then gains "Save this page", which opens the share sheet.
 
 - Collections: Saved first (`GET /api/me/saved?limit=0`), then the person's own collections from `GET /api/collections`, most recently updated first. Opening one shows its first page of items (`GET /api/collections/{id}`) with title, type, and a thumbnail. The preview URL needs the bearer token, so the panel fetches it and shows a blob URL. Each item and collection links to menagerie.fyi in a new tab.
-- Add: the panel shows the active tab of its window and an "Add to" choice of Saved or a collection the person can edit. Add runs the popup's flow from `flow.ts`. The worker reads the page, a clear candidate saves at once, and several show a pick list. After a save, the panel reloads the list and the open collection.
-- Following the tab: `tabs.onActivated` and `tabs.onUpdated` feed `follow.ts`. A different page (another tab, or a new URL apart from its hash) starts the add over. A new title on the same page only renames it. A change that arrives during a save waits until the save ends, and a line keeps the last save in view.
+- Save: the panel shows the active tab of its window with a Save button, which opens the same share sheet as the popup (`sheet.ts`, plans/41) in the panel, for that tab. Done returns to Save and reloads the list and the open collection.
+- Following the tab: `tabs.onActivated` and `tabs.onUpdated` feed `follow.ts`. A different page (another tab, or a new URL apart from its hash) closes a sheet open for the last one and starts over. A new title on the same page only renames it.
 - Sign-in and sign-out: the panel uses the popup's path (the worker runs the OAuth flow). It watches the token key in `storage.local`, so signing in or out in the popup updates an open panel.
 
 Permissions: the tab the person opened the panel from is readable through `activeTab` (the popup button and the toolbar menu both grant it). Following the tabs they switch to needs their URLs, which Chrome gives only with the `tabs` permission, so the Chrome manifest lists `tabs` under `optional_permissions` and the panel asks for it the first time it is looking at a tab it cannot read, from a button in the add section. Nothing is asked at install.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isClear, jsonLdCandidate, linkCandidate, linkTitle, mediaLabel, typeLabel } from "./candidates";
+import { jsonLdCandidate, linkCandidate, linkTitle, mediaLabel, typeLabel } from "./candidates";
 import type { Candidate } from "./types";
 
 const page = { url: "https://example.com/recipes/pie", title: "Pie — Example" };
@@ -61,22 +61,6 @@ describe("link fallback", () => {
   });
 });
 
-describe("isClear", () => {
-  const at = (...confidences: number[]): Candidate[] => confidences.map((confidence) => ({ media_type: "x", confidence }));
-  it("is true for one candidate at any confidence", () => {
-    expect(isClear(at(0.3))).toBe(true);
-  });
-  it("is true when the top is at least 0.9 and leads by 0.1", () => {
-    expect(isClear(at(0.95, 0.5))).toBe(true);
-    expect(isClear(at(0.9, 0.79))).toBe(true);
-  });
-  it("is false when the top is under 0.9 or the next is close", () => {
-    expect(isClear(at(0.95, 0.9))).toBe(false);
-    expect(isClear(at(0.8, 0.2))).toBe(false);
-    expect(isClear(at(0.9, 0.8))).toBe(false);
-    expect(isClear([])).toBe(false);
-  });
-});
 
 describe("typeLabel", () => {
   it("spaces the schema.org type and names bare media types", () => {
