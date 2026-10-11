@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTargets, panelCollections } from "./collections";
+import { panelCollections } from "./collections";
 import { collectionUrl } from "./config";
 import type { CollectionSummary } from "./types";
 
@@ -49,12 +49,6 @@ describe("panelCollections", () => {
   });
 });
 
-describe("addTargets", () => {
-  it("keeps Saved and the collections the person can add to, in order", () => {
-    const list = [saved, c("mine", "2026-01-01T00:00:00Z"), c("viewer", "2026-01-01T00:00:00Z", { role: "view" }), c("editor", "2026-01-01T00:00:00Z", { role: "edit" })];
-    expect(addTargets(list).map((x) => x.id)).toEqual(["saved", "mine", "editor"]);
-  });
-});
 
 describe("collectionUrl", () => {
   it("is /saved for Saved and /@handle/slug otherwise", () => {

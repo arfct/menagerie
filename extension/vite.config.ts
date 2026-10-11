@@ -41,6 +41,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           popup: resolve(root, "src/popup.html"),
+          options: resolve(root, "src/options.html"),
           worker: resolve(root, "src/worker.ts"),
           content: resolve(root, "src/content.ts"),
           // Chrome only: Safari has no side panel API.
