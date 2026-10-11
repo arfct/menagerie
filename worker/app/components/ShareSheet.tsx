@@ -82,7 +82,6 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
   const [placed, setPlaced] = useState<Placed>(() => ({ collectionId: result.collectionId, items: result.items.map((i) => ({ item_id: i.item_id, entity_id: i.entity_id, ours: i.status === "added" })) }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [moved, setMoved] = useState(false);
   const [note, setNote] = useState("");
   const [tags, setTags] = useState("");
   // What has been written to the items where they are now, so a field left unchanged writes nothing.
@@ -91,7 +90,6 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
   const here = editable.find((c) => c.id === placed.collectionId) ?? null;
   const name = (c: CollectionSummary | null) => (!c ? result.name : c.kind === "saved" ? "Saved" : c.title);
   const path = here ? collectionPath(here) : result.path;
-  const added = placed.items.some((i) => i.ours);
 
   const tagList = (t: string) => t.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 
@@ -162,7 +160,6 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
       }
       const now = { collectionId: to, items: next };
       setPlaced(now);
-      setMoved(true);
       // A thing added to the new place, rather than moved there, gets the note and tags written again.
       if (theirs.length) await write({ collectionId: to, items: now.items.filter((i) => theirs.some((t) => t.entity_id === i.entity_id)) }, true);
     } catch {
@@ -181,14 +178,13 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
             <span className="ios-row-label">Collection</span>
             <span className="ios-row-value">{busy ? "Moving…" : name(here)}</span>
             <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <select className="ios-row-select" aria-label="Collection" aria-describedby="share-place-note" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
+            <select className="ios-row-select" aria-label="Collection" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
               {ordered.map((c) => (
                 <option key={c.id} value={c.id}>{name(c)}</option>
               ))}
             </select>
           </label>
         </div>
-        <p id="share-place-note" className="ios-footnote">{moved ? `Moved to ${name(here)}.` : added ? `Saved to ${name(here)}.` : `Already in ${name(here)}.`} Pick a collection to move it there.</p>
       </div>
       <label className="flex flex-col gap-1">
         <span className="field-label">Note</span>

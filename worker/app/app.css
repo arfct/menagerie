@@ -863,4 +863,3 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .ios-row-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; appearance: none; }
 .ios-row:active { background: color-mix(in srgb, var(--ios-secondary) 18%, var(--ios-cell)); }
 .ios-row:has(.ios-row-select:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: -2px; border-radius: var(--radius-md); }
-.ios-footnote { margin: 6px 16px 0; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; font-size: 13px; line-height: 18px; color: var(--md-on-surface-variant); }
