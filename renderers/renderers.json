@@ -61,7 +61,90 @@
       ]
     },
     "text/markdown": {
-      "script": "/r/text.js",
+      "script": "/r/markdown.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Note",
+      "make": "Write"
+    },
+    "text/vnd.menagerie.prompt": {
+      "script": "/r/markdown.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Prompt",
+      "make": "Write"
+    },
+    "text/x-shellscript": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/x-sh": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/toml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/yaml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "text/x-yaml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/x-ini": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "text/css": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/vnd.menagerie.keyboard+json": {
+      "script": "/r/keyboard.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/atom+xml": {
+      "script": "/r/filters.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/opensearchdescription+xml": {
+      "script": "/r/search.js",
       "modes": [
         "one",
         "preview"
