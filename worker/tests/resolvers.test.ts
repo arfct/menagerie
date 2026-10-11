@@ -7,6 +7,7 @@ import { ingredientsHash, normalizeIngredients, recipeCandidateFromHtml } from "
 import { resolveHint, sniffSubtype } from "../src/resolvers";
 import { canonicalUrl } from "../src/resolvers/types";
 import { COLORS_MEDIA_TYPE, LD_JSON } from "../src/entities/types";
+import { checkBody } from "@menagerie/spec/catalog/schema";
 import { call, makePerson, type Json } from "./helpers";
 
 // Step 9's exit test per type: messy input yields candidates with
@@ -150,8 +151,15 @@ describe("colors", () => {
     expect(two.json.id).toBe(one.json.id);
     const resolved = await call("POST", "/entities/resolve", { body: { type: COLORS_MEDIA_TYPE, hint: { body: "#ff0000\n#00ff00" } } });
     expect((resolved.json.candidates as Json[])[0]).toMatchObject({ entity_id: one.json.id, confidence: 1 });
+    // Pasted colors resolve to a JSON-LD Palette (plans/43), asked for by either name.
     const fresh = await call("POST", "/entities/resolve", { body: { type: COLORS_MEDIA_TYPE, hint: { text: "123456 abcdef" } } });
-    expect((fresh.json.candidates as Json[])[0]).toMatchObject({ confidence: 0.9, title: "2 colors" });
+    const candidate = (fresh.json.candidates as Json[])[0]!;
+    expect(candidate).toMatchObject({ media_type: LD_JSON, subtype: "Palette", confidence: 0.9, title: "Two colors" });
+    const input = candidate.entity_input as { body: string };
+    expect(JSON.parse(input.body)).toEqual({ "@context": "https://types.artifact.com/context.jsonld", "@type": "Palette", name: "Two colors", colors: [{ "@type": "Color", colorValue: "#123456" }, { "@type": "Color", colorValue: "#abcdef" }] });
+    expect(checkBody("Palette", JSON.parse(input.body))).toEqual([]);
+    const byClass = await call("POST", "/entities/resolve", { body: { type: LD_JSON, subtype: "Palette", hint: { text: "123456 abcdef" } } });
+    expect((byClass.json.candidates as Json[])[0]).toMatchObject({ subtype: "Palette", title: "Two colors" });
   });
 });
 
@@ -161,7 +169,7 @@ describe("add_items with resolver candidates", () => {
     const c = (await call("POST", "/collections", { headers: a.headers, body: { title: "Palettes" } })).json;
     const r = await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: [{ resolve: { type: COLORS_MEDIA_TYPE, hint: { body: "#111111\n#222222" } } }, { resolve: { type: LD_JSON, hint: { body: '{"@type":"Recipe","name":"Auto","recipeIngredient":["1 egg"]}' } } }] } });
     expect(r.status).toBe(200);
-    expect((r.json.added as Json[]).map((i) => (i.entity as Json).title)).toEqual(["2 colors", "Auto"]);
+    expect((r.json.added as Json[]).map((i) => (i.entity as Json).title)).toEqual(["Two colors", "Auto"]);
     expect(r.json.unresolved).toEqual([]);
   });
 });

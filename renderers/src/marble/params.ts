@@ -75,6 +75,65 @@ export function parseMarble(value: unknown): { spec: MarbleSpec } | { error: str
   return { spec };
 }
 
+const ARTIFACT_CONTEXT = "https://types.artifact.com/context.jsonld";
+/** MarbleStyle members (plans/43) to the generator's styles. */
+const STYLE_MEMBERS: Record<string, MarbleStyle> = { SwirlMarble: "swirl", CatseyeMarble: "catseye", RibbonMarble: "ribbon" };
+const MEMBER_OF: Record<MarbleStyle, string> = { swirl: "SwirlMarble", catseye: "CatseyeMarble", ribbon: "RibbonMarble" };
+
+const one = (v: unknown): unknown => (Array.isArray(v) ? v[0] : v);
+/** A member named bare, prefixed, or by its IRI. */
+const memberName = (v: unknown): string | null => (typeof v === "string" ? v.replace(/^(artifact:|https:\/\/types\.artifact\.com\/)/, "") : null);
+
+/**
+ * A marble from either record: the JSON-LD Marble (`baseColor`, `seed`,
+ * `marbleStyle`, `swirlCount`, `secondColor`, `version`, `name`) or the
+ * former `{color, seed, style, swirls, second, v}`. Both come back as the
+ * same MarbleSpec, so a record and its conversion draw the same marble; the
+ * name comes back when the record has one. A field the record leaves out
+ * stays out, since the seed picks it.
+ */
+export function readMarble(value: unknown): { spec: MarbleSpec; name: string | null } | { error: string } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "A marble is a JSON object." };
+  const o = value as Record<string, unknown>;
+  const type = one(o["@type"]);
+  if (type === undefined) {
+    const r = parseMarble(o);
+    return "spec" in r ? { spec: r.spec, name: null } : r;
+  }
+  if (memberName(type) !== "Marble") return { error: "@type must be Marble." };
+  const old: Record<string, unknown> = { color: one(o.baseColor), seed: one(o.seed) };
+  if (o.marbleStyle !== undefined) {
+    const style = STYLE_MEMBERS[memberName(one(o.marbleStyle)) ?? ""];
+    if (!style) return { error: "marbleStyle must be SwirlMarble, CatseyeMarble, or RibbonMarble." };
+    old.style = style;
+  }
+  if (o.swirlCount !== undefined) old.swirls = one(o.swirlCount);
+  if (o.secondColor !== undefined) old.second = one(o.secondColor);
+  if (o.version !== undefined) {
+    const v = Number(one(o.version));
+    if (v !== MARBLE_VERSION) return { error: `version must be ${MARBLE_VERSION}.` };
+  }
+  const r = parseMarble(old);
+  if ("error" in r) return { error: r.error.replace(/^color\b/, "baseColor").replace(/^second\b/, "secondColor").replace(/^style\b/, "marbleStyle").replace(/^swirls\b/, "swirlCount") };
+  const name = one(o.name);
+  return { spec: r.spec, name: typeof name === "string" && name.trim() ? name.trim() : null };
+}
+
+/** The JSON-LD Marble for a spec: only the fields the spec sets, and its name, or the one it gets when nobody names it. */
+export function marbleBody(spec: MarbleSpec, name?: string | null) {
+  return {
+    "@context": ARTIFACT_CONTEXT,
+    "@type": "Marble",
+    name: name && name.trim() ? name.trim() : marbleName(spec),
+    baseColor: spec.color,
+    seed: spec.seed,
+    ...(spec.style ? { marbleStyle: MEMBER_OF[spec.style] } : {}),
+    ...(spec.swirls ? { swirlCount: spec.swirls } : {}),
+    ...(spec.second ? { secondColor: spec.second } : {}),
+    version: String(spec.v ?? MARBLE_VERSION),
+  };
+}
+
 const STYLE_NAMES: Record<MarbleStyle, string> = { swirl: "swirl", catseye: "cat's eye", ribbon: "ribbon core" };
 
 /** A plain name for the main color, by hue. */

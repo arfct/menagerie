@@ -1,5 +1,5 @@
-// Markdown for notes (text/markdown) and prompts (text/vnd.menagerie.prompt),
-// plans/42. The parsers are pure: `parseBlocks` turns the text into a tree
+// Markdown for notes (text/markdown) and prompts (application/ld+json;Prompt
+// and the former text/vnd.menagerie.prompt), plans/42 and plans/43. The parsers are pure: `parseBlocks` turns the text into a tree
 // of plain objects, `parseInline` reads one line's marks, and `draw` turns
 // the tree into el() nodes, never HTML. The subset matches the product's
 // own small markdown (headings, paragraphs, bullet and numbered lists,
@@ -7,13 +7,17 @@
 // and images at web addresses, so a note reads the same in a renderer as
 // in a section header. One: the document. Preview: the first heading or
 // line as type on the tint. Edit: a textarea with the drawing beside it,
-// posting the draft on every keystroke. A prompt is markdown with a front
-// matter block (name, model, kind, tags) between --- lines, drawn as chips
-// above the body, with Copy giving the body alone.
+// posting the draft on every keystroke. A prompt is a JSON-LD Prompt (or
+// an old row's markdown with a front matter block), read by prompt/body.ts;
+// its kind, model, and keywords are drawn as chips above the text, with Copy
+// giving the text alone. The prompt editor writes front matter, which is
+// the quickest way to set a name, kind, model, and tags in one textarea,
+// and drafts the JSON-LD Prompt it says.
 import { el } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { PROMPT_MEDIA_TYPE, frontMatter, kindWord, markdownOfPrompt, parsePrompt, promptFromMarkdown } from "./prompt/body.ts";
 
-export const PROMPT_MEDIA_TYPE = "text/vnd.menagerie.prompt";
+export { PROMPT_MEDIA_TYPE, frontMatter, parsePrompt, promptFromMarkdown, markdownOfPrompt };
 
 const CSS = `
 .r-md { padding: 16px; font: 15px/1.6 system-ui, sans-serif; color: inherit; max-width: 72ch; }
@@ -162,22 +166,6 @@ export function plain(nodes) {
   return (nodes ?? []).map((n) => (typeof n === "string" ? n : n.type === "br" ? " " : n.type === "image" ? n.alt : n.type === "link" ? plain(n.text) : n.text ?? plain(n.children))).join("");
 }
 
-/** The front matter between --- lines as simple key: value pairs (tags split on commas), and the body after it. */
-export function frontMatter(text) {
-  const lines = linesOf(text);
-  if (lines[0]?.trim() !== "---") return { meta: null, body: String(text ?? "") };
-  const end = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l));
-  if (end < 0) return { meta: null, body: String(text ?? "") };
-  const meta = {};
-  for (const l of lines.slice(1, end)) {
-    const m = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(l);
-    if (!m) continue;
-    const v = m[2].trim().replace(/^(["'])(.*)\1$/, "$2");
-    meta[m[1]] = m[1] === "tags" ? v.replace(/^\[|\]$/g, "").split(",").map((t) => t.trim().replace(/^(["'])(.*)\1$/, "$2")).filter(Boolean) : v;
-  }
-  return { meta, body: lines.slice(end + 1).join("\n").replace(/^\n+/, "") };
-}
-
 /** The first heading's text, else the first line's, trimmed to a title. */
 export function titleOf(text) {
   const blocks = parseBlocks(text);
@@ -229,23 +217,23 @@ export function draw(blocks) {
   });
 }
 
-const isPrompt = (p) => (p.media_type || "").toLowerCase().startsWith(PROMPT_MEDIA_TYPE);
+const isPrompt = (p) => (p.media_type || "").toLowerCase().startsWith(PROMPT_MEDIA_TYPE) || (p.subtype === "Prompt" && (p.media_type || "").toLowerCase().startsWith("application/ld+json"));
 
-/** The front matter as chips, with Copy for the body alone. */
-function front(meta, body) {
+/** The prompt's kind, model, and keywords as chips, with Copy for its text alone. */
+function front(prompt) {
   const chips = [];
-  if (meta?.kind) chips.push(el("span.chip", [el("b", meta.kind)]));
-  if (meta?.model) chips.push(el("span.chip", [el("b", "model"), String(meta.model)]));
-  for (const t of Array.isArray(meta?.tags) ? meta.tags : []) chips.push(el("span.chip", `#${t}`));
-  const copy = el("button.copy", { type: "button", title: "Copy the prompt", onclick: () => { navigator.clipboard?.writeText(body); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy"; }, 1200); } }, "Copy");
+  const kind = kindWord(prompt.promptKind);
+  if (kind) chips.push(el("span.chip", [el("b", kind)]));
+  if (prompt.intendedModel) chips.push(el("span.chip", [el("b", "model"), prompt.intendedModel]));
+  for (const t of prompt.keywords) chips.push(el("span.chip", `#${t}`));
+  const copy = el("button.copy", { type: "button", title: "Copy the prompt", onclick: () => { navigator.clipboard?.writeText(prompt.text); copy.textContent = "Copied"; setTimeout(() => { copy.textContent = "Copy"; }, 1200); } }, "Copy");
   return el("div.front", [...chips, copy]);
 }
 
 function doc(p) {
-  const prompt = isPrompt(p);
-  const { meta, body } = prompt ? frontMatter(p.body || "") : { meta: null, body: p.body || "" };
-  const blocks = parseBlocks(body);
-  return el("div.r-md", [prompt ? front(meta, body) : null, blocks.length ? draw(blocks) : el("p", { style: { opacity: 0.6 } }, "Nothing written yet.")]);
+  const prompt = isPrompt(p) ? parsePrompt(p.body) : null;
+  const blocks = parseBlocks(prompt ? prompt.text : p.body || "");
+  return el("div.r-md", [prompt ? front(prompt) : null, blocks.length ? draw(blocks) : el("p", { style: { opacity: 0.6 } }, "Nothing written yet.")]);
 }
 
 function one(host, p) {
@@ -253,23 +241,29 @@ function one(host, p) {
 }
 
 function preview(host, p) {
-  const prompt = isPrompt(p);
-  const { meta, body } = prompt ? frontMatter(p.body || "") : { meta: null, body: p.body || "" };
-  const title = (prompt && meta?.name) || titleOf(body) || p.title || "";
-  host.replaceChildren(el("div.r-md.preview", [prompt && meta?.kind ? el("div.kind", meta.kind) : null, el("div.title", title)]));
+  const prompt = isPrompt(p) ? parsePrompt(p.body) : null;
+  const title = prompt?.name || titleOf(prompt ? prompt.text : p.body || "") || p.title || "";
+  const kind = prompt ? kindWord(prompt.promptKind) : null;
+  host.replaceChildren(el("div.r-md.preview", [kind ? el("div.kind", kind) : null, el("div.title", title)]));
 }
 
 function edit(host, p, port) {
   const prompt = isPrompt(p);
   const starter = prompt ? "---\nname: \nkind: system\nmodel: \ntags: \n---\n\n" : "";
   const area = el("textarea", { "aria-label": prompt ? "The prompt" : "The note", placeholder: prompt ? "Write the prompt. The lines between --- name it." : "Write in markdown. The first heading is the title.", spellcheck: "true", readOnly: p.readonly ? true : null });
-  area.value = p.body || starter;
+  area.value = prompt ? (p.body ? markdownOfPrompt(parsePrompt(p.body)) : starter) : p.body || "";
   const side = el("div");
   const refresh = () => {
-    const body = area.value;
-    side.replaceChildren(doc({ ...p, body }));
-    // A draft is worth saving once something is written past the front matter.
-    if ((prompt ? frontMatter(body).body : body).trim()) port.post({ draft: { body, title: prompt ? nameOf(body) : titleOf(body) } });
+    const text = area.value;
+    if (prompt) {
+      const body = promptFromMarkdown(text);
+      side.replaceChildren(doc({ ...p, body: JSON.stringify(body) }));
+      // A draft is worth saving once something is written past the front matter.
+      if (body.text.trim()) port.post({ draft: { body: JSON.stringify(body), title: body.name, subtype: "Prompt" } });
+      return;
+    }
+    side.replaceChildren(doc({ ...p, body: text }));
+    if (text.trim()) port.post({ draft: { body: text, title: titleOf(text) } });
   };
   area.addEventListener("input", refresh);
   host.replaceChildren(el("div.r-md.edit", [area, side]));

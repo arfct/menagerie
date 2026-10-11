@@ -1,13 +1,17 @@
-// Palette renderer for text/vnd.menagerie.colors: one CSS Color 4 color
-// per line, optionally followed by a tab or two spaces and a name. The
-// browser parses the color, so oklch(), color(display-p3 ...), and lab()
-// render where the display supports them. Preview: the swatches alone.
+// Palette renderer for application/ld+json;Palette and the former
+// text/vnd.menagerie.colors (plans/43): both bodies read through
+// palette/body.ts into one list of CSS Color 4 colors, each with an optional
+// name. The browser parses the color, so oklch(), color(display-p3 ...), and
+// lab() render where the display supports them. Preview: the swatches alone.
 // Many (plans/42): the wall, every palette's swatches in one field, each a
-// row at its own width. Edit: the mixer, a row of swatches with a color
-// input and a value and name field each, add and remove, and Shuffle for a
-// fresh palette from a seed.
+// row at its own width, old and new bodies alike. Edit: the mixer, a row of
+// swatches with a color input and a value and name field each, add and
+// remove, and Shuffle for a fresh palette from a seed; it drafts a Palette.
 import { el } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { paletteBody, paletteTitle, parseColors, parseLine, parsePalette, serializeColors } from "./palette/body.ts";
+
+export { paletteBody, paletteTitle, parseColors, parseLine, parsePalette, serializeColors };
 
 const CSS = `
 .r-palette { display: grid; grid-auto-rows: minmax(96px, 1fr); min-height: 100%; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); font: 13px/1.3 system-ui, sans-serif; }
@@ -43,32 +47,6 @@ const CSS = `
 .r-palette.edit .actions { display: flex; gap: 8px; align-items: center; }
 .r-palette.edit .shuffle { display: inline-flex; align-items: center; height: 40px; padding: 0 20px; border: 0; border-radius: 9999px; background: var(--md-secondary-container, #d9e8de); color: var(--md-on-secondary-container, #0f3a27); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 `;
-
-/** One line of the body: a color, and a name after a tab or two spaces when there is one. */
-export function parseLine(line) {
-  const m = /^(\S.*?)(?:\s{2,}|\t)(.+)$/.exec(line);
-  return m ? { color: m[1], name: m[2] } : { color: line, name: null };
-}
-
-/** Every color in a body, in order; comments (#! and //) and blank lines skipped. */
-export function parseColors(body) {
-  return (body || "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#!") && !l.startsWith("//")).map(parseLine);
-}
-
-/** The body for a list of `{ color, name }`: one per line, the name after a tab (the store's normal form); empty colors dropped. */
-export function serializeColors(colors) {
-  const lines = colors.filter((c) => c && typeof c.color === "string" && c.color.trim()).map((c) => (c.name && c.name.trim() ? `${c.color.trim()}\t${c.name.trim()}` : c.color.trim()));
-  return lines.length ? lines.join("\n") + "\n" : "";
-}
-
-/** A name for a palette with none: its named colors, else how many there are. */
-export function paletteTitle(colors) {
-  const names = colors.map((c) => c.name).filter(Boolean);
-  if (names.length) return names.slice(0, 3).join(", ") + (names.length > 3 ? "…" : "");
-  const n = colors.length;
-  const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-  return `${words[n] ?? n} color${n === 1 ? "" : "s"}`;
-}
 
 /** Colors from a seed: a hue walk at rising lightness, the same every time for the same seed. */
 export function seededPalette(seed, n = 5) {
@@ -132,7 +110,7 @@ function swatchOf({ color, name }, bare) {
 
 function draw(host, p) {
   const preview = p.mode === "preview";
-  const swatches = parseColors(p.body).map((c) => swatchOf(c, preview));
+  const swatches = parsePalette(p.body).colors.map((c) => swatchOf(c, preview));
   host.replaceChildren(el("div.r-palette", { class: `r-palette ${preview ? "preview" : ""}` }, swatches.length ? swatches : el("p", "No colors.")));
 }
 
@@ -145,7 +123,7 @@ function many(host, p, port) {
     rows.clear();
     const list = (items ?? []).map((it) => {
       const row = el("button.row", { type: "button", "data-id": it.id, title: it.title ?? undefined, onclick: () => port.post({ select: it.id }) }, [
-        el("div.strip", parseColors(it.body).map((c) => swatchOf(c, true))),
+        el("div.strip", parsePalette(it.body).colors.map((c) => swatchOf(c, true))),
         it.title ? el("div.title", it.title) : null,
       ]);
       rows.set(it.id, row);
@@ -170,12 +148,16 @@ const randomSeed = () => Math.floor(Math.random() * 0x100000000);
 /** A color input takes a 6-digit hex; anything the browser can parse becomes one. */
 const inputHex = (color) => (supported(color) ? toHex(color) : "#888888");
 
-/** The mixer: swatches to pick, type, name, add, and remove, and Shuffle for a fresh palette; every change posts the draft. */
+/** The mixer: swatches to pick, type, name, add, and remove, and Shuffle for a fresh palette; every change posts the draft as a JSON-LD Palette, keeping a name the palette already had. */
 function edit(host, p, port) {
-  let colors = p.body ? parseColors(p.body) : [];
+  const start = parsePalette(p.body);
+  let colors = start.colors;
   if (colors.length === 0) colors = seededPalette(randomSeed());
   const mix = el("div.mix");
-  const post = () => port.post({ draft: { body: serializeColors(colors), title: p.title ?? paletteTitle(colors) } });
+  const post = () => {
+    const body = paletteBody(colors, start.name);
+    port.post({ draft: { body: JSON.stringify(body), title: p.title ?? body.name, subtype: "Palette" } });
+  };
   const tile = (c, i) => {
     const pick = el("input", { type: "color", value: inputHex(c.color), "aria-label": "Pick a color", oninput: (e) => { c.color = e.target.value; value.value = c.color; post(); } });
     const value = el("input", { type: "text", value: c.color, spellcheck: "false", "aria-label": "Color value", placeholder: "#1f5a3f", oninput: (e) => { c.color = e.target.value; if (supported(c.color)) pick.value = inputHex(c.color); post(); } });

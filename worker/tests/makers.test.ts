@@ -5,7 +5,8 @@ import { call, makePerson, type Json } from "./helpers";
 // Palettes and contacts as things (plans/42, 4 and 7): a palette's small
 // body rides along in the record, since its wall view needs every
 // palette's bytes at once; a contact's stays behind /bytes, as every
-// other text type's does.
+// other text type's does. A palette written as the former list is stored
+// as its JSON-LD Palette (plans/43).
 
 describe("palettes and contacts", () => {
   it("lists a palette with its body and a contact without", async () => {
@@ -21,7 +22,13 @@ describe("palettes and contacts", () => {
     expect((added.json.results as Json[]).map((r) => r.status)).toEqual(["added", "added"]);
     const items = (await call("GET", `/collections/${c.id}`, { headers: a.headers })).json.items as Json[];
     const byType = Object.fromEntries(items.map((i) => [(i.entity as Json).media_type, i.entity as Json]));
-    expect(byType[COLORS_MEDIA_TYPE]!.body).toBe(palette);
+    expect(byType["application/ld+json"]).toMatchObject({ subtype: "Palette", title: "Woodland" });
+    expect(JSON.parse(byType["application/ld+json"]!.body as string)).toEqual({
+      "@context": "https://types.artifact.com/context.jsonld",
+      "@type": "Palette",
+      name: "Forest, Linen",
+      colors: [{ "@type": "Color", colorValue: "#1f5a3f", name: "Forest" }, { "@type": "Color", colorValue: "#eceee4", name: "Linen" }],
+    });
     expect(byType["text/vcard"]!.body).toBeNull();
     // The bytes route still serves the card whole.
     const bytes = await call("GET", `/entities/${byType["text/vcard"]!.id}/bytes`, { headers: a.headers });

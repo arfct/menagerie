@@ -25,13 +25,15 @@ describe("GET /entities/{id}/export", () => {
   it("serves json and native formats and hides what the viewer cannot see", async () => {
     const a = await makePerson("exporter");
     const b = await makePerson("other");
+    // A palette written as the former list is stored as its JSON-LD Palette (plans/43), and exports as that.
     const created = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/vnd.menagerie.colors", body: "#ff0000\n#00ff00\n", title: "RG" } });
+    const palette = '{"@context":"https://types.artifact.com/context.jsonld","@type":"Palette","colors":[{"@type":"Color","colorValue":"#ff0000"},{"@type":"Color","colorValue":"#00ff00"}],"name":"Two colors"}';
     const json = await call("GET", `/entities/${created.json.id}/export?format=json`, { headers: a.headers });
-    expect(json.json.body).toBe("#ff0000\n#00ff00\n");
+    expect(json.json.body).toBe(palette);
     const native = await call("GET", `/entities/${created.json.id}/export?format=native`, { headers: a.headers });
-    expect(native.headers.get("content-type")).toBe("text/vnd.menagerie.colors; charset=utf-8");
+    expect(native.headers.get("content-type")).toBe("application/ld+json");
     expect(native.headers.get("content-disposition")).toBe('attachment; filename="RG"');
-    expect(native.text).toBe("#ff0000\n#00ff00\n");
+    expect(native.text).toBe(palette);
     expect((await call("GET", `/entities/${created.json.id}/export?format=link`, { headers: b.headers })).status).toBe(404);
     expect((await call("GET", `/entities/${created.json.id}/export?format=pdf`, { headers: a.headers })).status).toBe(400);
   });
