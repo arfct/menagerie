@@ -155,6 +155,7 @@ paths:
                       required: [script, modes, trust]
                       properties:
                         script: { type: string, format: uri }
+                        scripts: { type: object, description: "A frame-trusted entry's page-trusted modules for edit and preview (plans/42): the drawing runs content in the frame, the editor and the tile do not.", properties: { edit: { type: string, format: uri }, preview: { type: string, format: uri } } }
                         style: { type: string, format: uri }
                         modes: { type: array, items: { type: string, enum: [one, many, preview, edit] } }
                         trust: { type: string, enum: [page, frame] }

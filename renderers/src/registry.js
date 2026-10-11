@@ -8,6 +8,7 @@
 /**
  * @typedef {object} Entry
  * @property {string} script
+ * @property {{ edit?: string; preview?: string }} [scripts] A frame-trusted entry's page-trusted modules for `edit` and `preview` (plans/42, sites): the drawing runs content in the frame, the editor and the tile do not.
  * @property {string} [style]
  * @property {Mode[]} modes
  * @property {"page" | "frame"} trust
@@ -36,6 +37,16 @@ export function lookup(registry, mediaType, subtype) {
     (mt.startsWith("text/") && r["text/plain"] && "text/plain") ||
     "*/*";
   return { ...normalize(r[key]), matched: key };
+}
+
+/** The script that draws a mode: the page-trusted one `scripts` names for `edit` or `preview`, else the entry's own. */
+export function scriptFor(entry, mode) {
+  return ((mode === "edit" || mode === "preview") && entry.scripts?.[mode]) || entry.script;
+}
+
+/** Where a mode runs: a frame-trusted entry's `edit` and `preview` run in the page when `scripts` names a module for them. */
+export function trustFor(entry, mode) {
+  return entry.trust === "frame" && scriptFor(entry, mode) === entry.script ? "frame" : "page";
 }
 
 /** Every entry that can make a thing, with the media type to make it as, for the Add composer. */

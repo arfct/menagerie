@@ -38,8 +38,10 @@ export interface RenderParams {
   title: string | null;
   theme: "light" | "dark";
   mode: Mode;
-  /** The bytes as text, in modes one, preview, and edit (absent when making a new thing). */
+  /** The bytes as text, in modes one, preview, and edit (absent when making a new thing), for text types: `text/*`, JSON, and XML. */
   body?: string;
+  /** The bytes themselves, in modes one, preview, and edit, for every other type (a font, a FIT file): the product fetches them whole (plans/42). */
+  bytes?: ArrayBuffer;
   /** The thing's picture, in modes one and preview, when it has one. */
   preview?: RenderPreview;
   /** The thing's canonical page, in modes one and preview, when it has one. */

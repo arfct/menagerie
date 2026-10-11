@@ -2564,6 +2564,13 @@ export interface operations {
                             [key: string]: {
                                 /** Format: uri */
                                 script: string;
+                                /** @description A frame-trusted entry's page-trusted modules for edit and preview (plans/42): the drawing runs content in the frame, the editor and the tile do not. */
+                                scripts?: {
+                                    /** Format: uri */
+                                    edit?: string;
+                                    /** Format: uri */
+                                    preview?: string;
+                                };
                                 /** Format: uri */
                                 style?: string;
                                 modes: ("one" | "many" | "preview" | "edit")[];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
-import { lookup, type Entry, type Mode } from "@menagerie/renderers/registry";
-import type { Handle, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
+import { lookup, scriptFor, trustFor, type Entry, type Mode } from "@menagerie/renderers/registry";
+import type { Draft, Handle, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
@@ -42,13 +42,44 @@ export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
 export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode): boolean {
   const entry = entryFor(e);
   // Decided from the registry alone, so the server and the browser agree on what gets a renderer; the module loads on mount.
-  return entry.trust === "page" && entry.modes.includes(mode);
+  return trustFor(entry, mode) === "page" && entry.modes.includes(mode);
+}
+
+/** True when a thing's editor runs in the page while its drawing runs in the frame (plans/42, sites): the product then shows the drawing under the editor, fed the draft. */
+export function drawsDraftInFrame(e: Pick<Entity, "media_type" | "subtype">): boolean {
+  const entry = entryFor(e);
+  return entry.modes.includes("edit") && trustFor(entry, "edit") === "page" && trustFor(entry, "one") === "frame";
+}
+
+/** Whether a media type's bytes are text (plans/42): `text/*`, JSON, and XML reach a renderer as `body`; everything else as `bytes`. */
+export function isTextType(mediaType: string): boolean {
+  const mt = mediaType.toLowerCase().split(";")[0]!.trim();
+  return mt.startsWith("text/") || mt === "application/json" || mt === "application/xml" || mt.endsWith("+json") || mt.endsWith("+xml");
 }
 
 export function Renderer(props: RendererProps) {
   const entry = entryFor(props.entity);
   const forced = useForcedFrame();
-  return entry.trust === "frame" || (forced && !props.image && props.mode !== "edit") ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+  return trustFor(entry, props.mode ?? "one") === "frame" || (forced && !props.image && props.mode !== "edit") ? <FrameRenderer {...props} entry={entry} /> : <PageRenderer {...props} entry={entry} />;
+}
+
+/**
+ * The live drawing under an editor (plans/42, sites): for a type whose
+ * `edit` runs in the page and whose `one` runs in the frame, a second
+ * renderer in `one` mode fed the draft's body, a third of a second after
+ * the last keystroke. Nothing for every other type. The editor's draft is
+ * content, so it never touches this document: the frame draws it.
+ */
+export function DraftDrawing({ entity, draft, height = "auto" }: { entity: RendererProps["entity"]; draft: Draft | null; height?: number | "auto" }) {
+  const live = drawsDraftInFrame(entity);
+  const [settled, setSettled] = useState<Draft | null>(draft);
+  useEffect(() => {
+    if (!live) return;
+    const t = setTimeout(() => setSettled(draft), 300);
+    return () => clearTimeout(t);
+  }, [live, draft]);
+  if (!live || !settled) return null;
+  return <Renderer entity={{ ...entity, title: settled.title ?? entity.title }} body={settled.body} mode="one" height={height} className="draft-drawing" />;
 }
 
 /**
@@ -79,6 +110,16 @@ async function fetchBody(id: string): Promise<string> {
   if (!res.ok) throw new Error(String(res.status));
   return res.text();
 }
+
+/** A binary thing's bytes whole (plans/42): a font, a FIT file. */
+async function fetchBytes(id: string): Promise<ArrayBuffer> {
+  const res = await fetch(`/api/entities/${id}/bytes`, { credentials: "same-origin" });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.arrayBuffer();
+}
+
+/** What a page renderer gets of the thing: text as `body`, anything else as `bytes`, nothing when making a new thing. */
+type Payload = { body?: string; bytes?: ArrayBuffer };
 
 /** A ref that always holds the latest value, updated after render as the hooks rules ask. */
 /** The picture the product keeps for a thing, as renderers take it (plans/29). */
@@ -126,14 +167,17 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   const itemsKey = items ? JSON.stringify(items.map((i) => [i.id, i.body])) : "";
   const preview = previewFor(entity);
   const page = pageFor(entity);
-  const paramsOf = (text: string | undefined, theme: "light" | "dark"): RenderParams => ({
+  // What the renderer was last given, so a theme change can hand it back.
+  const given = useRef<Payload>({});
+  const script = scriptFor(entry, mode);
+  const paramsOf = (payload: Payload, theme: "light" | "dark"): RenderParams => ({
     media_type: entity.media_type,
     subtype: entity.subtype ?? null,
     title: entity.title ?? null,
     theme,
     mode,
     base,
-    ...(text !== undefined ? { body: text } : {}),
+    ...payload,
     ...(preview ? { preview } : {}),
     ...(page ? { page } : {}),
     ...(items ? { items } : {}),
@@ -145,25 +189,29 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
 
   useEffect(() => {
     const el = host.current;
-    const load = RENDERERS[entry.script];
+    const load = RENDERERS[script];
     if (!el || !load) return;
     let cancelled = false;
     setState("loading");
     setGrown(null);
     (async () => {
       try {
-        // Making a new thing has no bytes; everything else gets them from the caller or the API.
-        const text = needsBody(mode) && (body != null || entity.id) ? (body ?? (await fetchBody(entity.id))) : undefined;
+        // Making a new thing has no bytes; everything else gets them from the caller or the API: text as `body`, anything else as `bytes` (plans/42).
+        let payload: Payload = {};
+        if (needsBody(mode)) {
+          if (body != null) payload = { body };
+          else if (entity.id) payload = isTextType(entity.media_type) ? { body: await fetchBody(entity.id) } : { bytes: await fetchBytes(entity.id) };
+        }
         const mod = await load();
         if (cancelled) return;
-        handle.current = mod.default(el, paramsOf(text ?? undefined, resolvedTheme()), {
+        given.current = payload;
+        handle.current = mod.default(el, paramsOf(payload, resolvedTheme()), {
           post: (m) => {
             if (m.rendered) setState("ready");
             if (typeof m.resize === "number") setGrown(m.resize);
             message.current?.(m);
           },
         });
-        el.dataset.body = text ?? "";
       } catch {
         if (!cancelled) setState("error");
       }
@@ -174,15 +222,14 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
       handle.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, entry.script, base, preview?.url, preview?.hash, page?.url, page?.embeddable]);
+  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, script, base, preview?.url, preview?.hash, page?.url, page?.embeddable]);
 
   useEffect(() => {
     handle.current?.focus?.(focus ?? null);
   }, [focus, state]);
 
   useTheme((theme) => {
-    const el = host.current;
-    if (handle.current && el) handle.current.update(paramsOf(el.dataset.body === "" && mode === "edit" ? undefined : el.dataset.body, theme));
+    if (handle.current) handle.current.update(paramsOf(given.current, theme));
   });
 
   const boxHeight = height === undefined ? undefined : typeof height === "number" && grown !== null && grown > height ? grown : height;

@@ -1,7 +1,13 @@
 export type Mode = "one" | "many" | "preview" | "edit";
+/** A frame-trusted entry's page-trusted modules for `edit` and `preview` (plans/42, sites). */
+export interface ModeScripts {
+  edit?: string;
+  preview?: string;
+}
 /** An entry as written in renderers.json, before defaults. */
 export interface RawEntry {
   script: string;
+  scripts?: ModeScripts;
   style?: string;
   source?: string;
   modes?: string[];
@@ -13,6 +19,7 @@ export interface RawEntry {
 }
 export interface Entry {
   script: string;
+  scripts?: ModeScripts;
   style?: string;
   /** Set on a classic itty-bitty script vendored from that project: not a module, loaded by script tag in the frame. */
   source?: string;
@@ -30,4 +37,8 @@ export function normalize(entry: RawEntry): Entry;
 export function normalize(entry: null | undefined): null;
 /** The entry that answers, with `matched`: the registry key it came from (the type's own, or a fallback such as `text/plain` or the any-type entry). */
 export function lookup(registry: Registry, mediaType: string, subtype?: string | null): Entry & { matched: string };
+/** The script that draws a mode: the page-trusted one `scripts` names for `edit` or `preview`, else the entry's own. */
+export function scriptFor(entry: Entry, mode: Mode): string;
+/** Where a mode runs: a frame-trusted entry's `edit` and `preview` run in the page when `scripts` names a module for them. */
+export function trustFor(entry: Entry, mode: Mode): "page" | "frame";
 export function makers(registry: Registry): { key: string; media_type: string; subtype: string | null; entry: Entry }[];
