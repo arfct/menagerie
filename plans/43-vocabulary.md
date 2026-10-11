@@ -108,13 +108,13 @@ The descriptions on `add_items`, `create_entity`, and the `import_from` prompt c
 1. **Vocabulary and its tools.** `types.json`, `SCHEMAORG_VERSION`, the vendored `schemaorg.json`, the generated `context.json`, `spec/vocab/index.js` with tests: every class reaches a schema.org class; every property's domain and range resolve; no name collides with schema.org; enumerations have members; no media type belongs to two classes. _Built._
 2. **The catalog on the vocabulary.** Catalog entries for the new subtypes (`Palette`, `Marble`, `Prompt`, `Typeface`, `Contact`, `Route`, `Wine`) keyed by subtype under `application/ld+json`, parents read from the vocabulary's `rdfs:subClassOf` rather than repeated; `shape` and `example` on each entry; `validate()` checks a catalog parent agrees with the vocabulary and that every media type in the catalog has a class. _Built, with parents still written in the catalog and checked against the vocabulary rather than read from it._
 3. **Agents.** `list_types` fields; `GET /types/{type}` taking either name, with `json_schema`; the MCP tool and resource template; `problems` on writes; spec, generated tools, skill, `/llms.txt`. _Built; see below._
-4. **The public vocabulary.** The Worker answers `types.artifact.com` from the generated files; the owner binds the hostname.
-5. **Types move.**
+4. **The public vocabulary.** The Worker answers `types.artifact.com` from the generated files; the owner binds the hostname. _Built._
+5. **Types move.** _Built._
    - **Palette, marble, prompt** store as JSON-LD; their renderers read both shapes for one release (as `page.js` reads `text/uri-list`), resolvers and makers write the new one, and the server keeps accepting the former media types from older clients by converting them on write.
    - **Contact** becomes `Contact`; storage mode becomes chosen by class, so `Contact` is personal while `Person` stays global (`typeFor` already takes the subtype; the registry lists `Contact`).
    - **Typeface** is a link: Google Fonts specimen URLs and foundry pages resolve to a `Typeface` (Google Fonts by family name with no key, from the specimen page's metadata; foundry pages from the snapshot by host), drawn by its specimen picture, with a live specimen only for Google Fonts, whose faces load from `fonts.gstatic.com` (CSP `font-src` and `style-src` gain Google's hosts). Font file upload is removed.
    - **Route** is a link: AllTrails, Strava, Komoot, and Gaia pages resolve to a `Route` from the snapshot, with distance and climb where the page's metadata gives them. GPX stays readable by `map.js` for agents and old rows; the Add flow stops offering it.
-6. **Downplay files.** The Gallery's dimmed set and the Add flow's file picker drop keyboard, mail filter, search, and the config types; their renderers stay registered so old rows draw.
+6. **Downplay files.** The Gallery's dimmed set and the Add flow's file picker drop keyboard, mail filter, search, and the config types; their renderers stay registered so old rows draw. _Built._
 
 ## What the build settled (steps 1 to 3)
 
@@ -124,7 +124,17 @@ The descriptions on `add_items`, `create_entity`, and the `import_from` prompt c
 - **Checking is a small interpreter of the schema it writes** (type, enum, anyOf, items, contains, required, properties, `$ref`), in the spec package, so the Worker, tests, and any client check a body the same way without a dependency. Problems carry a JSON Pointer, what was expected in words ("integer", "one of SwirlMarble, CatseyeMarble, RibbonMarble"), what was found, and the schema page. Only Artifact shapes are checked; schema.org bodies pass as they are.
 - **The schema.org slice is 385 KB** (830 classes, 512 properties, 77 enumeration members, 3,256 names, from 30.1). Properties used outside their declared domain (a route's `schema:distance`, declared on actions) come in by being named in a card or shape.
 - **A media type's slash in the path** is URL-encoded (`/types/text%2Fmarkdown`); the MCP resource template takes it either way.
-- **Not done.** Step 4 (serving types.artifact.com) waits on the hostname; step 5 (moving the types) and step 6. The Worker does not yet check `bytes_base64` JSON-LD bodies, only `body`.
+- **Not done after step 3.** The Worker does not yet check `bytes_base64` JSON-LD bodies, only `body`.
+
+## What the build settled (steps 4 to 6)
+
+- **One hostname check, first.** `types.artifact.com` is a Custom Domain in `wrangler.jsonc`; the Worker's fetch handler looks at the host before anything else, so the app is never served there. "Always Use HTTPS" is off on the zone, so the check itself answers `http://` with a 301 to `https://`, path and query kept. The site serves an index, `/<Term>` as HTML or JSON-LD (`.jsonld` or `Accept`), `/<Term>.schema.json`, `/types.jsonld`, and `/context.jsonld`, with open CORS; schema.org names link to schema.org rather than being served.
+- **Convert on write, in one module.** `worker/src/vocab/convert.ts` turns former palette, marble, and prompt bodies into their JSON-LD form in the store, and vCards into a `Contact` on the entity and collection write routes, so a stored row is always the new shape and older clients keep working. Renderers still read both shapes, so rows stored before the move draw unchanged.
+- **The vCard is an import, the Contact is the thing.** A vCard is stored as a `Contact` (personal, chosen by class). `GET /types/text%2Fvcard` answers write `ld+json;Contact`. There is no vCard download yet.
+- **Typeface and route resolvers take any URL when asked for that type.** On Google Fonts the specimen's og:image is Google's logo, so card and tile draw "Aa" and a specimen in the face. On library hosts (Adobe Fonts, Fontshare, Future Fonts) the site is the `publisher` and `creator` comes only from the page's own JSON-LD; on a foundry's site the site is the `creator`. Route distance stays text in the page's own unit (to 0.1); climb is converted to meters; activity comes from the URL path, then the title, then the page's words, then the site's default.
+- **Makers are keyed by registry key.** Palette, marble, and prompt all make `application/ld+json`, so the Gallery opens a maker by `application/ld+json;Palette`, not by media type.
+- **Files leave the shelf, not the product.** The Add flow's file picker reads md, txt, json, geojson, html, and vcf; any other text file is `text/plain`. Config, keyboard, mail filter, and search leave the Gallery and the type picker; their renderers stay registered.
+- **Not done.** `bytes_base64` JSON-LD bodies are not checked; catalog parents are still written in the catalog and checked against the vocabulary rather than read from it; the hostname goes live when the owner's Cloudflare setup lands and the next deploy runs.
 
 ## What this is not
 
