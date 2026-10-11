@@ -10,7 +10,7 @@ import { Avatar } from "./Avatar";
 import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
-import { canRender, Renderer } from "./Renderer";
+import { canRender, DraftDrawing, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
@@ -101,6 +101,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       {editing ? (
         <section className="flex flex-col gap-3">
           <Renderer entity={e} body={e.body} mode="edit" className="bare" onMessage={(m) => { if (m.draft) setDraft(m.draft); }} />
+          <DraftDrawing entity={e} draft={draft} height={frameHeight} />
           {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
           <div className="flex items-center gap-2">
             {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}

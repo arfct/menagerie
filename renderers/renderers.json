@@ -51,7 +51,46 @@
     "text/html": {
       "script": "/r/html.js",
       "style": "/r/generic.css",
-      "trust": "frame"
+      "trust": "frame",
+      "scripts": {
+        "edit": "/r/site.js",
+        "preview": "/r/site.js"
+      },
+      "modes": [
+        "one",
+        "edit",
+        "preview"
+      ],
+      "label": "Site",
+      "make": "Write"
+    },
+    "font/ttf": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/otf": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/woff": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/woff2": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/plain": {
       "script": "/r/text.js",

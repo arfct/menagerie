@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { Link, useGo } from "../lib/nav";
 import { afterWrite } from "../lib/queries";
 import { Icon } from "./Icon";
-import { Renderer } from "./Renderer";
+import { DraftDrawing, Renderer } from "./Renderer";
 import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
@@ -25,6 +25,8 @@ import { collectionPath } from "../lib/urls";
 const MAX_BYTES = 25 * 1024 * 1024;
 const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
 const TEXT_TYPES = new Set(Object.values(BY_EXT));
+/** Binary files saved as their bytes, like photos (plans/42): fonts by extension, since browsers name their types unevenly. */
+const BYTES_BY_EXT: Record<string, string> = { ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
 /** The types a person can make here: every renderer with an edit mode. */
 const MAKERS = makers(registry);
 
@@ -37,16 +39,19 @@ function toBase64(file: Blob): Promise<string> {
   });
 }
 
-/** A file as a candidate: photos as their bytes, notes, routes, and map data as text. */
+/** A file as a candidate: photos and fonts as their bytes, notes, routes, and map data as text. */
 async function fileCandidate(f: File): Promise<Candidate> {
   const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-  const type = BY_EXT[ext] ?? f.type;
+  const type = BY_EXT[ext] ?? BYTES_BY_EXT[ext] ?? f.type;
   if (f.size > MAX_BYTES) throw new Error(`${f.name} is over 25 MB.`);
   const named = f.name.replace(/\.[^.]+$/, "");
   const title = !named || /^image$/i.test(named) ? "Pasted image" : named;
   const size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`;
   if (type.startsWith("image/") && type !== "image/svg+xml") {
     return { media_type: type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
+  }
+  if (BYTES_BY_EXT[ext]) {
+    return { media_type: type, confidence: 1, title, subtitle: size, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
   }
   if (TEXT_TYPES.has(type) || type.startsWith("text/")) {
     const media_type = TEXT_TYPES.has(type) ? type : "text/plain";
@@ -372,7 +377,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   };
   const pickers = (
     <>
-      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept="image/*,.md,.markdown,.txt,.json,.geojson,.gpx,.html,.htm,text/*" />
+      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept="image/*,.md,.markdown,.txt,.json,.geojson,.gpx,.html,.htm,.ttf,.otf,.woff,.woff2,text/*" />
       <input ref={cameraPicker} type="file" hidden onChange={onFiles} accept="image/*" capture="environment" />
     </>
   );
@@ -509,11 +514,13 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   );
 }
 
-/** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit). */
+/** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit), and under it the drawing of the draft when the type draws in the frame (plans/42). */
 function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
+  const entity = { id: "", media_type: maker.media_type, subtype: maker.subtype, title: null };
   return (
     <div className="flex flex-col gap-4">
-      <Renderer entity={{ id: "", media_type: maker.media_type, subtype: maker.subtype, title: null }} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
+      <Renderer entity={entity} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
+      <DraftDrawing entity={entity} draft={draft} />
       <div className="flex flex-wrap items-center gap-2">
         {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}
         <span className="grow" />

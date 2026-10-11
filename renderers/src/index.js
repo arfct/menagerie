@@ -11,4 +11,6 @@ export const RENDERERS = {
   "/r/colors.js": () => import("./colors.js"),
   "/r/map.js": () => import("./map.js"),
   "/r/marble.js": () => import("./marble.js"),
+  "/r/site.js": () => import("./site.js"),
+  "/r/font.js": () => import("./font.js"),
 };
