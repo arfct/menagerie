@@ -89,7 +89,16 @@ export function createApi(o: ApiOptions) {
     return body.items;
   }
 
+  /** A current access token, renewed first when it is about to expire: what the share page exchanges for a session (plans/41). */
+  async function accessToken(): Promise<string> {
+    let tokens = await o.store.get();
+    if (!tokens) throw new SignedOut();
+    if (tokens.expires_at - now() < EARLY_MS) tokens = await renew(tokens);
+    return tokens.access;
+  }
+
   return {
+    accessToken,
     async resolve(hint: ResolveHint): Promise<Candidate[]> {
       const body = await request<{ candidates: Candidate[] }>("POST", "/api/entities/resolve", { type: "application/ld+json", hint });
       return body.candidates;

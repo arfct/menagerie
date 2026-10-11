@@ -45,6 +45,9 @@ declare global {
   }
 }
 
+/** The Chrome extension's id, as worker/src/oauth/firstparty.ts pins it (APP_IDS.chromeExtension). */
+const EXTENSION_ID = "pkhcmlkoapoebkkppeiidhnbbhdjdffl";
+
 // Defined before React mounts, so a host may call receive() at any moment;
 // send() finds whichever channel the host provides.
 const BRIDGE = `window.menagerie = window.menagerie || {
@@ -55,7 +58,15 @@ const BRIDGE = `window.menagerie = window.menagerie || {
     if (window.MenagerieHost) return window.MenagerieHost.post(JSON.stringify(m));
     if (window.parent !== window) window.parent.postMessage({ menagerie: m }, "*");
   }
-};`;
+};
+// A browser extension's popup frames this page and hands it the payload by message (plans/41); only its own
+// window, and only the Menagerie extensions' origins, which are also the only ones allowed to frame it.
+window.addEventListener("message", function (e) {
+  if (window.parent === window || e.source !== window.parent) return;
+  if (e.origin !== "chrome-extension://${EXTENSION_ID}" && e.origin.indexOf("safari-web-extension://") !== 0) return;
+  var host = e.data && e.data.menagerieHost;
+  if (host && host.payload) window.menagerie.receive(host.payload);
+});`;
 
 /** The first object in a page's JSON-LD whose type the catalog knows (plans/18) is the thing. */
 

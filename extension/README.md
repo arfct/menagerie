@@ -17,7 +17,8 @@ src/
   client.ts        the api instance the popup, side panel, and worker share
   candidates.ts    the local JSON-LD candidate, the link fallback, the "clear candidate" rule, type labels
   save.ts          candidates for a request, the way AddFlow.tsx finds them
-  flow.ts          the save flow the popup and side panel share: read the page, find candidates, add one
+  flow.ts          the side panel's save flow: read the page, find candidates, add one
+  share.ts         the popup's share payload and the share page's messages (plans/41)
   dom.ts           el(), the spinner line, the candidate card
   collections.ts   the side panel's order (Saved, then most recently updated) and its add targets
   follow.ts        the side panel's tab-following rules, free of the browser for tests
@@ -49,10 +50,13 @@ Load unpacked: `chrome://extensions`, Developer mode, "Load unpacked", pick `ext
 
 ## What a save does
 
-1. The popup asks the worker for the page: the worker injects `content.js` into the active tab (under `activeTab`) and asks it for `{url, title, selection, jsonld, og}`.
-2. If a JSON-LD block carries a type the site handles (Recipe, Product, Place, LocalBusiness, Restaurant, Movie, Book, Event, including inside an array, a `@graph`, or `mainEntity`), the candidate is built locally, as the web does for pasted JSON, and nothing is fetched. Pages behind a login or a bot wall still resolve.
-3. Otherwise `POST /api/entities/resolve` with the URL (or the selection's text). One clear candidate saves at once; several show a pick list; none saves the URL as a link.
-4. `POST /api/collections/{id}/items` into Saved (`GET /api/me/saved`). The saved view links to `/e/{id}` and offers "Add to a collection…" from `GET /api/collections` (roles admin and edit).
+The toolbar popup is the share sheet (plans/41): the website's `/share` page in a frame, the same sheet the iOS share extension shows.
+
+1. Signed in, the popup reads the request: one a context-menu item left with the worker, or the active page. For a page, the worker injects `content.js` (under `activeTab`) and asks it for `{url, title, description, selection, jsonld, og}`.
+2. `share.ts` turns that into the bridge's version-1 payload (plans/16) with a fresh access token (`api.accessToken()`, renewed first when it is about to expire) and `capabilities: ["browse"]`: a page with what the content script read, a selection as text, a link or an image as its address.
+3. The popup frames `https://menagerie.fyi/share`. The page posts `ready` to its parent; the popup answers with `{menagerieHost: {payload}}` by `postMessage`, to the site's origin only. The page takes a payload only from its parent window and only from the Menagerie extensions' origins, and `/share` may be framed by those origins alone (`frame-ancestors chrome-extension://pkhcmlkoapoebkkppeiidhnbbhdjdffl safari-web-extension:`).
+4. The page exchanges the token for a session and runs the sheet: it saves to Saved, then the collection row, note, tags, and marks act on the saved item.
+5. The page's messages come back the same way: `done` and `cancel` close the popup, `open` and `browse` open a tab, `signin` starts the extension's sign-in.
 
 Context menu items on the page, a link, a selection, and an image store the request and open the popup. Where the browser cannot open the popup from code, the worker saves to Saved itself and flashes the badge. `Ctrl+Shift+S` (`⌘⇧S` on a Mac) opens the popup.
 

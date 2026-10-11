@@ -22,6 +22,12 @@ The share sheet and the web's Add show the same things the same way: a floating 
 
 `BrowseViewController` in the share extension: a navigation controller over the sheet with the page's title, a progress bar, Done to go back, and an Open in Safari button. Its web view has its own data store that keeps nothing, apart from the sheet's signed-in one, so the site never sees Menagerie's session or token and never reaches the bridge. Links that ask for a new window open in place; other schemes go to the system. Older app builds don't send the capability, so the web shows no browse affordance there. It needs a TestFlight build to reach phones.
 
+## The browser extension (built)
+
+The extension's toolbar popup shows the same sheet: it frames `/share` and speaks the same bridge, the payload going in by `postMessage` instead of by script. The popup reads the page through its content script (with the page's description now), adds a fresh access token, and announces `browse`, which opens the page in a new tab. `/share` alone may be framed, and only by the Menagerie extensions' origins; the page takes a payload only from its parent window and only from those origins, so no site can frame it to save into someone's account. The popup is 400 pixels wide, Chrome's limit, with its Open Menagerie, side panel, and sign-out links under the frame. The side panel keeps its own flow for now.
+
+The session comes from the token, exchanged in the frame as the iOS sheet does. It relies on Chrome treating a site framed in an extension page that has host permission for it as first-party for cookies; that needs checking in Chrome with the extension loaded.
+
 ## The Add popover: a two-section stack (proposed)
 
 Yes, the Add popover can be the same stack. What changes:
