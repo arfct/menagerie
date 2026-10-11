@@ -11,6 +11,7 @@ import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
+import { ACCEPT, bytesType, sniffText, textType } from "../lib/file-types";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
 // composer box wherever it appears: the popover behind every plus, the Add
@@ -23,10 +24,6 @@ import { collectionPath } from "../lib/urls";
 // anywhere on the page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
-const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html", vcf: "text/vcard" };
-const TEXT_TYPES = new Set(Object.values(BY_EXT));
-/** Binary files saved as their bytes, like photos (plans/42): fonts by extension, since browsers name their types unevenly. */
-const BYTES_BY_EXT: Record<string, string> = { ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
 /** The types a person can make here: every renderer with an edit mode. */
 const MAKERS = makers(registry);
 
@@ -39,23 +36,24 @@ function toBase64(file: Blob): Promise<string> {
   });
 }
 
-/** A file as a candidate: photos and fonts as their bytes, notes, routes, and map data as text. */
+/** A file as a candidate: photos and fonts as their bytes; notes, routes, map data, contacts, configs, layouts, filters, and searches as text. */
 async function fileCandidate(f: File): Promise<Candidate> {
-  const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-  const type = BY_EXT[ext] ?? BYTES_BY_EXT[ext] ?? f.type;
   if (f.size > MAX_BYTES) throw new Error(`${f.name} is over 25 MB.`);
   const named = f.name.replace(/\.[^.]+$/, "");
   const title = !named || /^image$/i.test(named) ? "Pasted image" : named;
   const size = f.size >= 1e6 ? `${(f.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1e3))} KB`;
-  if (type.startsWith("image/") && type !== "image/svg+xml") {
-    return { media_type: type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
+  if (f.type.startsWith("image/") && f.type !== "image/svg+xml") {
+    return { media_type: f.type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: f.type, bytes_base64: await toBase64(f), title } };
   }
-  if (BYTES_BY_EXT[ext]) {
-    return { media_type: type, confidence: 1, title, subtitle: size, entity_input: { media_type: type, bytes_base64: await toBase64(f), title } };
+  const binary = bytesType(f.name);
+  if (binary) {
+    return { media_type: binary, confidence: 1, title, subtitle: size, entity_input: { media_type: binary, bytes_base64: await toBase64(f), title } };
   }
-  if (TEXT_TYPES.has(type) || type.startsWith("text/")) {
-    const media_type = TEXT_TYPES.has(type) ? type : "text/plain";
-    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body: await f.text(), title } };
+  const byName = textType(f.name, f.type);
+  if (byName) {
+    const body = await f.text();
+    const media_type = sniffText(byName, body);
+    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body, title } };
   }
   throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
 }
@@ -378,7 +376,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   };
   const pickers = (
     <>
-      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept="image/*,.md,.markdown,.txt,.json,.geojson,.gpx,.html,.htm,.ttf,.otf,.woff,.woff2,text/*" />
+      <input ref={filePicker} type="file" multiple hidden onChange={onFiles} accept={ACCEPT} />
       <input ref={cameraPicker} type="file" hidden onChange={onFiles} accept="image/*" capture="environment" />
     </>
   );

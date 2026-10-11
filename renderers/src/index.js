@@ -14,4 +14,9 @@ export const RENDERERS = {
   "/r/marble.js": () => import("./marble.js"),
   "/r/site.js": () => import("./site.js"),
   "/r/font.js": () => import("./font.js"),
+  "/r/markdown.js": () => import("./markdown.js"),
+  "/r/code.js": () => import("./code.js"),
+  "/r/keyboard.js": () => import("./keyboard.js"),
+  "/r/filters.js": () => import("./filters.js"),
+  "/r/search.js": () => import("./search.js"),
 };
