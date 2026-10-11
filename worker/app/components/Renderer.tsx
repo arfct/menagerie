@@ -51,10 +51,17 @@ export function drawsDraftInFrame(e: Pick<Entity, "media_type" | "subtype">): bo
   return entry.modes.includes("edit") && trustFor(entry, "edit") === "page" && trustFor(entry, "one") === "frame";
 }
 
-/** Whether a media type's bytes are text (plans/42): `text/*`, JSON, and XML reach a renderer as `body`; everything else as `bytes`. */
+/**
+ * Whether a media type's bytes are text (plans/42). Binary families (fonts,
+ * images other than SVG, audio, video, and the archive and document formats)
+ * reach a renderer as `bytes`; everything else as `body`, as every type did
+ * before binary bodies, so a text type with an `application/` name (TOML,
+ * YAML, INI, shell) still arrives as text.
+ */
 export function isTextType(mediaType: string): boolean {
   const mt = mediaType.toLowerCase().split(";")[0]!.trim();
-  return mt.startsWith("text/") || mt === "application/json" || mt === "application/xml" || mt.endsWith("+json") || mt.endsWith("+xml");
+  if (mt.endsWith("+json") || mt.endsWith("+xml")) return true;
+  return !/^(font|audio|video)\//.test(mt) && !(mt.startsWith("image/") && mt !== "image/svg+xml") && !/^application\/(octet-stream|pdf|zip|gzip|x-tar|x-7z-compressed|vnd\.garmin\.fit|font-)/.test(mt);
 }
 
 export function Renderer(props: RendererProps) {
