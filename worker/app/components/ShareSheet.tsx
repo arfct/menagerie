@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { collectionPath } from "../lib/urls";
-import type { CollectionSummary } from "../lib/types";
+import type { CollectionSummary, Marks } from "../lib/types";
+import { Icon } from "./Icon";
+import { MarkToggles } from "./MarkToggles";
 import type { SaveResult } from "./AddFlow";
 
 // The share sheet's two parts besides the Add flow (plans/40): the link as
@@ -46,20 +48,32 @@ export function previewOf(link: SharedLink) {
   };
 }
 
-/** The link as the phone passed it in, drawn the way iOS draws one: the picture, the title, the description, and the site. */
-export function LinkPreviewCard({ link }: { link: SharedLink }) {
+/**
+ * The link as the phone passed it in, drawn the way iOS draws one: the
+ * picture, the title, the description, and the site. With `onBrowse` the
+ * card is a button that shows the page inside the sheet (plans/41).
+ */
+export function LinkPreviewCard({ link, onBrowse }: { link: SharedLink; onBrowse?: (url: string) => void }) {
   const p = previewOf(link);
   const [broken, setBroken] = useState(false);
   if (!p) return null;
-  return (
-    <figure className="link-preview" title={p.url}>
+  const body = (
+    <>
       {p.image && !broken && <img src={p.image} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
-      <figcaption className="lp-text">
+      <span className="lp-text">
         <span className="lp-title">{p.title ?? p.domain}</span>
         {p.description && <span className="lp-desc">{p.description}</span>}
-        <span className="lp-domain">{p.site && p.site.toLowerCase() !== p.domain ? `${p.site} · ${p.domain}` : p.domain}</span>
-      </figcaption>
-    </figure>
+        <span className="lp-domain">
+          <span className="lp-domain-text">{p.site && p.site.toLowerCase() !== p.domain ? `${p.site} · ${p.domain}` : p.domain}</span>
+          {onBrowse && <svg className="lp-chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        </span>
+      </span>
+    </>
+  );
+  return onBrowse ? (
+    <button type="button" className="link-preview link-preview-button" title={p.url} aria-label={`View ${p.title ?? p.domain} on ${p.domain}`} onClick={() => onBrowse(p.url)}>{body}</button>
+  ) : (
+    <figure className="link-preview" title={p.url}>{body}</figure>
   );
 }
 
@@ -70,8 +84,9 @@ interface Placed {
 }
 
 /**
- * After the save: where the thing is (Saved, at first), a picker to put it
- * somewhere else, and a note and tags for it. Picking a collection moves
+ * After the save: the options card (plans/41), with where the thing is
+ * (Saved, at first) and a picker to put it somewhere else, a note, and a row
+ * of what else to keep: tags, which add their row, and the person's marks. Picking a collection moves
  * what this share added; a thing that was already there before stays, and
  * is added to the new place too. The note and tags are written when a field
  * is left and before the sheet closes, and travel when the thing moves.
@@ -87,6 +102,23 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
   // What has been written to the items where they are now, so a field left unchanged writes nothing.
   const [written, setWritten] = useState({ note: "", tags: "" });
   const [wrote, setWrote] = useState(false);
+  const [showTags, setShowTags] = useState(false);
+  // The marks row speaks the thing's type ("Want to go" for a place); the person's marks on it load once.
+  const first = result.items[0];
+  const thing = first?.media_type ? { id: first.entity_id, media_type: first.media_type, subtype: first.subtype } : null;
+  const [marks, setMarks] = useState<Marks | null>(null);
+  useEffect(() => {
+    if (!thing) return;
+    let gone = false;
+    fetch(`/api/entities/${thing.id}/marks`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? (r.json() as Promise<Marks>) : null))
+      .then((m) => !gone && m && setMarks(m))
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thing?.id]);
   const here = editable.find((c) => c.id === placed.collectionId) ?? null;
   const name = (c: CollectionSummary | null) => (!c ? result.name : c.kind === "saved" ? "Saved" : c.title);
   const path = here ? collectionPath(here) : result.path;
@@ -170,36 +202,40 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Where it is, as an iOS settings row: the label, the value, and the menu chevrons; the native picker lies over the row, so a tap opens iOS's own menu. */}
-      <div>
-        <div className="ios-group">
-          <label className="ios-row">
-            <span className="ios-row-label">Collection</span>
-            <span className="ios-row-value">{busy ? "Moving…" : name(here)}</span>
-            <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <select className="ios-row-select" aria-label="Collection" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
-              {ordered.map((c) => (
-                <option key={c.id} value={c.id}>{name(c)}</option>
-              ))}
-            </select>
+    <>
+      {/* The options, one floating card: where it is, a note, and a row of what else to keep (plans/41). */}
+      <section className="save-options" aria-label="Where and how it's kept">
+        {/* An iOS settings row; the native picker lies over it, so a tap opens iOS's own menu. */}
+        <label className="ios-row">
+          <span className="ios-row-label">Collection</span>
+          <span className="ios-row-value">{busy ? "Moving…" : name(here)}</span>
+          <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <select className="ios-row-select" aria-label="Collection" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
+            {ordered.map((c) => (
+              <option key={c.id} value={c.id}>{name(c)}</option>
+            ))}
+          </select>
+        </label>
+        <textarea className="opt-note margin-note" aria-label="Note" rows={2} maxLength={5000} value={note} placeholder="Add a note" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={busy} />
+        {showTags && (
+          <label className="opt-row">
+            <Icon name="tag" className="opt-row-icon" />
+            <input aria-label="Tags, separated by commas" value={tags} placeholder="Tags, separated by commas" autoComplete="off" autoCapitalize="none" autoFocus={!tags} onChange={(e) => setTags(e.target.value)} onBlur={() => void write()} disabled={busy} />
           </label>
+        )}
+        {/* What else to keep, each a button; one that needs a field adds its row above. */}
+        <div className="opt-chips">
+          <button type="button" className="btn item-action" aria-pressed={showTags} onClick={() => setShowTags((v) => !v || Boolean(tags.trim()))}><Icon name="tag" />Tags</button>
+          {thing && <MarkToggles entity={thing} marks={marks} />}
         </div>
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className="field-label">Note</span>
-        <textarea className="field margin-note" rows={3} maxLength={5000} value={note} placeholder="Why you kept it" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={busy} />
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="field-label">Tags, separated by commas</span>
-        <input className="field" value={tags} placeholder="to try, brunch, seattle" autoComplete="off" autoCapitalize="none" onChange={(e) => setTags(e.target.value)} onBlur={() => void write()} disabled={busy} />
-        {wrote && note === written.note && tags === written.tags && <span className="body-small muted">Note and tags saved</span>}
-      </label>
-      {error && <p className="body-medium text-error">{error}</p>}
-      <div className="flex gap-2">
-        {path && <button type="button" className="btn btn-filled" disabled={busy} onClick={() => void finish({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
-        <button type="button" className="btn btn-tonal" disabled={busy} onClick={() => void finish({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
-      </div>
-    </div>
+      </section>
+      {wrote && note === written.note && tags === written.tags && <p className="body-small muted px-1">Note and tags saved</p>}
+      {error && <p className="body-medium text-error px-1">{error}</p>}
+      {/* At the bottom of the sheet, whatever scrolls above. */}
+      <footer className="share-footer">
+        {path && <button type="button" className="btn btn-tonal grow" disabled={busy} onClick={() => void finish({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
+        <button type="button" className="btn btn-filled grow" disabled={busy} onClick={() => void finish({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
+      </footer>
+    </>
   );
 }

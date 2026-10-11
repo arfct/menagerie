@@ -85,13 +85,13 @@ export interface SaveResult {
   name: string;
   path: string | null;
   collectionId: string;
-  items: { item_id: string; entity_id: string; status: "added" | "already" | "duplicate" }[];
+  items: { item_id: string; entity_id: string; status: "added" | "already" | "duplicate"; media_type: string; subtype: string | null }[];
 }
 
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true, bare = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -191,7 +191,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
       setError(`Could not save (${res.status})`);
       return;
     }
-    const data = (await res.json()) as { added: unknown[]; skipped: string[]; results?: { status: string; item_id?: string | null; entity_id?: string }[] };
+    const data = (await res.json()) as { added: unknown[]; skipped: string[]; results?: { index?: number; status: string; item_id?: string | null; entity_id?: string }[] };
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
     const n = data.added.length;
     // Saved's types are synthetic collections (plans/15): say which one it landed in.
@@ -205,7 +205,12 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     setMaking(null);
     setDraft(null);
     setPhase({ kind: "field" });
-    const placed = (data.results ?? []).flatMap((r) => (r.item_id && r.entity_id && r.status !== "unresolved" ? [{ item_id: r.item_id, entity_id: r.entity_id, status: r.status as SaveResult["items"][number]["status"] }] : []));
+    const placed = (data.results ?? []).flatMap((r, k) => {
+      if (!r.item_id || !r.entity_id || r.status === "unresolved") return [];
+      // Each result names its input, so the thing's type comes from the candidate it was.
+      const t = typeOf([chosen[r.index ?? k] ?? chosen[0]!]);
+      return [{ item_id: r.item_id, entity_id: r.entity_id, status: r.status as SaveResult["items"][number]["status"], media_type: t?.media_type ?? "", subtype: t?.subtype ?? null }];
+    });
     onDone?.({ added: n, name, path, collectionId, items: placed });
   }
 
@@ -396,6 +401,42 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   const kindIcon: IconName = making ? typeMeta(MAKERS.find((m) => m.key === making)!).icon : noteMode ? "note" : picked ? typeMeta(picked).icon : "add";
   const candidatesInPlay = phase.kind === "pick" ? phase.candidates : [];
 
+  const pickList = phase.kind === "pick" && (
+        <section className="flex flex-col gap-2">
+          <p className="body-medium muted">{phase.candidates.length === 1 ? "One match." : `${phase.candidates.length} matches. Choose what to add.`}</p>
+          <ul className="flex flex-col">
+            {phase.candidates.map((c, i) => {
+              const on = phase.chosen.has(i);
+              return (
+                <li key={i}>
+                  <button type="button" className={`row-item w-full text-left ${on ? "selected" : ""}`} aria-pressed={on} onClick={() => setPhase({ ...phase, chosen: new Set(on ? [...phase.chosen].filter((x) => x !== i) : [...phase.chosen, i]) })}>
+                    <span className={`grid h-6 w-6 flex-none place-items-center rounded-full ${on ? "bg-primary text-on-primary" : "text-on-surface-variant"}`}><Icon name={on ? "check" : "circle"} className="!h-5 !w-5" /></span>
+                    <span className="min-w-0 grow">
+                      <span className="title-medium block truncate">{c.title ?? typeLabel({ media_type: c.media_type, subtype: null })}</span>
+                      <span className="label-medium muted block truncate">{typeLabel({ media_type: c.media_type, subtype: c.entity_input?.subtype ?? null })}{c.subtitle ? ` · ${c.subtitle}` : ""} · {confidenceWord(c.confidence)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "field" })}>Back</button>
+            <button type="button" className="btn btn-filled" disabled={phase.chosen.size === 0} onClick={() => saveTo([...phase.chosen].sort().map((i) => phase.candidates[i]!))}>{`Save ${phase.chosen.size || ""}`.trim()}</button>
+          </div>
+        </section>
+  );
+
+  if (bare) {
+    return (
+      <div className="add-box-bare flex flex-col gap-3">
+        {busy && <p className="body-medium muted">{phase.kind === "saving" ? "Saving…" : "Finding it…"}</p>}
+        {error && <p className="body-medium text-error">{error}</p>}
+        {pickList}
+      </div>
+    );
+  }
+
   return (
     <div className={`add-box add-box-${variant} ${dragging ? "dragging" : ""}`}>
       {pickers}
@@ -447,31 +488,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
 
       {error && <p className="body-medium text-error">{error}</p>}
 
-      {phase.kind === "pick" && (
-        <section className="flex flex-col gap-2">
-          <p className="body-medium muted">{phase.candidates.length === 1 ? "One match." : `${phase.candidates.length} matches. Choose what to add.`}</p>
-          <ul className="flex flex-col">
-            {phase.candidates.map((c, i) => {
-              const on = phase.chosen.has(i);
-              return (
-                <li key={i}>
-                  <button type="button" className={`row-item w-full text-left ${on ? "selected" : ""}`} aria-pressed={on} onClick={() => setPhase({ ...phase, chosen: new Set(on ? [...phase.chosen].filter((x) => x !== i) : [...phase.chosen, i]) })}>
-                    <span className={`grid h-6 w-6 flex-none place-items-center rounded-full ${on ? "bg-primary text-on-primary" : "text-on-surface-variant"}`}><Icon name={on ? "check" : "circle"} className="!h-5 !w-5" /></span>
-                    <span className="min-w-0 grow">
-                      <span className="title-medium block truncate">{c.title ?? typeLabel({ media_type: c.media_type, subtype: null })}</span>
-                      <span className="label-medium muted block truncate">{typeLabel({ media_type: c.media_type, subtype: c.entity_input?.subtype ?? null })}{c.subtitle ? ` · ${c.subtitle}` : ""} · {confidenceWord(c.confidence)}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "field" })}>Back</button>
-            <button type="button" className="btn btn-filled" disabled={phase.chosen.size === 0} onClick={() => saveTo([...phase.chosen].sort().map((i) => phase.candidates[i]!))}>{`Save ${phase.chosen.size || ""}`.trim()}</button>
-          </div>
-        </section>
-      )}
+      {pickList}
 
       <div className="add-box-bottom">
         <div className="add-actions" role="group" aria-label="Other ways to add">

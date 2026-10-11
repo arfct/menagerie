@@ -26,6 +26,8 @@ interface Payload {
   og?: Record<string, string>;
   images?: { name: string; media_type: string; base64: string }[];
   files?: { name: string; media_type: string; text: string }[];
+  /** What the host can do beyond version 1: "browse" shows a page inside the sheet (plans/41). */
+  capabilities?: string[];
 }
 
 interface Bridge {
@@ -168,11 +170,14 @@ function Share() {
       </div>
     );
   } else {
-    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} inCollection={saved} announce={false} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
+    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" bare collections={collections} inCollection={saved} announce={false} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
   }
 
+  // A host that can show a page inside the sheet makes the preview a way to browse it (plans/41).
+  const browse = payload?.capabilities?.includes("browse") ? (url: string) => send({ type: "browse", url }) : undefined;
+
   return (
-    <main className="page max-w-2xl pt-4">
+    <main className="share-page page max-w-2xl pt-4">
       <script dangerouslySetInnerHTML={{ __html: BRIDGE }} />
       <header className="mb-4 flex items-center gap-3">
         <Wordmark />
@@ -180,7 +185,7 @@ function Share() {
         {!result && <button type="button" className="btn btn-text btn-sm" aria-label="Cancel" onClick={() => send({ type: "cancel" })}><Icon name="close" /></button>}
       </header>
       {/* What the phone passed in, drawn the way iOS draws a link (plans/40). */}
-      {payload?.url && <div className="mb-3"><LinkPreviewCard link={payload} /></div>}
+      {payload?.url && <div className="mb-3"><LinkPreviewCard link={payload} onBrowse={browse} /></div>}
       {body}
     </main>
   );

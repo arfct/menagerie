@@ -49,6 +49,11 @@ final class ShareViewController: UIViewController {
             extensionContext?.completeRequest(returningItems: nil)
         case .open(let url):
             open(url)
+        case .browse(let url):
+            // The page, over the sheet; Done comes back to it.
+            let browser = UINavigationController(rootViewController: BrowseViewController(url: url))
+            browser.modalPresentationStyle = .pageSheet
+            present(browser, animated: true)
         case .cancel:
             extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         case .error(let text):
