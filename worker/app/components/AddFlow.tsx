@@ -79,12 +79,19 @@ type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candida
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
 /** What a save landed in, for a host that shows its own result (plans/16). */
-export interface SaveResult { added: number; name: string; path: string | null }
+/** What a save did: how many were new, where they went, and each item it placed or found there (plans/40). */
+export interface SaveResult {
+  added: number;
+  name: string;
+  path: string | null;
+  collectionId: string;
+  items: { item_id: string; entity_id: string; status: "added" | "already" | "duplicate" }[];
+}
 
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +127,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   const fieldHint = placeholderFor(picked ?? scope);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [dragging, setDragging] = useState(false);
+  const resolvedInitial = useRef(false);
 
   // The composer takes files dropped or pasted anywhere on the page.
   const addFilesRef = useRef<(files: File[]) => void>(() => {});
@@ -183,21 +191,22 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
       setError(`Could not save (${res.status})`);
       return;
     }
-    const data = (await res.json()) as { added: unknown[]; skipped: string[] };
+    const data = (await res.json()) as { added: unknown[]; skipped: string[]; results?: { status: string; item_id?: string | null; entity_id?: string }[] };
     const list = collections.find((c) => c.id === collectionId) ?? inCollection ?? null;
     const n = data.added.length;
     // Saved's types are synthetic collections (plans/15): say which one it landed in.
     const t = list?.kind === "saved" ? typeOf(chosen) : null;
     const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
     const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
-    snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
+    if (announce) snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
     void afterWrite(queryClient, router, "items");
     setText("");
     setNoteMode(false);
     setMaking(null);
     setDraft(null);
     setPhase({ kind: "field" });
-    onDone?.({ added: n, name, path });
+    const placed = (data.results ?? []).flatMap((r) => (r.item_id && r.entity_id && r.status !== "unresolved" ? [{ item_id: r.item_id, entity_id: r.entity_id, status: r.status as SaveResult["items"][number]["status"] }] : []));
+    onDone?.({ added: n, name, path, collectionId, items: placed });
   }
 
   /** "New Recipes collection": declared with the type, then saved to in the same step (plans/15). */
@@ -343,7 +352,10 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   // Files handed in by a host (plans/16) start the flow the way a drop would.
   useEffect(() => {
     // Deferred: the flow sets state as it starts, which an effect must not do synchronously.
-    if (!initial && initialFiles?.length) queueMicrotask(() => void addFiles(initialFiles));
+    if (!initial && initialFiles?.length && !resolvedInitial.current) {
+      resolvedInitial.current = true;
+      queueMicrotask(() => void addFiles(initialFiles));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -363,7 +375,11 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   useEffect(() => {
     if (variant === "composer" && !making) field.current?.focus();
     // Deferred: resolving sets state as it starts, which an effect must not do synchronously.
-    if (initial) queueMicrotask(() => void resolve(initial));
+    // Once per flow: an effect run twice (React's development check, a remount) must not save the same thing twice.
+    if (initial && !resolvedInitial.current) {
+      resolvedInitial.current = true;
+      queueMicrotask(() => void resolve(initial));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
