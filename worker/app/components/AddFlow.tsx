@@ -23,7 +23,7 @@ import { collectionPath } from "../lib/urls";
 // anywhere on the page.
 
 const MAX_BYTES = 25 * 1024 * 1024;
-const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html" };
+const BY_EXT: Record<string, string> = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", json: "application/json", geojson: "application/geo+json", gpx: "application/gpx+xml", html: "text/html", htm: "text/html", vcf: "text/vcard" };
 const TEXT_TYPES = new Set(Object.values(BY_EXT));
 /** The types a person can make here: every renderer with an edit mode. */
 const MAKERS = makers(registry);
@@ -67,6 +67,7 @@ function placeholderFor(t: TypeRef | null): string {
     case "image": return "Paste an image link, or attach a photo";
     case "palette": return "Paste colors, such as #1f5a3f #eceee4";
     case "marble": return "Paste a link, or make one below";
+    case "contact": return "Drop a .vcf file, or add one below";
     default: return `Paste a link to a ${m.label.toLowerCase()}, or type its name`;
   }
 }

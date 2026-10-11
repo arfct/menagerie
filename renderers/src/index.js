@@ -9,6 +9,7 @@ export const RENDERERS = {
   "/r/page.js": () => import("./page.js"),
   "/r/recipe.js": () => import("./recipe.js"),
   "/r/colors.js": () => import("./colors.js"),
+  "/r/contact.js": () => import("./contact.js"),
   "/r/map.js": () => import("./map.js"),
   "/r/marble.js": () => import("./marble.js"),
 };
