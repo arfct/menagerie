@@ -12,12 +12,23 @@
       "types": "./catalog/index.d.ts",
       "default": "./catalog/index.js"
     },
-    "./catalog/types.json": "./catalog/types.json"
+    "./catalog/types.json": "./catalog/types.json",
+    "./catalog/schema": {
+      "types": "./catalog/schema.d.ts",
+      "default": "./catalog/schema.js"
+    },
+    "./vocab": {
+      "types": "./vocab/index.d.ts",
+      "default": "./vocab/index.js"
+    },
+    "./vocab/types.json": "./vocab/types.json",
+    "./vocab/context.json": "./vocab/context.json"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "npm run check && node --test 'catalog/*.test.mjs'"
+    "vocab:schemaorg": "node scripts/schemaorg.mjs",
+    "test": "npm run check && node --test 'catalog/*.test.mjs' 'vocab/*.test.mjs'"
   },
   "dependencies": {
     "@arfct/agent-connection": "github:arfct/agent-connection",

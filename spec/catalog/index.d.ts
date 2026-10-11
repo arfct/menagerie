@@ -33,6 +33,10 @@ export interface Entry {
   ranked?: boolean;
   display?: Partial<Display>;
   identity?: Identity[];
+  /** What a body of the type holds (plans/43): the properties it reads, by vocabulary name, and those it must have. Bodies are checked against it and problems reported, not refused. */
+  shape?: { required?: string[]; properties: string[] };
+  /** One body that fits the shape, shown to agents. */
+  example?: unknown;
 }
 
 export interface TypeRef {

@@ -44,6 +44,21 @@
       }
     },
     {
+      "@id": "artifact:ordered",
+      "@type": "rdf:Property",
+      "rdfs:label": "ordered",
+      "rdfs:comment": "On a property: its values are a list whose order is part of the meaning (a palette's colors), so the JSON-LD context declares it an @list.",
+      "schema:domainIncludes": {
+        "@id": "rdf:Property"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Boolean"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
       "@id": "schema:WebPage",
       "artifact:mediaType": [
         "text/uri-list"
@@ -100,11 +115,35 @@
       "artifact:mediaType": [
         "application/toml",
         "application/yaml",
+        "text/x-yaml",
         "application/x-ini",
         "text/x-shellscript",
+        "application/x-sh",
         "text/css"
       ],
       "rdfs:comment": "A configuration file or script.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:DigitalDocument",
+      "artifact:mediaType": [
+        "application/vnd.menagerie.keyboard+json",
+        "application/atom+xml",
+        "application/opensearchdescription+xml"
+      ],
+      "rdfs:comment": "A file kept as it is, read by its own renderer: keyboard layouts, mail filters, search descriptions.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:ItemList",
+      "artifact:mediaType": [
+        "application/vnd.menagerie+json"
+      ],
+      "rdfs:comment": "A collection, as Menagerie exports it.",
       "schema:isPartOf": {
         "@id": "artifact:"
       }
@@ -149,7 +188,8 @@
       },
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "artifact:ordered": true
     },
     {
       "@id": "artifact:colorValue",
@@ -398,7 +438,10 @@
       },
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "artifact:formerMediaType": [
+        "font/*"
+      ]
     },
     {
       "@id": "artifact:typefaceClassification",
@@ -448,7 +491,8 @@
       "rdfs:label": "Serif",
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "rdfs:comment": "Letters with small strokes finishing their main strokes: text faces for long reading, Garamond to Tiempos."
     },
     {
       "@id": "artifact:SansSerif",
@@ -456,7 +500,8 @@
       "rdfs:label": "SansSerif",
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "rdfs:comment": "Letters without serifs: grotesques, geometrics, and humanists, Helvetica to Inter."
     },
     {
       "@id": "artifact:Monospace",
@@ -464,7 +509,8 @@
       "rdfs:label": "Monospace",
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "rdfs:comment": "Every letter the same width: faces for code and tables."
     },
     {
       "@id": "artifact:Display",
@@ -472,7 +518,8 @@
       "rdfs:label": "Display",
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "rdfs:comment": "Faces drawn for large sizes and headlines rather than running text."
     },
     {
       "@id": "artifact:Script",
@@ -480,7 +527,8 @@
       "rdfs:label": "Script",
       "schema:isPartOf": {
         "@id": "artifact:"
-      }
+      },
+      "rdfs:comment": "Faces drawn from handwriting or calligraphy."
     },
     {
       "@id": "artifact:Contact",
