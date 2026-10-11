@@ -32,8 +32,7 @@ function Login() {
           <act.Form className="flex flex-col gap-2">
             <input type="hidden" name="intent" value="email" />
             <input type="hidden" name="next" value={next} />
-            <label className="field-label" htmlFor="email">Email a sign-in link</label>
-            <input id="email" className="field" name="email" type="email" required autoComplete="email" />
+            <input id="email" className="field" name="email" type="email" aria-label="Your email, for a sign-in link" placeholder="Your email, for a sign-in link" required autoComplete="email" />
             <button className="btn btn-filled" type="submit" disabled={act.busy}>Send link</button>
             {act.data?.sent && <p className="body-medium muted">If that address can receive mail, a link is on its way. It works once, for fifteen minutes.</p>}
           </act.Form>
@@ -42,8 +41,7 @@ function Login() {
           <act.Form className="flex flex-col gap-2">
             <input type="hidden" name="intent" value="dev" />
             <input type="hidden" name="next" value={next} />
-            <label className="field-label" htmlFor="handle">Development sign-in (localhost only)</label>
-            <input id="handle" className="field" name="handle" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" placeholder="handle" />
+            <input id="handle" className="field" name="handle" aria-label="Development sign-in, by handle (localhost only)" required pattern="[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" placeholder="Development sign-in: a handle (localhost only)" />
             <button className="btn btn-tonal" type="submit" disabled={act.busy}>Sign in as this handle</button>
           </act.Form>
         )}

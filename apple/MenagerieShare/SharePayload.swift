@@ -15,6 +15,8 @@ struct SharePayload: Encodable, Sendable {
     }
 
     let version = 1
+    /// What this host can do beyond version 1: "browse" shows a page inside the sheet (plans/41).
+    let capabilities = ["browse"]
     var token: String?
     var url: String?
     var title: String?
@@ -50,6 +52,8 @@ enum PageMessage {
     case signin
     case done
     case open(URL)
+    /// Show a page inside the sheet (plans/41).
+    case browse(URL)
     case cancel
     case error(String)
 
@@ -63,6 +67,9 @@ enum PageMessage {
         case "open":
             guard let string = dict["url"] as? String, let url = URL(string: string) else { return nil }
             self = .open(url)
+        case "browse":
+            guard let string = dict["url"] as? String, let url = URL(string: string), BrowseViewController.browsable(url) else { return nil }
+            self = .browse(url)
         case "error":
             self = .error(dict["message"] as? String ?? "Menagerie could not save that.")
         default:

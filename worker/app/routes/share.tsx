@@ -26,6 +26,8 @@ interface Payload {
   og?: Record<string, string>;
   images?: { name: string; media_type: string; base64: string }[];
   files?: { name: string; media_type: string; text: string }[];
+  /** What the host can do beyond version 1: "browse" shows a page inside the sheet (plans/41). */
+  capabilities?: string[];
 }
 
 interface Bridge {
@@ -43,6 +45,9 @@ declare global {
   }
 }
 
+/** The Chrome extension's id, as worker/src/oauth/firstparty.ts pins it (APP_IDS.chromeExtension). */
+const EXTENSION_ID = "pkhcmlkoapoebkkppeiidhnbbhdjdffl";
+
 // Defined before React mounts, so a host may call receive() at any moment;
 // send() finds whichever channel the host provides.
 const BRIDGE = `window.menagerie = window.menagerie || {
@@ -53,7 +58,15 @@ const BRIDGE = `window.menagerie = window.menagerie || {
     if (window.MenagerieHost) return window.MenagerieHost.post(JSON.stringify(m));
     if (window.parent !== window) window.parent.postMessage({ menagerie: m }, "*");
   }
-};`;
+};
+// A browser extension's popup frames this page and hands it the payload by message (plans/41); only its own
+// window, and only the Menagerie extensions' origins, which are also the only ones allowed to frame it.
+window.addEventListener("message", function (e) {
+  if (window.parent === window || e.source !== window.parent) return;
+  if (e.origin !== "chrome-extension://${EXTENSION_ID}" && e.origin.indexOf("safari-web-extension://") !== 0) return;
+  var host = e.data && e.data.menagerieHost;
+  if (host && host.payload) window.menagerie.receive(host.payload);
+});`;
 
 /** The first object in a page's JSON-LD whose type the catalog knows (plans/18) is the thing. */
 
@@ -168,11 +181,14 @@ function Share() {
       </div>
     );
   } else {
-    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" collections={collections} inCollection={saved} announce={false} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
+    body = <AddFlow key={initial || files.map((f) => f.name).join(",")} variant="composer" bare collections={collections} inCollection={saved} announce={false} initial={initial} initialFiles={files} initialPage={page} onDone={setResult} />;
   }
 
+  // A host that can show a page inside the sheet makes the preview a way to browse it (plans/41).
+  const browse = payload?.capabilities?.includes("browse") ? (url: string) => send({ type: "browse", url }) : undefined;
+
   return (
-    <main className="page max-w-2xl pt-4">
+    <main className="share-page page max-w-2xl pt-4">
       <script dangerouslySetInnerHTML={{ __html: BRIDGE }} />
       <header className="mb-4 flex items-center gap-3">
         <Wordmark />
@@ -180,7 +196,7 @@ function Share() {
         {!result && <button type="button" className="btn btn-text btn-sm" aria-label="Cancel" onClick={() => send({ type: "cancel" })}><Icon name="close" /></button>}
       </header>
       {/* What the phone passed in, drawn the way iOS draws a link (plans/40). */}
-      {payload?.url && <div className="mb-3"><LinkPreviewCard link={payload} /></div>}
+      {payload?.url && <div className="mb-3"><LinkPreviewCard link={payload} onBrowse={browse} /></div>}
       {body}
     </main>
   );

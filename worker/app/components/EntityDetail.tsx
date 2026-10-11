@@ -169,10 +169,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingPicture(false)}>
           <input type="hidden" name="intent" value="image" />
           <input type="hidden" name="item_id" value={item.id} />
-          <label className="flex flex-col gap-1">
-            <span className="field-label">A picture for this item only, by its link</span>
-            <input className="field" name="image" type="text" inputMode="url" defaultValue={item.image ?? ""} maxLength={2048} placeholder="https://" autoFocus autoComplete="off" />
-          </label>
+          <input className="field" name="image" type="text" inputMode="url" aria-label="A picture for this item only, by its link" defaultValue={item.image ?? ""} maxLength={2048} placeholder="A picture for this item only: its link" autoFocus autoComplete="off" />
           {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
           <div className="flex justify-end gap-2">
             {item.image && <button type="submit" name="clear" value="1" className="btn btn-text mr-auto">Use the shared picture</button>}
@@ -186,14 +183,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           <input type="hidden" name="intent" value="source" />
           <input type="hidden" name="item_id" value={item.id} />
           <div className="flex flex-wrap gap-2">
-            <label className="flex grow basis-40 flex-col gap-1">
-              <span className="field-label">Source</span>
-              <input className="field" name="source_name" defaultValue={item.source?.name ?? (item.source?.person ? `@${item.source.person.handle}` : "")} maxLength={200} placeholder="Eater, a shop, or @someone" autoFocus autoComplete="off" />
-            </label>
-            <label className="flex grow basis-56 flex-col gap-1">
-              <span className="field-label">Link, if there is one</span>
-              <input className="field" name="source_url" type="text" inputMode="url" defaultValue={item.source?.url ?? ""} maxLength={2000} placeholder="https://" autoComplete="off" />
-            </label>
+            <input className="field grow basis-40" name="source_name" aria-label="Source" defaultValue={item.source?.name ?? (item.source?.person ? `@${item.source.person.handle}` : "")} maxLength={200} placeholder="Source: Eater, a shop, or @someone" autoFocus autoComplete="off" />
+            <input className="field grow basis-56" name="source_url" type="text" inputMode="url" aria-label="The source's link" defaultValue={item.source?.url ?? ""} maxLength={2000} placeholder="Its link, if there is one" autoComplete="off" />
           </div>
           {collectionAct.error && <p className="body-medium text-error">{collectionAct.error}</p>}
           <div className="flex justify-end gap-2">
@@ -278,8 +269,7 @@ function ItemTags({ tags, itemId, collectionId, basePath, editing, onDone }: { t
       <act.Form className="flex flex-col gap-2" onSubmit={onDone}>
         <input type="hidden" name="intent" value="tags" />
         <input type="hidden" name="item_id" value={itemId} />
-        <label className="field-label" htmlFor={`tags-${itemId}`}>Tags, separated by commas</label>
-        <input id={`tags-${itemId}`} className="field" name="tags" defaultValue={tags.join(", ")} placeholder="fantasy, to read, italy" autoFocus autoComplete="off" />
+        <input id={`tags-${itemId}`} className="field" name="tags" aria-label="Tags, separated by commas" defaultValue={tags.join(", ")} placeholder="Tags, separated by commas" autoFocus autoComplete="off" />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-text" onClick={onDone}>Cancel</button>
           <button type="submit" className="btn btn-filled btn-sm">Save</button>

@@ -1,33 +1,36 @@
-import { isClear } from "./candidates";
 import { api } from "./client";
-import { entityUrl, ORIGIN } from "./config";
-import { busy, candidateCard, el, external } from "./dom";
-import { candidatesFor, errorText, saveCandidate, signIn as requestSignIn, signOut as requestSignOut, type Saved } from "./flow";
+import { ORIGIN } from "./config";
+import { busy, el, external } from "./dom";
+import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
+import { pageMessage, payloadFor, type SharePayload } from "./share";
 import { tokenStore } from "./tokens";
-import type { Candidate, Collection, SaveRequest } from "./types";
+import type { PageData, SaveRequest } from "./types";
+
+// The toolbar popup is the share sheet (plans/41): the website's /share page
+// in a frame, handed the page the person is looking at over the same bridge
+// the iOS share sheet uses (plans/16), so the extension shows the same sheet
+// as the phone. The popup only signs in, reads the page, and relays the
+// page's messages: done and cancel close it, open and browse open a tab.
 
 type State =
   | { kind: "loading" }
   | { kind: "signedOut"; started?: boolean }
-  | { kind: "resolving" }
-  | { kind: "pick"; candidates: Candidate[] }
-  | { kind: "chooser"; saved: Saved; collections: Collection[] }
-  | { kind: "saving" }
-  | { kind: "saved"; saved: Saved }
+  | { kind: "sheet"; payload: SharePayload }
   | { kind: "error"; message: string; retry?: () => void };
 
 const app = document.getElementById("app")!;
-let state: State = { kind: "loading" };
+let frame: HTMLIFrameElement | null = null;
+let payload: SharePayload | null = null;
 
 // Known before any click: opening the side panel has to happen inside the click's user gesture.
 let windowId: number | undefined;
 if (platform.sidePanel) void platform.windows.current().then((id) => (windowId = id));
 
 function set(next: State): void {
-  state = next;
-  app.replaceChildren(view(state));
+  document.body.classList.toggle("sheet", next.kind === "sheet");
+  app.replaceChildren(view(next));
 }
 
 function openSidePanel(): void {
@@ -54,82 +57,62 @@ function view(s: State): HTMLElement {
         el("p", { class: "muted" }, s.started ? "Finish signing in in the window that opened, then open this again." : "Sign in to save pages, links, and selections to Menagerie."),
         el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void signIn() }, "Sign in")),
       );
-    case "resolving":
-      return busy("Looking at the page…");
-    case "pick":
-      return el("div", {}, el("h2", {}, "Which one?"), el("ul", { class: "list" }, ...s.candidates.map((c) => el("li", {}, candidateCard(c, () => void save(c))))), footer());
-    case "saving":
-      return busy("Saving…");
-    case "saved": {
-      const { saved } = s;
-      const actions = el("div", { class: "actions" });
-      if (saved.entityId) actions.append(external(entityUrl(saved.entityId), "Open in Menagerie"));
-      actions.append(el("button", { class: "link", onclick: () => void chooseCollection(saved) }, "Add to a collection…"));
-      return el("div", {}, el("h2", {}, saved.already ? `Already in ${saved.collection.title}` : `Saved to ${saved.collection.title}`), candidateCard(saved.candidate), actions, footer());
+    case "sheet": {
+      // The share page, framed; it may be framed only by the Menagerie extensions (its frame-ancestors).
+      frame = el("iframe", { class: "share-frame", src: `${ORIGIN}/share`, title: "Save to Menagerie", allow: "clipboard-read; clipboard-write" }) as HTMLIFrameElement;
+      return el("div", { class: "sheet-wrap" }, frame, footer());
     }
-    case "chooser":
-      return el(
-        "div",
-        {},
-        el("h2", {}, "Add to"),
-        s.collections.length
-          ? el("ul", { class: "list" }, ...s.collections.map((c) => el("li", {}, el("button", { onclick: () => void save(s.saved.candidate, c) }, c.title))))
-          : el("p", { class: "muted" }, "No other collections you can add to."),
-        el("div", { class: "actions" }, el("button", { class: "link", onclick: () => set({ kind: "saved", saved: s.saved }) }, "Back")),
-      );
     case "error":
       return el("div", {}, el("p", {}, s.message), el("div", { class: "actions" }, ...(s.retry ? [el("button", { onclick: s.retry }, "Try again")] : [])), footer());
   }
 }
 
-function fail(e: unknown, retry?: () => void): void {
-  if (e instanceof SignedOut) return set({ kind: "signedOut" });
-  set({ kind: "error", message: errorText(e), retry });
-}
+// The framed page's messages, from its origin and its window only.
+window.addEventListener("message", (e) => {
+  if (e.origin !== ORIGIN || !frame || e.source !== frame.contentWindow) return;
+  const m = pageMessage(e.data);
+  if (!m) return;
+  switch (m.type) {
+    case "ready":
+      // Sent on every ready: the page buffers, so a second delivery is harmless.
+      if (payload) frame.contentWindow?.postMessage({ menagerieHost: { payload } }, ORIGIN);
+      return;
+    case "done":
+    case "cancel":
+      window.close();
+      return;
+    case "open":
+    case "browse":
+      void platform.tabs.create(m.url).then(() => window.close());
+      return;
+    case "signin":
+      void signIn();
+      return;
+    case "error":
+      set({ kind: "error", message: m.message ?? "Menagerie could not save that." });
+  }
+});
 
 async function start(): Promise<void> {
   if (!(await tokenStore.get())) return set({ kind: "signedOut" });
-  const pending = await platform.runtime.sendMessage<SaveRequest | null>({ type: "takePending" }).catch(() => null);
-  const request = pending ?? (await pageRequest());
-  if (!request) return set({ kind: "error", message: "Open a web page to save it." });
-  await resolve(request);
+  set({ kind: "loading" });
+  try {
+    const pending = await platform.runtime.sendMessage<SaveRequest | null>({ type: "takePending" }).catch(() => null);
+    const request = pending ?? (await pageRequest());
+    if (!request) return set({ kind: "error", message: "Open a web page to save it." });
+    const page = request.kind === "page" ? await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: request.tabId }).catch(() => undefined) : undefined;
+    payload = payloadFor(request, page, await api.accessToken());
+    set({ kind: "sheet", payload });
+  } catch (e) {
+    if (e instanceof SignedOut) return set({ kind: "signedOut" });
+    set({ kind: "error", message: errorText(e), retry: () => void start() });
+  }
 }
 
 async function pageRequest(): Promise<SaveRequest | null> {
   const tab = await platform.tabs.active();
   if (tab?.id === undefined) return null;
   return { kind: "page", url: tab.url ?? "", tabId: tab.id };
-}
-
-async function resolve(request: SaveRequest): Promise<void> {
-  set({ kind: "resolving" });
-  try {
-    const candidates = await candidatesFor(request);
-    if (candidates.length === 0) return set({ kind: "error", message: "Nothing matched.", retry: () => void resolve(request) });
-    if (isClear(candidates)) return save(candidates[0]!);
-    set({ kind: "pick", candidates });
-  } catch (e) {
-    fail(e, () => void resolve(request));
-  }
-}
-
-async function save(candidate: Candidate, collection?: Collection): Promise<void> {
-  set({ kind: "saving" });
-  try {
-    set({ kind: "saved", saved: await saveCandidate(candidate, collection) });
-  } catch (e) {
-    fail(e, () => void save(candidate, collection));
-  }
-}
-
-async function chooseCollection(saved: Saved): Promise<void> {
-  set({ kind: "loading" });
-  try {
-    const collections = (await api.collections()).filter((c) => c.id !== saved.collection.id);
-    set({ kind: "chooser", saved, collections });
-  } catch (e) {
-    fail(e, () => void chooseCollection(saved));
-  }
 }
 
 async function signIn(): Promise<void> {
@@ -139,7 +122,7 @@ async function signIn(): Promise<void> {
     await requestSignIn();
     await start();
   } catch (e) {
-    fail(e);
+    set({ kind: "error", message: errorText(e) });
   }
 }
 
