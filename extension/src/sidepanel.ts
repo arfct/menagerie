@@ -1,78 +1,35 @@
-import { linkTitle, mediaLabel } from "./candidates";
 import { api } from "./client";
-import { panelCollections } from "./collections";
-import { collectionUrl, entityUrl, ORIGIN } from "./config";
-import { busy, el, external, wordmark } from "./dom";
+import { ORIGIN } from "./config";
+import { busy, el, wordmark } from "./dom";
 import { errorText, signIn as requestSignIn, signOut as requestSignOut } from "./flow";
 import { step, startFollowing, type FollowEvent, type FollowState } from "./follow";
 import { SignedOut } from "./http";
 import { platform } from "./platform";
 import type { Tab } from "./platform/types";
+import { pageMessage, payloadFor, type SharePayload } from "./share";
 import { tokenStore, TOKENS_KEY } from "./tokens";
-import { payloadFor } from "./share";
-import { sheetFrame } from "./sheet";
-import type { CollectionSummary, CollectionWithItems, ItemEntity, PageData } from "./types";
+import type { PageData } from "./types";
 
-// The Chrome side panel: the person's collections, one opened in place, and
-// the tab that is active in this window, with Save, which opens the same
-// share sheet as the popup and the phone (plans/41). Plain DOM, as the popup.
-
-type AddState =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "sheet"; frame: HTMLIFrameElement; dispose(): void }
-  | { kind: "error"; message: string; retry?: () => void };
-
-type ListState =
-  | { kind: "loading" }
-  | { kind: "list" }
-  | { kind: "open"; summary: CollectionSummary; collection?: CollectionWithItems }
-  | { kind: "error"; message: string };
+// The Chrome side panel is the website (plans/41): a bar with the name, and
+// the site's /panel page in a frame, kept told which tab is in front. Save on
+// that page asks for the share sheet, which this shows in the same frame for
+// that tab; Done comes back. A collection opens the site's own page in the
+// frame, and the name in the bar goes back to /panel. What stays here: sign-in,
+// the tabs permission, and following the tabs.
 
 const app = document.getElementById("app")!;
-const addSection = el("section", { ariaLabel: "Add this tab" });
-const listSection = el("section", { ariaLabel: "Your collections" });
 
 let mode: "loading" | "signedOut" | "signingIn" | "signedIn" = "loading";
 let follow: FollowState | null = null;
-let add: AddState = { kind: "idle" };
-/** Bumped when the add starts over, so a sheet opening for the page before is dropped. */
-let addRun = 0;
-let list: ListState = { kind: "loading" };
-let collections: CollectionSummary[] = [];
-/** Object URLs for preview images, by entity id; the previews need the token, so they load through fetch. */
-const thumbs = new Map<string, Promise<string>>();
-
-// ---------------------------------------------------------------- views
-
-function render(): void {
-  if (mode === "loading") return app.replaceChildren(busy("Loading…"));
-  if (mode !== "signedIn") return app.replaceChildren(signedOutView());
-  renderAdd();
-  renderList();
-  app.replaceChildren(head(), addSection, listSection, footer());
-}
-
-/** The name at the top, as the website's band has it. */
-const head = (): HTMLElement => el("header", { class: "panel-head" }, wordmark());
-
-function signedOutView(): HTMLElement {
-  return el(
-    "div",
-    { class: "stack" },
-    head(),
-    el("p", { class: "muted" }, mode === "signingIn" ? "Finish signing in in the window that opened." : "Sign in to see your collections and save pages, links, and selections to Menagerie."),
-    el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void signIn() }, "Sign in")),
-  );
-}
-
-function footer(): HTMLElement {
-  return el("footer", {}, external(ORIGIN, "Open Menagerie"), el("button", { class: "link", onclick: () => void platform.runtime.openOptions() }, "Settings"), el("button", { class: "link", onclick: () => void signOut() }, "Sign out"));
-}
+let frame: HTMLIFrameElement | null = null;
+/** Which page the frame says it is showing: tab updates go only to the panel, never to the share sheet, which saves what it is handed. */
+let showing: "panel" | "share" | null = null;
+/** The payload the share sheet gets when it says it is ready. */
+let sharing: SharePayload | null = null;
+const notice = el("p", { class: "panel-notice muted" });
 
 const tab = (): Tab | null => follow?.tab ?? null;
 const isWebPage = (t: Tab | null): t is Tab & { id: number; url: string } => t?.id !== undefined && !!t.url && /^https?:/.test(t.url);
-
 /**
  * Whether the panel may read the tab in front of it. The tab the person
  * opened the panel from is readable through activeTab; any other needs the
@@ -80,171 +37,142 @@ const isWebPage = (t: Tab | null): t is Tab & { id: number; url: string } => t?.
  */
 const unreadable = (t: Tab | null): boolean => t !== null && t.id !== undefined && t.url === undefined;
 
+// ---------------------------------------------------------------- views
+
+function render(): void {
+  if (mode === "loading") return app.replaceChildren(busy("Loading…"));
+  if (mode !== "signedIn") return app.replaceChildren(signedOutView());
+  frame = el("iframe", { className: "panel-frame", src: `${ORIGIN}/panel`, title: "Menagerie" });
+  showing = null;
+  app.replaceChildren(bar(), permissionView(), notice, frame);
+}
+
+/** The name, which brings the frame back to /panel, and the settings. */
+function bar(): HTMLElement {
+  return el(
+    "header",
+    { class: "panel-bar" },
+    el("button", { class: "home", ariaLabel: "Menagerie: back to the panel", onclick: () => home() }, wordmark()),
+    el("button", { class: "link", onclick: () => void platform.runtime.openOptions() }, "Settings"),
+    el("button", { class: "link", onclick: () => void signOut() }, "Sign out"),
+  );
+}
+
+/** Asked for here, not in the frame: the permission prompt needs a click in the extension's own page. */
+function permissionView(): HTMLElement {
+  const box = el("div", { class: "panel-permission" });
+  if (unreadable(tab())) {
+    box.append(
+      el("p", { class: "muted" }, "Menagerie can see the tab you opened it from. To follow the tabs you switch to, let it read them."),
+      el("button", { class: "primary", onclick: () => void allowTabs() }, "Allow reading tabs"),
+    );
+  }
+  return box;
+}
+
+function signedOutView(): HTMLElement {
+  return el(
+    "div",
+    { class: "stack signed-out" },
+    wordmark(),
+    el("p", { class: "muted" }, mode === "signingIn" ? "Finish signing in in the window that opened." : "Sign in to see your collections and save pages, links, and selections to Menagerie."),
+    el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void signIn() }, "Sign in")),
+  );
+}
+
+function refreshPermission(): void {
+  const old = app.querySelector(".panel-permission");
+  if (old) old.replaceWith(permissionView());
+}
+
+// ---------------------------------------------------------------- the frame
+
+function post(payload: SharePayload): void {
+  frame?.contentWindow?.postMessage({ menagerieHost: { payload } }, ORIGIN);
+}
+
+function home(): void {
+  if (!frame) return;
+  sharing = null;
+  showing = null;
+  notice.textContent = "";
+  frame.src = `${ORIGIN}/panel`;
+}
+
+/** The tab in front, for the panel's card: its address and title, with a fresh token for the frame's session. */
+async function tellTab(): Promise<void> {
+  if (showing !== "panel") return;
+  const t = tab();
+  try {
+    const token = await api.accessToken();
+    post({ version: 1, token, capabilities: ["browse"], ...(isWebPage(t) ? { url: t.url, title: t.title || undefined } : {}) });
+  } catch (e) {
+    if (e instanceof SignedOut) void boot();
+  }
+}
+
+/** The share sheet for the tab in front: the page as the content script reads it, then the frame goes to /share. */
+async function share(): Promise<void> {
+  const t = tab();
+  if (!frame || !isWebPage(t)) return;
+  try {
+    const page = await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: t.id }).catch(() => undefined);
+    sharing = payloadFor({ kind: "page", url: t.url, tabId: t.id }, page, await api.accessToken());
+    showing = null;
+    frame.src = `${ORIGIN}/share`;
+  } catch (e) {
+    if (e instanceof SignedOut) return void boot();
+    notice.textContent = errorText(e);
+  }
+}
+
+// The frame's messages, from the site's origin and the frame's own window only.
+window.addEventListener("message", (e) => {
+  if (e.origin !== ORIGIN || !frame || e.source !== frame.contentWindow) return;
+  const m = pageMessage(e.data);
+  if (!m) return;
+  switch (m.type) {
+    case "ready":
+      showing = m.page;
+      if (m.page === "panel") void tellTab();
+      else if (sharing) post(sharing);
+      return;
+    case "save":
+      void share();
+      return;
+    case "done":
+    case "cancel":
+      home();
+      return;
+    case "open":
+    case "browse":
+      void platform.tabs.create(m.url);
+      return;
+    case "signin":
+      void signIn();
+      return;
+    case "error":
+      notice.textContent = m.message ?? "Menagerie could not save that.";
+  }
+});
+
+// ---------------------------------------------------------------- tabs
+
 async function allowTabs(): Promise<void> {
   if (!(await platform.permissions.request("tabs"))) return;
   const windowId = follow?.windowId;
   const t = windowId === undefined ? undefined : await platform.tabs.activeIn(windowId);
   if (t) dispatch({ type: "activated", tab: t });
-  renderAdd();
 }
 
-function renderAdd(): void {
-  const t = tab();
-  const children: HTMLElement[] = [el("h3", {}, "This tab")];
-  if (unreadable(t)) {
-    children.push(
-      el("p", { class: "muted" }, "Menagerie can see the tab you opened it from. To follow the tabs you switch to, let it read them."),
-      el("button", { class: "primary", onclick: () => void allowTabs() }, "Allow reading tabs"),
-    );
-  } else if (!isWebPage(t)) {
-    children.push(el("p", { class: "muted" }, "Open a web page to add it."));
-  } else {
-    children.push(el("div", { class: "card" }, el("span", { class: "title", title: t.title ?? "" }, t.title || linkTitle(t.url)), el("span", { class: "meta" }, new URL(t.url).host)));
-    children.push(addBody(t));
-  }
-  addSection.replaceChildren(...children);
-}
-
-function addBody(t: Tab & { id: number; url: string }): HTMLElement {
-  switch (add.kind) {
-    case "idle":
-      return el("div", { class: "actions" }, el("button", { class: "primary", onclick: () => void openSheet(t) }, "Save"));
-    case "loading":
-      return busy("Looking at the page…");
-    case "sheet":
-      return add.frame;
-    case "error":
-      return el(
-        "div",
-        { class: "list" },
-        el("p", {}, add.message),
-        el("div", { class: "actions" }, ...(add.retry ? [el("button", { onclick: add.retry }, "Try again")] : []), el("button", { class: "link", onclick: () => setAdd({ kind: "idle" }) }, "Cancel")),
-      );
-  }
-}
-
-function renderList(): void {
-  switch (list.kind) {
-    case "loading":
-      return listSection.replaceChildren(el("h3", {}, "Collections"), busy("Loading…"));
-    case "error":
-      return listSection.replaceChildren(
-        el("h3", {}, "Collections"),
-        el("p", {}, list.message),
-        el("div", { class: "actions" }, el("button", { onclick: () => void loadCollections() }, "Try again")),
-      );
-    case "list":
-      return listSection.replaceChildren(
-        el("h3", {}, "Collections"),
-        el(
-          "ul",
-          { class: "list" },
-          ...collections.map((c) =>
-            el("li", {}, el("button", { onclick: () => void openCollection(c) }, el("span", { class: "title" }, c.title), el("span", { class: "meta" }, countLabel(c.item_count)))),
-          ),
-        ),
-      );
-    case "open": {
-      const { summary, collection } = list;
-      const bar = el(
-        "div",
-        { class: "bar" },
-        el("button", { class: "link", onclick: () => showList(), ariaLabel: "Back to collections" }, "‹ Back"),
-        el("h2", { title: summary.title }, summary.title),
-        external(collectionUrl(summary), "Open in Menagerie"),
-      );
-      if (!collection) return listSection.replaceChildren(bar, busy("Loading…"));
-      const items = collection.items.length
-        ? el("ul", { class: "list" }, ...collection.items.map((i) => el("li", {}, itemRow(i.entity))))
-        : el("p", { class: "muted" }, "Nothing here yet.");
-      const more = collection.next ? [el("p", { class: "muted" }, external(collectionUrl(summary), `See all ${collection.item_count} on Menagerie`))] : [];
-      return listSection.replaceChildren(bar, items, ...more);
-    }
-  }
-}
-
-const countLabel = (n: number): string => (n === 1 ? "1 item" : `${n} items`);
-
-function itemRow(e: ItemEntity): HTMLElement {
-  return el(
-    "a",
-    { class: "row", href: entityUrl(e.id), target: "_blank", rel: "noopener" },
-    thumb(e),
-    // The type over the name, as the website's rows set them.
-    el("span", {}, el("span", { class: "type-label" }, mediaLabel(e.media_type, e.subtype)), el("span", { class: "title", title: e.title ?? "" }, e.title || "Untitled")),
-  );
-}
-
-function thumb(e: ItemEntity): HTMLElement {
-  const box = el("span", { class: "thumb", ariaHidden: "true" });
-  const url = e.preview_url;
-  if (!url) return box;
-  let src = thumbs.get(e.id);
-  if (!src) {
-    src = api.preview(url).then((blob) => URL.createObjectURL(blob));
-    thumbs.set(e.id, src);
-    src.catch(() => thumbs.delete(e.id));
-  }
-  src.then((s) => box.append(el("img", { src: s, alt: "", loading: "lazy" }))).catch(() => undefined);
-  return box;
-}
-
-function clearThumbs(): void {
-  for (const src of thumbs.values()) src.then((s) => URL.revokeObjectURL(s)).catch(() => undefined);
-  thumbs.clear();
-}
-
-// ---------------------------------------------------------------- the add
-
-function setAdd(next: AddState): void {
-  add = next;
-  if (mode === "signedIn") renderAdd();
-}
-
-function fail(e: unknown, retry?: () => void): void {
-  if (e instanceof SignedOut) return void boot();
-  setAdd({ kind: "error", message: errorText(e), retry });
-}
-
-/** The share sheet for this tab: the page as the content script reads it, with a fresh token, framed in place of the Save button. */
-async function openSheet(t: Tab & { id: number; url: string }): Promise<void> {
-  const run = ++addRun;
-  setAdd({ kind: "loading" });
-  try {
-    const page = await platform.runtime.sendMessage<PageData>({ type: "collect", tabId: t.id }).catch(() => undefined);
-    const payload = payloadFor({ kind: "page", url: t.url, tabId: t.id }, page, await api.accessToken());
-    if (run !== addRun) return;
-    const sheet = sheetFrame(payload, {
-      close: () => closeSheet(true),
-      openTab: (url) => void platform.tabs.create(url),
-      signIn: () => void signIn(),
-      error: (message) => fail(new Error(message)),
-    }, 600);
-    setAdd({ kind: "sheet", ...sheet });
-  } catch (e) {
-    if (run === addRun) fail(e, () => void openSheet(t));
-  }
-}
-
-/** Back to Save; after a finished sheet the collections are read again, since the save changed them. */
-function closeSheet(finished: boolean): void {
-  if (add.kind === "sheet") add.dispose();
-  setAdd({ kind: "idle" });
-  if (finished) void refreshAfterSave();
-}
-
-/** The tab moved on: a different page starts the add over; a new title only redraws. */
+/** The tab moved on: the panel's card follows it, page or title; the share sheet, if showing, keeps the tab it was opened for. */
 function dispatch(e: FollowEvent): void {
   if (!follow) return;
   const { state, change } = step(follow, e);
   follow = state;
-  if (change === "page") {
-    // A different page: the sheet open for the last one is done with.
-    addRun++;
-    if (add.kind === "sheet") add.dispose();
-    add = { kind: "idle" };
-  }
-  if (change && mode === "signedIn") renderAdd();
+  if (!change || mode !== "signedIn") return;
+  refreshPermission();
+  void tellTab();
 }
 
 async function startFollowingTabs(): Promise<void> {
@@ -256,55 +184,9 @@ async function startFollowingTabs(): Promise<void> {
     void platform.tabs.get(tabId).then((t) => t && dispatch({ type: "activated", tab: t }));
   });
   platform.tabs.onUpdated((t) => dispatch({ type: "updated", tab: t }));
-  if (mode === "signedIn") renderAdd();
-}
-
-// ---------------------------------------------------------------- collections
-
-function showList(): void {
-  list = { kind: "list" };
-  renderList();
-}
-
-async function loadCollections(): Promise<void> {
-  if (list.kind !== "open") list = { kind: "loading" };
-  renderList();
-  try {
-    const [saved, mine] = await Promise.all([api.saved(), api.mine()]);
-    collections = panelCollections(saved, mine);
-    if (list.kind !== "open") list = { kind: "list" };
-    render();
-  } catch (e) {
-    if (e instanceof SignedOut) return void boot();
-    list = { kind: "error", message: errorText(e) };
-    renderList();
-  }
-}
-
-async function openCollection(summary: CollectionSummary): Promise<void> {
-  list = { kind: "open", summary };
-  renderList();
-  try {
-    const collection = await api.collection(summary.id);
-    // The person may have gone back, or opened another, meanwhile.
-    if (list.kind !== "open" || list.summary.id !== summary.id) return;
-    list = { kind: "open", summary, collection };
-    renderList();
-  } catch (e) {
-    if (e instanceof SignedOut) return void boot();
-    if (list.kind === "open" && list.summary.id === summary.id) {
-      list = { kind: "error", message: errorText(e) };
-      renderList();
-    }
-  }
-}
-
-/** A save changes counts and order, and the open collection's items. */
-async function refreshAfterSave(): Promise<void> {
-  await loadCollections();
-  if (list.kind === "open") {
-    const id = list.summary.id;
-    await openCollection(collections.find((c) => c.id === id) ?? list.summary);
+  if (mode === "signedIn") {
+    refreshPermission();
+    void tellTab();
   }
 }
 
@@ -314,16 +196,12 @@ async function boot(): Promise<void> {
   const signedIn = !!(await tokenStore.get());
   if (!signedIn) {
     if (mode !== "signingIn") mode = "signedOut";
-    collections = [];
-    clearThumbs();
+    frame = null;
     return render();
   }
   if (mode === "signedIn") return;
   mode = "signedIn";
-  add = { kind: "idle" };
-  list = { kind: "loading" };
   render();
-  await loadCollections();
 }
 
 async function signIn(): Promise<void> {

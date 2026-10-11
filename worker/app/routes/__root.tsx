@@ -73,7 +73,7 @@ function App() {
       <AskProvider>
         <ContextMenuProvider>
           <AgentDialogProvider>
-          {pathname.startsWith("/lab/") || pathname === "/share" ? (
+          {pathname.startsWith("/lab/") || pathname === "/share" || pathname === "/panel" ? (
             <Outlet />
           ) : (
             <Shell me={session.me} nav={session.nav} bare={BARE.has(pathname)}>

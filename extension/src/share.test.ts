@@ -19,7 +19,9 @@ describe("the share payload", () => {
 
 describe("messages from the share page", () => {
   it("reads the bridge's messages and refuses anything else", () => {
-    expect(pageMessage({ menagerie: { type: "ready", version: 1 } })).toEqual({ type: "ready" });
+    expect(pageMessage({ menagerie: { type: "ready", version: 1 } })).toEqual({ type: "ready", page: "share" });
+    expect(pageMessage({ menagerie: { type: "ready", version: 1, page: "panel" } })).toEqual({ type: "ready", page: "panel" });
+    expect(pageMessage({ menagerie: { type: "save" } })).toEqual({ type: "save" });
     expect(pageMessage({ menagerie: { type: "open", url: "https://menagerie.fyi/saved" } })).toEqual({ type: "open", url: "https://menagerie.fyi/saved" });
     expect(pageMessage({ menagerie: { type: "browse", url: "javascript:alert(1)" } })).toBeNull();
     expect(pageMessage({ menagerie: { type: "nope" } })).toBeNull();
