@@ -42,6 +42,8 @@ export interface PageSnapshot {
   content_type: string | null;
   fetched_at: string;
   source: "worker" | "page" | "both" | "relay";
+  /** Whether the page's own headers let another site frame it (plans/42); null when the headers were not read (a client's page, the relay, an older snapshot). */
+  embeddable?: boolean | null;
 }
 
 /** What a client that already has the page can send (plans/10, step 3). */
@@ -108,8 +110,24 @@ function imagesOf(meta: Map<string, string> | Record<string, string>, jsonld: un
   return out.slice(0, MAX_IMAGES);
 }
 
+/**
+ * Whether a page's response lets another site put it in a frame (plans/42):
+ * no `X-Frame-Options`, and no `frame-ancestors` in its CSP unless that
+ * directive names every site (`*`) or every https site. The browser gives
+ * the product no way to tell a refusal from a slow load, so the Worker
+ * reads it here.
+ */
+export function framingAllowed(headers: Headers): boolean {
+  if (headers.get("x-frame-options")) return false;
+  const csp = headers.get("content-security-policy") ?? "";
+  const directive = csp.split(";").map((d) => d.trim()).find((d) => /^frame-ancestors\b/i.test(d));
+  if (!directive) return true;
+  const sources = directive.split(/\s+/).slice(1).map((s) => s.toLowerCase().replace(/^'|'$/g, ""));
+  return sources.includes("*") || sources.includes("https:");
+}
+
 /** Parses a page's HTML into a snapshot, without a DOM. Pure, for tests and for every fetch. */
-export function snapshotFromHtml(html: string, url: string, finalUrl = url, status = 200, contentType: string | null = "text/html"): PageSnapshot {
+export function snapshotFromHtml(html: string, url: string, finalUrl = url, status = 200, contentType: string | null = "text/html", embeddable: boolean | null = null): PageSnapshot {
   const meta = metaTags(html);
   const jsonld = jsonLdBlocks(html);
   const canonical = sameSiteCanonical(canonicalLink(html), finalUrl) ?? sameSiteCanonical(meta.get("og:url") ?? null, finalUrl) ?? finalUrl;
@@ -133,6 +151,7 @@ export function snapshotFromHtml(html: string, url: string, finalUrl = url, stat
     content_type: contentType,
     fetched_at: new Date().toISOString(),
     source: "worker",
+    embeddable,
   };
 }
 
@@ -188,6 +207,8 @@ export function mergeSnapshots(worker: PageSnapshot | null, page: PageSnapshot |
     jsonld: base.jsonld.length ? base.jsonld : other.jsonld,
     images: [...new Set([...base.images, ...other.images])].slice(0, MAX_IMAGES),
     source: "both",
+    // Only the Worker's own read saw the headers.
+    embeddable: worker.embeddable ?? null,
   };
 }
 
@@ -266,7 +287,7 @@ async function ownSnapshot(url: string, fetcher: typeof fetch): Promise<PageSnap
       return null;
     }
     // A page past the cap is read as far as the cap: the head, where the metadata is, comes first.
-    return snapshotFromHtml(new TextDecoder().decode(html), url, finalUrl, res.status, type);
+    return snapshotFromHtml(new TextDecoder().decode(html), url, finalUrl, res.status, type, framingAllowed(res.headers));
   }
   await res.body?.cancel().catch(() => undefined);
   return { ...snapshotFromHtml("", url, finalUrl, res.status, type), title: null };

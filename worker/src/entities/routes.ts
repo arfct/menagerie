@@ -7,7 +7,7 @@ import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
-import { isJsonMediaType, typeFor } from "./types";
+import { carriesBody, isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup } from "@menagerie/renderers/registry";
 import { savedFor, setPrivateNote, visibleThroughCollection, type Status } from "../collections/store";
@@ -20,6 +20,17 @@ import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
+
+/**
+ * Whether a small stored body rides along in the entity record: JSON, which
+ * the catalog's describe() reads, and any type whose page renderer draws a
+ * `many` view, which needs every item's bytes at once (plans/13, plans/42).
+ */
+function inlinesBody(row: Pick<EntityRow, "media_type" | "subtype">): boolean {
+  if (carriesBody(row.media_type)) return true;
+  const entry = lookup(registry, row.media_type, row.subtype);
+  return entry.trust === "page" && entry.modes.includes("many");
+}
 
 // /entities: store, read, search, resolve, bytes. Collections, pages, exports,
 // statuses, and notes mount in later steps.
@@ -42,7 +53,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, a
     title: row.title,
     ...previewOf(env, row),
     ...(await withAliases(env, row, aliases)),
-    body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
+    body: row.body !== null && inlinesBody(row) ? row.body : null,
     created_at: row.created_at,
   };
 }

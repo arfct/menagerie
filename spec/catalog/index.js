@@ -69,10 +69,10 @@ export function nearestEntry(type) {
   return null;
 }
 
-/** Whether the product knows the type: it has an entry, or descends from one, that is not abstract (Thing, CreativeWork). */
+/** Whether the product knows the type: it has an entry, or descends from one, that is not abstract (Thing, CreativeWork) and not marked `extract: false` (WebPage, whose block describes the page rather than the thing on it). */
 export function isKnown(type) {
   const near = nearestEntry(type);
-  return near !== null && !entries[near]?.abstract;
+  return near !== null && !entries[near]?.abstract && entries[near]?.extract !== false;
 }
 
 /**

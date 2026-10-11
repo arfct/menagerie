@@ -9,7 +9,7 @@ import { plural } from "../lib/format";
 import { surfaceColor } from "../lib/theme";
 import { typeMeta } from "../lib/types";
 import registry from "@menagerie/renderers/renderers.json";
-import { makers } from "@menagerie/renderers/registry";
+import { lookup, makers } from "@menagerie/renderers/registry";
 
 /** The media type to make for a gallery type, when its renderer has an edit mode. */
 function makerFor(type: string): string | null {
@@ -55,9 +55,21 @@ const TYPES: Record<string, { plural: string; about: string }> = {
 for (const t of listTypes()) if (t.about && TYPES[t.key]) TYPES[t.key] = { plural: t.plural, about: t.about };
 
 const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
-const SUPPORTED = new Set(GALLERY_TYPES.filter((t) => t.supported).map((t) => t.key as string));
 // The app's type keys that the gallery draws under another name.
-const ALIASES: Record<string, string> = { link: "bookmark" };
+const ALIASES: Record<string, string> = { link: "bookmark", config: "terminal" };
+const CATALOG_KEY: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [v, k]));
+/**
+ * A type is supported when the registry has a renderer for it beyond the
+ * text and any-type fallbacks (plans/42): lighting a type in the Gallery is
+ * its registry line, not a flag kept here.
+ */
+function supported(galleryKey: string): boolean {
+  const key = CATALOG_KEY[galleryKey] ?? galleryKey;
+  const t = listTypes().find((x) => x.key === key);
+  if (!t) return false;
+  const matched = lookup(registry, t.media_type, t.media_type === "application/ld+json" ? t.type : null).matched;
+  return matched !== "*/*" && (matched !== "text/plain" || t.media_type === "text/plain");
+}
 
 /** Counts by gallery type, plus the things that have no miniature yet. */
 export function galleryCounts(types: TypeCount[]): { counts: Map<string, number>; other: number; total: number } {
@@ -206,7 +218,7 @@ function TypeCard({ type, count, x, y, onClose }: { type: string; count: number;
           <Link to="/collections" className="text-primary">Your collections</Link>
         ) : makerFor(type) ? (
           <Link to={`/add?make=${encodeURIComponent(makerFor(type)!)}`} className="text-primary">Make your first</Link>
-        ) : SUPPORTED.has(type) ? (
+        ) : supported(type) ? (
           <Link to="/add" className="text-primary">Save your first</Link>
         ) : (
           <span className="muted">Menagerie will learn to save these.</span>

@@ -27,8 +27,15 @@
         "preview"
       ]
     },
+    "application/ld+json;WebPage": {
+      "script": "/r/page.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
     "text/uri-list": {
-      "script": "/r/card.js",
+      "script": "/r/page.js",
       "modes": [
         "one",
         "preview"
@@ -38,13 +45,70 @@
       "script": "/r/colors.js",
       "modes": [
         "one",
-        "preview"
-      ]
+        "many",
+        "preview",
+        "edit"
+      ],
+      "label": "Palette",
+      "make": "Mix",
+      "many": {
+        "label": "Wall",
+        "icon": "palette"
+      }
+    },
+    "text/vcard": {
+      "script": "/r/contact.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Contact",
+      "make": "Add"
     },
     "text/html": {
       "script": "/r/html.js",
       "style": "/r/generic.css",
-      "trust": "frame"
+      "trust": "frame",
+      "scripts": {
+        "edit": "/r/site.js",
+        "preview": "/r/site.js"
+      },
+      "modes": [
+        "one",
+        "edit",
+        "preview"
+      ],
+      "label": "Site",
+      "make": "Write"
+    },
+    "font/ttf": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/otf": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/woff": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "font/woff2": {
+      "script": "/r/font.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
     },
     "text/plain": {
       "script": "/r/text.js",
@@ -54,7 +118,90 @@
       ]
     },
     "text/markdown": {
-      "script": "/r/text.js",
+      "script": "/r/markdown.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Note",
+      "make": "Write"
+    },
+    "text/vnd.menagerie.prompt": {
+      "script": "/r/markdown.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Prompt",
+      "make": "Write"
+    },
+    "text/x-shellscript": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/x-sh": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/toml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/yaml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "text/x-yaml": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/x-ini": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "text/css": {
+      "script": "/r/code.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/vnd.menagerie.keyboard+json": {
+      "script": "/r/keyboard.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/atom+xml": {
+      "script": "/r/filters.js",
+      "modes": [
+        "one",
+        "preview"
+      ]
+    },
+    "application/opensearchdescription+xml": {
+      "script": "/r/search.js",
       "modes": [
         "one",
         "preview"
@@ -87,6 +234,17 @@
     },
     "application/geo+json": {
       "script": "/r/map.js"
+    },
+    "application/gpx+xml": {
+      "script": "/r/map.js",
+      "modes": [
+        "one",
+        "many"
+      ],
+      "many": {
+        "label": "Map",
+        "icon": "map"
+      }
     },
     "application/vnd.menagerie+json": {
       "script": "/r/list.js",

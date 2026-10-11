@@ -3,9 +3,11 @@ import type { Viewer } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere, type MemberCheck } from "../entities/access";
 import { findByAlias, findByHash, getAliases, searchEntities, type EntityRow } from "../entities/store";
 import { LD_JSON } from "../entities/types";
+import { appleResolver, parseAppleUrl } from "./apple";
 import { colorsResolver } from "./colors";
 import { ldResolver } from "./ld";
 import { linkResolver } from "./link";
+import { openLibraryResolver, parseOpenLibraryUrl } from "./openlibrary";
 import { cachedSnapshot, fetchSnapshot, mergeSnapshots, snapshotFromPage, usable, type PageSnapshot } from "../pages/snapshot";
 import { placesResolver, parseMapsUrl } from "./places";
 import { productsResolver } from "./products";
@@ -18,8 +20,8 @@ import { pageOf } from "../entities/page";
 // Candidates that match a stored entity by alias carry its entity_id, so a
 // caller can add without creating a duplicate (plans/02, Resolvers).
 
-// Order matters: the first resolver with candidates wins. JSON-LD of any known type, then a titled link, come last.
-export const RESOLVERS: Resolver[] = [placesResolver, recipesResolver, productsResolver, colorsResolver, ldResolver, linkResolver];
+// Order matters: the first resolver with candidates wins. Open Library before Apple for books (it carries the identifiers that dedupe); both before the page scrapers, since a store link is a lookup, not a page. JSON-LD of any known type, then a titled link, come last.
+export const RESOLVERS: Resolver[] = [placesResolver, recipesResolver, openLibraryResolver, appleResolver, productsResolver, colorsResolver, ldResolver, linkResolver];
 
 export interface ResolveRequest {
   type: string;
@@ -41,7 +43,15 @@ export function sniffSubtype(type: string, subtype: string | null | undefined, h
   if (hint.uri?.startsWith("gtin:") || hint.uri?.startsWith("asin:")) return "Product";
   if (hint.uri?.startsWith("isbn:") || hint.uri?.startsWith("olwork:")) return "Book";
   if (hint.uri?.startsWith("imdb:")) return "Movie";
+  if (hint.uri?.startsWith("bundle:")) return "SoftwareApplication";
+  // An Apple id alone says only that it is some work; the lookup tells which.
+  if (hint.uri?.startsWith("apple:")) return "CreativeWork";
   if (hint.url && parseMapsUrl(hint.url)) return "Place";
+  if (hint.url) {
+    const apple = parseAppleUrl(hint.url);
+    if (apple) return apple.type;
+    if (parseOpenLibraryUrl(hint.url)) return "Book";
+  }
   if (hint.body) {
     try {
       const t = (JSON.parse(hint.body) as { "@type"?: string })["@type"];
@@ -85,7 +95,7 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     const aliases = await getAliases(env, row.id);
     // A stored thing shows its link preview as the row holds it (plans/38).
     const page = pageOf(row, aliases);
-    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count } } : {}), ...extra });
+    out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count, embeddable: page.embeddable } } : {}), ...extra });
   };
 
   // 1. Exact identity against the store.

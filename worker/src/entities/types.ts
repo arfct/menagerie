@@ -33,9 +33,28 @@ export const TYPES: EntityType[] = [
   { key: "album", mediaType: LD_JSON, subtype: "MusicAlbum", mode: "global", publicRecord: true },
   { key: "track", mediaType: LD_JSON, subtype: "MusicRecording", mode: "global", publicRecord: true },
   { key: "book", mediaType: LD_JSON, subtype: "Book", mode: "global_override", publicRecord: true },
+  // A web page as a thing (plans/42): the page's own metadata, identified by its canonical URL.
+  { key: "page", mediaType: LD_JSON, subtype: "WebPage", mode: "global_override", publicRecord: false },
   { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
   { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
+  // A font is its file (plans/42): the same bytes saved by two people are one thing.
+  { key: "font", mediaType: "font/ttf", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/otf", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/woff", mode: "global", publicRecord: false },
+  { key: "font", mediaType: "font/woff2", mode: "global", publicRecord: false },
   { key: "markdown", mediaType: "text/markdown", mode: "global", publicRecord: false },
+  // Prompts, configs, keyboards, mail filters, and searches (plans/42): text a person could paste elsewhere, identified by its hash.
+  { key: "prompt", mediaType: "text/vnd.menagerie.prompt", mode: "global", publicRecord: false },
+  { key: "shell", mediaType: "text/x-shellscript", mode: "global", publicRecord: false },
+  { key: "sh", mediaType: "application/x-sh", mode: "global", publicRecord: false },
+  { key: "toml", mediaType: "application/toml", mode: "global", publicRecord: false },
+  { key: "yaml", mediaType: "application/yaml", mode: "global", publicRecord: false },
+  { key: "yaml-text", mediaType: "text/x-yaml", mode: "global", publicRecord: false },
+  { key: "ini", mediaType: "application/x-ini", mode: "global", publicRecord: false },
+  { key: "css", mediaType: "text/css", mode: "global", publicRecord: false },
+  { key: "keyboard", mediaType: "application/vnd.menagerie.keyboard+json", mode: "global", publicRecord: false },
+  { key: "atom", mediaType: "application/atom+xml", mode: "global", publicRecord: false },
+  { key: "opensearch", mediaType: "application/opensearchdescription+xml", mode: "global", publicRecord: false },
   { key: "text", mediaType: "text/plain", mode: "global", publicRecord: false },
   { key: "gpx", mediaType: "application/gpx+xml", mode: "global", publicRecord: false },
   { key: "bookmark", mediaType: "text/uri-list", mode: "global_override", publicRecord: false },
@@ -60,4 +79,9 @@ export function typeByKey(key: string): EntityType | undefined {
 
 export function isJsonMediaType(mediaType: string): boolean {
   return mediaType === "application/json" || mediaType.endsWith("+json");
+}
+
+/** Types whose body rides on the entity in listings: JSON, which a row's describe() reads, and GPX, which a collection's map draws from its items (plans/42, 5). */
+export function carriesBody(mediaType: string): boolean {
+  return isJsonMediaType(mediaType) || mediaType === "application/gpx+xml";
 }

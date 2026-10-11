@@ -1,7 +1,7 @@
 import { useCallback, useState, type CSSProperties } from "react";
 import { Icon } from "./Icon";
 import { usePlaceholder } from "../lib/placeholder";
-import { canRender, Renderer } from "./Renderer";
+import { canRender, isTextType, Renderer } from "./Renderer";
 import { displayFor, typeMeta, type Entity, type Preview } from "../lib/types";
 
 // A drawn cover (plans/13, Preview): the first time the owner sees a thing
@@ -67,7 +67,8 @@ function DrawnPreview({ entity, mine, className = "" }: { entity: Drawable; mine
   return <Renderer entity={{ ...entity, title: null }} body={entity.body} mode="preview" className={`bare ${className}`} image={ask} onMessage={(m) => { if (m.image && ask) void storeCover(entity.id, m.image); }} />;
 }
 
-const drawable = (e: Pick<Entity, "media_type" | "subtype" | "body">) => Boolean(e.body) && canRender(e, "preview");
+// A text thing's preview needs its text at hand; a binary one (a font, plans/42) is fetched by the renderer.
+const drawable = (e: Pick<Entity, "media_type" | "subtype" | "body">) => (Boolean(e.body) || !isTextType(e.media_type)) && canRender(e, "preview");
 
 /** A tile for an item with no image: the type's icon on a tonal surface (plans/05, rule 4). */
 export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "media_type" | "subtype">; className?: string }) {

@@ -12,14 +12,16 @@ export interface Display {
   align: "center" | "top-left";
   frame: boolean;
   caption: "start" | "center";
-  /** The shape of a card's picture, as a CSS aspect ratio (plans/24). */
-  ratio: "1 / 1" | "4 / 5" | "3 / 2";
+  /** The shape of a card's picture, as a CSS aspect ratio (plans/24): square, portrait, landscape, wide as an OpenGraph picture, tall as a cover. */
+  ratio: "1 / 1" | "4 / 5" | "3 / 2" | "1.91 / 1" | "2 / 3";
 }
 
 export interface Entry {
   parent?: string;
   /** A root whose descendants are collected, not the root itself: Thing, CreativeWork. */
   abstract?: boolean;
+  /** False keeps a page's own JSON-LD node of this type from being taken as the thing on the page (plans/42); `isKnown` answers false, and only a resolver makes one. */
+  extract?: boolean;
   key?: string;
   label?: string;
   plural?: string;
