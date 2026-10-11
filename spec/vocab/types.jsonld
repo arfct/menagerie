@@ -1,0 +1,618 @@
+{
+  "@context": {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "schema": "https://schema.org/",
+    "artifact": "https://types.artifact.com/"
+  },
+  "@graph": [
+    {
+      "@id": "artifact:",
+      "@type": "schema:WebSite",
+      "schema:name": "Artifact types",
+      "schema:description": "Artifact's overlay on schema.org (menagerie plans/43): the classes, properties, and enumerations for things schema.org does not describe, in schema.org's own structure, and the media types each class is stored as. Every term extends a schema.org term; a reader that knows only schema.org reads each thing as its schema.org ancestor. Shared by Menagerie and itty-bitty.",
+      "schema:version": "1"
+    },
+    {
+      "@id": "artifact:mediaType",
+      "@type": "rdf:Property",
+      "rdfs:label": "mediaType",
+      "rdfs:comment": "A media type (RFC 6838) a thing of this class is stored as, with no parameters. A class may have several; a media type belongs to one class. image/* style wildcards name a whole top-level type. Unions the media-type namespace with the class namespace: either name finds the type.",
+      "schema:domainIncludes": {
+        "@id": "rdfs:Class"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:formerMediaType",
+      "@type": "rdf:Property",
+      "rdfs:label": "formerMediaType",
+      "rdfs:comment": "A media type things of this class were stored as before; still read, never written.",
+      "schema:domainIncludes": {
+        "@id": "rdfs:Class"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:WebPage",
+      "artifact:mediaType": [
+        "text/uri-list"
+      ],
+      "rdfs:comment": "A web page, also as a bare link.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:WebSite",
+      "artifact:mediaType": [
+        "text/html"
+      ],
+      "rdfs:comment": "A site written as one HTML document.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:TextDigitalDocument",
+      "artifact:mediaType": [
+        "text/markdown",
+        "text/plain"
+      ],
+      "rdfs:comment": "A note.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:ImageObject",
+      "artifact:mediaType": [
+        "image/*"
+      ],
+      "rdfs:comment": "A picture, stored as its bytes.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:Dataset",
+      "artifact:mediaType": [
+        "application/json",
+        "application/geo+json"
+      ],
+      "rdfs:comment": "Structured data with no richer class.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "schema:SoftwareSourceCode",
+      "artifact:mediaType": [
+        "application/toml",
+        "application/yaml",
+        "application/x-ini",
+        "text/x-shellscript",
+        "text/css"
+      ],
+      "rdfs:comment": "A configuration file or script.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Palette",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Palette",
+      "rdfs:comment": "An ordered set of colors, each with a value and an optional name.",
+      "rdfs:subClassOf": {
+        "@id": "schema:CreativeWork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:formerMediaType": [
+        "text/vnd.menagerie.colors"
+      ]
+    },
+    {
+      "@id": "artifact:Color",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Color",
+      "rdfs:comment": "One color in a palette: a CSS Color 4 value and an optional name.",
+      "rdfs:subClassOf": {
+        "@id": "schema:StructuredValue"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:colors",
+      "@type": "rdf:Property",
+      "rdfs:label": "colors",
+      "rdfs:comment": "The palette's colors, in order. The order is part of the palette.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Palette"
+      },
+      "schema:rangeIncludes": {
+        "@id": "artifact:Color"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:colorValue",
+      "@type": "rdf:Property",
+      "rdfs:label": "colorValue",
+      "rdfs:comment": "A CSS Color 4 value, such as #1f5a3f, oklch(42% 0.08 155), or color(display-p3 0.2 0.4 0.3). The color space is part of the value.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Color"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Marble",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Marble",
+      "rdfs:comment": "A glass marble drawn from a color and a seed (plans/12). The same record always draws the same marble.",
+      "rdfs:subClassOf": {
+        "@id": "schema:VisualArtwork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:formerMediaType": [
+        "application/vnd.menagerie.marble+json"
+      ]
+    },
+    {
+      "@id": "artifact:baseColor",
+      "@type": "rdf:Property",
+      "rdfs:label": "baseColor",
+      "rdfs:comment": "The marble's color, as a hex value such as #2563eb.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Marble"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:secondColor",
+      "@type": "rdf:Property",
+      "rdfs:label": "secondColor",
+      "rdfs:comment": "A second color for the marble's core or swirls, as a hex value.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Marble"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:seed",
+      "@type": "rdf:Property",
+      "rdfs:label": "seed",
+      "rdfs:comment": "A whole number from 0 to 4294967295 that, with the colors and style, fixes the drawing.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Marble"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Integer"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:marbleStyle",
+      "@type": "rdf:Property",
+      "rdfs:label": "marbleStyle",
+      "rdfs:comment": "How the marble was made.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Marble"
+      },
+      "schema:rangeIncludes": {
+        "@id": "artifact:MarbleStyle"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:swirlCount",
+      "@type": "rdf:Property",
+      "rdfs:label": "swirlCount",
+      "rdfs:comment": "For a swirl, one or two swirls of color.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Marble"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Integer"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:MarbleStyle",
+      "@type": "rdfs:Class",
+      "rdfs:label": "MarbleStyle",
+      "rdfs:comment": "The ways marbles were made.",
+      "rdfs:subClassOf": {
+        "@id": "schema:Enumeration"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:SwirlMarble",
+      "@type": "artifact:MarbleStyle",
+      "rdfs:label": "SwirlMarble",
+      "rdfs:comment": "Machine-made, 1920s on: colored glass folded through a clear or opaque base.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:CatseyeMarble",
+      "@type": "artifact:MarbleStyle",
+      "rdfs:label": "CatseyeMarble",
+      "rdfs:comment": "Machine-made, 1950s on: three or four vanes of color in clear glass.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:RibbonMarble",
+      "@type": "artifact:MarbleStyle",
+      "rdfs:label": "RibbonMarble",
+      "rdfs:comment": "Handmade, 1840s to 1920s: a ribbon core in a cane of clear glass.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Prompt",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Prompt",
+      "rdfs:comment": "A prompt or agent configuration, ready to copy. Its markdown is schema:text; what it is for is promptKind.",
+      "rdfs:subClassOf": {
+        "@id": "schema:CreativeWork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:formerMediaType": [
+        "text/vnd.menagerie.prompt"
+      ]
+    },
+    {
+      "@id": "artifact:promptKind",
+      "@type": "rdf:Property",
+      "rdfs:label": "promptKind",
+      "rdfs:comment": "What the prompt is for.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Prompt"
+      },
+      "schema:rangeIncludes": {
+        "@id": "artifact:PromptKind"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:intendedModel",
+      "@type": "rdf:Property",
+      "rdfs:label": "intendedModel",
+      "rdfs:comment": "The model or family the prompt was written for, as its maker names it (claude-opus, gpt-5). Free text; not a promise it runs elsewhere.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Prompt"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:PromptKind",
+      "@type": "rdfs:Class",
+      "rdfs:label": "PromptKind",
+      "rdfs:comment": "What a prompt is for.",
+      "rdfs:subClassOf": {
+        "@id": "schema:Enumeration"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:SystemPrompt",
+      "@type": "artifact:PromptKind",
+      "rdfs:label": "SystemPrompt",
+      "rdfs:comment": "Instructions that set how a model behaves for a whole conversation.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:UserPrompt",
+      "@type": "artifact:PromptKind",
+      "rdfs:label": "UserPrompt",
+      "rdfs:comment": "A message a person sends to get a particular result.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:SkillPrompt",
+      "@type": "artifact:PromptKind",
+      "rdfs:label": "SkillPrompt",
+      "rdfs:comment": "A procedure an agent loads when a task calls for it.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:AgentPrompt",
+      "@type": "artifact:PromptKind",
+      "rdfs:label": "AgentPrompt",
+      "rdfs:comment": "The configuration of a whole agent: its role, tools, and rules.",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Typeface",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Typeface",
+      "rdfs:comment": "A type family, as its foundry or library presents it: the specimen page is its url, the foundry its creator, the store or library its publisher. Menagerie keeps the record, not the font files.",
+      "rdfs:subClassOf": {
+        "@id": "schema:CreativeWork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:typefaceClassification",
+      "@type": "rdf:Property",
+      "rdfs:label": "typefaceClassification",
+      "rdfs:comment": "The family's broad class.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Typeface"
+      },
+      "schema:rangeIncludes": {
+        "@id": "artifact:TypefaceClassification"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:styleCount",
+      "@type": "rdf:Property",
+      "rdfs:label": "styleCount",
+      "rdfs:comment": "How many styles (weights and italics) the family has.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Typeface"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Integer"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:TypefaceClassification",
+      "@type": "rdfs:Class",
+      "rdfs:label": "TypefaceClassification",
+      "rdfs:comment": "Broad classes of typefaces, as type libraries file them.",
+      "rdfs:subClassOf": {
+        "@id": "schema:Enumeration"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Serif",
+      "@type": "artifact:TypefaceClassification",
+      "rdfs:label": "Serif",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:SansSerif",
+      "@type": "artifact:TypefaceClassification",
+      "rdfs:label": "SansSerif",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Monospace",
+      "@type": "artifact:TypefaceClassification",
+      "rdfs:label": "Monospace",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Display",
+      "@type": "artifact:TypefaceClassification",
+      "rdfs:label": "Display",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Script",
+      "@type": "artifact:TypefaceClassification",
+      "rdfs:label": "Script",
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Contact",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Contact",
+      "rdfs:comment": "A person as someone keeps them in their contacts: kept privately by the one who saved it, never merged with a public Person record. Uses schema.org's Person properties (telephone, email, address, jobTitle, worksFor, url, image).",
+      "rdfs:subClassOf": {
+        "@id": "schema:Person"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:mediaType": [
+        "text/vcard"
+      ]
+    },
+    {
+      "@id": "artifact:Route",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Route",
+      "rdfs:comment": "A route to walk, run, ride, or paddle, usually as a page on the site that keeps the track (url). Distance and time are schema:distance and schema:duration; the climb is elevationGain.",
+      "rdfs:subClassOf": {
+        "@id": "schema:CreativeWork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:mediaType": [
+        "application/gpx+xml"
+      ]
+    },
+    {
+      "@id": "artifact:elevationGain",
+      "@type": "rdf:Property",
+      "rdfs:label": "elevationGain",
+      "rdfs:comment": "Total climb along the route, as a QuantitativeValue in meters (unitCode MTR).",
+      "schema:domainIncludes": {
+        "@id": "artifact:Route"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:QuantitativeValue"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:elevationLoss",
+      "@type": "rdf:Property",
+      "rdfs:label": "elevationLoss",
+      "rdfs:comment": "Total descent along the route, as a QuantitativeValue in meters (unitCode MTR).",
+      "schema:domainIncludes": {
+        "@id": "artifact:Route"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:QuantitativeValue"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:activity",
+      "@type": "rdf:Property",
+      "rdfs:label": "activity",
+      "rdfs:comment": "What the route is for: hike, run, ride, paddle, ski, as the source names it.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Route"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Wine",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Wine",
+      "rdfs:comment": "A bottle: the producer is schema:manufacturer, the country schema:countryOfOrigin.",
+      "rdfs:subClassOf": {
+        "@id": "schema:Product"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:vintage",
+      "@type": "rdf:Property",
+      "rdfs:label": "vintage",
+      "rdfs:comment": "The harvest year; absent for a non-vintage wine.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Wine"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Integer"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:grapeVariety",
+      "@type": "rdf:Property",
+      "rdfs:label": "grapeVariety",
+      "rdfs:comment": "The grape or grapes, most first.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Wine"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:appellation",
+      "@type": "rdf:Property",
+      "rdfs:label": "appellation",
+      "rdfs:comment": "The protected region the wine is labeled with: Barolo, Napa Valley, Côte-Rôtie.",
+      "schema:domainIncludes": {
+        "@id": "artifact:Wine"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Text"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    }
+  ]
+}
