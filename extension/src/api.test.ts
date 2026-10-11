@@ -88,9 +88,9 @@ describe("api auth", () => {
   it("refreshes before sending when the token is about to expire", async () => {
     const s = store(fresh("old", 10_000));
     const refresh = vi.fn(async () => fresh("new"));
-    const { f, auth } = fakeFetch([json(200, { items: [{ id: "a", title: "A", role: "edit" }, { id: "b", title: "B", role: "view" }] })]);
+    const { f, auth } = fakeFetch([json(200, { id: "saved", title: "Saved", role: "admin" })]);
     const api = createApi({ store: s, refresh, fetch: f, now: () => NOW });
-    await expect(api.collections()).resolves.toEqual([{ id: "a", title: "A", role: "edit" }]);
+    await expect(api.saved()).resolves.toMatchObject({ id: "saved" });
     expect(f).toHaveBeenCalledTimes(1);
     expect(auth(0)).toBe("Bearer new");
   });
@@ -102,33 +102,16 @@ describe("api auth", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("lists the person's own collections without filtering by role", async () => {
-    const items = [{ id: "a", title: "A", role: "admin" }, { id: "b", title: "B", role: "view" }];
-    const { f, calls } = fakeFetch([json(200, { items, next: null })]);
-    const api = createApi({ store: store(fresh("tok")), refresh: vi.fn(), fetch: f, now: () => NOW });
-    await expect(api.mine()).resolves.toEqual(items);
-    expect(calls[0]!.url).toBe("https://menagerie.fyi/api/collections");
-  });
 
-  it("gets one collection with its items", async () => {
-    const body = { id: "01ABC", title: "Tacos", role: "admin", items: [{ id: "i1", entity: { id: "e1", media_type: "text/uri-list" } }] };
-    const { f, calls, auth } = fakeFetch([json(200, body)]);
-    const api = createApi({ store: store(fresh("tok")), refresh: vi.fn(), fetch: f, now: () => NOW });
-    await expect(api.collection("01ABC")).resolves.toEqual(body);
-    expect(calls[0]!.url).toBe("https://menagerie.fyi/api/collections/01ABC");
-    expect(auth(0)).toBe("Bearer tok");
-  });
 
-  it("loads a preview image with the token, and refuses URLs off the origin", async () => {
-    const { f, calls, auth } = fakeFetch([new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "image/png" } })]);
-    const api = createApi({ store: store(fresh("tok")), refresh: vi.fn(), fetch: f, now: () => NOW });
-    const blob = await api.preview("https://menagerie.fyi/api/entities/e1/preview");
-    expect(blob.size).toBe(3);
-    expect(calls[0]!.url).toBe("https://menagerie.fyi/api/entities/e1/preview");
-    expect(auth(0)).toBe("Bearer tok");
-    expect((calls[0]!.init.headers as Record<string, string>).accept).toBe("image/*");
-    await expect(api.preview("https://evil.example/api/entities/e1/preview")).rejects.toThrow("Not a Menagerie preview URL");
-    expect(f).toHaveBeenCalledTimes(1);
+
+  it("hands out a current access token, renewing it first when it is about to expire", async () => {
+    const s = store(fresh("old", 10_000));
+    const refresh = vi.fn(async () => fresh("new"));
+    const api = createApi({ store: s, refresh, fetch: fakeFetch([]).f, now: () => NOW });
+    await expect(api.accessToken()).resolves.toBe("new");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await expect(createApi({ store: store(null), refresh: vi.fn(), now: () => NOW }).accessToken()).rejects.toBeInstanceOf(SignedOut);
   });
 
   it("posts entity inputs, or entity ids when the candidate has one", async () => {

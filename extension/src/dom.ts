@@ -16,3 +16,6 @@ export const busy = (text: string): HTMLElement => el("p", { class: "note" }, el
 /** A link that opens in a new tab. */
 export const external = (href: string, ...children: (Node | string)[]): HTMLAnchorElement => el("a", { href, target: "_blank", rel: "noopener" }, ...children);
 
+
+/** The name, as the website sets it: "menagerie" and a green full stop. */
+export const wordmark = (): HTMLElement => el("span", { class: "wordmark", ariaLabel: "Menagerie" }, "menagerie", el("span", { class: "stop" }, "."));

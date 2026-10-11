@@ -7,9 +7,3 @@ export const RESOURCE = `${ORIGIN}/mcp`;
 export const APP_REDIRECT = `${ORIGIN}/oauth/app`;
 /** The Chrome extension id the pinned key in targets/chrome/manifest.json yields. */
 export const CHROME_EXTENSION_ID = "pkhcmlkoapoebkkppeiidhnbbhdjdffl";
-
-export const entityUrl = (id: string): string => `${ORIGIN}/e/${id}`;
-
-/** A collection's readable address, as worker/app/lib/urls.ts makes it: Saved is its own root. */
-export const collectionUrl = (c: { kind: string; slug: string; owner: { handle: string } }): string =>
-  c.kind === "saved" ? `${ORIGIN}/saved` : `${ORIGIN}/@${c.owner.handle}/${c.slug}`;
