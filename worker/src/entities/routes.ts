@@ -7,7 +7,7 @@ import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
-import { isJsonMediaType, typeFor } from "./types";
+import { carriesBody, isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup } from "@menagerie/renderers/registry";
 import { savedFor, setPrivateNote, visibleThroughCollection, type Status } from "../collections/store";
@@ -42,7 +42,7 @@ export async function serializeEntity(env: ApiEnv["Bindings"], row: EntityRow, a
     title: row.title,
     ...previewOf(env, row),
     ...(await withAliases(env, row, aliases)),
-    body: row.body !== null && isJsonMediaType(row.media_type) ? row.body : null,
+    body: row.body !== null && carriesBody(row.media_type) ? row.body : null,
     created_at: row.created_at,
   };
 }
