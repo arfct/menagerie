@@ -40,6 +40,8 @@ The page is `/share`, rendered bare (no shell). It defines `window.menagerie` be
 
 Where a host was handed a bare link (Messages, Mail, and most apps share only the URL), it reads the page itself and fills `title`, `description`, `og`, and `jsonld` as Safari's preprocessing script does. On iOS, `LinkPage` in the share extension fetches the page from the phone, which a bot wall in front of the Worker usually lets through. It follows a shortened link to where it leads, and drops a page that lands on another site, such as a consent page. When the phone gets a wall, or a thin page with a title and nothing else (an app's shell titled "Instagram"), Apple's LinkPresentation framework supplies the title: the one Messages showed in the conversation. Android has no equivalent yet.
 
+The sheet saves to Saved first and then lets the person move the thing to a collection, as a browser bookmark does, with the shared link drawn as an iOS link preview above (plan 40).
+
 The page buffers a payload that arrives before it is listening, and the host re-sends on `ready`, so the order never matters. The token travels only to the product's own origin, and the host refuses navigation away from that origin (a tap on an outside link opens the browser instead).
 
 ## Session from a token
