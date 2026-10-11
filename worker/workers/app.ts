@@ -7,6 +7,7 @@ import { mcpApp } from "../src/mcp/server";
 
 export { CollectionCoordinator } from "../src/collections/coordinator";
 export { TokenRateLimiter } from "../src/auth/ratelimit";
+import { APP_IDS } from "../src/oauth/firstparty";
 import { oauthApp } from "../src/oauth/server";
 import type { Env } from "./env";
 
@@ -21,7 +22,16 @@ const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.reque
 const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi"]);
 
 /** The document's security headers, as plans/13 set them for page-trusted renderers. */
-function secure(res: Response, env: Env): Response {
+/**
+ * Who may frame a page: nobody, except that the share sheet (/share) may be
+ * framed by the Menagerie browser extensions, whose popup hosts it (plans/41).
+ * Safari's extension origins carry a per-install id, so its scheme stands in.
+ */
+function frameAncestors(pathname: string): string {
+  return pathname === "/share" ? `frame-ancestors chrome-extension://${APP_IDS.chromeExtension} safari-web-extension:` : "frame-ancestors 'none'";
+}
+
+function secure(res: Response, env: Env, pathname = ""): Response {
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
   const out = new Response(res.body, res);
   out.headers.set(
@@ -43,7 +53,7 @@ function secure(res: Response, env: Env): Response {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com https://appleid.apple.com",
-      "frame-ancestors 'none'",
+      frameAncestors(pathname),
     ].join("; "),
   );
   out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -76,6 +86,6 @@ export default {
     // Loaders and server functions read the Worker's env, context, and the
     // request from this store (app/lib/cloudflare.server.ts).
     const res = await runWithWorker({ env, ctx, request }, () => start(request));
-    return secure(res, env);
+    return secure(res, env, pathname);
   },
 } satisfies ExportedHandler<Env>;

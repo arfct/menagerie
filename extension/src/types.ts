@@ -75,6 +75,8 @@ export interface PageData {
   /** The text of each <script type="application/ld+json">. */
   jsonld: string[];
   og: Record<string, string>;
+  /** The page's own description, from <meta name="description">, when it has one. */
+  description?: string;
 }
 
 export type SaveRequest =

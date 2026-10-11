@@ -21,14 +21,8 @@ function New() {
     <main className="page max-w-lg">
       <h1 className="sr-only">New collection</h1>
       <act.Form className="mt-6 flex flex-col gap-5">
-        <div>
-          <label className="field-label" htmlFor="title">Name</label>
-          <input id="title" className="field" name="title" required maxLength={80} autoFocus />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="description">Description</label>
-          <textarea id="description" className="field" name="description" rows={2} maxLength={280} />
-        </div>
+        <input id="title" className="field" name="title" aria-label="Name" placeholder="Name" required maxLength={80} autoFocus />
+        <textarea id="description" className="field" name="description" aria-label="Description" placeholder="Description" rows={2} maxLength={280} />
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label className="field-label" htmlFor="kind">Layout</label>
@@ -55,10 +49,7 @@ function New() {
             {TYPE_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.meta.plural}</option>)}
           </select>
         </div>
-        <div>
-          <label className="field-label" htmlFor="category">Category, for ranked collections (such as coffee)</label>
-          <input id="category" className="field" name="category" maxLength={100} />
-        </div>
+        <input id="category" className="field" name="category" aria-label="Category, for ranked collections" placeholder="Category, for ranked collections (such as coffee)" maxLength={100} />
         {act.error && <p className="body-medium text-error">{act.error}</p>}
         <button className="btn btn-filled self-start" type="submit" disabled={act.busy}>Create</button>
       </act.Form>

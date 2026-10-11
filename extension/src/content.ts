@@ -19,7 +19,8 @@ function collect(): PageData {
     const value = meta.getAttribute("content");
     if (key && value && !(key in og)) og[key] = value;
   }
-  return { url: location.href, title: document.title, selection: String(getSelection() ?? ""), jsonld, og };
+  const description = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? undefined;
+  return { url: location.href, title: document.title, selection: String(getSelection() ?? ""), jsonld, og, description };
 }
 
 // Injected on every click, so the listener registers once per page.
