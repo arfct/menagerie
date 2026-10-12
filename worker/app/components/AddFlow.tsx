@@ -11,7 +11,7 @@ import { makers } from "@menagerie/renderers/registry";
 import type { Draft } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
-import { ACCEPT, bytesType, sniffText, textType } from "../lib/file-types";
+import { ACCEPT, textType } from "../lib/file-types";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
 // composer box wherever it appears: the popover behind every plus, the Add
@@ -36,7 +36,7 @@ function toBase64(file: Blob): Promise<string> {
   });
 }
 
-/** A file as a candidate: photos and fonts as their bytes; notes, routes, map data, contacts, configs, layouts, filters, and searches as text. */
+/** A file as a candidate: photos as their bytes; notes, map data, a small site, and contact cards as text. */
 async function fileCandidate(f: File): Promise<Candidate> {
   if (f.size > MAX_BYTES) throw new Error(`${f.name} is over 25 MB.`);
   const named = f.name.replace(/\.[^.]+$/, "");
@@ -45,17 +45,11 @@ async function fileCandidate(f: File): Promise<Candidate> {
   if (f.type.startsWith("image/") && f.type !== "image/svg+xml") {
     return { media_type: f.type, confidence: 1, title, subtitle: `Photo · ${size}`, entity_input: { media_type: f.type, bytes_base64: await toBase64(f), title } };
   }
-  const binary = bytesType(f.name);
-  if (binary) {
-    return { media_type: binary, confidence: 1, title, subtitle: size, entity_input: { media_type: binary, bytes_base64: await toBase64(f), title } };
+  const media_type = textType(f.name, f.type);
+  if (media_type) {
+    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body: await f.text(), title } };
   }
-  const byName = textType(f.name, f.type);
-  if (byName) {
-    const body = await f.text();
-    const media_type = sniffText(byName, body);
-    return { media_type, confidence: 1, title, subtitle: size, entity_input: { media_type, body, title } };
-  }
-  throw new Error(`${f.name}: Menagerie can't save this type of file yet.`);
+  throw new Error(`${f.name}: Menagerie can't save this type of file. A font or a route saves as a link to its page.`);
 }
 
 /** The field's prompt, in the words of the type being added. */
@@ -70,7 +64,9 @@ function placeholderFor(t: TypeRef | null): string {
     case "image": return "Paste an image link, or attach a photo";
     case "palette": return "Paste colors, such as #1f5a3f #eceee4";
     case "marble": return "Paste a link, or make one below";
-    case "contact": return "Drop a .vcf file, or add one below";
+    case "contact": return "Add one below, or drop a .vcf card";
+    case "font": return "Paste a typeface's page, such as fonts.google.com/specimen/Inter";
+    case "trail": return "Paste a route's page on AllTrails, Strava, or Komoot";
     case "book": return "Type a book's name or ISBN, or paste its link";
     case "film": return "Type a film's name, or paste its link";
     case "music": return "Type an album or a song, or paste its link";

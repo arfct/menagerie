@@ -159,7 +159,7 @@ describe("MCP server", () => {
     const missing = await rpc(p.headers, "resources/read", { uri: "collections://collection/01J8Z3A9K7QWERTYASDFGH1234" });
     expect(missing.body.error!.code).toBe(-32002);
     const templates = await rpc(p.headers, "resources/templates/list");
-    expect((templates.body.result!.resourceTemplates as Json[]).length).toBe(3);
+    expect((templates.body.result!.resourceTemplates as { uriTemplate: string }[]).map((t) => t.uriTemplate)).toEqual(["collections://collection/{id}", "collections://entity/{id}", "collections://person/{handle}", "collections://types/{type}"]);
     expect((await rpc(p.headers, "resources/subscribe", { uri: "x" })).body.error!.code).toBe(-32601);
   });
 

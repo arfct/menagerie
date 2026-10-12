@@ -40,3 +40,13 @@ writeFileSync(path.join(chatgptDir, "chatgpt-app-submission.json"), JSON.stringi
 
 const yamlLines = readFileSync(specPath, "utf8").split("\n").length;
 console.log(`${ops.length} operations, ${tools.length} tools, ${yamlLines} lines of spec`);
+
+// The vocabulary's JSON-LD context (plans/43), served at
+// https://types.artifact.com/context.jsonld; generated from vocab/types.json
+// so a new term is in the context the moment it is in the vocabulary.
+const vocab = await import("../vocab/index.js");
+const vocabProblems = vocab.validate();
+if (vocabProblems.length) throw new Error(`The vocabulary has problems:\n${vocabProblems.join("\n")}`);
+const contextPath = path.join(generatedDir, "../vocab/context.json");
+writeFileSync(contextPath, JSON.stringify(vocab.context(), null, 2) + "\n");
+console.log(`vocabulary: ${vocab.artifactTerms().length} Artifact terms over schema.org ${vocab.SCHEMAORG_VERSION}`);

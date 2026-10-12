@@ -36,6 +36,10 @@ export const TYPES: EntityType[] = [
   // A web page as a thing (plans/42): the page's own metadata, identified by its canonical URL.
   { key: "page", mediaType: LD_JSON, subtype: "WebPage", mode: "global_override", publicRecord: false },
   { key: "colors", mediaType: COLORS_MEDIA_TYPE, mode: "global", publicRecord: false },
+  // Palettes, marbles, and prompts as JSON-LD (plans/43), stored as their former media types were; the former lines stay for old rows.
+  { key: "palette", mediaType: LD_JSON, subtype: "Palette", mode: "global", publicRecord: false },
+  { key: "marble", mediaType: LD_JSON, subtype: "Marble", mode: "personal", publicRecord: false },
+  { key: "prompt", mediaType: LD_JSON, subtype: "Prompt", mode: "global", publicRecord: false },
   { key: "html", mediaType: "text/html", mode: "global", publicRecord: false },
   // A font is its file (plans/42): the same bytes saved by two people are one thing.
   { key: "font", mediaType: "font/ttf", mode: "global", publicRecord: false },
@@ -61,6 +65,12 @@ export const TYPES: EntityType[] = [
   { key: "contact", mediaType: "text/vcard", mode: "personal", publicRecord: false },
   // A marble is drawn from its record, a color and a seed (plans/12); each is someone's own.
   { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false },
+  // A contact is someone's own record of a person, never shared or merged with a public Person (plans/43).
+  { key: "contact", mediaType: LD_JSON, subtype: "Contact", mode: "personal", publicRecord: false },
+  // A typeface is a public record of a family, found by its specimen page or Google Fonts name (plans/43).
+  { key: "typeface", mediaType: LD_JSON, subtype: "Typeface", mode: "global_override", publicRecord: true },
+  // A route is a link to the page that keeps the track (plans/43).
+  { key: "route", mediaType: LD_JSON, subtype: "Route", mode: "global_override", publicRecord: false },
 ];
 
 const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false };

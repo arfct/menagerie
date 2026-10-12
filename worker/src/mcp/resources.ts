@@ -12,13 +12,14 @@ export const templates = [
   { uriTemplate: `${SCHEME}://collection/{id}`, name: "Collection", description: "A collection with its items.", mimeType: "application/json" },
   { uriTemplate: `${SCHEME}://entity/{id}`, name: "Entity", description: "An entity's record; its bytes are at the API.", mimeType: "application/json" },
   { uriTemplate: `${SCHEME}://person/{handle}`, name: "Person", description: "A person's profile and your relationship to them.", mimeType: "application/json" },
+  { uriTemplate: `${SCHEME}://types/{type}`, name: "Type schema", description: "One type's schema by its class (Palette, Recipe) or media type (text%2Fmarkdown): what to write, its properties, a JSON Schema, and an example. Read before writing a type for the first time.", mimeType: "application/json" },
 ];
 
 export const fixed = [
   { uri: `${SCHEME}://me`, name: "Me", description: "The connected person.", mimeType: "application/json" },
   { uri: `${SCHEME}://me/saved`, name: "Saved", description: "Everything you have saved, with your marks on each (want, done, own, like).", mimeType: "application/json" },
   { uri: `${SCHEME}://me/feed`, name: "Feed", description: "Activity from people you follow or are friends with.", mimeType: "application/json" },
-  { uri: `${SCHEME}://types`, name: "Types", description: "The type catalog: every type's name, the words for its marks, card fields, ancestors, and the identifiers it may carry. Read before adding a type for the first time.", mimeType: "application/json" },
+  { uri: `${SCHEME}://types`, name: "Types", description: "Every type by both of its names, its class and its media types: what to write, the shape of a body, card fields, ancestors, and the identifiers it may carry. collections://types/{type} has one type's full schema.", mimeType: "application/json" },
 ];
 
 /** Maps a resource URI to an API path, or null. */
@@ -37,8 +38,15 @@ export function pathForUri(uri: string): string | null {
       if (rest.length === 0) return "/me";
       if (rest[0] === "saved" || rest[0] === "feed") return `/me/${rest[0]}`;
       return null;
-    case "types":
-      return rest.length === 0 ? "/types" : null;
+    case "types": {
+      // A media type's slash arrives as two segments or encoded; either names one type.
+      if (rest.length === 0) return "/types";
+      try {
+        return `/types/${encodeURIComponent(decodeURIComponent(rest.join("/")))}`;
+      } catch {
+        return null;
+      }
+    }
     case "collection":
       return rest.length === 1 ? `/collections/${encodeURIComponent(rest[0]!)}` : null;
     case "entity":

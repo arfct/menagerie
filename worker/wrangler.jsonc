@@ -16,7 +16,10 @@
   // the cost of one longer hop for the request itself.
   "placement": { "mode": "smart" },
   // collections.fyi was the first domain; it redirects (workers/app.ts).
-  "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }],
+  // types.artifact.com is the shared vocabulary's home (plans/43), answered
+  // by src/vocab/site.ts before anything else; it redirects http to https,
+  // since the artifact.com zone does not force it.
+  "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }, { "pattern": "types.artifact.com", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   "d1_databases": [

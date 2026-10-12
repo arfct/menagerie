@@ -1,6 +1,8 @@
 // Map renderer: one Place (a pin), a GeoJSON FeatureCollection, a GPX route
 // (its lines, its waypoints as pins, and a stats line under the map), or,
-// in many mode, every Place and every route in a collection on one map.
+// in many mode, every Place and every route in a collection on one map: a
+// GPX track as its line, a Route kept as a link (plans/43) as a pin where
+// its page puts it. One such Route alone draws as its card (./route.js).
 // MapLibre GL over Protomaps vector tiles served from the render origin's
 // /tiles route (decision: MapLibre plus Protomaps on R2, plans/07). Without
 // tiles the pins and lines still show over a plain background, and a note
@@ -11,6 +13,7 @@ import { el, ensureStyle, isDark } from "./el.js";
 import { formatStats, geojsonOf, parseGpx, statsOf, unitsFor } from "./gpx.js";
 import { defineRenderer } from "./harness.js";
 import { KINDS, PIN_SIZE, pinColor, pinImage, pinKind } from "./pin-icons.js";
+import { drawRouteOne, drawRoutePreview, isRoute, routePoint } from "./route.js";
 
 // Controls and the note keep out of each other's way and out of the host's
 // corner (plans/34): zoom at the bottom right above the attribution, the
@@ -117,6 +120,10 @@ function featuresOf(p, units) {
         const g = gpxFeatures(it.body, it.id, it.title, routes++, units);
         pins.push(...g.pins);
         lines.push(...g.lines);
+      } else if (isRoute(it)) {
+        // A route kept as a link has no track; it is a pin where the page says it is, when it says.
+        const r = routePoint(it, units);
+        if (r) pins.push({ type: "Feature", geometry: { type: "Point", coordinates: [r.lng, r.lat] }, properties: { name: r.name, stats: r.stats, entity_id: it.id, icon: pinId("trail"), color: pinColor("trail") } });
       } else {
         const f = placeFeature(it.body, it, it.id, it.title);
         if (f) pins.push(f);
@@ -326,4 +333,13 @@ function draw(host, params, port) {
   };
 }
 
-export default defineRenderer({ style: ["map-renderer", CSS], one: draw, many: draw });
+const units = () => unitsFor(typeof navigator !== "undefined" ? navigator.language : undefined);
+
+// A Route kept as a link (plans/43) shares this module so a collection of
+// routes and GPX tracks has one map; one route alone is its card.
+export default defineRenderer({
+  style: ["map-renderer", CSS],
+  one: (host, params, port) => (isRoute(params) ? drawRouteOne(host, params, units()) : draw(host, params, port)),
+  many: draw,
+  preview: (host, params) => drawRoutePreview(host, params, units()),
+});

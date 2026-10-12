@@ -26,6 +26,8 @@ import {
   normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
 import { schedulePage } from "../entities/page";
+import { bodyProblems } from "../vocab";
+import { contactInput } from "../vocab/convert";
 import { previewSource } from "../entities/preview";
 
 // /api/collections and the collection parts of /api/me. Every write records
@@ -345,11 +347,13 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     return { entityId: row.id };
   }
   if (input.entity) {
-    const bytes = bytesFromInput(input.entity);
+    // A former media type is stored as the vocabulary's body (plans/43, 5).
+    const entity = contactInput(input.entity);
+    const bytes = bytesFromInput(entity);
     if (!bytes) return { candidates: [] };
     try {
-      const result = await putEntity(env, { mediaType: input.entity.media_type, subtype: input.entity.subtype ?? null, bytes, title: input.entity.title ?? null, aliases: input.entity.aliases ?? [], ownerId: viewer.personId });
-      schedulePreview(env, ctx, result.entity, input.entity.image);
+      const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
+      schedulePreview(env, ctx, result.entity, entity.image);
       schedulePage(env, ctx, result.entity);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -432,14 +436,21 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
   const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
   const firstAt = new Map<string, number>();
+  // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
+  const problemsAt = (index: number) => {
+    const e = items[index]!.entity;
+    const written = e ? contactInput(e) : null;
+    const problems = written ? bodyProblems(written.media_type, written.subtype ?? null, written.body) : [];
+    return problems.length ? { problems } : {};
+  };
   const results = items.map((_, index) => {
     const entityId = entityAt.get(index);
     if (!entityId) return { index, status: "unresolved" as const };
     const earlier = firstAt.get(entityId);
-    if (earlier !== undefined) return { index, status: "duplicate" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? existing.get(entityId) ?? null, same_as: earlier };
+    if (earlier !== undefined) return { index, status: "duplicate" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? existing.get(entityId) ?? null, same_as: earlier, ...problemsAt(index) };
     firstAt.set(entityId, index);
-    if (existing.has(entityId)) return { index, status: "already" as const, entity_id: entityId, item_id: existing.get(entityId)! };
-    return { index, status: "added" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? null };
+    if (existing.has(entityId)) return { index, status: "already" as const, entity_id: entityId, item_id: existing.get(entityId)!, ...problemsAt(index) };
+    return { index, status: "added" as const, entity_id: entityId, item_id: addedItem.get(entityId) ?? null, ...problemsAt(index) };
   });
   return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved, results });
 });
@@ -474,7 +485,8 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const { entity } = c.var.validated.body as { entity: Parameters<typeof bytesFromInput>[0] };
+  const { entity: sent } = c.var.validated.body as { entity: Parameters<typeof bytesFromInput>[0] };
+  const entity = contactInput(sent);
   const bytes = bytesFromInput(entity);
   if (!bytes) return c.json({ error: "invalid", message: "Exactly one of body or bytes_base64" }, 400);
   const viewer = c.var.viewer!;

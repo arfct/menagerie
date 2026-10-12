@@ -4,6 +4,7 @@ import { runWithWorker } from "../app/lib/cloudflare.server";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
+import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 
 export { CollectionCoordinator } from "../src/collections/coordinator";
 export { TokenRateLimiter } from "../src/auth/ratelimit";
@@ -43,7 +44,7 @@ function secure(res: Response, env: Env): Response {
       // wasm-unsafe-eval lets the gallery's meshopt decoder compile its
       // WebAssembly; it does not allow eval() of JavaScript.
       "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-      "style-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       // GLTFLoader decodes a model's embedded textures through blob: URLs.
       "img-src 'self' https: data: blob:",
       // Page-trusted renderers (plans/13) fetch the map's basemap and tiles
@@ -55,6 +56,8 @@ function secure(res: Response, env: Env): Response {
       // asks to see in place (plans/42): the page renderer frames the live
       // site only on a click, sandboxed, with no referrer.
       `frame-src ${env.RENDER_ORIGIN} https:`,
+      // A Google Fonts typeface's live specimen (plans/43): its stylesheet from googleapis, its faces from gstatic.
+      "font-src 'self' https://fonts.gstatic.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com https://appleid.apple.com",
@@ -69,6 +72,8 @@ function secure(res: Response, env: Env): Response {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // The shared vocabulary's home (plans/43): its own small site, https only.
+    if (TYPES_HOSTS.has(url.hostname)) return typesSite(request);
     if (FORMER_HOSTS.has(url.hostname)) {
       return Response.redirect(`${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`, 301);
     }

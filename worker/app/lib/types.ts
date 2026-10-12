@@ -82,13 +82,16 @@ export function typeMeta(e: Pick<Entity, "media_type" | "subtype">): TypeMeta {
   return m;
 }
 
+/** Types kept as files that the product no longer offers to add or declare (plans/43, step 6); saved ones still draw. */
+const OFF_THE_SHELF = new Set(["config", "keyboard", "gmail", "search"]);
+
 /** The types a collection can declare it holds (plans/15): every catalog entry with a vocabulary key of its own, JSON-LD types first. */
 export const TYPE_OPTIONS: (TypeRef & { key: string; meta: TypeMeta })[] = (() => {
   const seen = new Set<string>();
   const out: (TypeRef & { key: string; meta: TypeMeta })[] = [];
   for (const t of listTypes()) {
     if (t.type === "Thing" || t.type === "CreativeWork" || t.media_type === "application/vnd.menagerie+json" || t.media_type === "application/json" || t.media_type === "text/html") continue;
-    if (seen.has(t.key)) continue;
+    if (seen.has(t.key) || OFF_THE_SHELF.has(t.key)) continue;
     seen.add(t.key);
     const ref: TypeRef = t.media_type === "application/ld+json" ? { media_type: t.media_type, subtype: t.type } : { media_type: t.media_type === "image/*" ? "image/png" : t.media_type, subtype: null };
     out.push({ ...ref, key: typeKey(ref), meta: typeMeta(ref) });

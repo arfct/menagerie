@@ -2,9 +2,8 @@ import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
 import type { Env } from "../../workers/env";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, sha256Hex, ulid } from "../db/ids";
-import { COLORS_MEDIA_TYPE, MARBLE_MEDIA_TYPE, isJsonMediaType, typeFor, type EntityType } from "./types";
-import { marbleName, parseMarble } from "@menagerie/renderers/marble";
-import { normalizePalette } from "../resolvers/colors";
+import { LD_JSON, isJsonMediaType, typeFor, type EntityType } from "./types";
+import { classOf, convertFormer, defaultTitle, formerClass, normalizeArtifact } from "../vocab/convert";
 
 // The entity store (plans/02, Storage). PUT is idempotent on
 // (media_type, content_hash, scope): identical bytes are one row. Bodies
@@ -86,9 +85,8 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The bytes as stored: canonical JSON for JSON types, a normalized list for palettes, untouched otherwise. */
-export function normalizeBytes(mediaType: string, bytes: Uint8Array): Uint8Array {
-  if (mediaType === COLORS_MEDIA_TYPE) return encoder.encode(normalizePalette(decoder.decode(bytes)));
+/** The bytes as stored: canonical JSON for JSON types, palettes and marbles in their normal form, untouched otherwise. */
+export function normalizeBytes(mediaType: string, bytes: Uint8Array, subtype?: string | null): Uint8Array {
   if (!isJsonMediaType(mediaType)) return bytes;
   let parsed: unknown;
   try {
@@ -96,12 +94,25 @@ export function normalizeBytes(mediaType: string, bytes: Uint8Array): Uint8Array
   } catch {
     throw new InvalidEntity("Body is not JSON");
   }
-  if (mediaType === MARBLE_MEDIA_TYPE) {
-    const marble = parseMarble(parsed);
-    if ("error" in marble) throw new InvalidEntity(marble.error);
-    parsed = marble.spec;
-  }
+  if (mediaType === LD_JSON) parsed = normalizeArtifact(subtype ?? classOf(parsed), parsed);
   return encoder.encode(canonicalJson(parsed));
+}
+
+/**
+ * What a write stores: its type and normal bytes. A former media type
+ * (a palette list, a marble record, a prompt with front matter) becomes
+ * its JSON-LD class first (plans/43), so older clients keep working.
+ */
+export function storedForm(mediaType: string, subtype: string | null | undefined, bytes: Uint8Array): { type: EntityType; subtype: string | null; bytes: Uint8Array } {
+  // Only a former media type's bytes are read as text here; a photo is not decoded to find that out.
+  const converted = formerClass(mediaType) ? convertFormer(mediaType, decoder.decode(bytes)) : null;
+  if (converted && "error" in converted) throw new InvalidEntity(converted.error);
+  if (converted) {
+    const type = typeFor(converted.mediaType, converted.subtype);
+    return { type, subtype: converted.subtype, bytes: normalizeBytes(type.mediaType, encoder.encode(JSON.stringify(converted.body)), converted.subtype) };
+  }
+  const type = typeFor(mediaType, subtype);
+  return { type, subtype: subtype ?? type.subtype ?? null, bytes: normalizeBytes(type.mediaType, bytes, subtype) };
 }
 
 export function scopeFor(type: EntityType, ownerId: string, id: string): string {
@@ -137,8 +148,7 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     const problem = checkAlias({ media_type: input.mediaType, subtype: input.subtype ?? null }, uri);
     if (problem) throw new InvalidEntity(problem);
   }
-  const type = typeFor(input.mediaType, input.subtype);
-  const bytes = normalizeBytes(type.mediaType, input.bytes);
+  const { type, subtype, bytes } = storedForm(input.mediaType, input.subtype, input.bytes);
   const hash = await sha256Hex(bytes);
   const id = ulid();
   const scope = scopeFor(type, input.ownerId, id);
@@ -175,13 +185,13 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
   const row: EntityRow = {
     id,
     media_type: type.mediaType,
-    subtype: input.subtype ?? type.subtype ?? null,
+    subtype,
     content_hash: hash,
     scope,
     body: text,
     r2_key: r2Key,
     size: bytes.byteLength,
-    title: input.title ?? (type.mediaType === MARBLE_MEDIA_TYPE ? marbleName(JSON.parse(decoder.decode(bytes))) : null),
+    title: input.title ?? (text !== null ? defaultTitle(type.mediaType, subtype, text) : null),
     preview_key: null,
     owner_id: input.ownerId,
     shard: "main",
@@ -304,8 +314,8 @@ export async function findByAlias(env: Env, uri: string, scopes: string[]): Prom
 }
 
 export async function findByHash(env: Env, mediaType: string, bytes: Uint8Array, scopes: string[]): Promise<EntityRow | null> {
-  const type = typeFor(mediaType);
-  const hash = await sha256Hex(normalizeBytes(type.mediaType, bytes));
+  const { type, bytes: stored } = storedForm(mediaType, null, bytes);
+  const hash = await sha256Hex(stored);
   return env.DB.prepare(
     `SELECT * FROM entity WHERE media_type = ? AND content_hash = ? AND scope IN (${scopes.map(() => "?").join(", ")}) AND deleted_at IS NULL LIMIT 1`,
   )

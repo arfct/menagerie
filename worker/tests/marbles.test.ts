@@ -46,13 +46,28 @@ describe("marbles through the API", () => {
     const body = JSON.stringify({ seed: 7, color: "#2563EB", style: "swirl" });
     const first = await call("POST", "/entities", { headers: ada.headers, body: { media_type: MARBLE_MEDIA_TYPE, body } });
     expect(first.status).toBe(201);
-    expect(first.json.body).toBe('{"color":"#2563eb","seed":7,"style":"swirl","v":1}');
+    // Written as the former record, it is stored as a JSON-LD Marble (plans/43).
+    expect(first.json).toMatchObject({ media_type: "application/ld+json", subtype: "Marble" });
+    expect(first.json.body).toBe('{"@context":"https://types.artifact.com/context.jsonld","@type":"Marble","baseColor":"#2563eb","marbleStyle":"SwirlMarble","name":"Blue swirl","seed":7,"version":"1"}');
     expect(first.json.title).toBe("Blue swirl");
     const again = await call("POST", "/entities", { headers: ada.headers, body: { media_type: MARBLE_MEDIA_TYPE, body: '{"color":"#2563eb","seed":7,"style":"swirl"}' } });
     expect(again.status).toBe(200);
     expect(again.json.id).toBe(first.json.id);
+    // The same marble written as JSON-LD, in any key order and hex case, is the same record.
+    const ld = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "application/ld+json", subtype: "Marble", body: JSON.stringify({ seed: 7, "@type": "Marble", baseColor: "#2563EB", marbleStyle: "SwirlMarble", "@context": "https://types.artifact.com/context.jsonld" }) } });
+    expect(ld.status).toBe(200);
+    expect(ld.json.id).toBe(first.json.id);
+    expect(ld.json.problems).toBeUndefined();
     const theirs = await call("POST", "/entities", { headers: bob.headers, body: { media_type: MARBLE_MEDIA_TYPE, body } });
     expect(theirs.json.id).not.toBe(first.json.id);
+  });
+
+  it("names a JSON-LD marble by its name, else by its color and style", async () => {
+    const ada = await makePerson("ada");
+    const named = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "application/ld+json", subtype: "Marble", body: '{"@type":"Marble","baseColor":"#16a34a","seed":11,"marbleStyle":"CatseyeMarble","name":"Shooter"}' } });
+    expect(named.json.title).toBe("Shooter");
+    const plain = await call("POST", "/entities", { headers: ada.headers, body: { media_type: "application/ld+json", subtype: "Marble", body: '{"@type":"Marble","baseColor":"#16a34a","seed":12,"marbleStyle":"RibbonMarble"}' } });
+    expect(plain.json.title).toBe("Green ribbon core");
   });
 
   it("refuses a record that isn't a marble, with the reason", async () => {
@@ -83,11 +98,14 @@ describe("marbles through the API", () => {
   it("serves the registry with absolute scripts and defaults filled in", async () => {
     const res = await call("GET", "/renderers");
     expect(res.status).toBe(200);
-    const marble = (res.json.renderers as Record<string, { script: string; modes: string[]; trust: string; many?: { label: string } }>)[MARBLE_MEDIA_TYPE]!;
+    const renderers = res.json.renderers as Record<string, { script: string; modes: string[]; trust: string; many?: { label: string } }>;
+    const marble = renderers["application/ld+json;Marble"]!;
     expect(marble.script).toMatch(/^https?:\/\/.+\/r\/marble\.js$/);
     expect(marble.modes).toEqual(["one", "many", "preview", "edit"]);
     expect(marble.trust).toBe("page");
     expect(marble.many?.label).toBe("Tray");
+    // The former type still draws old rows, and makes nothing (plans/43).
+    expect(renderers[MARBLE_MEDIA_TYPE]).toMatchObject({ script: marble.script, modes: ["one", "many", "preview"] });
     const recipe = (res.json.renderers as Record<string, { modes: string[]; trust: string }>)["application/ld+json;Recipe"]!;
     expect(recipe).toMatchObject({ modes: ["one", "many", "preview"], trust: "page" });
     // An entry that names neither: one mode, page trust.
