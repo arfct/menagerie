@@ -1,12 +1,15 @@
-// Contact renderer for text/vcard (plans/42): a vCard 3 or 4, read for the
-// fields a card shows (FN, N, ORG, TITLE, TEL, EMAIL, URL, ADR, PHOTO as a
-// URL, NOTE), with folded lines unfolded and ;-separated parts split. One:
-// the card, the photo or the initials, the name, the organization and
-// title, then the numbers as tel: links, the emails as mailto:, the web
-// links, the addresses, and the note. Preview: the initials on a tint with
-// the name. Edit: a small form that posts a vCard 4 draft.
+// Contact renderer (plans/42, 7; plans/43, 5): an Artifact Contact
+// (application/ld+json;Contact), or an older text/vcard row, a vCard 3 or
+// 4 read by ./vcard.js. Both read into one card: the photo or the
+// initials, the name, the job title and the organization, then the
+// numbers as tel: links, the emails as mailto:, the web links, the
+// addresses, and the note. Preview: the initials on a tint with the name.
+// Edit: a small form that posts a Contact draft as JSON-LD.
 import { el, safeHref, safeSrc } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { CONTEXT, parseVCard } from "./vcard.js";
+
+export { contactFromVCard, parseProperty, parseVCard, unfold } from "./vcard.js";
 
 const CSS = `
 .r-contact { font-size: 15px; line-height: 1.5; color: inherit; }
@@ -37,88 +40,7 @@ const CSS = `
 .r-contact.edit textarea { min-height: 72px; resize: vertical; }
 `;
 
-const unescapeValue = (s) => s.replace(/\\([\\;,nN])/g, (_, c) => (c === "n" || c === "N" ? "\n" : c));
 const escapeValue = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-
-/** A structured value's parts, split on unescaped semicolons, each unescaped. */
-function splitParts(value) {
-  const out = [];
-  let cur = "";
-  for (let i = 0; i < value.length; i++) {
-    const ch = value[i];
-    if (ch === "\\" && i + 1 < value.length) { cur += ch + value[++i]; continue; }
-    if (ch === ";") { out.push(cur); cur = ""; continue; }
-    cur += ch;
-  }
-  out.push(cur);
-  return out.map(unescapeValue);
-}
-
-/** The content lines of a vCard, with folded continuations joined. */
-export function unfold(text) {
-  const lines = String(text ?? "").split(/\r\n|\r|\n/);
-  const out = [];
-  for (const line of lines) {
-    if ((line.startsWith(" ") || line.startsWith("\t")) && out.length) out[out.length - 1] += line.slice(1);
-    else out.push(line);
-  }
-  return out.filter((l) => l.length);
-}
-
-/** One content line as its name (uppercased, group dropped), its parameters, and its raw value. */
-export function parseProperty(line) {
-  let i = 0;
-  let quoted = false;
-  while (i < line.length && (quoted || line[i] !== ":")) { if (line[i] === '"') quoted = !quoted; i++; }
-  if (i >= line.length) return null;
-  const head = line.slice(0, i);
-  const value = line.slice(i + 1);
-  const [nameWithGroup, ...paramParts] = head.split(";");
-  const name = nameWithGroup.split(".").pop().toUpperCase();
-  const params = {};
-  for (const part of paramParts) {
-    const eq = part.indexOf("=");
-    const key = (eq < 0 ? "TYPE" : part.slice(0, eq)).toUpperCase();
-    const raw = eq < 0 ? part : part.slice(eq + 1);
-    const vals = raw.split(",").map((v) => v.replace(/^"|"$/g, "").trim()).filter(Boolean);
-    (params[key] ??= []).push(...vals);
-  }
-  return { name, params, value };
-}
-
-const typesOf = (params) => (params.TYPE ?? []).map((t) => t.toLowerCase()).filter((t) => t !== "voice" && t !== "internet" && t !== "pref");
-const stripScheme = (v, scheme) => (v.toLowerCase().startsWith(scheme) ? v.slice(scheme.length) : v);
-
-/** The first vCard in a text, as the fields a card shows; null when there is none. */
-export function parseVCard(text) {
-  const lines = unfold(text);
-  const start = lines.findIndex((l) => /^BEGIN:VCARD$/i.test(l.trim()));
-  if (start < 0) return null;
-  const c = { version: null, fn: null, n: null, org: null, title: null, tels: [], emails: [], urls: [], adrs: [], photo: null, note: null };
-  for (const line of lines.slice(start + 1)) {
-    if (/^END:VCARD$/i.test(line.trim())) break;
-    const p = parseProperty(line);
-    if (!p) continue;
-    const { name, params, value } = p;
-    const plain = unescapeValue(value).trim();
-    switch (name) {
-      case "VERSION": c.version = plain; break;
-      case "FN": c.fn ??= plain; break;
-      case "N": { const [family = "", given = "", additional = "", prefix = "", suffix = ""] = splitParts(value); c.n = { family, given, additional, prefix, suffix }; break; }
-      case "ORG": c.org ??= splitParts(value).filter(Boolean).join(", ") || null; break;
-      case "TITLE": c.title ??= plain || null; break;
-      case "TEL": if (plain) c.tels.push({ value: stripScheme(plain, "tel:"), types: typesOf(params) }); break;
-      case "EMAIL": if (plain) c.emails.push({ value: stripScheme(plain, "mailto:"), types: typesOf(params) }); break;
-      case "URL": if (plain) c.urls.push({ value: plain, types: typesOf(params) }); break;
-      case "ADR": { const [pobox = "", ext = "", street = "", locality = "", region = "", postal = "", country = ""] = splitParts(value); c.adrs.push({ pobox, ext, street, locality, region, postal, country, types: typesOf(params), label: (params.LABEL ?? [])[0] ?? null }); break; }
-      case "PHOTO": if (!c.photo && /^(https?:|data:image\/)/i.test(plain)) c.photo = plain; break;
-      case "NOTE": c.note ??= unescapeValue(value) || null; break;
-      default: break;
-    }
-  }
-  if (!c.fn && c.n) c.fn = [c.n.prefix, c.n.given, c.n.additional, c.n.family, c.n.suffix].filter(Boolean).join(" ") || null;
-  return c;
-}
 
 /** A content line folded at 75 characters, as the format asks. */
 export function fold(line) {
@@ -128,7 +50,7 @@ export function fold(line) {
   return parts.join("\r\n");
 }
 
-/** A vCard 4 for the fields the form takes: `{ fn, n?, org, title, tels, emails, urls, note }`, where tels, emails, and urls are strings or `{ value, types }`. */
+/** A vCard 4 for a card's fields: `{ fn, n?, org, title, tels, emails, urls, note }`, where tels, emails, and urls are strings or `{ value, types }`. The form wrote these before plans/43; the export keeps them writable. */
 export function serializeVCard(c) {
   const lines = ["BEGIN:VCARD", "VERSION:4.0"];
   const fn = (c.fn ?? "").trim();
@@ -179,6 +101,80 @@ export function telHref(value) {
   return digits ? `tel:${digits}` : null;
 }
 
+const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+/** A JSON-LD value as text: a string, or a thing's name. */
+const textOf = (v) => (v == null ? null : typeof v === "object" ? (typeof v.name === "string" ? v.name : null) : String(v));
+const addressText = (a) => [a.street, [a.locality, a.region].filter(Boolean).join(", "), a.postal, a.country].filter(Boolean).join(", ");
+const postalText = (a) => (typeof a === "string" ? a : a && typeof a === "object" ? [a.streetAddress, [a.addressLocality, a.addressRegion].filter(Boolean).join(", "), a.postalCode, textOf(a.addressCountry)].filter(Boolean).join(", ") : "");
+
+/**
+ * The card a body draws, from either shape: `{ fn, org, title, tels,
+ * emails, urls, adrs, photo, note }`, where tels, emails, urls, and adrs
+ * are `{ value, types }` (only a vCard has types), and `body`, the
+ * Contact itself when the body is one. Null when the body is neither.
+ */
+export function cardOf(p) {
+  const mt = String(p.media_type ?? "").toLowerCase();
+  if (mt === "text/vcard" || mt === "text/x-vcard") {
+    const c = parseVCard(p.body);
+    if (!c) return null;
+    return { ...c, adrs: c.adrs.map((a) => ({ value: a.label || addressText(a), types: a.types })).filter((a) => a.value), body: null };
+  }
+  let d;
+  try {
+    d = JSON.parse(p.body);
+  } catch {
+    return null;
+  }
+  if (Array.isArray(d)) d = d[0];
+  if (!d || typeof d !== "object") return null;
+  const plain = (v) => list(v).map(textOf).filter(Boolean).map((value) => ({ value, types: [] }));
+  const image = list(d.image)[0];
+  return {
+    fn: textOf(list(d.name)[0]) || [d.givenName, d.familyName].filter(Boolean).join(" ") || null,
+    org: list(d.worksFor).map(textOf).filter(Boolean).join(", ") || null,
+    title: textOf(list(d.jobTitle)[0]),
+    tels: plain(d.telephone),
+    emails: plain(d.email).map((e) => ({ ...e, value: e.value.replace(/^mailto:/i, "") })),
+    urls: plain(d.url),
+    adrs: list(d.address).map(postalText).filter(Boolean).map((value) => ({ value, types: [] })),
+    photo: typeof image === "string" ? image : typeof image?.url === "string" ? image.url : null,
+    note: typeof d.description === "string" ? d.description : null,
+    body: d,
+  };
+}
+
+/**
+ * The Contact the form's fields make, over the Contact being edited: each
+ * field replaces its property (the first phone, email, and website; any
+ * further ones the body had stay after it), and what the form does not
+ * show (the address, the picture) is kept. Empty fields write nothing.
+ */
+export function contactFromForm(state, base = {}) {
+  const name = String(state.name ?? "").trim();
+  const out = { ...base, "@context": CONTEXT, "@type": "Contact", name };
+  const parts = splitName(name);
+  const set = (key, value) => {
+    if (value) out[key] = value;
+    else delete out[key];
+  };
+  set("givenName", parts?.given || null);
+  set("familyName", parts?.family || null);
+  set("jobTitle", String(state.jobTitle ?? "").trim() || null);
+  const org = String(state.worksFor ?? "").trim();
+  set("worksFor", org ? { "@type": "Organization", name: org } : null);
+  const first = (key, value) => {
+    const rest = list(base[key]).slice(1).filter((v) => typeof v === "string" && v);
+    const all = [String(value ?? "").trim(), ...rest].filter(Boolean);
+    set(key, all.length === 0 ? null : all.length === 1 ? all[0] : all);
+  };
+  first("telephone", state.telephone);
+  first("email", state.email);
+  first("url", state.url);
+  set("description", String(state.description ?? "").trim() || null);
+  return out;
+}
+
 /** A hue from a name, so one person keeps one color. */
 function hueOf(name) {
   let h = 0;
@@ -188,7 +184,6 @@ function hueOf(name) {
 
 const nameOf = (c, p) => c.fn || p.title || "Contact";
 const kind = (types) => (types.length ? el("span.kind", types.join(", ")) : null);
-const addressText = (a) => [a.street, [a.locality, a.region].filter(Boolean).join(", "), a.postal, a.country].filter(Boolean).join(", ");
 
 function face(c, name) {
   const src = c.photo ? safeSrc(c.photo) : null;
@@ -201,7 +196,7 @@ function row(label, children) {
 }
 
 function drawOne(host, p) {
-  const c = parseVCard(p.body);
+  const c = cardOf(p);
   const full = p.display !== "inline";
   if (!c) return host.replaceChildren(el("div.r-contact", el("p", "This card could not be read.")));
   const name = nameOf(c, p);
@@ -215,39 +210,40 @@ function drawOne(host, p) {
     row("Phone", c.tels.map((t) => [el("a", { href: telHref(t.value) }, t.value), kind(t.types)])),
     row("Email", c.emails.map((e) => [el("a", { href: `mailto:${e.value}` }, e.value), kind(e.types)])),
     row("Web", c.urls.map((u) => [safeHref(u.value) ? el("a", { href: u.value, rel: "noopener noreferrer", target: "_blank" }, u.value.replace(/^https?:\/\//i, "")) : u.value, kind(u.types)])),
-    row("Address", c.adrs.map((a) => [a.label || addressText(a), kind(a.types)]).filter((x) => x[0])),
+    row("Address", c.adrs.map((a) => [a.value, kind(a.types)])),
     c.note ? el("div.row", [el("dt", "Note"), el("dd", el("p.note", c.note))]) : null,
   ];
   host.replaceChildren(el("div.r-contact", { class: `r-contact ${full ? "full" : "one"}` }, el("div.vcard", [el("div.head", [face(c, name), who]), el("dl.rows", rows)])));
 }
 
 function drawPreview(host, p) {
-  const c = parseVCard(p.body) ?? { fn: null, photo: null };
+  const c = cardOf(p) ?? { fn: null, photo: null };
   const name = nameOf(c, p);
   host.replaceChildren(el("div.r-contact.preview", { style: { "--tint-soft": `hsl(${hueOf(name)} 45% 45% / 0.18)` } }, [face(c, name), el("div.name", name)]));
 }
 
-/** The form: a name, an organization, a title, a phone, an email, a website, and a note, posted as a vCard 4 on every change. */
+/** The form: a name, an organization, a title, a phone, an email, a website, and a note, posted as a Contact on every change. */
 function edit(host, p, port) {
-  const c = (p.body && parseVCard(p.body)) || null;
-  const state = { fn: c?.fn ?? "", org: c?.org ?? "", title: c?.title ?? "", tel: c?.tels[0]?.value ?? "", email: c?.emails[0]?.value ?? "", url: c?.urls[0]?.value ?? "", note: c?.note ?? "" };
+  const c = (p.body && cardOf(p)) || null;
+  const base = c?.body ?? {};
+  const state = { name: c?.fn ?? "", worksFor: c?.org ?? "", jobTitle: c?.title ?? "", telephone: c?.tels[0]?.value ?? "", email: c?.emails[0]?.value ?? "", url: c?.urls[0]?.value ?? "", description: c?.note ?? "" };
   const post = () => {
-    const fn = state.fn.trim();
-    if (!fn) return;
-    port.post({ draft: { body: serializeVCard({ fn, org: state.org, title: state.title, tels: [state.tel], emails: [state.email], urls: [state.url], note: state.note, photo: c?.photo ?? null, adrs: c?.adrs ?? [] }), title: fn } });
+    const name = state.name.trim();
+    if (!name) return;
+    port.post({ draft: { body: JSON.stringify(contactFromForm(state, base)), title: name, subtype: "Contact" } });
   };
   const field = (key, label, attrs = {}, wide = false) => {
     const input = el(attrs.multiline ? "textarea" : "input", { ...(attrs.multiline ? {} : { type: attrs.type ?? "text" }), name: key, value: state[key], placeholder: attrs.placeholder ?? "", autocomplete: attrs.autocomplete ?? "off", oninput: (e) => { state[key] = e.target.value; post(); } });
     return el("label", { class: wide ? "wide" : "" }, [el("span", label), input]);
   };
   host.replaceChildren(el("div.r-contact.edit", el("div.fields", [
-    field("fn", "Name", { placeholder: "Ada Lovelace", autocomplete: "name" }, true),
-    field("org", "Organization", { placeholder: "Analytical Engines", autocomplete: "organization" }),
-    field("title", "Title", { placeholder: "Programmer", autocomplete: "organization-title" }),
-    field("tel", "Phone", { type: "tel", placeholder: "+1 555 0100", autocomplete: "tel" }),
+    field("name", "Name", { placeholder: "Ada Lovelace", autocomplete: "name" }, true),
+    field("worksFor", "Organization", { placeholder: "Analytical Engines", autocomplete: "organization" }),
+    field("jobTitle", "Title", { placeholder: "Programmer", autocomplete: "organization-title" }),
+    field("telephone", "Phone", { type: "tel", placeholder: "+1 555 0100", autocomplete: "tel" }),
     field("email", "Email", { type: "email", placeholder: "ada@example.com", autocomplete: "email" }),
     field("url", "Website", { type: "url", placeholder: "https://example.com", autocomplete: "url" }),
-    field("note", "Note", { multiline: true, placeholder: "How you know them" }, true),
+    field("description", "Note", { multiline: true, placeholder: "How you know them" }, true),
   ])));
   post();
 }

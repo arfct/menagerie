@@ -30,7 +30,8 @@ export async function cachedJson(env: Env, source: string, url: string, fetcher:
   try {
     const res = await fetchWithTimeout(fetcher, url, { headers: { accept: "application/json", ...headers } });
     if (!res.ok) return null;
-    body = await res.json();
+    // Google prefixes its JSON with `)]}'` against script inclusion; nothing else starts that way.
+    body = JSON.parse((await res.text()).replace(/^\)\]\}'\s*/, ""));
   } catch {
     return null;
   }

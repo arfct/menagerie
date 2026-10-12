@@ -8,7 +8,9 @@
     "src/**/*",
     "tests/**/*",
     "worker-configuration.d.ts",
-    "../renderers/src/marble/**/*"
+    "../renderers/src/marble/**/*",
+    "../renderers/src/palette/**/*",
+    "../renderers/src/prompt/**/*"
   ],
   "compilerOptions": {
     "composite": true,

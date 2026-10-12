@@ -30,7 +30,7 @@ export function promptMessages(name: string, args: Record<string, string>): { ro
     case "import_from":
       return [{ role: "user", content: { type: "text", text:
         `Import the list at or in: ${args.source ?? "(missing source)"}.\n\n` +
-        `First call list_types for any type you have not added before, so each thing carries the identifier its type declares (an ISBN, a Google Place id, a Nintendo product code). ` +
+        `First call get_type_schema for any type you have not added before: it says what to write, the properties a body takes, and the identifier the type declares (an ISBN, a Google Place id, a Nintendo product code), so each thing carries it. ` +
         `For each row, call resolve_entity with the right media type and a hint (URL, alias URI, or name plus coordinates). ` +
         `When confidence is below 0.8, ask me before choosing. Collect the settled entity ids and call add_items in batches of up to 500` +
         (args.collection ? ` on the collection "${args.collection}"` : `, creating a collection first with create_collection`) +

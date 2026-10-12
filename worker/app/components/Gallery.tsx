@@ -11,9 +11,10 @@ import { typeMeta } from "../lib/types";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, makers } from "@menagerie/renderers/registry";
 
-/** The media type to make for a gallery type, when its renderer has an edit mode. */
+/** The maker to open for a gallery type (its registry key), when its renderer has an edit mode. */
 function makerFor(type: string): string | null {
-  return makers(registry).find((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key === type)?.media_type ?? null;
+  // The registry key (application/ld+json;Palette), not the media type: every type made as JSON-LD shares one (plans/43).
+  return makers(registry).find((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key === type)?.key ?? null;
 }
 
 // The Gallery (plans/11): an endless hex field of the types behind
@@ -56,7 +57,7 @@ for (const t of listTypes()) if (t.about && TYPES[t.key]) TYPES[t.key] = { plura
 
 const GALLERY_KEYS = new Set(GALLERY_TYPES.map((t) => t.key as string));
 // The app's type keys that the gallery draws under another name.
-const ALIASES: Record<string, string> = { link: "bookmark", config: "terminal" };
+const ALIASES: Record<string, string> = { link: "bookmark" };
 const CATALOG_KEY: Record<string, string> = Object.fromEntries(Object.entries(ALIASES).map(([k, v]) => [v, k]));
 /**
  * A type is supported when the registry has a renderer for it beyond the

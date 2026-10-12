@@ -1,0 +1,62 @@
+{
+  "@context": {
+    "@vocab": "https://schema.org/",
+    "schema": "https://schema.org/",
+    "artifact": "https://types.artifact.com/",
+    "mediaType": "artifact:mediaType",
+    "formerMediaType": "artifact:formerMediaType",
+    "ordered": "artifact:ordered",
+    "Palette": "artifact:Palette",
+    "Color": "artifact:Color",
+    "colors": {
+      "@id": "artifact:colors",
+      "@container": "@list"
+    },
+    "colorValue": "artifact:colorValue",
+    "Marble": "artifact:Marble",
+    "baseColor": "artifact:baseColor",
+    "secondColor": "artifact:secondColor",
+    "seed": "artifact:seed",
+    "marbleStyle": {
+      "@id": "artifact:marbleStyle",
+      "@type": "@vocab"
+    },
+    "swirlCount": "artifact:swirlCount",
+    "MarbleStyle": "artifact:MarbleStyle",
+    "SwirlMarble": "artifact:SwirlMarble",
+    "CatseyeMarble": "artifact:CatseyeMarble",
+    "RibbonMarble": "artifact:RibbonMarble",
+    "Prompt": "artifact:Prompt",
+    "promptKind": {
+      "@id": "artifact:promptKind",
+      "@type": "@vocab"
+    },
+    "intendedModel": "artifact:intendedModel",
+    "PromptKind": "artifact:PromptKind",
+    "SystemPrompt": "artifact:SystemPrompt",
+    "UserPrompt": "artifact:UserPrompt",
+    "SkillPrompt": "artifact:SkillPrompt",
+    "AgentPrompt": "artifact:AgentPrompt",
+    "Typeface": "artifact:Typeface",
+    "typefaceClassification": {
+      "@id": "artifact:typefaceClassification",
+      "@type": "@vocab"
+    },
+    "styleCount": "artifact:styleCount",
+    "TypefaceClassification": "artifact:TypefaceClassification",
+    "Serif": "artifact:Serif",
+    "SansSerif": "artifact:SansSerif",
+    "Monospace": "artifact:Monospace",
+    "Display": "artifact:Display",
+    "Script": "artifact:Script",
+    "Contact": "artifact:Contact",
+    "Route": "artifact:Route",
+    "elevationGain": "artifact:elevationGain",
+    "elevationLoss": "artifact:elevationLoss",
+    "activity": "artifact:activity",
+    "Wine": "artifact:Wine",
+    "vintage": "artifact:vintage",
+    "grapeVariety": "artifact:grapeVariety",
+    "appellation": "artifact:appellation"
+  }
+}
