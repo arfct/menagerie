@@ -5,6 +5,7 @@ import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { LOGO_M, LOGO_STOP, LOGO_VIEWBOX } from "../logo";
+import { fieldHue, oklch, tintModel, type ColorMode, type Span } from "./tint";
 import { GALLERY_TYPES } from "./types";
 
 // A small isometric display case: a miniature per entity type,
@@ -135,6 +136,22 @@ export interface GalleryOptions {
   onSelect?: (key: string | null) => void;
   /** A label set in type beside each object of these types, in the scene: the type's name and a count. */
   labels?: ReadonlyMap<string, { title: string; count: number }>;
+  /**
+   * What an object's color means (plans/46). "type", the default, keeps each
+   * type's accent; "accent" turns the accent to its seat's hue in the field;
+   * "object" also tints the body. Dimmed types keep their dimming.
+   */
+  color?: ColorMode;
+  /** The field's hues for "accent" and "object": a full wheel, or red to blue. */
+  span?: Span;
+  /** Grid and spiral: types in rank order, or sorted by their accent's hue, so the layout itself is a spectrum. */
+  order?: "rank" | "hue";
+  /**
+   * Grid: repeat the types outward to the view's edges in the same pattern,
+   * so a color field reads across the whole floor (plans/46). The view stays
+   * framed on the grid itself.
+   */
+  fill?: boolean;
 }
 
 // How far a dimmed type fades toward the floor color, in the encoded output.
@@ -387,7 +404,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // `local` is the model's box with its base at the origin, so the anchor and
   // reach follow the model wherever it moves. `slot` places an infinite row
   // instance before scrolling.
-  type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number } };
+  type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number }; extra?: boolean; reveal?: { value: number } };
+  // The grid's own extent, before any fill around it, which the view frames.
+  let coreBox: THREE.Box3 | null = null;
   // Scroll offsets along U and V, the targets they ease toward, and the
   // field's period in each direction.
   const entries: Entry[] = [];
@@ -436,6 +455,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const pitchQ = new THREE.Quaternion();
   const scrollTarget = { u: 0, v: 0 };
   const period = { u: 0, v: 0 };
+  // Infinite field: how far along V one view reaches, so the color field (plans/46) spans a view.
+  let viewV = 0;
   const reachOf = (e: Entry) => {
     const box = e.local.clone().translate(new THREE.Vector3(e.model.position.x, 0, e.model.position.z));
     box.max.y += LIFT;
@@ -458,7 +479,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       return;
     }
     camera.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(rig);
+    const box = coreBox?.clone() ?? new THREE.Box3().setFromObject(rig);
     box.max.y += 0.7;
     const pad = 1.1;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -507,6 +528,14 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       for (const m of models) m.traverse(disposeMesh);
       return;
     }
+    // The types in the order the grid and spiral lay them out (plans/46):
+    // by rank, or by their accent's hue, starting from red.
+    const sequence = GALLERY_TYPES.map((_, i) => i);
+    if (options.order === "hue") {
+      const red = oklch(0xef4444).h;
+      const turn = (i: number) => (((oklch(GALLERY_TYPES[i]!.color).h - red) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      sequence.sort((a, b) => turn(a) - turn(b));
+    }
     const place = (t: (typeof GALLERY_TYPES)[number], model: THREE.Group, key: string, x: number, z: number, slot?: Entry["slot"]) => {
       model.name = key;
       model.position.set(x, 0, z);
@@ -552,12 +581,48 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         });
       }
     };
+    /**
+     * Color as place (plans/46): each seat's accent, or its whole object,
+     * takes the field's hue where it stands. The hue is the seat's, fixed as
+     * the field moves: along the rows of the infinite field (wrapping, so
+     * there is no seam), around the spiral, or far to near across the grid,
+     * which is up to down on screen. The palette keeps its several hues.
+     */
+    const colorByPlace = () => {
+      const mode = options.color ?? "type";
+      if (mode === "type") return;
+      const span = options.span ?? "warm";
+      const depth = (e: Entry) => e.model.position.x + e.model.position.z;
+      // The grid's own seats set the field's ends; a fill beyond them holds the end hues.
+      const core = entries.filter((e) => !e.extra);
+      const near = Math.max(...core.map(depth));
+      const far = Math.min(...core.map(depth));
+      for (const e of entries) {
+        if (e.type === "palette" || (options.lit && !options.lit.has(e.type))) continue;
+        const { x, z } = e.model.position;
+        // The infinite field repeats its hues a whole number of times per
+        // period, so one view spans the field (red to blue, or one wheel)
+        // and the wrap never shows a seam.
+        const cycles = Math.max(1, Math.round(period.v / (viewV * (span === "warm" ? 2 : 1) || period.v)));
+        const t =
+          // Phased so the origin row sits mid-field: red at the view's top, blue at its foot.
+          layout === "infinite" && e.slot ? (cycles * e.slot.v) / period.v + (span === "warm" ? 0.25 : 0)
+          : layout === "phyllotaxis" ? (Math.atan2(z, x) + Math.PI) / (Math.PI * 2)
+          : (depth(e) - far) / Math.max(1e-6, near - far);
+        const hue = fieldHue(t, span, layout !== "grid");
+        const key = GALLERY_TYPES.find((g) => g.key === e.type)!.color;
+        // The model and its reflection share one reveal, so both show white on hover in solid mode.
+        e.reveal = tintModel(e.model, key, hue, mode);
+        tintModel(e.reflection, key, hue, mode, e.reveal);
+      }
+    };
     if (layout === "infinite") {
       // Enough seats to cover the view with room to wrap: an even number of
       // rows, so the hex offset of odd rows survives the wrap.
       const tall = Math.max(0.5, container.clientHeight / Math.max(1, container.clientWidth));
       const cols = across + 4;
       const visibleRows = (across * hexU * tall) / V_ON_SCREEN / hexV;
+      viewV = visibleRows * hexV;
       const rowCount = Math.ceil((visibleRows + 4) / 2) * 2;
       period.u = cols * hexU;
       period.v = rowCount * hexV;
@@ -599,7 +664,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     } else if (layout === "phyllotaxis") {
       // Seeds cycle through the types in rank order, PHYLLO_REPEAT times over.
       for (let k = 0; k < GALLERY_TYPES.length * PHYLLO_REPEAT; k++) {
-        const i = k % GALLERY_TYPES.length;
+        const i = sequence[k % GALLERY_TYPES.length]!;
         const n = PHYLLO_SKIP + k;
         const a = n * GOLDEN_ANGLE;
         const r = PHYLLO_C * Math.sqrt(n);
@@ -612,12 +677,27 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
         scene.add(floorMark(map, MARK_WIDTH));
       });
     } else {
-      models.forEach((model, i) => {
-        const col = i % COLUMNS;
-        const row = Math.floor(i / COLUMNS);
-        place(GALLERY_TYPES[i]!, model, GALLERY_TYPES[i]!.key, (col - (COLUMNS - 1) / 2) * SPACING, (row - (rows - 1) / 2) * SPACING);
-      });
+      const seat = (col: number, row: number) => [(col - (COLUMNS - 1) / 2) * SPACING, (row - (rows - 1) / 2) * SPACING] as const;
+      sequence.forEach((i, n) => place(GALLERY_TYPES[i]!, models[i]!, GALLERY_TYPES[i]!.key, ...seat(n % COLUMNS, Math.floor(n / COLUMNS))));
+      if (options.fill) {
+        coreBox = new THREE.Box3().setFromObject(rig);
+        // Rings of repeats around the grid, continuing its sequence, enough
+        // to reach past a wide view's edges at the grid's own framing.
+        const ring = 4;
+        const n0 = GALLERY_TYPES.length;
+        let k = 0;
+        for (let row = -ring; row < rows + ring; row++) {
+          for (let col = -ring; col < COLUMNS + ring; col++) {
+            const n = row * COLUMNS + col;
+            if (row >= 0 && row < rows && col >= 0 && col < COLUMNS && n < n0) continue;
+            const i = sequence[((n % n0) + n0) % n0]!;
+            place(GALLERY_TYPES[i]!, models[i]!.clone(true), `${GALLERY_TYPES[i]!.key}#fill${k++}`, ...seat(col, row));
+            entries[entries.length - 1]!.extra = true;
+          }
+        }
+      }
     }
+    colorByPlace();
     addLabels();
     fit();
     fitSun();
@@ -832,6 +912,8 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       e.lift = Math.abs(target - e.lift) < 1e-4 ? target : e.lift + (target - e.lift) * ease;
       e.model.position.y = e.lift;
       e.reflection.position.y = -e.lift;
+      // Solid color (plans/46): the lift reveals the white model.
+      if (e.reveal && options.color === "solid") e.reveal.value = e.lift / LIFT;
       renderer.shadowMap.needsUpdate = true;
     }
 
