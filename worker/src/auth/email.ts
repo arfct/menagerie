@@ -34,7 +34,8 @@ export async function recentLoginRequests(env: Env, email: string): Promise<numb
 }
 
 export async function createLoginToken(env: Env, email: string, next: string): Promise<string> {
-  const value = secret(32);
+  // 128 bits, 22 characters: ample for a link that works once, for fifteen minutes, five an hour.
+  const value = secret(16);
   const now = Date.now();
   await env.DB.prepare("INSERT INTO login_token (id, email, next, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
     .bind(await sha256Hex(value), email, next, new Date(now).toISOString(), new Date(now + LOGIN_TOKEN_MINUTES * 60_000).toISOString())

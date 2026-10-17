@@ -81,11 +81,16 @@ export default {
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       return api.fetch(request, env, ctx);
     }
+    // A magic link's short form (plans/03): /l/<token> is /api/auth/email/verify?token=<token>.
+    const magic = /^\/l\/([A-Za-z0-9_-]{16,64})$/.exec(pathname);
+    if (magic) {
+      return api.fetch(new Request(new URL(`/api/auth/email/verify?token=${magic[1]}`, request.url), request), env, ctx);
+    }
     if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
       return oauth.fetch(request, env, ctx);
     }
     if (pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
     }
     if (AGENT_PATHS.has(pathname)) {
       return agents.fetch(request, env, ctx);
