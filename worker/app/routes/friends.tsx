@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
-import { FriendLinkButton, FriendLinkQr } from "../components/FriendLinkButton";
+import { FriendLinkButton, FriendLinkQr, SendFriendLink } from "../components/FriendLinkButton";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
@@ -239,7 +239,12 @@ function AskByEmail() {
         <button className="btn btn-tonal" type="submit" disabled={act.busy}>Add</button>
       </act.Form>
       {sent === "added" && <p className="body-small muted">Added {act.data?.to} to your Friends. They'll see it in Menagerie, and can add you back.</p>}
-      {sent === "invite" && <p className="body-small muted">{act.data?.to} isn't on Menagerie yet. Nothing is sent; they'll be in your Friends when they join.</p>}
+      {sent === "invite" && (
+        <>
+          <p className="body-small muted">{act.data?.to} isn't on Menagerie yet. Nothing is sent; they'll be in your Friends when they join.</p>
+          <SendFriendLink to={act.data?.to ?? ""} />
+        </>
+      )}
       {act.error && <p className="body-small text-error">{act.error}</p>}
     </div>
   );

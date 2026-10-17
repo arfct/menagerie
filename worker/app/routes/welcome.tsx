@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Avatar } from "../components/Avatar";
 import { useAction } from "../lib/action";
+import { Link } from "../lib/nav";
+import { collectionPath } from "../lib/urls";
 import { titleHead } from "../lib/meta";
 import type { InvitedBy } from "../lib/types";
 import { getWelcomePage, welcomeWrite } from "../server/pages";
@@ -35,7 +37,7 @@ function Inviter({ person }: { person: InvitedBy }) {
 }
 
 function Welcome() {
-  const { me, next, invitedBy, emails } = Route.useLoaderData();
+  const { me, next, invitedBy, emails, shared, sharers, linkFrom } = Route.useLoaderData();
   const go = useAction(welcomeWrite, { extra: { intent: "continue", next }, scope: "all" });
   const edit = useAction(welcomeWrite, { extra: { intent: "remove_email" }, scope: "all" });
   const handle = useAction(welcomeWrite, { scope: "all" });
@@ -74,6 +76,14 @@ function Welcome() {
       </fieldset>
 
       <go.Form className="flex flex-col gap-4">
+        {/* Arrived by someone's friend link (plans/48): a checked box adds them; their profile comes next. */}
+        {linkFrom && !linkFrom.relationship.you_share && !invitedBy.some((p) => p.id === linkFrom.id) && (
+          <section className="flex flex-col gap-3">
+            <h2 className="title-medium">{linkFrom.display_name} sent you their friend link</h2>
+            <Inviter person={linkFrom} />
+            <p className="body-small muted">They'll see what you share with friends, and hear that you added them. When they add you back, you'll see theirs.</p>
+          </section>
+        )}
         {invitedBy.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className="title-medium">{inviters.length === 1 ? `${inviters[0]} invited you` : `${inviters.slice(0, -1).join(", ")} and ${inviters.at(-1)} invited you`}</h2>
@@ -88,6 +98,27 @@ function Welcome() {
         </div>
         {go.error && <p className="body-medium text-error">{go.error}</p>}
       </go.Form>
+
+      {(shared.length > 0 || sharers.length > 0) && (
+        <section className="flex flex-col gap-2">
+          <h2 className="title-medium">Shared with you</h2>
+          <ul className="flex flex-col gap-2" aria-label="Shared with you">
+            {shared.map((c) => (
+              <li key={c.id}>
+                <Link to={collectionPath(c, false)} className="link body-medium">{c.title}</Link>
+                {c.owner && <span className="body-small muted"> · from {c.owner.display_name}</span>}
+              </li>
+            ))}
+            {sharers.map((p) => (
+              <li key={p.id} className="flex items-center gap-2">
+                <Avatar person={p} size={24} />
+                <Link to={`/@${p.handle}`} className="link body-medium">{p.display_name}</Link>
+                <span className="body-small muted">shares with you</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {emails.length > 0 && (
         <section className="flex flex-col gap-2">
