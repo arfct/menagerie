@@ -261,6 +261,45 @@ function floorMark(map: THREE.Texture, width: number): THREE.Group {
 }
 
 /** A small seeded random source (mulberry32), so the field looks the same on every visit. */
+/**
+ * Deals types to seats so that no seat has a copy of its own type within
+ * `radius` seats (plans/46). Seats are dealt in the order given, each taking
+ * the least-used type that none of its near seats already holds, ties broken
+ * at random, so every type stays about equally common. A preset seat keeps
+ * its type. Should every type be taken nearby, a seat takes the one with the
+ * fewest copies near; with seventeen types and a radius of 2, that doesn't
+ * arise (copies three apart need only seven types on hex rows, nine on a
+ * square grid).
+ */
+function dealTypes(order: number[], seats: number, types: number, distance: (a: number, b: number) => number, radius: number, random: () => number, preset: ReadonlyMap<number, number> = new Map()): number[] {
+  const dealt: (number | undefined)[] = new Array(seats);
+  const used = new Array<number>(types).fill(0);
+  for (const [seat, type] of preset) {
+    dealt[seat] = type;
+    used[type]!++;
+  }
+  for (const seat of order) {
+    if (dealt[seat] !== undefined) continue;
+    const near = new Array<number>(types).fill(0);
+    for (let other = 0; other < seats; other++) {
+      const t = dealt[other];
+      if (t !== undefined && other !== seat && distance(seat, other) <= radius) near[t]!++;
+    }
+    let best = 0;
+    let bestKey = Infinity;
+    for (let t = 0; t < types; t++) {
+      const key = near[t]! * 1e6 + used[t]! * 1e3 + random();
+      if (key < bestKey) {
+        bestKey = key;
+        best = t;
+      }
+    }
+    dealt[seat] = best;
+    used[best]!++;
+  }
+  return dealt as number[];
+}
+
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -659,12 +698,28 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       period.u = cols * hexU;
       period.v = rowCount * hexV;
       const random = seeded(7);
-      // Every type equally often, in a shuffled order.
-      const order = Array.from({ length: cols * rowCount }, (_, k) => k % GALLERY_TYPES.length);
-      for (let k = order.length - 1; k > 0; k--) {
-        const j = Math.floor(random() * (k + 1));
-        [order[k], order[j]] = [order[j]!, order[k]!];
-      }
+      // Every type about equally often, and no type within two seats of a
+      // copy of itself, counted across the wrap too, so it holds as the field
+      // scrolls. Odd rows sit half a seat right ("odd-r" hex offsets).
+      const hexDistance = (a: number, b: number) => {
+        const r1 = Math.floor(a / cols);
+        const c1 = a % cols;
+        let best = Infinity;
+        for (const dr of [-rowCount, 0, rowCount]) {
+          for (const dc of [-cols, 0, cols]) {
+            const r2 = Math.floor(b / cols) + dr;
+            const c2 = (b % cols) + dc;
+            const q1 = c1 - (r1 - (r1 & 1)) / 2;
+            const q2 = c2 - (r2 - (r2 & 1)) / 2;
+            const dq = q2 - q1;
+            const dz = r2 - r1;
+            best = Math.min(best, (Math.abs(dq) + Math.abs(dq + dz) + Math.abs(dz)) / 2);
+          }
+        }
+        return best;
+      };
+      const seatCount = cols * rowCount;
+      const order = dealTypes(Array.from({ length: seatCount }, (_, k) => k), seatCount, GALLERY_TYPES.length, hexDistance, 2, random);
       // Shift the lattice so the middle seat sits exactly at the origin; the
       // mark takes that seat.
       const r0 = rowCount / 2;
@@ -713,20 +768,28 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       sequence.forEach((i, n) => place(GALLERY_TYPES[i]!, models[i]!, GALLERY_TYPES[i]!.key, ...seat(n % COLUMNS, Math.floor(n / COLUMNS))));
       if (options.fill) {
         coreBox = new THREE.Box3().setFromObject(rig);
-        // Rings of repeats around the grid, continuing its sequence, enough
-        // to reach past a wide view's edges at the grid's own framing.
+        // Rings of repeats around the grid, enough to reach past a wide
+        // view's edges at the grid's own framing. The grid keeps its order;
+        // the rings are dealt so no type sits within two seats of a copy of
+        // itself, across or diagonally, nearest rings first.
         const ring = 4;
         const n0 = GALLERY_TYPES.length;
+        const width = COLUMNS + 2 * ring;
+        const cells: { col: number; row: number }[] = [];
+        for (let row = -ring; row < rows + ring; row++) for (let col = -ring; col < COLUMNS + ring; col++) cells.push({ col, row });
+        const index = (col: number, row: number) => (row + ring) * width + (col + ring);
+        const preset = new Map(sequence.map((i, n) => [index(n % COLUMNS, Math.floor(n / COLUMNS)), i] as const));
+        const chebyshev = (a: number, b: number) => Math.max(Math.abs(cells[a]!.col - cells[b]!.col), Math.abs(cells[a]!.row - cells[b]!.row));
+        const middle = { col: (COLUMNS - 1) / 2, row: (rows - 1) / 2 };
+        const outward = cells.map((_, k) => k).sort((a, b) => Math.hypot(cells[a]!.col - middle.col, cells[a]!.row - middle.row) - Math.hypot(cells[b]!.col - middle.col, cells[b]!.row - middle.row));
+        const dealt = dealTypes(outward, cells.length, n0, chebyshev, 2, seeded(11), preset);
         let k = 0;
-        for (let row = -ring; row < rows + ring; row++) {
-          for (let col = -ring; col < COLUMNS + ring; col++) {
-            const n = row * COLUMNS + col;
-            if (row >= 0 && row < rows && col >= 0 && col < COLUMNS && n < n0) continue;
-            const i = sequence[((n % n0) + n0) % n0]!;
-            place(GALLERY_TYPES[i]!, models[i]!.clone(true), `${GALLERY_TYPES[i]!.key}#fill${k++}`, ...seat(col, row));
-            entries[entries.length - 1]!.extra = true;
-          }
-        }
+        cells.forEach(({ col, row }, c) => {
+          if (preset.has(c)) return;
+          const i = dealt[c]!;
+          place(GALLERY_TYPES[i]!, models[i]!.clone(true), `${GALLERY_TYPES[i]!.key}#fill${k++}`, ...seat(col, row));
+          entries[entries.length - 1]!.extra = true;
+        });
       }
     }
     colorByPlace();
