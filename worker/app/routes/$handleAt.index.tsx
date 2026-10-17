@@ -13,7 +13,7 @@ import { useRoot } from "../lib/session";
 
 // /@{handle} (plans/09, Person): avatar, name, handle, bio, the relationship
 // action, and the lists the viewer may see. No counts, no activity. With
-// ?friend=, it is the person's friend link landing (plans/26).
+// ?friend=, it is the person's friend link landing (plans/26, plans/48).
 
 export const Route = createFileRoute("/$handleAt/")({
   validateSearch: (s: Record<string, unknown>) => ({ friend: typeof s.friend === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(s.friend) ? s.friend : undefined }),
@@ -56,33 +56,40 @@ function PersonPage() {
         <div className="flex flex-wrap gap-2">
           {own && <Link to="/settings" className="btn btn-outlined">Edit profile</Link>}
           {own && <FriendLinkButton />}
-          {/* One relationship (plans/26): ask, accept, or see that you are friends. */}
+          {/* Friends (plans/48): adding is the viewer's own act, at once; removing is quiet. */}
           {me && !own && (
-            r.friend ? (
-              <Menu trigger={<><Icon name="check" />Friends</>} label="Friends" triggerClassName="btn btn-tonal" align="start">
-                <MenuItem icon="close" onClick={() => void act.submit({ intent: "unfriend" })}>Unfriend</MenuItem>
-              </Menu>
-            ) : r.friend_request_received ? (
-              <>
-                <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}>Accept friend request</button>
-                <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => act.submit({ intent: "unfriend" })}>Decline</button>
-              </>
-            ) : r.friend_requested ? (
-              <Menu trigger={<>Requested</>} label="Requested" triggerClassName="btn btn-outlined" align="start">
-                <MenuItem icon="close" onClick={() => void act.submit({ intent: "unfriend" })}>Withdraw request</MenuItem>
+            r.you_share ? (
+              <Menu trigger={<><Icon name="check" />{r.friends ? "Friends" : "In your Friends"}</>} label="Friends" triggerClassName="btn btn-tonal" align="start">
+                <MenuItem icon="close" onClick={() => void act.submit({ intent: "unfriend" })}>Remove from Friends</MenuItem>
               </Menu>
             ) : (
-              <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}><Icon name="add" />Add friend</button>
+              <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}><Icon name="add" />{r.shares_with_you ? "Add back" : "Add to Friends"}</button>
             )
           )}
         </div>
+        {me && !own && (r.you_share || r.shares_with_you) && (
+          <p className="body-medium muted">
+            {r.friends
+              ? "You're friends: you each see what the other shares with friends."
+              : r.shares_with_you
+                ? `${p.display_name} added you to their Friends, so you see what they share with friends.`
+                : `${p.display_name} sees what you share with friends.`}
+          </p>
+        )}
         {act.error && <p className="body-medium text-error">{act.error}</p>}
-        {/* The friend link's landing (plans/26): who is asking and what friends get, then sign in and come back to answer. */}
+        {/* The friend link's landing (plans/48): who sent it, and Add to Friends, the opener's own act. */}
+        {invite === "open" && me && !own && !r.you_share && (
+          <aside className="rounded-squircle-md flex max-w-xl flex-col items-start gap-2 p-4" style={{ background: "var(--md-surface-container-high)" }}>
+            <p className="title-medium">{p.display_name} sent you their friend link</p>
+            <p className="body-medium muted">Add them to your Friends and they'll see what you share with friends. They'll hear, and can add you back.</p>
+            <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}><Icon name="add" />Add to Friends</button>
+          </aside>
+        )}
         {invite === "waiting" && !me && (
           <aside className="rounded-squircle-md flex max-w-xl flex-col items-start gap-2 p-4" style={{ background: "var(--md-surface-container-high)" }}>
-            <p className="title-medium">{p.display_name} invites you to join their Menagerie</p>
-            <p className="body-medium muted">See their collections and make your own. Sign in to accept.</p>
-            <a href={`/login?next=${encodeURIComponent(next ?? `/@${p.handle}`)}`} className="btn btn-filled">Sign in to accept</a>
+            <p className="title-medium">{p.display_name} sent you their friend link</p>
+            <p className="body-medium muted">Menagerie is for keeping lists of things you love and sharing them with friends. Sign in to add {p.display_name} to your Friends.</p>
+            <a href={`/login?next=${encodeURIComponent(next ?? `/@${p.handle}`)}`} className="btn btn-filled">Sign in to add them</a>
           </aside>
         )}
         {invite === "invalid" && <p className="body-medium muted">This friend link is no longer valid. Ask {p.display_name} for a new one.</p>}

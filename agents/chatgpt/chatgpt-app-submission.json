@@ -111,7 +111,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Reads friends, and pending requests in both directions; it writes nothing.",
+        "read_only_justification": "Reads your friends, and who shares with you; it writes nothing.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
@@ -752,7 +752,7 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
-    "friend_request": {
+    "add_friend": {
       "annotations": {
         "readOnlyHint": false,
         "openWorldHint": false,
@@ -764,7 +764,7 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
-    "unfriend": {
+    "remove_friend": {
       "annotations": {
         "readOnlyHint": false,
         "openWorldHint": false,

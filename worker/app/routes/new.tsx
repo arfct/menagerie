@@ -16,6 +16,7 @@ export const Route = createFileRoute("/new")({
 
 function New() {
   const type = Route.useSearch().type ?? "";
+  const { defaultVisibility } = Route.useLoaderData();
   const act = useAction(createCollection, { scope: "collections" });
   return (
     <main className="page max-w-lg">
@@ -34,7 +35,7 @@ function New() {
           </div>
           <div>
             <label className="field-label" htmlFor="visibility">Who can see it</label>
-            <select id="visibility" className="field" name="visibility" defaultValue="private">
+            <select id="visibility" className="field" name="visibility" defaultValue={defaultVisibility}>
               <option value="private">Only me</option>
               <option value="link">Anyone with the link</option>
               <option value="friends">Friends</option>

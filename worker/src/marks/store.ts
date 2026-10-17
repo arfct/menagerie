@@ -143,10 +143,14 @@ export async function setMarks(env: Env, viewer: Viewer, entityId: string, chang
   return { marks, turnedOn };
 }
 
-/** Friends who let friends see their marks (plans/25): one read of the social tables, before any mark is read. */
+/**
+ * The people whose marks the person may see (plans/25, plans/48): those who
+ * added the person to their Friends and let friends see their marks. One
+ * read of the social tables, before any mark is read.
+ */
 export async function friendsSharingMarks(env: Env, personId: string): Promise<string[]> {
-  const rows = await env.DB.prepare("SELECT e.to_id FROM edge e JOIN person p ON p.id = e.to_id WHERE e.from_id = ? AND e.kind = 'friend' AND p.deleted_at IS NULL AND p.marks_visibility = 'friends'").bind(personId).all<{ to_id: string }>();
-  return rows.results.map((r) => r.to_id);
+  const rows = await env.DB.prepare("SELECT e.from_id FROM edge e JOIN person p ON p.id = e.from_id WHERE e.to_id = ? AND e.kind = 'friend' AND p.deleted_at IS NULL AND p.marks_visibility = 'friends'").bind(personId).all<{ from_id: string }>();
+  return rows.results.map((r) => r.from_id);
 }
 
 /** Which of these people marked the thing, and how, leaving out marks kept private. */

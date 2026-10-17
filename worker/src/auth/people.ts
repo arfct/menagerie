@@ -17,6 +17,11 @@ export interface PersonRow {
   marks_visibility?: "friends" | "me";
   /** The order the person's Collections page opens in, when they saved one (plans/11). */
   collections_sort?: "added" | "updated" | "name" | null;
+  /** Who sees a new collection its maker doesn't say about (plans/48). */
+  default_visibility?: "private" | "friends";
+  /** Whether "added you to Friends" also comes by email (plans/48); 0 or 1. */
+  friend_emails?: number;
+  sharing_seen_at?: string | null;
   deleted_at: string | null;
 }
 
@@ -132,18 +137,18 @@ export async function findOrCreatePerson(env: Env, input: IdentityInput): Promis
 
 /**
  * Invites sent to this email before it was the person's: collection invites
- * become grants (plans/03, Sharing), and friend invites become friend
- * requests from whoever sent them, for the person to answer (plans/44).
+ * become grants (plans/03, Sharing), and friend invites put the person in
+ * the sender's Friends (plans/44, plans/48), with the way to add back.
  */
 export async function claimPendingInvites(env: Env, personId: string, email: string): Promise<number> {
   const friends = await env.DB.prepare("SELECT id, invited_by FROM friend_invite WHERE email = ? AND claimed_at IS NULL AND invited_by != ?").bind(email, personId).all<{ id: string; invited_by: string }>();
   if (friends.results.length) {
-    const { askFriend } = await import("../people/routes");
+    const { addFriend } = await import("../people/routes");
     const { isBlocked } = await import("../access/roleFor");
     for (const f of friends.results) {
       await env.DB.prepare("UPDATE friend_invite SET claimed_at = ?, claimed_by = ? WHERE id = ? AND claimed_at IS NULL").bind(nowIso(), personId, f.id).run();
       if (await isBlocked(env, f.invited_by, personId)) continue;
-      await askFriend(env, { personId: f.invited_by, clientId: "session", via: null, scopes: ["write:social"], tokenId: null }, personId);
+      await addFriend(env, { personId: f.invited_by, clientId: "session", via: null, scopes: ["write:social"], tokenId: null }, personId);
     }
   }
   const pending = await env.DB.prepare("SELECT * FROM pending_grant WHERE email = ? AND claimed_at IS NULL").bind(email).all<{

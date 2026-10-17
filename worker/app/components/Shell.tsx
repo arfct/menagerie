@@ -122,7 +122,7 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
         <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
           <Icon name={d.icon} />
           {d.label}
-          {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
+          {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} new`}>{waiting}</span>}
         </Link>
       ))}
       <RailPlus />

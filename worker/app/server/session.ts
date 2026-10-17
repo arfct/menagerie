@@ -11,7 +11,7 @@ export interface NavCollection { id: string; title: string; kind: string; slug: 
 export interface Session {
   me: Person | null;
   nav: NavCollection[];
-  /** Friend requests waiting for the viewer's answer (plans/26), counted on Friends in the rail. */
+  /** People who added the viewer to their Friends since the viewer last looked (plans/48), counted on Sharing in the rail. */
   waiting: number;
   origin: string;
   renderOrigin: string;
