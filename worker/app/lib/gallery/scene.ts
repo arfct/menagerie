@@ -586,7 +586,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
      * takes the field's hue where it stands. The hue is the seat's, fixed as
      * the field moves: along the rows of the infinite field (wrapping, so
      * there is no seam), around the spiral, or far to near across the grid,
-     * which is up to down on screen. The palette keeps its several hues.
+     * which is up to down on screen.
      */
     const colorByPlace = () => {
       const mode = options.color ?? "type";
@@ -598,7 +598,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       const near = Math.max(...core.map(depth));
       const far = Math.min(...core.map(depth));
       for (const e of entries) {
-        if (e.type === "palette" || (options.lit && !options.lit.has(e.type))) continue;
+        if (options.lit && !options.lit.has(e.type)) continue;
         const { x, z } = e.model.position;
         // The infinite field repeats its hues a whole number of times per
         // period, so one view spans the field (red to blue, or one wheel)
@@ -610,10 +610,13 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           : layout === "phyllotaxis" ? (Math.atan2(z, x) + Math.PI) / (Math.PI * 2)
           : (depth(e) - far) / Math.max(1e-6, near - far);
         const paint = fieldPaint(t, span, layout !== "grid");
-        const key = GALLERY_TYPES.find((g) => g.key === e.type)!.color;
+        // The palette's accent is its dabs, in every hue (anyHue), so their light
+        // is read against a mid gray rather than one dab's color.
+        const anyHue = e.type === "palette";
+        const key = anyHue ? 0xa0a0a0 : GALLERY_TYPES.find((g) => g.key === e.type)!.color;
         // The model and its reflection share one reveal, so both crossfade together on hover in solid mode.
-        e.reveal = tintModel(e.model, key, paint, mode);
-        tintModel(e.reflection, key, paint, mode, e.reveal);
+        e.reveal = tintModel(e.model, key, paint, mode, undefined, anyHue);
+        tintModel(e.reflection, key, paint, mode, e.reveal, anyHue);
       }
     };
     if (layout === "infinite") {
