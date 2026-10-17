@@ -43,6 +43,11 @@ Asking by a known address tells the sender which account has it: the friend requ
 - **Pages**: the invite page's two kinds; Sharing's "Ask someone by email" with the open invites and Withdraw; Settings' email addresses; the share dialog's pending rows.
 - **Tests** in `worker/tests/social.test.ts` cover the stored hash and expiry, peeking without spending or naming the address, accepting with another account, continuing as the address for both kinds, an expired invite, an address another account has, a known address (first or added) as a friend request, signing up with an invited address, withdrawing, another admin's view of pending invites, and listing and removing addresses.
 
+## Share emails and unsubscribe (2026-10-17)
+
+- **Every share with one person is emailed** as well as told in the app: by handle, by an address already on their account, or by approving their request ("Ada let you into …"). Only when they newly gain access; a role change isn't news. Sharing with Friends, a group, a link, or everyone emails no one, so one share never mails dozens. Adding someone to Friends is never emailed (plan 48).
+- **Unsubscribe** (migration 0017): every invite and share email carries a footer link to `/unsubscribe/<token>` and the one-click headers (`List-Unsubscribe`, `List-Unsubscribe-Post`, RFC 8058) that mail apps show as Unsubscribe. The token is a signed hash of the address, so neither the link nor the `email_suppression` table holds the address. Opening the page changes nothing (a scanner can't unsubscribe anyone); its button, or a mail app's one click, does. Settings has the same switch, "Email me when someone shares a collection with me", over every address on the account. An unsubscribed address's invites still wait and resolve if it signs up. Sign-in links, which a person asks for, are sent regardless.
+
 ## Reopens when
 
 - Someone reports an invite accepted by the wrong person: then the address joins an account only after a second confirmation sent to it.

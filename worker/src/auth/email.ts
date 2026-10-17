@@ -10,7 +10,7 @@ export const LOGIN_TOKEN_MINUTES = 15;
 export const LOGIN_RATE_PER_HOUR = 5;
 
 export interface Mailer {
-  send(msg: { to: string; subject: string; text: string; html: string }): Promise<void>;
+  send(msg: { to: string; subject: string; text: string; html: string; headers?: Record<string, string> }): Promise<void>;
 }
 
 export function resendMailer(env: Env, fetcher: typeof fetch = fetch): Mailer | null {
@@ -20,7 +20,7 @@ export function resendMailer(env: Env, fetcher: typeof fetch = fetch): Mailer | 
       const res = await fetcher("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: env.SEND_FROM_EMAIL, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+        body: JSON.stringify({ from: env.SEND_FROM_EMAIL, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html, ...(msg.headers ? { headers: msg.headers } : {}) }),
       });
       if (!res.ok) throw new Error(`resend_failed:${res.status}`);
     },

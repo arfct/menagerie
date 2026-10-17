@@ -39,6 +39,7 @@ import { Route as SavedAddRouteImport } from './routes/saved.add'
 import { Route as SavedReorderRouteImport } from './routes/saved.reorder'
 import { Route as SavedSelectRouteImport } from './routes/saved.select'
 import { Route as SavedShareRouteImport } from './routes/saved.share'
+import { Route as UnsubscribeTokenRouteImport } from './routes/unsubscribe.$token'
 import { Route as HandleAtSlugAddRouteImport } from './routes/$handleAt.$slug.add'
 import { Route as HandleAtSlugReorderRouteImport } from './routes/$handleAt.$slug.reorder'
 import { Route as HandleAtSlugSelectRouteImport } from './routes/$handleAt.$slug.select'
@@ -197,6 +198,11 @@ const SavedShareRoute = SavedShareRouteImport.update({
   path: '/share',
   getParentRoute: () => SavedRoute,
 } as any)
+const UnsubscribeTokenRoute = UnsubscribeTokenRouteImport.update({
+  id: '/unsubscribe/$token',
+  path: '/unsubscribe/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HandleAtSlugAddRoute = HandleAtSlugAddRouteImport.update({
   id: '/add',
   path: '/add',
@@ -263,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/saved/reorder': typeof SavedReorderRoute
   '/saved/select': typeof SavedSelectRoute
   '/saved/share': typeof SavedShareRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/$handleAt/': typeof HandleAtIndexRoute
   '/$handleAt/$slug/add': typeof HandleAtSlugAddRoute
   '/$handleAt/$slug/reorder': typeof HandleAtSlugReorderRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/saved/reorder': typeof SavedReorderRoute
   '/saved/select': typeof SavedSelectRoute
   '/saved/share': typeof SavedShareRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/$handleAt': typeof HandleAtIndexRoute
   '/$handleAt/$slug/add': typeof HandleAtSlugAddRoute
   '/$handleAt/$slug/reorder': typeof HandleAtSlugReorderRoute
@@ -342,6 +350,7 @@ export interface FileRoutesById {
   '/saved/reorder': typeof SavedReorderRoute
   '/saved/select': typeof SavedSelectRoute
   '/saved/share': typeof SavedShareRoute
+  '/unsubscribe/$token': typeof UnsubscribeTokenRoute
   '/$handleAt/': typeof HandleAtIndexRoute
   '/$handleAt/$slug/add': typeof HandleAtSlugAddRoute
   '/$handleAt/$slug/reorder': typeof HandleAtSlugReorderRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/saved/reorder'
     | '/saved/select'
     | '/saved/share'
+    | '/unsubscribe/$token'
     | '/$handleAt/'
     | '/$handleAt/$slug/add'
     | '/$handleAt/$slug/reorder'
@@ -422,6 +432,7 @@ export interface FileRouteTypes {
     | '/saved/reorder'
     | '/saved/select'
     | '/saved/share'
+    | '/unsubscribe/$token'
     | '/$handleAt'
     | '/$handleAt/$slug/add'
     | '/$handleAt/$slug/reorder'
@@ -461,6 +472,7 @@ export interface FileRouteTypes {
     | '/saved/reorder'
     | '/saved/select'
     | '/saved/share'
+    | '/unsubscribe/$token'
     | '/$handleAt/'
     | '/$handleAt/$slug/add'
     | '/$handleAt/$slug/reorder'
@@ -497,6 +509,7 @@ export interface RootRouteChildren {
   LabGalleryRoute: typeof LabGalleryRoute
   LabMarblesRoute: typeof LabMarblesRoute
   PHandleRoute: typeof PHandleRoute
+  UnsubscribeTokenRoute: typeof UnsubscribeTokenRoute
   HandleAtIndexRoute: typeof HandleAtIndexRoute
   CIdSplatRoute: typeof CIdSplatRoute
 }
@@ -713,6 +726,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SavedShareRouteImport
       parentRoute: typeof SavedRoute
     }
+    '/unsubscribe/$token': {
+      id: '/unsubscribe/$token'
+      path: '/unsubscribe/$token'
+      fullPath: '/unsubscribe/$token'
+      preLoaderRoute: typeof UnsubscribeTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$handleAt/$slug/add': {
       id: '/$handleAt/$slug/add'
       path: '/add'
@@ -829,6 +849,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabGalleryRoute: LabGalleryRoute,
   LabMarblesRoute: LabMarblesRoute,
   PHandleRoute: PHandleRoute,
+  UnsubscribeTokenRoute: UnsubscribeTokenRoute,
   HandleAtIndexRoute: HandleAtIndexRoute,
   CIdSplatRoute: CIdSplatRoute,
 }

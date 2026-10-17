@@ -483,6 +483,32 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/unsubscribe/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether an unsubscribe link is valid and already used
+         * @description Changes nothing, so a link scanner can't unsubscribe anyone.
+         */
+        get: operations["unsubscribeStatus"];
+        put?: never;
+        /**
+         * Stop invite emails to an address
+         * @description The one-click target of an invite email's List-Unsubscribe header (RFC 8058), and the unsubscribe page's button. The token is a signed hash of the address. Collection invites to the address stop being emailed; they still wait, and resolve if the address signs up. Sign-in links, which a person requests, are unaffected.
+         */
+        post: operations["unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/dev": {
         parameters: {
             query?: never;
@@ -2802,6 +2828,8 @@ export interface operations {
                      * @enum {string}
                      */
                     default_visibility?: "private" | "friends";
+                    /** @description Whether a collection shared with you is also emailed, to every address on your account. The same list an email's unsubscribe link writes. */
+                    share_emails?: boolean;
                 };
             };
         };
@@ -3313,6 +3341,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Whether a collection shared with you is also emailed; off when every address unsubscribed. */
+                        share_emails: boolean;
                         emails: {
                             email: string;
                             sign_in: ("google" | "apple" | "email")[];
@@ -3498,6 +3528,56 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    unsubscribeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link's state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unsubscribed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unsubscribed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unsubscribed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     authDev: {
