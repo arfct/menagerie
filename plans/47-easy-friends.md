@@ -1,6 +1,6 @@
 # Easy friends: one tap each way, and something to see after
 
-_Plan 47. 2026-10-17. Proposed. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [05](05-brand-and-positioning.md) (refusals: growth loops, engagement optimization, public discovery), [24](24-pages-and-people.md) (Friends and invite links), [25](25-marks.md) (friends-visible marks), [26](26-friends-and-notifications.md) (friends only, the friend link, what waits), [44](44-email-invites.md) (emailed invites), [45](45-welcome.md) (the welcome page)._
+_Plan 47. 2026-10-17. Decided 2026-10-17: friend links keep the request, a setting chooses the default for new collections, and requests go out by email once. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [05](05-brand-and-positioning.md) (refusals: growth loops, engagement optimization, public discovery), [24](24-pages-and-people.md) (Friends and invite links), [25](25-marks.md) (friends-visible marks), [26](26-friends-and-notifications.md) (friends only, the friend link, what waits), [44](44-email-invites.md) (emailed invites), [45](45-welcome.md) (the welcome page)._
 
 ## Summary
 
@@ -21,7 +21,7 @@ Friendship is how most of Menagerie is seen: friends see each other's marks, col
 
 ## Principles
 
-1. **Both agree, one tap each.** Friendship stays mutual. Any link a person hands out, or request they send, is their yes; the other person's single tap is theirs.
+1. **Both agree, one tap each.** Friendship stays mutual. A request a person sends is their yes; the other person's single tap, where the request reaches them, is theirs.
 2. **A request reaches people where they are**, not only inside the app: by the email the asker typed, or the address on the account, once, with its own link.
 3. **Nothing becomes visible without its owner's yes.** Making friends never widens what someone shares; defaults are said where they apply.
 4. **No growth loop** (plan 05): no rewards, no suggestions of strangers, no contact import unless asked, no reminders about unanswered requests.
@@ -29,13 +29,13 @@ Friendship is how most of Menagerie is seen: friends see each other's marks, col
 
 ## Proposals
 
-### 1. One-tap friend link
+### 1. Friend links keep the request, answered where they land
 
-The link already carries the sender's consent; opening it shouldn't make a request the opener then answers.
+Decided: opening a friend link still makes a request from the sender that the opener answers. A link travels, and the request is the pause that keeps a forwarded link from making friends nobody meant. The answer moves to where the opener already is:
 
-- Landing on `/@handle?friend=token`: "Ada wants to be friends" with one button, **Be friends**. Tapping it makes the two friends. Signed out, the button signs up or in and comes back friends, with no second step. Opening alone still changes nothing, so a scanner or a preview can't spend it (plan 44's rule).
+- Landing on `/@handle?friend=token`, signed in: "Ada wants to be friends" with **Accept** and **Not now** right there, so it's one tap, not a trip to Sharing. Signed out: sign up or in, and come back to the same page with the same two buttons.
 - **Who came through the link** shows on the sender's Sharing page, newest first, each with Remove, so a link that travelled further than meant is easy to tidy. Regenerating the link stops it working, as today.
-- **Decision:** should a friend link expire? Proposed: no expiry, because it's a standing "add me" you put in a bio or a message; it can be regenerated. The alternative is 14 days, as an emailed invite.
+- The link doesn't expire: it's a standing "add me" for a bio or a message, and it can be regenerated.
 
 ### 2. Across a table
 
@@ -55,10 +55,12 @@ The link already carries the sender's consent; opening it shouldn't make a reque
 
 ### 5. Something to see on day one
 
-- **New collections default to Friends** instead of Private (`visibility` default). Saved stays private, as it always is. The create sheet says it ("Friends can see this") with the picker beside it, and each collection's share control keeps saying who sees it.
-- A person's existing private collections don't change.
+Decided: a setting, not a new default.
+
+- **"New collections are seen by"**, Only you or Friends, in Settings beside who sees your marks. It starts at Only you, as today, so nobody's lists become visible without their choosing. The create sheet starts from it and says it ("Friends can see this" or "Only you"), with the picker beside it.
+- **The welcome page offers it** (plan 45), as one line under the handle, since that's when someone is deciding what this place is for. Choosing Friends there is the frictionless path; skipping it keeps Only you.
+- A person's existing collections don't change when the setting does. Saved stays private either way.
 - On becoming friends, both land on, or are offered, the other's profile: the collections they share with friends, and the marks they show.
-- **Decision:** default to Friends? It's the change that most makes friendship worth having, and the one most likely to surprise someone who assumed private. The alternative keeps Private and asks once, at the first friendship: "Show your collections to friends?"
 
 ### 6. People you already know, from what you share
 
@@ -70,23 +72,23 @@ One relationship, mutual and both-agreed (plan 26). No following people. Blocks 
 
 ## Steelman: friction protects people
 
-Two taps and a waiting request are a pause, and a pause is where someone notices they're about to let a near-stranger see their places and lists. A one-tap link in a group chat of forty can make forty friends by lunch, each seeing everything shared with friends. The plan answers with who-came-through-the-link and Remove, with defaults said aloud, and with Not now staying quiet. If people start finding friends they didn't mean to have, the link goes back to making a request, and nothing else here depends on that change.
+Two taps and a waiting request are a pause, and a pause is where someone notices they're about to let a near-stranger see their places and lists. A one-tap link in a group chat of forty could make forty friends by lunch, each seeing everything shared with friends. That's why the friend link keeps its request (decided), why new collections stay private unless a person chooses otherwise, and why Not now is quiet.
 
 ## Data and API sketch
 
-- `POST /invites/{token}` on a person's friend link: with `accept: true`, befriends (both edges) instead of writing a request; records who came through the link (`invite_link_use`: link, person, at). `GET /me/friend-link/uses` and `DELETE` one, which unfriends quietly.
+- `POST /invites/{token}` on a person's friend link: writes the request as today, and records who came through the link (`invite_link_use`: link, person, at). `GET /me/friend-link/uses` and `DELETE` one, which withdraws the request or unfriends, quietly.
 - A friend request writes a `friend_request_link` row (token hash, 14 days) and mails it; `/i/<token>` gains kind `friend_request`; `POST` accepts, `DELETE` declines. Settings gains `friend_request_email` (on by default).
 - `relationship` gains `declined_until`, so a second request inside 30 days answers as if sent and does nothing.
-- `visibility` default becomes `friends` for new collections (spec and the create sheet), if decided.
+- `person.default_visibility` (`private` or `friends`, default `private`) on `PATCH /me`; `POST /collections` without `visibility` uses it. The create sheet and the welcome page read and write it.
 - `GET /me/known`: people with a grant either way on a collection you can see, not friends, not declined, not blocked.
 
 ## Steps
 
-1. One-tap friend link, with who came through it (proposal 1). About a day.
+1. Accept where the friend link lands, with who came through it (proposal 1). About a day.
 2. QR and the system share sheet (proposal 2). About half a day; the iOS app's share sheet in its own release.
 3. Request emails, with Settings and the 30-day quiet decline (proposals 3 and 4). About two days.
 4. Accept everywhere (proposal 4). About a day.
-5. The visibility default and the day-one profile, once decided (proposal 5). About half a day.
+5. The default-visibility setting, in Settings, the create sheet, and the welcome page, and the day-one profile (proposal 5). About a day; one migration.
 6. People you already share with (proposal 6). About half a day.
 
 ## Calibration
@@ -95,6 +97,6 @@ Certain: the friend link, the email invite, and the welcome page work today (pla
 
 ## Reopens when
 
-- People report friends they didn't mean to make: the friend link goes back to a request.
-- People report collections seen by friends they meant to keep private: the default goes back to Private, with the one-time question.
+- People ask for one-tap friend links: the request was the pause; the who-came-through list and Remove would carry the safety instead.
+- Most people choose Friends on the welcome page: then it may become the starting value.
 - Groups (#130) land: a group becomes a share target, and maybe a way to befriend a few people at once.
