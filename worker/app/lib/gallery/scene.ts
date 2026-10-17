@@ -5,7 +5,7 @@ import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { LOGO_M, LOGO_STOP, LOGO_VIEWBOX } from "../logo";
-import { fieldHue, oklch, tintModel, type ColorMode, type Span } from "./tint";
+import { fieldPaint, oklch, tintModel, type ColorMode, type Span } from "./tint";
 import { GALLERY_TYPES } from "./types";
 
 // A small isometric display case: a miniature per entity type,
@@ -609,11 +609,11 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           layout === "infinite" && e.slot ? (cycles * e.slot.v) / period.v + (span === "warm" ? 0.25 : 0)
           : layout === "phyllotaxis" ? (Math.atan2(z, x) + Math.PI) / (Math.PI * 2)
           : (depth(e) - far) / Math.max(1e-6, near - far);
-        const hue = fieldHue(t, span, layout !== "grid");
+        const paint = fieldPaint(t, span, layout !== "grid");
         const key = GALLERY_TYPES.find((g) => g.key === e.type)!.color;
         // The model and its reflection share one reveal, so both show white on hover in solid mode.
-        e.reveal = tintModel(e.model, key, hue, mode);
-        tintModel(e.reflection, key, hue, mode, e.reveal);
+        e.reveal = tintModel(e.model, key, paint, mode);
+        tintModel(e.reflection, key, paint, mode, e.reveal);
       }
     };
     if (layout === "infinite") {

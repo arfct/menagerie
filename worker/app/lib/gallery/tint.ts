@@ -1,16 +1,17 @@
 import * as THREE from "three";
 
 // Color as place (plans/46), the hue-key prototype: a model's accent takes
-// the hue of its seat in the field, at render time, from the baked texture
+// the paint of its seat in the field, at render time, from the baked texture
 // as it is. In the fragment shader each texel goes to OKLab; texels whose
 // hue lies near the type's accent and whose chroma is above the stone
-// neutrals' are the accent, and turn to the seat's hue. Lightness, which
-// holds the baked light and shade, stays. In "object" mode the stone body
+// neutrals' are the accent. The paints are Quantum's Euclid palette, and
+// each takes the light the bake put on the pixel it replaces. In "object" mode the stone body
 // also takes a light tint of the hue. In "solid" mode the whole object is
 // the hue, as one molded plastic, like the found fragments in Tony Cragg's
 // floor pieces, and hovering it reveals the white model underneath.
 
 export type ColorMode = "type" | "accent" | "object" | "solid";
+/** The field's span: red to blue ("warm"), or every paint around the wheel. */
 export type Span = "wheel" | "warm";
 
 /** OKLCH of an sRGB hex, hue in radians. */
@@ -28,26 +29,81 @@ export function oklch(hex: number): { l: number; c: number; h: number } {
   return { l: L, c: Math.hypot(A, B), h: Math.atan2(B, A) };
 }
 
-// The spectrum's ends, from Tailwind's red-500 and blue-600.
-const RED = oklch(0xef4444).h;
-const BLUE = oklch(0x2563eb).h;
+/**
+ * The paints: each chromatic family's natural step in Quantum's Euclid
+ * palette (arfct/quantum, palette/euclid-palette.json, `natural`), the step
+ * nearest its gamut cusp and so its most saturated color, in spectrum order.
+ * Chartreuse and slate are left out: too gray to read as paint. "warm" runs
+ * red to blue; "wheel" goes on through violet and pink back toward red.
+ */
+const PAINTS = [
+  0xff3e2f, // red-600
+  0xff7300, // orange-500
+  0xf9c12b, // amber-300
+  0xf0de74, // yellow-200
+  0xccf2a9, // lime-150
+  0x80ea7f, // green-250
+  0x22cd91, // emerald-400
+  0x00cbb7, // teal-400
+  0x00dffc, // cyan-300
+  0x00acee, // sky-500
+  0x0053f8, // blue-750
+  0x4d2af0, // indigo-800
+  0x801cff, // violet-750
+  0xa719ff, // purple-700
+  0xea02ff, // fuchsia-600
+  0xf53d9a, // pink-600
+  0xff2a5b, // rose-600
+];
+const BLUE_PAINT = 10;
+
+const toLinear = (hex: number) =>
+  [16, 8, 0].map((shift) => {
+    const v = ((hex >> shift) & 255) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+
+const lab = ([r, g, b]: [number, number, number]) => {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+};
+const linear = ([L, A, B]: number[]): [number, number, number] => {
+  const l = (L! + 0.3963377774 * A! + 0.2158037573 * B!) ** 3;
+  const m = (L! - 0.1055613458 * A! - 0.0638541728 * B!) ** 3;
+  const s = (L! - 0.0894841775 * A! - 1.291485548 * B!) ** 3;
+  const c = (v: number) => Math.min(1, Math.max(0, v));
+  return [c(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), c(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), c(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
+};
 
 /**
- * The field's hue at a place, t from 0 to 1 along the field. "wheel" turns
- * once around the hue circle from red; "warm" runs red to blue, as the
- * reference photograph does. With `periodic`, t wraps (the infinite field),
- * so "warm" runs there and back and never meets itself at a seam.
+ * The field's paint at a place, as linear RGB: the Euclid paints spaced
+ * evenly along the field, blended in OKLab between neighbours, so a seat
+ * that falls on a family gets exactly its paint. t runs 0 to 1 along the
+ * field. With `periodic` (the infinite field and the spiral), t wraps, and
+ * "warm" runs there and back so it never meets itself at a seam.
  */
-export function fieldHue(t: number, span: Span, periodic = false): number {
-  // A field with ends (the grid) clamps; one that wraps turns.
+export function fieldPaint(t: number, span: Span, periodic = false): [number, number, number] {
   const u = periodic ? ((t % 1) + 1) % 1 : Math.min(1, Math.max(0, t));
-  // With ends, the wheel stops short of red again, so the two ends differ.
-  if (span === "wheel") return RED + u * Math.PI * 2 * (periodic ? 1 : 0.88);
-  const w = periodic ? 1 - Math.abs(2 * u - 1) : u;
-  // Red to blue the way a spectrum runs, through orange, yellow, green, and cyan.
-  const span_ = ((BLUE - RED + Math.PI * 4) % (Math.PI * 2));
-  return RED + w * span_;
+  const w = span === "warm" ? (periodic ? 1 - Math.abs(2 * u - 1) : u) : u;
+  // Warm: red to blue. Wheel: every paint, wrapping back to red when periodic.
+  const stops = span === "warm" ? BLUE_PAINT : periodic ? PAINTS.length : PAINTS.length - 1;
+  const x = w * stops;
+  const i = Math.min(Math.floor(x), stops - 1);
+  const f = x - i;
+  const a = lab(toLinear(PAINTS[i % PAINTS.length]!));
+  const b = lab(toLinear(PAINTS[(i + 1) % PAINTS.length]!));
+  return linear(a.map((v, k) => v + (b[k]! - v) * f));
 }
+
+/** Relative luminance of an sRGB hex. */
+const luminance = (hex: number) => {
+  const [r, g, b] = toLinear(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+// The body's paint before baking: stone-100, the most-used body token (models/STYLE.md).
+const BODY_Y = luminance(0xf5f5f4);
 
 const GLSL = /* glsl */ `
 uniform float uKeyHue;
@@ -55,6 +111,9 @@ uniform float uTargetHue;
 uniform float uBody;
 uniform float uSolid;
 uniform float uReveal;
+uniform vec3 uPaint;
+uniform float uKeyY;
+uniform float uBodyY;
 vec3 toOklab(vec3 c) {
   vec3 lms = mat3(0.4122214708, 0.2119034982, 0.0883024619, 0.5363325363, 0.6806995451, 0.2817188376, 0.0514459929, 0.1073969566, 0.6299787005) * c;
   lms = sign(lms) * pow(abs(lms), vec3(1.0 / 3.0));
@@ -72,23 +131,22 @@ vec3 tintToPlace(vec3 rgb) {
   float d = abs(mod(hue - uKeyHue + 3.14159265, 6.28318531) - 3.14159265);
   // Near the accent's hue, and well above the stone neutrals' chroma.
   float accent = (1.0 - smoothstep(0.30, 0.50, d)) * smoothstep(0.03, 0.06, chroma);
-  float turn = uTargetHue - uKeyHue;
-  vec2 turned = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * lab.yz;
-  vec2 ab = mix(lab.yz, turned, accent);
   // Object mode: the rest takes a light tint of the hue. Dark parts (the
   // stone-700 to 900 anchors) stay near neutral, since the same chroma reads
   // far stronger at low lightness.
   vec2 body = vec2(cos(uTargetHue), sin(uTargetHue)) * 0.045 * smoothstep(0.45, 0.85, lab.x);
-  ab = mix(ab, body, (1.0 - accent) * uBody);
-  vec3 tinted = vec3(lab.x, ab);
-  // Solid mode: every part is the hue, a mid-tone plastic. Lightness scales
-  // down from the baked value, so the bake's light and shade still model
-  // the form; the accent sits a step deeper, so the focal detail still reads.
-  float solidL = lab.x * mix(0.8, 0.7, accent);
-  vec3 solid = vec3(solidL, vec2(cos(uTargetHue), sin(uTargetHue)) * mix(0.11, 0.15, accent) * smoothstep(0.1, 0.5, solidL));
-  tinted = mix(tinted, solid, uSolid);
+  vec3 tinted = clamp(fromOklab(vec3(lab.x, mix(lab.yz, body, (1.0 - accent) * uBody))), 0.0, 1.0);
+  // Painting: the bake's light is the baked color over the paint it was
+  // baked from (the accent's token, or the stone body's), and the new paint
+  // takes that light, so it keeps its full saturation in light and in shade.
+  float Y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  float light = Y / mix(uBodyY, uKeyY, accent);
+  // The accent takes the paint in every colored mode; in solid mode so does
+  // everything else, and the accent sits a step deeper so the focal detail reads.
+  vec3 painted = clamp(uPaint * light * mix(1.0, mix(1.0, 0.62, uSolid), accent), 0.0, 1.0);
+  vec3 color = mix(tinted, painted, max(accent, uSolid));
   // Hovered, the white model shows through.
-  return mix(clamp(fromOklab(tinted), 0.0, 1.0), rgb, uReveal);
+  return mix(color, rgb, uReveal);
 }
 `;
 
@@ -98,8 +156,10 @@ vec3 tintToPlace(vec3 rgb) {
  * uniforms differ, so many seats cost one program. Returns the seat's
  * reveal, 0 to 1, which shows the white model through the color.
  */
-export function tintModel(model: THREE.Object3D, keyHex: number, hue: number, mode: Exclude<ColorMode, "type">, reveal = { value: 0 }): { value: number } {
+export function tintModel(model: THREE.Object3D, keyHex: number, paint: [number, number, number], mode: Exclude<ColorMode, "type">, reveal = { value: 0 }): { value: number } {
   const keyHue = oklch(keyHex).h;
+  const keyY = luminance(keyHex);
+  const hue = Math.atan2(lab(paint)[2]!, lab(paint)[1]!);
   model.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const m = (o.material as THREE.MeshBasicMaterial).clone();
@@ -109,6 +169,9 @@ export function tintModel(model: THREE.Object3D, keyHex: number, hue: number, mo
       shader.uniforms.uBody = { value: mode === "object" ? 1 : 0 };
       shader.uniforms.uSolid = { value: mode === "solid" ? 1 : 0 };
       shader.uniforms.uReveal = reveal;
+      shader.uniforms.uPaint = { value: new THREE.Vector3(...paint) };
+      shader.uniforms.uKeyY = { value: keyY };
+      shader.uniforms.uBodyY = { value: BODY_Y };
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${GLSL}`)
         .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = tintToPlace(diffuseColor.rgb);");
