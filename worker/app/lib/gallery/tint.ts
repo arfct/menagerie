@@ -122,6 +122,7 @@ uniform float uReveal;
 uniform vec3 uPaint;
 uniform float uKeyY;
 uniform float uBodyY;
+uniform float uAnyHue;
 vec3 toOklab(vec3 c) {
   vec3 lms = mat3(0.4122214708, 0.2119034982, 0.0883024619, 0.5363325363, 0.6806995451, 0.2817188376, 0.0514459929, 0.1073969566, 0.6299787005) * c;
   lms = sign(lms) * pow(abs(lms), vec3(1.0 / 3.0));
@@ -137,8 +138,9 @@ vec3 tintToPlace(vec3 rgb) {
   float chroma = length(lab.yz);
   float hue = atan(lab.z, lab.y);
   float d = abs(mod(hue - uKeyHue + 3.14159265, 6.28318531) - 3.14159265);
-  // Near the accent's hue, and well above the stone neutrals' chroma.
-  float accent = (1.0 - smoothstep(0.30, 0.50, d)) * smoothstep(0.03, 0.06, chroma);
+  // Near the accent's hue, and well above the stone neutrals' chroma. The
+  // palette's accent is its paint dabs, in every hue, so there any color counts.
+  float accent = mix(1.0 - smoothstep(0.30, 0.50, d), 1.0, uAnyHue) * smoothstep(0.03, 0.06, chroma);
   // Object mode: the rest takes a light tint of the hue. Dark parts (the
   // stone-700 to 900 anchors) stay near neutral, since the same chroma reads
   // far stronger at low lightness.
@@ -159,8 +161,8 @@ vec3 tintToPlace(vec3 rgb) {
   vec3 painted = clamp(uPaint * light * mix(1.0, mix(1.0, 0.62, uSolid), accent) + chalk, 0.0, 1.0);
   vec3 color = mix(tinted, painted, max(accent, uSolid));
   // Hovered, the solid object crossfades to the white model with its accent
-  // in the seat's paint.
-  vec3 hovered = mix(rgb, paintedAccent, accent);
+  // in the seat's paint. The palette shows its own dabs: its subject is color.
+  vec3 hovered = mix(mix(rgb, paintedAccent, accent), rgb, uAnyHue);
   return mix(color, hovered, uReveal);
 }
 `;
@@ -171,7 +173,7 @@ vec3 tintToPlace(vec3 rgb) {
  * uniforms differ, so many seats cost one program. Returns the seat's
  * reveal, 0 to 1, which crossfades to the white model with a painted accent.
  */
-export function tintModel(model: THREE.Object3D, keyHex: number, paint: [number, number, number], mode: Exclude<ColorMode, "type">, reveal = { value: 0 }): { value: number } {
+export function tintModel(model: THREE.Object3D, keyHex: number, paint: [number, number, number], mode: Exclude<ColorMode, "type">, reveal = { value: 0 }, anyHue = false): { value: number } {
   const keyHue = oklch(keyHex).h;
   const keyY = luminance(keyHex);
   const hue = Math.atan2(lab(paint)[2]!, lab(paint)[1]!);
@@ -187,6 +189,7 @@ export function tintModel(model: THREE.Object3D, keyHex: number, paint: [number,
       shader.uniforms.uPaint = { value: new THREE.Vector3(...paint) };
       shader.uniforms.uKeyY = { value: keyY };
       shader.uniforms.uBodyY = { value: BODY_Y };
+      shader.uniforms.uAnyHue = { value: anyHue ? 1 : 0 };
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${GLSL}`)
         .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = tintToPlace(diffuseColor.rgb);");
