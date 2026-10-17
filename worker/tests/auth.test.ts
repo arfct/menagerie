@@ -94,9 +94,31 @@ describe("people", () => {
     expect(again.person.id).toBe(first.person.id);
     const grant = await env.DB.prepare("SELECT role FROM access_grant WHERE resource_id = ? AND principal_id = ?").bind(resId, first.person.id).first<{ role: string }>();
     expect(grant?.role).toBe("edit");
-    // Same email through another provider is a separate person: linking is explicit (plans/03).
+    // Same verified email through another provider is the same person (plans/03).
     const viaEmail = await findOrCreatePerson(env, { provider: "email", subject: email, email });
-    expect(viaEmail.person.id).not.toBe(first.person.id);
+    expect(viaEmail).toMatchObject({ person: { id: first.person.id }, created: false });
+  });
+
+  it("never joins accounts by an Apple relay address, or by an address two people share", async () => {
+    const relay = `r${ulid().slice(-8).toLowerCase()}@privaterelay.appleid.com`;
+    const apple = await findOrCreatePerson(env, { provider: "apple", subject: `a-${relay}`, email: relay });
+    const typed = await findOrCreatePerson(env, { provider: "email", subject: relay, email: relay });
+    expect(typed.person.id).not.toBe(apple.person.id);
+
+    const shared = `shared-${ulid().slice(-6).toLowerCase()}@example.com`;
+    const one = await makePerson("one");
+    const two = await makePerson("two");
+    const now = nowIso();
+    await env.DB.batch([one.id, two.id].map((id, i) => env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('google', ?, ?, ?, ?)").bind(`g-${i}-${shared}`, id, shared, now)));
+    const third = await findOrCreatePerson(env, { provider: "email", subject: shared, email: shared });
+    expect([one.id, two.id]).not.toContain(third.person.id);
+  });
+
+  it("an Apple sign-in with a real address joins the account that has it", async () => {
+    const email = `apple-${ulid().slice(-6).toLowerCase()}@example.com`;
+    const google = await findOrCreatePerson(env, { provider: "google", subject: `g-${email}`, email });
+    const apple = await findOrCreatePerson(env, { provider: "apple", subject: `a-${email}`, email: email.toUpperCase() });
+    expect(apple.person.id).toBe(google.person.id);
   });
 });
 
@@ -117,7 +139,8 @@ describe("magic link", () => {
     expect(start.status).toBe(202);
     expect(sent).toHaveLength(1);
     const link = /https:\/\/\S+/.exec(sent[0]!.text)![0];
-    const token = new URL(link).searchParams.get("token")!;
+    expect(link).toMatch(/^https:\/\/collections\.test\/l\/[A-Za-z0-9_-]{22}$/);
+    const token = new URL(link).pathname.split("/")[2]!;
     const verifyRes = await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx);
     expect(verifyRes.status).toBe(302);
     expect(verifyRes.headers.get("location")).toBe("/c/abc");

@@ -12,7 +12,7 @@ The distillation rejects both a hosted identity platform and link-only sharing, 
 
 ## Identity
 
-`Person(id, handle, display_name, avatar, bio, created_at, deleted_at)`. Handles are unique and changeable; `HandleRedirect` keeps old URLs resolving. `AuthIdentity(person_id, provider, subject, email)` holds Sign in with Apple, Sign in with Google, and email by magic link or passkey (`PasskeyCredential`). No password column. Linking a second provider is explicit; email matching is not automatic because Apple issues relay addresses. Ownership references `person_id`, never a provider.
+`Person(id, handle, display_name, avatar, bio, created_at, deleted_at)`. Handles are unique and changeable; `HandleRedirect` keeps old URLs resolving. `AuthIdentity(person_id, provider, subject, email)` holds Sign in with Apple, Sign in with Google, and email by magic link or passkey (`PasskeyCredential`). No password column. A new identity whose verified email (Google's and Apple's verified claim, or a magic link's own address) is already on exactly one person's account joins that account, so Google and email sign-in with one address reach one person. Apple's private relay addresses (`@privaterelay.appleid.com`) are never matched; an Apple sign-in that shares a real address is. Ownership references `person_id`, never a provider.
 
 ## Graph
 
