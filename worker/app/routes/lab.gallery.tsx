@@ -20,7 +20,8 @@ import { Link } from "../lib/nav";
 // ?color=type|accent|object|solid (what an object's color means; solid
 // shows the white model on hover), ?span=warm|wheel
 // (the field's hues), ?order=rank|hue (the grid and spiral sorted by
-// their accents' hues), and ?fill=on|off (the grid repeated to the edges).
+// their accents' hues), ?fill=on|off (the grid repeated to the edges), and ?axes=one|two (one
+// gradient, or a wheel across both axes of the floor).
 
 const LAYOUTS = ["grid", "infinite", "phyllotaxis"] as const;
 type Layout = (typeof LAYOUTS)[number];
@@ -30,14 +31,17 @@ const SWITCHES = {
   span: ["warm", "wheel"],
   order: ["rank", "hue"],
   fill: ["on", "off"],
+  axes: ["one", "two"],
 } as const;
 type Search = { [K in keyof typeof SWITCHES]?: (typeof SWITCHES)[K][number] };
+// The infinite field packed closer than the homepage's, so the color field reads (plans/46); each object keeps its size.
+const INFINITE_SPACING = 0.7;
 
 const pick = <K extends keyof typeof SWITCHES>(key: K, v: unknown) =>
   ((SWITCHES[key] as readonly string[]).includes(String(v)) ? v : undefined) as Search[K];
 
 export const Route = createFileRoute("/lab/gallery")({
-  validateSearch: (s: Record<string, unknown>): Search => ({ layout: pick("layout", s.layout), color: pick("color", s.color), span: pick("span", s.span), order: pick("order", s.order), fill: pick("fill", s.fill) }),
+  validateSearch: (s: Record<string, unknown>): Search => ({ layout: pick("layout", s.layout), color: pick("color", s.color), span: pick("span", s.span), order: pick("order", s.order), fill: pick("fill", s.fill), axes: pick("axes", s.axes) }),
   head: () => titleHead("Type gallery (lab) · Menagerie", true),
   component: LabGallery,
 });
@@ -45,7 +49,7 @@ export const Route = createFileRoute("/lab/gallery")({
 function LabGallery() {
   const search = Route.useSearch();
   const layout: Layout = search.layout ?? "grid";
-  const { color = "type", span = "warm", order = "rank", fill = "on" } = search;
+  const { color = "type", span = "warm", order = "rank", fill = "on", axes = "one" } = search;
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [ready, setReady] = useState(false);
@@ -58,15 +62,15 @@ function LabGallery() {
     if (import.meta.env.SSR) return;
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
-      handle = createGallery(container, setLabels, { layout, color, span, order, fill: fill === "on" });
+      handle = createGallery(container, setLabels, { layout, color, span, order, fill: fill === "on", axes, ...(layout === "infinite" ? { spacing: INFINITE_SPACING } : {}) });
       setReady(true);
     });
     return () => {
       cancelled = true;
       handle?.dispose();
     };
-  }, [layout, color, span, order, fill]);
-  const current: Required<Search> = { layout, color, span, order, fill };
+  }, [layout, color, span, order, fill, axes]);
+  const current: Required<Search> = { layout, color, span, order, fill, axes };
   const href = (key: keyof Search, value: string) => `/lab/gallery?${new URLSearchParams({ ...current, [key]: value }).toString()}`;
 
   return (
