@@ -229,6 +229,88 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/friend-invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Friend invites you sent that no one has taken up */
+        get: operations["listFriendInvites"];
+        put?: never;
+        /**
+         * Ask someone to be friends by their email address
+         * @description An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address.
+         */
+        post: operations["inviteFriend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/friend-invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw a friend invite no one has taken up */
+        delete: operations["withdrawFriendInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your email addresses and how each signs in
+         * @description From a signed-in browser only. An address only email sign-in uses, such as one an accepted invite added (plans/44), is `removable`; one a Google or Apple sign-in carries is not, and neither is your last way to sign in.
+         */
+        get: operations["listEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/emails/{email}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an address from your account
+         * @description It stops signing you in, and invites to it no longer reach you. Refused for an address a Google or Apple sign-in carries, and for your last way to sign in.
+         */
+        delete: operations["removeEmail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tokens/{id}": {
         parameters: {
             query?: never;
@@ -312,6 +394,26 @@ export type paths = {
         get: operations["authEmailVerify"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/invite/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as an emailed invite's address and accept it
+         * @description The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection.
+         */
+        post: operations["authInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1335,13 +1437,13 @@ export type paths = {
         };
         /**
          * What an invite link is for, without opening it
-         * @description The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes.
+         * @description The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), what it invites to and who sent it, so a page can say who is asking before the opener acts (plans/26). The invited address is never part of it. Nothing changes; opening an emailed invite never spends it.
          */
         get: operations["peekInvite"];
         put?: never;
         /**
          * Open an invite link
-         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26).
+         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.
          */
         post: operations["acceptInvite"];
         delete?: never;
@@ -2404,9 +2506,17 @@ export type components = {
         };
         PendingGrant: {
             id: components["schemas"]["Id"];
-            email: string;
+            /** @description The invited address, only on invites the viewer sent; an address is shown only to whoever typed it (plans/44). */
+            email: string | null;
             role: components["schemas"]["Role"];
             created_at: components["schemas"]["Timestamp"];
+            invited_by?: components["schemas"]["Person"];
+        };
+        FriendInvite: {
+            id: components["schemas"]["Id"];
+            email: string;
+            created_at: components["schemas"]["Timestamp"];
+            expires_at: components["schemas"]["Timestamp"];
         };
         AccessRequest: {
             id: components["schemas"]["Id"];
@@ -2949,6 +3059,146 @@ export interface operations {
             };
         };
     };
+    listFriendInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open invites, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invites: components["schemas"]["FriendInvite"][];
+                    };
+                };
+            };
+        };
+    };
+    inviteFriend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A friend request to the person with that address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "request";
+                        person: components["schemas"]["PersonWithRelationship"];
+                    };
+                };
+            };
+            /** @description An invite emailed to the address. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "invite";
+                        invite: components["schemas"]["FriendInvite"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    withdrawFriendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn; its link stops working. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        emails: {
+                            email: string;
+                            sign_in: ("google" | "apple" | "email")[];
+                            removable: boolean;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    removeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     revokeToken: {
         parameters: {
             query?: never;
@@ -3079,6 +3329,27 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+        };
+    };
+    authInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session cookie set; redirect to the collection. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     authDev: {
@@ -4717,14 +4988,24 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind: "collection" | "person";
+                        kind: "collection" | "person" | "email";
                         collection?: {
                             id: components["schemas"]["Id"];
                             title: string;
                         };
-                        /** @description Who made a collection's link. */
+                        /** @description Who made a collection's link */
                         by?: components["schemas"]["Person"];
                         person?: components["schemas"]["Person"];
+                        /**
+                         * @description For an emailed invite: whether it invites to a collection or to be friends with `by`.
+                         * @enum {string}
+                         */
+                        invite?: "collection" | "friend";
+                        /**
+                         * @description An emailed collection invite's role.
+                         * @enum {string}
+                         */
+                        role?: "view" | "comment" | "edit" | "admin";
                     };
                 };
             };
@@ -4753,10 +5034,13 @@ export interface operations {
                         kind: "collection" | "person";
                         collection?: components["schemas"]["CollectionSummary"];
                         person?: components["schemas"]["PersonWithRelationship"];
+                        /** @description For an emailed invite: whether the invited address was added to the viewer's account. */
+                        email_added?: boolean;
                     };
                 };
             };
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listAccessRequests: {

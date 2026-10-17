@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/auth/session";
 import { LD_JSON } from "../src/entities/types";
+import { secret, sha256Hex } from "../src/db/ids";
 import { call, makePerson, type Json } from "./helpers";
 
 // Step 11's exit tests: after a block neither person appears to the other
@@ -209,6 +210,190 @@ describe("invites and requests", () => {
     expect(resolved.json.status).toBe("granted");
     expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).json.role).toBe("edit");
     expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("granted");
+  });
+});
+
+describe("emailed invites (plans/44)", () => {
+  // The token travels only in the email, so a test sets a known one on the invite.
+  async function invite(owner: { headers: Record<string, string> }, collectionId: string, email: string, role = "edit") {
+    const res = await call("POST", `/collections/${collectionId}/invites`, { headers: owner.headers, body: { email, role } });
+    expect(res.status).toBe(201);
+    const token = secret(16);
+    await env.DB.prepare("UPDATE pending_grant SET token_hash = ? WHERE id = ?").bind(await sha256Hex(token), res.json.id).run();
+    return { id: res.json.id as string, token };
+  }
+  const addr = (base: string) => `${base}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+
+  it("an invite stores a hashed token that expires in fourteen days", async () => {
+    const a = await makePerson("ink");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Hashed" } })).json;
+    const res = await call("POST", `/collections/${list.id}/invites`, { headers: a.headers, body: { email: addr("hash"), role: "view" } });
+    const row = await env.DB.prepare("SELECT token_hash, expires_at, created_at FROM pending_grant WHERE id = ?").bind(res.json.id).first<{ token_hash: string; expires_at: string; created_at: string }>();
+    expect(row!.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(Date.parse(row!.expires_at) - Date.parse(row!.created_at)).toBe(14 * 86_400_000);
+  });
+
+  it("opening says what it is and changes nothing; accepting with another account adds the address, once", async () => {
+    const a = await makePerson("amy");
+    const b = await makePerson("ben");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Dinner" } })).json;
+    const email = addr("ben-work");
+    const { token } = await invite(a, list.id as string, email);
+    const peek = await call("GET", `/invites/${token}`);
+    expect(peek.json).toMatchObject({ kind: "email", invite: "collection", collection: { id: list.id, title: "Dinner" }, by: { handle: a.handle }, role: "edit" });
+    // The page never names the address, not even shortened.
+    expect(JSON.stringify(peek.json)).not.toContain("example.com");
+    expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).status).toBe(404);
+
+    const accepted = await call("POST", `/invites/${token}`, { headers: b.headers });
+    expect(accepted.status).toBe(200);
+    expect(accepted.json).toMatchObject({ kind: "collection", collection: { id: list.id, role: "edit" }, email_added: true });
+    const identity = await env.DB.prepare("SELECT person_id FROM auth_identity WHERE provider = 'email' AND subject = ?").bind(email).first<{ person_id: string }>();
+    expect(identity?.person_id).toBe(b.id);
+    expect(items((await call("GET", "/me/notifications", { headers: a.headers })).json).map((n) => (n.activity as Json).verb)).toContain("granted");
+    // Spent: the link works once.
+    expect((await call("POST", `/invites/${token}`, { headers: b.headers })).status).toBe(404);
+    expect((await call("GET", `/invites/${token}`)).status).toBe(404);
+    // The address now signs in to Ben's account.
+    const { findOrCreatePerson } = await import("../src/auth/people");
+    expect((await findOrCreatePerson(env, { provider: "email", subject: email, email })).person.id).toBe(b.id);
+  });
+
+  it("continue as the invited address signs in as it and accepts", async () => {
+    const a = await makePerson("cal");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Picnic" } })).json;
+    const email = addr("newcomer");
+    const { token } = await invite(a, list.id as string, email, "comment");
+    const res = await call("POST", `/auth/invite/${token}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`/c/${list.id}`);
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    expect((await call("GET", `/collections/${list.id}`, { headers: { cookie } })).json.role).toBe("comment");
+    expect((await call("POST", `/auth/invite/${token}`)).status).toBe(404);
+  });
+
+  it("refuses an expired invite, and one whose address another account has", async () => {
+    const a = await makePerson("dee");
+    const b = await makePerson("eli");
+    const c = await makePerson("fay");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Book club" } })).json;
+    const old = await invite(a, list.id as string, addr("late"));
+    await env.DB.prepare("UPDATE pending_grant SET expires_at = ? WHERE id = ?").bind(new Date(Date.now() - 1000).toISOString(), old.id).run();
+    expect((await call("GET", `/invites/${old.token}`)).status).toBe(404);
+    expect((await call("POST", `/invites/${old.token}`, { headers: b.headers })).status).toBe(404);
+
+    const email = addr("fay-home");
+    const theirs = await invite(a, list.id as string, email);
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('google', ?, ?, ?, ?)").bind(`g-${email}`, c.id, email, new Date().toISOString()).run();
+    expect((await call("POST", `/invites/${theirs.token}`, { headers: b.headers })).status).toBe(409);
+    expect((await call("GET", `/collections/${list.id}`, { headers: b.headers })).status).toBe(404);
+  });
+});
+
+describe("friend invites by email (plans/44)", () => {
+  const addr = (base: string) => `${base}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  async function inviteFriend(from: { headers: Record<string, string> }, email: string) {
+    const res = await call("POST", "/me/friend-invites", { headers: from.headers, body: { email } });
+    if (res.status !== 201) return { res, token: "" };
+    const token = secret(16);
+    await env.DB.prepare("UPDATE friend_invite SET token_hash = ? WHERE id = ?").bind(await sha256Hex(token), (res.json.invite as Json).id).run();
+    return { res, token };
+  }
+
+  it("a known address, first or added, is a friend request now", async () => {
+    const a = await makePerson("gus");
+    const b = await makePerson("hal");
+    const added = addr("hal-alt");
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('email', ?, ?, ?, ?)").bind(added, b.id, added, new Date().toISOString()).run();
+    const res = await call("POST", "/me/friend-invites", { headers: a.headers, body: { email: added.toUpperCase() } });
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ kind: "request", person: { handle: b.handle, relationship: { friend_requested: true } } });
+    expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("friend_requested");
+    expect((await call("POST", "/me/friend-invites", { headers: b.headers, body: { email: added } })).status).toBe(400);
+  });
+
+  it("an unknown address gets its own link; only the sender sees the address; accepting makes friends and adds it", async () => {
+    const a = await makePerson("ida");
+    const b = await makePerson("jon");
+    const email = addr("jon-work");
+    const { res, token } = await inviteFriend(a, email);
+    expect(res.json).toMatchObject({ kind: "invite", invite: { email } });
+    expect((await call("POST", "/me/friend-invites", { headers: a.headers, body: { email } })).status).toBe(409);
+    expect(((await call("GET", "/me/friend-invites", { headers: a.headers })).json.invites as Json[]).map((i) => i.email)).toEqual([email]);
+    expect((await call("GET", "/me/friend-invites", { headers: b.headers })).json.invites).toEqual([]);
+
+    const peek = await call("GET", `/invites/${token}`);
+    expect(peek.json).toMatchObject({ kind: "email", invite: "friend", by: { handle: a.handle } });
+    expect(JSON.stringify(peek.json)).not.toContain("example.com");
+
+    const accepted = await call("POST", `/invites/${token}`, { headers: b.headers });
+    expect(accepted.json).toMatchObject({ kind: "person", person: { handle: a.handle, relationship: { friend: true } }, email_added: true });
+    expect((await call("GET", "/me/friend-invites", { headers: a.headers })).json.invites).toEqual([]);
+    expect((await call("POST", `/invites/${token}`, { headers: b.headers })).status).toBe(404);
+  });
+
+  it("continue with the invited address signs up and makes friends at once", async () => {
+    const a = await makePerson("lou");
+    const { token } = await inviteFriend(a, addr("fresh"));
+    const res = await call("POST", `/auth/invite/${token}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/friends");
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const friends = await call("GET", "/me/friends", { headers: { cookie } });
+    expect((friends.json.friends as Json[]).map((p) => p.handle)).toEqual([a.handle]);
+    expect(friends.json.incoming).toEqual([]);
+  });
+
+  it("signing up with an invited address turns the invite into a request; withdrawing stops the link", async () => {
+    const a = await makePerson("kit");
+    const email = addr("newbie");
+    await inviteFriend(a, email);
+    const { findOrCreatePerson } = await import("../src/auth/people");
+    const { person } = await findOrCreatePerson(env, { provider: "google", subject: `g-${email}`, email });
+    const s = await createSession(env.DB, person.id);
+    const friends = await call("GET", "/me/friends", { headers: { cookie: `session=${s.cookieValue}` } });
+    expect((friends.json.incoming as Json[]).map((p) => p.handle)).toContain(a.handle);
+
+    const other = await inviteFriend(a, addr("gone"));
+    expect((await call("DELETE", `/me/friend-invites/${(other.res.json.invite as Json).id}`, { headers: a.headers })).status).toBe(204);
+    expect((await call("GET", `/invites/${other.token}`)).status).toBe(404);
+  });
+});
+
+describe("addresses (plans/44)", () => {
+  it("an admin sees the addresses they invited, not another admin's", async () => {
+    const a = await makePerson("lee");
+    const b = await makePerson("mo");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Co-run" } })).json;
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "admin" } });
+    const mine = `mine-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    await call("POST", `/collections/${list.id}/invites`, { headers: a.headers, body: { email: mine, role: "view" } });
+    const seenByB = (await call("GET", `/collections/${list.id}/acl`, { headers: b.headers })).json.pending as Json[];
+    expect(seenByB).toHaveLength(1);
+    expect(seenByB[0]).toMatchObject({ email: null, invited_by: { handle: a.handle } });
+    expect(JSON.stringify(seenByB)).not.toContain("example.com");
+    expect(((await call("GET", `/collections/${list.id}/acl`, { headers: a.headers })).json.pending as Json[])[0]!.email).toBe(mine);
+  });
+
+  it("lists addresses and removes one email sign-in alone uses, never the last way in", async () => {
+    const { findOrCreatePerson } = await import("../src/auth/people");
+    const first = `first-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const added = `added-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const { person } = await findOrCreatePerson(env, { provider: "google", subject: `g-${first}`, email: first });
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('email', ?, ?, ?, ?)").bind(added, person.id, added, new Date().toISOString()).run();
+    const s = await createSession(env.DB, person.id);
+    const headers = { cookie: `session=${s.cookieValue}` };
+    const listed = (await call("GET", "/me/emails", { headers })).json.emails as Json[];
+    expect(listed).toEqual([
+      { email: first, sign_in: ["google"], removable: false },
+      { email: added, sign_in: ["email"], removable: true },
+    ]);
+    expect((await call("DELETE", `/me/emails/${encodeURIComponent(first)}`, { headers })).status).toBe(400);
+    expect((await call("DELETE", `/me/emails/${encodeURIComponent(added)}`, { headers })).status).toBe(204);
+    expect(((await call("GET", "/me/emails", { headers })).json.emails as Json[]).map((e) => e.email)).toEqual([first]);
+    // An agent's token cannot manage addresses.
+    const agent = await makePerson("nia");
+    expect((await call("GET", "/me/emails", { headers: agent.headers })).status).toBe(403);
   });
 });
 

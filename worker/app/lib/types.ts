@@ -14,6 +14,9 @@ export type Candidate = components["schemas"]["Candidate"];
 export type Grant = components["schemas"]["Grant"];
 export type AccessRequest = components["schemas"]["AccessRequest"];
 export type PendingGrant = components["schemas"]["PendingGrant"];
+export type FriendInvite = components["schemas"]["FriendInvite"];
+/** One of the viewer's addresses and how it signs in (plans/44). */
+export type EmailAddress = { email: string; sign_in: ("google" | "apple" | "email")[]; removable: boolean };
 export type Token = components["schemas"]["Token"];
 export type Activity = components["schemas"]["Activity"];
 export type Comment = components["schemas"]["Comment"];
