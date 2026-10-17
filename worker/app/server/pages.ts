@@ -91,8 +91,6 @@ export const settingsWrite = createServerFn({ method: "POST" })
           bio: String(form.get("bio") ?? "").trim() || null,
           ...(form.get("marks_visibility") ? { marks_visibility: String(form.get("marks_visibility")) } : {}),
           ...(form.get("default_visibility") ? { default_visibility: String(form.get("default_visibility")) } : {}),
-          // A checkbox sends nothing when off; the form marks that it carries one.
-          ...(form.get("has_friend_emails") ? { friend_emails: form.get("friend_emails") === "on" } : {}),
         },
       });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not save") ?? "Could not save" };

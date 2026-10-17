@@ -74,11 +74,6 @@ function Settings() {
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="default_visibility" value="private" defaultChecked={(me.default_visibility ?? "private") === "private"} /> Only you</label>
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="default_visibility" value="friends" defaultChecked={me.default_visibility === "friends"} /> Your Friends</label>
           </fieldset>
-          <div>
-            <input type="hidden" name="has_friend_emails" value="1" />
-            <label className="flex items-center gap-2 body-medium"><input type="checkbox" name="friend_emails" defaultChecked={me.friend_emails !== false} /> Email me when someone adds me to their Friends</label>
-            <p className="body-small muted mt-1">Once per person, never a reminder.</p>
-          </div>
           <div className="flex items-center gap-3">
             <button className="btn btn-filled" type="submit" disabled={act.busy}>Save</button>
             {act.data?.saved && <span className="body-medium muted">Saved.</span>}

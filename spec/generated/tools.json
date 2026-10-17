@@ -87,10 +87,6 @@
             "friends"
           ],
           "description": "Who sees a new collection when you don't say: only you, or your Friends (plans/48)."
-        },
-        "friend_emails": {
-          "type": "boolean",
-          "description": "Whether someone adding you to their Friends also comes by email, once per person (plans/48)."
         }
       },
       "additionalProperties": false
@@ -381,7 +377,7 @@
   {
     "name": "invite_friend",
     "operationId": "inviteFriend",
-    "description": "Ask someone to be friends by their email address\n\nAn address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address.",
+    "description": "Add someone to your Friends by their email address\n\nAn address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address waits in your Friends (kind `invite`): nothing is sent, and it becomes an add when the address joins or is added to an account. Only you see the address.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3809,7 +3805,7 @@
   {
     "name": "add_friend",
     "operationId": "addFriend",
-    "description": "Add someone to your Friends\n\nAt once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends.",
+    "description": "Add someone to your Friends\n\nAt once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told in the app, with the way to add you back; nothing is emailed. When they had already added you, you're friends.",
     "inputSchema": {
       "type": "object",
       "properties": {
