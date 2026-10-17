@@ -19,8 +19,12 @@ const oauth = oauthApp();
 // The web app (plans/23): bots get the whole document, browsers stream.
 const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.request.headers.get("user-agent")) ? defaultRenderHandler(ctx) : defaultStreamHandler(ctx))));
 
-/** Domains the product used to live at; each answers with a permanent redirect to PUBLIC_ORIGIN, path and query kept. */
-const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi"]);
+/**
+ * Hosts that answer with a permanent redirect to PUBLIC_ORIGIN, path and
+ * query kept: the domains the product used to live at, and `www`, which
+ * the Primer has 301 to the bare domain.
+ */
+const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi", "www.menagerie.fyi"]);
 
 /** The document's security headers, as plans/13 set them for page-trusted renderers. */
 /**
