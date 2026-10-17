@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import type { ApiEnv } from "../src/api";
-import { authRoutes } from "../src/auth/routes";
+import { authRoutes, firstLanding } from "../src/auth/routes";
 import { sign, verify, verifyJwt } from "../src/auth/crypto";
 import { createSession } from "../src/auth/session";
 import { authenticate } from "../src/auth/viewer";
@@ -143,13 +143,24 @@ describe("magic link", () => {
     const token = new URL(link).pathname.split("/")[2]!;
     const verifyRes = await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx);
     expect(verifyRes.status).toBe(302);
-    expect(verifyRes.headers.get("location")).toBe("/c/abc");
+    // A new account sees the welcome page first (plans/45).
+    expect(verifyRes.headers.get("location")).toBe("/welcome?next=%2Fc%2Fabc");
     const cookie = cookieHeader(verifyRes.headers.getSetCookie());
     expect(cookie).toMatch(/^session=/);
     const meRes = await a.request("http://x/api/me", { headers: { cookie } }, withSecret, ctx);
     expect(meRes.status).toBe(200);
     // Second use fails.
     expect((await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx)).status).toBe(400);
+    // Signing in again goes straight where it was headed.
+    await a.request("http://x/api/auth/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, next: "/c/abc" }) }, withSecret, ctx);
+    const again = new URL(/https:\/\/\S+/.exec(sent[1]!.text)![0]).pathname.split("/")[2]!;
+    expect((await a.request(`http://x/api/auth/email/verify?token=${again}`, {}, withSecret, ctx)).headers.get("location")).toBe("/c/abc");
+  });
+
+  it("a first sign-in mid-flow skips the welcome page", () => {
+    expect(firstLanding("/collections")).toBe("/welcome?next=%2Fcollections");
+    for (const next of ["/oauth/authorize?client_id=x", "/share?url=x", "/panel", "/add?url=x", "/i/abc", "/welcome?next=%2F"]) expect(firstLanding(next)).toBe(next);
+    expect(firstLanding("/shared-thing")).toBe("/welcome?next=%2Fshared-thing");
   });
 
   it("rate limits requests per address and rejects unsafe next paths", async () => {
@@ -239,7 +250,8 @@ describe("OpenID Connect sign-in", () => {
 
     const cb = await a.request(`http://x/api/auth/google/callback?code=abc&state=${state}`, { headers: { cookie: stateCookie } }, googleEnv, ctx);
     expect(cb.status).toBe(302);
-    expect(cb.headers.get("location")).toBe("/after");
+    // A new account: the welcome page, then on to /after (plans/45).
+    expect(cb.headers.get("location")).toBe("/welcome?next=%2Fafter");
     const session = cookieHeader(cb.headers.getSetCookie().filter((c) => c.startsWith("session=")));
     const meRes = await a.request("http://x/api/me", { headers: { cookie: session } }, googleEnv, ctx);
     expect(meRes.status).toBe(200);
