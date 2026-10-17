@@ -1,7 +1,7 @@
 import { notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { apiCall, env, errorOf, requestUrl } from "../lib/api.server";
+import { apiCall, env, errorOf, passCookies, requestUrl } from "../lib/api.server";
 import { worker } from "../lib/cloudflare.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
 import { typeFromKey, type AccessRequest, type Collection, type CollectionSummary, type Grant, type Item, type PendingGrant, type Preview } from "../lib/types";
@@ -139,7 +139,10 @@ export const getCollectionPage = createServerFn()
   });
 
 /** /i/{token}: the signed-in opener joins the collection's people (plans/24) and lands on it; signed out, they sign in first. */
-type InviteLanding = { error: string } | { invite: { title: string; by: { display_name: string; handle: string } | null }; next: string };
+type InviteLanding =
+  | { error: string }
+  | { invite: { title: string; by: { display_name: string; handle: string } | null }; next: string }
+  | { emailInvite: { token: string; title: string; by: { display_name: string; handle: string } | null; email: string }; me: { handle: string } | null; next: string };
 
 /**
  * An invite link (plans/24). Signed in, it opens: the opener joins the
@@ -152,15 +155,49 @@ export const acceptInvite = createServerFn()
   .handler(async ({ data: { token } }): Promise<InviteLanding> => {
     const stale = { error: "This invite link is no longer valid. Ask whoever sent it for a new one." };
     const here = `/i/${token}`;
-    if (!readCookie(worker().request, "session")) {
-      const peek = await apiCall<{ kind: "collection" | "person"; collection?: { title: string }; by?: { display_name: string; handle: string } }>(`/invites/${encodeURIComponent(token)}`);
-      if (!peek.ok || !peek.data.collection) return stale;
-      return { invite: { title: peek.data.collection.title, by: peek.data.by ?? null }, next: here };
+    const signedIn = Boolean(readCookie(worker().request, "session"));
+    // An emailed invite (plans/44) is accepted by a click, never by opening.
+    const peeked = await apiCall<{ kind: "collection" | "person" | "email"; collection?: { title: string }; by?: { display_name: string; handle: string }; email?: string }>(`/invites/${encodeURIComponent(token)}`);
+    if (peeked.ok && peeked.data.kind === "email" && peeked.data.collection) {
+      const me = signedIn ? await apiCall<{ handle: string }>("/me") : null;
+      return {
+        emailInvite: { token, title: peeked.data.collection.title, by: peeked.data.by ?? null, email: peeked.data.email ?? "" },
+        me: me?.ok ? { handle: me.data.handle } : null,
+        next: here,
+      };
+    }
+    if (!signedIn) {
+      if (!peeked.ok || !peeked.data.collection) return stale;
+      return { invite: { title: peeked.data.collection.title, by: peeked.data.by ?? null }, next: here };
     }
     const res = await apiCall<{ kind: "collection" | "person"; collection?: CollectionSummary }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
     if (res.status === 401) throw redirect({ href: `/login?next=${encodeURIComponent(here)}` });
     if (res.ok && res.data.collection) throw redirect({ href: collectionPath(res.data.collection, false) });
     return res.status === 404 ? stale : { error: "Could not open this invite." };
+  });
+
+/**
+ * Accepts an emailed invite (plans/44). Signed in, as the viewer: the
+ * collection, and the invited address added to the account. Signed out,
+ * "continue as" the invited address: the API signs in as it, accepts, and
+ * sets the session cookie, which passes on to the browser.
+ */
+export const acceptEmailInvite = createServerFn({ method: "POST" })
+  .validator((form: FormData) => form)
+  .handler(async ({ data: form }): Promise<{ error: string | null; redirect?: string; load?: string }> => {
+    const token = String(form.get("token") ?? "");
+    if (form.get("intent") === "continue") {
+      const res = await apiCall(`/auth/invite/${encodeURIComponent(token)}`, { method: "POST" });
+      if (res.status === 302) {
+        passCookies(res.headers);
+        // A new viewer: the page loads whole, so every part of it knows who is signed in.
+        return { error: null, load: res.headers.get("location") ?? "/" };
+      }
+      return { error: errorOf(res, "This invite is no longer valid") ?? "This invite is no longer valid" };
+    }
+    const res = await apiCall<{ collection?: CollectionSummary }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    if (res.ok && res.data.collection) return { error: null, redirect: collectionPath(res.data.collection, false) };
+    return { error: errorOf(res, "Could not accept this invite") ?? "Could not accept this invite" };
   });
 
 /** /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */

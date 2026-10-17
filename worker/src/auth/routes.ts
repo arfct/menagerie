@@ -116,6 +116,21 @@ export function authRoutes(deps: AuthDeps = {}) {
     return c.redirect(found.next, 302);
   });
 
+  // An emailed invite's "continue as this address" (plans/44): the invite's
+  // token reached that inbox, so it signs in as the address the way a magic
+  // link does, then accepts. Opening the invite page never gets here; the
+  // page's button posts.
+  auth.post("/invite/:token", validated("authInvite"), async (c) => {
+    const { acceptEmailInvite, findEmailInvite } = await import("../sharing/emailInvites");
+    const invite = await findEmailInvite(c.env, c.req.param("token"));
+    if (!invite) return c.json({ error: "invalid", message: "This invite is no longer valid" }, 404);
+    const { person } = await findOrCreatePerson(c.env, { provider: "email", subject: invite.email, email: invite.email });
+    await acceptEmailInvite(c.env, person.id, invite);
+    const session = await createSession(c.env.DB, person.id);
+    writeSessionCookie(c, session.cookieValue, session.expiresAt);
+    return c.redirect(`/c/${invite.collection.id}`, 302);
+  });
+
   // Development only: sign in as a handle. Gated twice, by DEV_LOGIN=1 and a
   // localhost PUBLIC_ORIGIN, so a deployed Worker answers 404 here.
   auth.post("/dev", validated("authDev"), async (c) => {

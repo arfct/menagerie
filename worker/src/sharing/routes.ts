@@ -10,6 +10,7 @@ import { askFriend, relationship } from "../people/routes";
 import { isBlocked } from "../access/roleFor";
 import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
+import { acceptEmailInvite, describeEmailInvite, findEmailInvite, INVITE_DAYS, newInviteToken } from "./emailInvites";
 
 // Grants, links, and the ACL view on a collection. Invites and access
 // requests arrive in step 11. Confirmation for public grants and revoke-all
@@ -163,6 +164,13 @@ export const invites = new Hono<ApiEnv>();
 /** What an invite link is for, without opening it: the person asking, or the collection, so a landing page can say so before sign-in (plans/26). */
 invites.get("/:token", validated("peekInvite"), async (c) => {
   const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role, created_by FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend"; created_by: string }>();
+  if (!link) {
+    // An emailed invite's own link (plans/44).
+    const invite = await findEmailInvite(c.env, c.req.param("token"));
+    if (!invite) return c.json({ error: "not_found", message: "This invite is no longer valid" }, 404);
+    const { collection, by, email, role } = await describeEmailInvite(c.env, invite);
+    return c.json({ kind: "email", collection, email, role, ...(by && !by.deleted_at ? { by: serializePerson(by) } : {}) });
+  }
   if (link?.resource_kind === "person") {
     const owner = await getPerson(c.env, link.resource_id);
     if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
@@ -178,7 +186,16 @@ invites.post("/:token", validated("acceptInvite"), requireScope("write:social"),
   const viewer = c.var.viewer;
   if (!viewer) return c.json({ error: "unauthenticated" }, 401);
   const link = await c.env.DB.prepare("SELECT resource_kind, resource_id, role, created_by FROM invite_link WHERE token = ?").bind(c.req.param("token")).first<{ resource_kind: "entity" | "person"; resource_id: string; role: Level | "friend"; created_by: string }>();
-  if (link?.resource_kind === "person") {
+  if (!link) {
+    // An emailed invite (plans/44): the grant, and the invited address added to the account.
+    const invite = await findEmailInvite(c.env, c.req.param("token"));
+    if (!invite) return c.json({ error: "not_found", message: "This invite is no longer valid" }, 404);
+    const accepted = await acceptEmailInvite(c.env, viewer.personId, invite);
+    if (!accepted.ok) return c.json({ error: "conflict", message: "This invite is for an address on another account. Sign in with that address to accept it." }, 409);
+    const role = (await collectionRole(c.env, viewer, invite.collection, null)) ?? invite.role;
+    return c.json({ kind: "collection", collection: await serializeSummary(c.env, invite.collection, role), email_added: accepted.emailAdded });
+  }
+  if (link.resource_kind === "person") {
     const owner = await getPerson(c.env, link.resource_id);
     if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
     if (owner.id !== viewer.personId) {
@@ -188,8 +205,8 @@ invites.post("/:token", validated("acceptInvite"), requireScope("write:social"),
     }
     return c.json({ kind: "person", person: { ...serializePerson(owner), relationship: await relationship(c.env, viewer.personId, owner.id) } });
   }
-  const row = link && link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;
-  if (!link || link.role === "friend" || !row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
+  const row = link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;
+  if (link.role === "friend" || !row) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
   const held = await collectionRole(c.env, viewer, row, null);
   if (row.owner_id !== viewer.personId && !(held && roleAtLeast(held, link.role))) {
     // Granted in the name of whoever made the link, as if they had added the person by handle.
@@ -231,21 +248,27 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
   const { ulid, nowIso } = await import("../db/ids");
   const id = ulid();
   const now = nowIso();
-  await c.env.DB.prepare("INSERT INTO pending_grant (id, email, resource_kind, resource_id, role, invited_by, created_at) VALUES (?, ?, 'entity', ?, ?, ?, ?)").bind(id, addr, r.row.id, role, viewer.personId, now).run();
+  const { token, hash, expiresAt } = await newInviteToken();
+  await c.env.DB.prepare("INSERT INTO pending_grant (id, email, resource_kind, resource_id, role, invited_by, created_at, token_hash, expires_at) VALUES (?, ?, 'entity', ?, ?, ?, ?, ?, ?)")
+    .bind(id, addr, r.row.id, role, viewer.personId, now, hash, expiresAt)
+    .run();
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "invited", attrs: { role } });
   const { resendMailer } = await import("../auth/email");
   const mailer = resendMailer(c.env);
   if (mailer) {
     const { getPerson } = await import("../auth/people");
     const inviter = await getPerson(c.env, viewer.personId);
-    const link = `${c.env.PUBLIC_ORIGIN}/c/${r.row.id}`;
+    // The invite's own link (plans/44): it opens the invite with any account, or signs in as this address.
+    const link = `${c.env.PUBLIC_ORIGIN}/i/${token}`;
     const title = (JSON.parse(r.row.body ?? "{}") as { title?: string }).title ?? "a list";
+    const who = `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""})`;
+    const after = `The link is yours: it works once, for ${INVITE_DAYS} days, and opening it with another account adds this address to that account.`;
     c.executionCtx.waitUntil(
       mailer.send({
         to: addr,
         subject: `${inviter?.display_name ?? "Someone"} shared “${title}” with you`,
-        text: `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Menagerie. Sign in with this address to open it:\n\n${link}\n`,
-        html: `<p>${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""}) shared “${title}” on Menagerie. Sign in with this address to open it:</p><p><a href="${link}">${link}</a></p>`,
+        text: `${who} shared “${title}” on Menagerie. Open it here:\n\n${link}\n\n${after}\n`,
+        html: `<p>${who} shared “${title}” on Menagerie. Open it here:</p><p><a href="${link}">${link}</a></p><p style="color:#888">${after}</p>`,
       }).catch((err) => console.error("invite send failed", err)),
     );
   }

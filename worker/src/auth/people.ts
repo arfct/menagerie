@@ -143,7 +143,7 @@ export async function claimPendingGrants(env: Env, personId: string, email: stri
        VALUES (?, ?, 'person', ?, ?, ?, ?)
        ON CONFLICT (resource_kind, resource_id, principal_kind, principal_id) DO UPDATE SET role = excluded.role`,
     ).bind(p.resource_kind, p.resource_id, personId, p.role, p.invited_by, now),
-    env.DB.prepare("UPDATE pending_grant SET claimed_at = ? WHERE id = ?").bind(now, p.id),
+    env.DB.prepare("UPDATE pending_grant SET claimed_at = ?, claimed_by = ? WHERE id = ?").bind(now, personId, p.id),
   ]);
   await env.DB.batch(stmts);
   return pending.results.length;

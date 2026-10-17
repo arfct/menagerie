@@ -318,6 +318,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/auth/invite/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in as an emailed invite's address and accept it
+         * @description The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection.
+         */
+        post: operations["authInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/dev": {
         parameters: {
             query?: never;
@@ -1335,13 +1355,13 @@ export type paths = {
         };
         /**
          * What an invite link is for, without opening it
-         * @description The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes.
+         * @description The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), the collection, who sent it, and the invited address with its name shortened, so a page can say who is asking before the opener acts (plans/26). Nothing changes; opening an emailed invite never spends it.
          */
         get: operations["peekInvite"];
         put?: never;
         /**
          * Open an invite link
-         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26).
+         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.
          */
         post: operations["acceptInvite"];
         delete?: never;
@@ -3081,6 +3101,27 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
+    authInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session cookie set; redirect to the collection. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     authDev: {
         parameters: {
             query?: never;
@@ -4717,14 +4758,21 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind: "collection" | "person";
+                        kind: "collection" | "person" | "email";
                         collection?: {
                             id: components["schemas"]["Id"];
                             title: string;
                         };
-                        /** @description Who made a collection's link. */
+                        /** @description Who made a collection's link */
                         by?: components["schemas"]["Person"];
                         person?: components["schemas"]["Person"];
+                        /** @description An emailed invite's address with its name shortened, such as j…@example.com. */
+                        email?: string;
+                        /**
+                         * @description An emailed invite's role.
+                         * @enum {string}
+                         */
+                        role?: "view" | "comment" | "edit" | "admin";
                     };
                 };
             };
@@ -4753,10 +4801,13 @@ export interface operations {
                         kind: "collection" | "person";
                         collection?: components["schemas"]["CollectionSummary"];
                         person?: components["schemas"]["PersonWithRelationship"];
+                        /** @description For an emailed invite: whether the invited address was added to the viewer's account. */
+                        email_added?: boolean;
                     };
                 };
             };
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listAccessRequests: {

@@ -438,6 +438,18 @@ paths:
       responses:
         "302": { description: Session cookie set; redirect to next. }
         "400": { $ref: "#/components/responses/Error" }
+  /auth/invite/{token}:
+    post:
+      operationId: authInvite
+      tags: [auth]
+      summary: Sign in as an emailed invite's address and accept it
+      description: "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection."
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 16, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" } }
+      responses:
+        "302": { description: Session cookie set; redirect to the collection. }
+        "404": { $ref: "#/components/responses/Error" }
   /auth/dev:
     post:
       operationId: authDev
@@ -1705,7 +1717,7 @@ paths:
       operationId: peekInvite
       tags: [sharing]
       summary: What an invite link is for, without opening it
-      description: "The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes."
+      description: "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), the collection, who sent it, and the invited address with its name shortened, so a page can say who is asking before the opener acts (plans/26). Nothing changes; opening an emailed invite never spends it."
       responses:
         "200":
           description: Where the link leads.
@@ -1715,17 +1727,19 @@ paths:
                 type: object
                 required: [kind]
                 properties:
-                  kind: { type: string, enum: [collection, person] }
+                  kind: { type: string, enum: [collection, person, email] }
                   collection: { type: object, required: [id, title], properties: { id: { $ref: "#/components/schemas/Id" }, title: { type: string } } }
-                  by: { $ref: "#/components/schemas/Person", description: Who made a collection's link. }
+                  by: { $ref: "#/components/schemas/Person", description: Who made a collection's link, or sent an emailed invite. }
                   person: { $ref: "#/components/schemas/Person" }
+                  email: { type: string, description: "An emailed invite's address with its name shortened, such as j…@example.com." }
+                  role: { type: string, enum: [view, comment, edit, admin], description: An emailed invite's role. }
         "404": { $ref: "#/components/responses/Error" }
     post:
       operationId: acceptInvite
       x-scope: write:social
       tags: [sharing]
       summary: Open an invite link
-      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26)."
+      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address."
       responses:
         "200":
           description: Where the link leads, as the viewer now sees it.
@@ -1738,7 +1752,9 @@ paths:
                   kind: { type: string, enum: [collection, person] }
                   collection: { $ref: "#/components/schemas/CollectionSummary" }
                   person: { $ref: "#/components/schemas/PersonWithRelationship" }
+                  email_added: { type: boolean, description: "For an emailed invite: whether the invited address was added to the viewer's account." }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /collections/{id}/requests:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

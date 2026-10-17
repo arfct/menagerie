@@ -792,6 +792,41 @@
     ]
   },
   {
+    "operationId": "authInvite",
+    "method": "POST",
+    "path": "/auth/invite/{token}",
+    "mount": "api",
+    "summary": "Sign in as an emailed invite's address and accept it",
+    "description": "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": true,
+    "params": [
+      {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "302",
+      "404"
+    ]
+  },
+  {
     "operationId": "authDev",
     "method": "POST",
     "path": "/auth/dev",
@@ -4632,7 +4667,7 @@
     "path": "/invites/{token}",
     "mount": "api",
     "summary": "What an invite link is for, without opening it",
-    "description": "The person whose friend link it is, or the collection it invites to, so a page can say who is asking before the opener signs in (plans/26). Nothing changes.",
+    "description": "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), the collection, who sent it, and the invited address with its name shortened, so a page can say who is asking before the opener acts (plans/26). Nothing changes; opening an emailed invite never spends it.",
     "tags": [
       "sharing"
     ],
@@ -4667,7 +4702,7 @@
     "path": "/invites/{token}",
     "mount": "api",
     "summary": "Open an invite link",
-    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26).",
+    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.",
     "tags": [
       "sharing"
     ],
@@ -4693,7 +4728,8 @@
     "body": null,
     "responses": [
       "200",
-      "404"
+      "404",
+      "409"
     ]
   },
   {
