@@ -17,17 +17,20 @@ import { acceptEmailInvite, acceptInvite } from "../server/collections";
 
 export const Route = createFileRoute("/i/$token")({
   loader: ({ params }) => acceptInvite({ data: { token: params.token } }),
-  head: ({ loaderData, matches }) =>
-    loaderData && "invite" in loaderData
-      ? collectionInviteHead(originOf(matches), loaderData.invite)
-      : loaderData && "emailInvite" in loaderData
-        ? collectionInviteHead(originOf(matches), loaderData.emailInvite)
-        : titleHead("Invite · Menagerie", true),
+  head: ({ loaderData, matches }) => {
+    if (loaderData && "invite" in loaderData) return collectionInviteHead(originOf(matches), loaderData.invite);
+    if (loaderData && "emailInvite" in loaderData && loaderData.emailInvite.kind === "collection" && loaderData.emailInvite.title) {
+      return collectionInviteHead(originOf(matches), { title: loaderData.emailInvite.title, by: loaderData.emailInvite.by });
+    }
+    return titleHead("Invite · Menagerie", true);
+  },
   component: Invite,
 });
 
-function EmailInvite({ invite, me, next }: { invite: { token: string; title: string; by: { display_name: string } | null; email: string }; me: { handle: string } | null; next: string }) {
-  // Accepting changes what the viewer can see, and for "continue as", who the viewer is.
+type EmailInviteData = { token: string; kind: "collection" | "friend"; title: string | null; by: { display_name: string } | null };
+
+function EmailInvite({ invite, me, next }: { invite: EmailInviteData; me: { handle: string } | null; next: string }) {
+  // Accepting changes what the viewer can see, and for "continue", who the viewer is.
   const act = useAction(acceptEmailInvite, {
     extra: { token: invite.token },
     scope: "all",
@@ -43,13 +46,18 @@ function EmailInvite({ invite, me, next }: { invite: { token: string; title: str
     await signOut();
     await afterWrite(queryClient, router, "all");
   };
+  const who = invite.by?.display_name;
+  // The page never names the invited address: only whoever typed it sees it (plans/44).
+  const heading = invite.kind === "friend" ? `${who ?? "Someone"} wants to be friends` : who ? `${who} invites you to ${invite.title}` : `You're invited to ${invite.title}`;
+  const what = invite.kind === "friend" ? "Friends see what the other shares with friends." : "See the collection and add to it.";
   return (
     <main className="page flex max-w-xl flex-col items-start gap-4 pt-16">
       <p className="label-medium muted">Invitation</p>
-      <h1 className="headline-medium">{invite.by ? `${invite.by.display_name} invites you to ${invite.title}` : `You're invited to ${invite.title}`}</h1>
+      <h1 className="headline-medium">{heading}</h1>
+      <p className="body-large muted">{what}</p>
       {me ? (
         <>
-          <p className="body-large muted">This invite went to {invite.email}. Accepting opens it as @{me.handle} and adds that address to your account, so it signs you in here too.</p>
+          <p className="body-medium muted">Accepting as @{me.handle} also adds the address this invite was sent to, so it signs you in here too. You can remove it in Settings.</p>
           <act.Form>
             <button className="btn btn-filled" type="submit" name="intent" value="accept" disabled={act.busy}>Accept as @{me.handle}</button>
           </act.Form>
@@ -57,9 +65,9 @@ function EmailInvite({ invite, me, next }: { invite: { token: string; title: str
         </>
       ) : (
         <>
-          <p className="body-large muted">This invite went to {invite.email}. Continue with that address, or sign in another way and the address joins that account.</p>
+          <p className="body-medium muted">Continue with the address this invite was sent to, or sign in another way and that address joins your account.</p>
           <act.Form className="flex flex-col items-start gap-2">
-            <button className="btn btn-filled" type="submit" name="intent" value="continue" disabled={act.busy}>Continue as {invite.email}</button>
+            <button className="btn btn-filled" type="submit" name="intent" value="continue" disabled={act.busy}>Continue with the invited address</button>
           </act.Form>
           <a href={`/login?next=${encodeURIComponent(next)}`} className="btn btn-outlined">Sign in another way</a>
         </>

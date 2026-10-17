@@ -367,6 +367,111 @@ paths:
                     required: [secret]
                     properties:
                       secret: { type: string }
+  /me/friend-invites:
+    post:
+      operationId: inviteFriend
+      x-mcp-tool: invite_friend
+      x-scope: write:social
+      tags: [people]
+      summary: Ask someone to be friends by their email address
+      description: "An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: A friend request to the person with that address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, person]
+                properties:
+                  kind: { type: string, enum: [request] }
+                  person: { $ref: "#/components/schemas/PersonWithRelationship" }
+        "201":
+          description: An invite emailed to the address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, invite]
+                properties:
+                  kind: { type: string, enum: [invite] }
+                  invite: { $ref: "#/components/schemas/FriendInvite" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listFriendInvites
+      x-scope: read
+      tags: [people]
+      summary: Friend invites you sent that no one has taken up
+      responses:
+        "200":
+          description: Open invites, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites: { type: array, items: { $ref: "#/components/schemas/FriendInvite" } }
+  /me/friend-invites/{invite_id}:
+    parameters:
+      - { name: invite_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    delete:
+      operationId: withdrawFriendInvite
+      x-scope: write:social
+      tags: [people]
+      summary: Withdraw a friend invite no one has taken up
+      responses:
+        "204": { description: Withdrawn; its link stops working. }
+        "404": { $ref: "#/components/responses/Error" }
+  /me/emails:
+    get:
+      operationId: listEmails
+      tags: [me]
+      summary: Your email addresses and how each signs in
+      description: "From a signed-in browser only. An address only email sign-in uses, such as one an accepted invite added (plans/44), is `removable`; one a Google or Apple sign-in carries is not, and neither is your last way to sign in."
+      responses:
+        "200":
+          description: Addresses.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [emails]
+                properties:
+                  emails:
+                    type: array
+                    items:
+                      type: object
+                      required: [email, sign_in, removable]
+                      properties:
+                        email: { type: string }
+                        sign_in: { type: array, items: { type: string, enum: [google, apple, email] } }
+                        removable: { type: boolean }
+        "403": { $ref: "#/components/responses/Error" }
+  /me/emails/{email}:
+    parameters:
+      - { name: email, in: path, required: true, schema: { type: string, minLength: 3, maxLength: 320 } }
+    delete:
+      operationId: removeEmail
+      tags: [me]
+      summary: Remove an address from your account
+      description: "It stops signing you in, and invites to it no longer reach you. Refused for an address a Google or Apple sign-in carries, and for your last way to sign in."
+      responses:
+        "204": { description: Removed. }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /me/tokens/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 512 }, description: A token id or a client id. }
@@ -1717,7 +1822,7 @@ paths:
       operationId: peekInvite
       tags: [sharing]
       summary: What an invite link is for, without opening it
-      description: "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), the collection, who sent it, and the invited address with its name shortened, so a page can say who is asking before the opener acts (plans/26). Nothing changes; opening an emailed invite never spends it."
+      description: "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), what it invites to and who sent it, so a page can say who is asking before the opener acts (plans/26). The invited address is never part of it. Nothing changes; opening an emailed invite never spends it."
       responses:
         "200":
           description: Where the link leads.
@@ -1731,15 +1836,15 @@ paths:
                   collection: { type: object, required: [id, title], properties: { id: { $ref: "#/components/schemas/Id" }, title: { type: string } } }
                   by: { $ref: "#/components/schemas/Person", description: Who made a collection's link, or sent an emailed invite. }
                   person: { $ref: "#/components/schemas/Person" }
-                  email: { type: string, description: "An emailed invite's address with its name shortened, such as j…@example.com." }
-                  role: { type: string, enum: [view, comment, edit, admin], description: An emailed invite's role. }
+                  invite: { type: string, enum: [collection, friend], description: "For an emailed invite: whether it invites to a collection or to be friends with `by`." }
+                  role: { type: string, enum: [view, comment, edit, admin], description: An emailed collection invite's role. }
         "404": { $ref: "#/components/responses/Error" }
     post:
       operationId: acceptInvite
       x-scope: write:social
       tags: [sharing]
       summary: Open an invite link
-      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address."
+      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address."
       responses:
         "200":
           description: Where the link leads, as the viewer now sees it.
@@ -2883,9 +2988,18 @@ components:
       required: [id, email, role, created_at]
       properties:
         id: { $ref: "#/components/schemas/Id" }
-        email: { type: string }
+        email: { type: [string, "null"], description: "The invited address, only on invites the viewer sent; an address is shown only to whoever typed it (plans/44)." }
         role: { $ref: "#/components/schemas/Role" }
         created_at: { $ref: "#/components/schemas/Timestamp" }
+        invited_by: { $ref: "#/components/schemas/Person" }
+    FriendInvite:
+      type: object
+      required: [id, email, created_at, expires_at]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        email: { type: string }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        expires_at: { $ref: "#/components/schemas/Timestamp" }
     AccessRequest:
       type: object
       required: [id, requester, role, status, created_at]

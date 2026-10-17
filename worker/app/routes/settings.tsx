@@ -30,8 +30,10 @@ function Appearance() {
   );
 }
 
+const SIGN_IN_LABEL = { google: "Google", apple: "Apple", email: "Email link" } as const;
+
 function Settings() {
-  const { me, tokens, origin } = Route.useLoaderData();
+  const { me, tokens, emails, origin } = Route.useLoaderData();
   const act = useAction(settingsWrite, { scope: "settings" });
   const [showToken, setShowToken] = useState(true);
   const personal = tokens.filter((t) => t.client_id === "personal");
@@ -71,6 +73,23 @@ function Settings() {
             {act.data?.saved && <span className="body-medium muted">Saved.</span>}
           </div>
         </act.Form>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="title-medium mb-1">Email addresses</h2>
+        <p className="body-small muted mb-3">Each signs you in. One an accepted invite added can be removed; one that came with Google or Apple goes only with that sign-in. Only you see these.</p>
+        {emails.length === 0 && <p className="body-medium muted">No email address on this account.</p>}
+        <ul className="flex flex-col gap-2" aria-label="Email addresses">
+          {emails.map((e) => (
+            <li key={e.email} className="flex items-center gap-3">
+              <span className="body-medium min-w-0 truncate">{e.email}</span>
+              <span className="body-small muted">{e.sign_in.map((p) => SIGN_IN_LABEL[p]).join(", ")}</span>
+              {e.removable && (
+                <button type="button" className="btn btn-text btn-sm ml-auto" disabled={act.busy} aria-label={`Remove ${e.email}`} onClick={() => void act.submit({ intent: "remove_email", email: e.email })}>Remove</button>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="mt-8">

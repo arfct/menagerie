@@ -575,6 +575,158 @@
     ]
   },
   {
+    "operationId": "listFriendInvites",
+    "method": "GET",
+    "path": "/me/friend-invites",
+    "mount": "api",
+    "summary": "Friend invites you sent that no one has taken up",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "inviteFriend",
+    "method": "POST",
+    "path": "/me/friend-invites",
+    "mount": "api",
+    "summary": "Ask someone to be friends by their email address",
+    "description": "An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address.",
+    "tags": [
+      "people"
+    ],
+    "tool": "invite_friend",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "201",
+      "400",
+      "409",
+      "429"
+    ]
+  },
+  {
+    "operationId": "withdrawFriendInvite",
+    "method": "DELETE",
+    "path": "/me/friend-invites/{invite_id}",
+    "mount": "api",
+    "summary": "Withdraw a friend invite no one has taken up",
+    "description": "",
+    "tags": [
+      "people"
+    ],
+    "tool": null,
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "invite_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "404"
+    ]
+  },
+  {
+    "operationId": "listEmails",
+    "method": "GET",
+    "path": "/me/emails",
+    "mount": "api",
+    "summary": "Your email addresses and how each signs in",
+    "description": "From a signed-in browser only. An address only email sign-in uses, such as one an accepted invite added (plans/44), is `removable`; one a Google or Apple sign-in carries is not, and neither is your last way to sign in.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
+    "operationId": "removeEmail",
+    "method": "DELETE",
+    "path": "/me/emails/{email}",
+    "mount": "api",
+    "summary": "Remove an address from your account",
+    "description": "It stops signing you in, and invites to it no longer reach you. Refused for an address a Google or Apple sign-in carries, and for your last way to sign in.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "email",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "400",
+      "403",
+      "404"
+    ]
+  },
+  {
     "operationId": "revokeToken",
     "method": "DELETE",
     "path": "/me/tokens/{id}",
@@ -4667,7 +4819,7 @@
     "path": "/invites/{token}",
     "mount": "api",
     "summary": "What an invite link is for, without opening it",
-    "description": "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), the collection, who sent it, and the invited address with its name shortened, so a page can say who is asking before the opener acts (plans/26). Nothing changes; opening an emailed invite never spends it.",
+    "description": "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), what it invites to and who sent it, so a page can say who is asking before the opener acts (plans/26). The invited address is never part of it. Nothing changes; opening an emailed invite never spends it.",
     "tags": [
       "sharing"
     ],
@@ -4702,7 +4854,7 @@
     "path": "/invites/{token}",
     "mount": "api",
     "summary": "Open an invite link",
-    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.",
+    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.",
     "tags": [
       "sharing"
     ],

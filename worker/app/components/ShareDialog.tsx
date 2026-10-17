@@ -165,13 +165,16 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
           ];
         })}
 
-        {/* Email invites not yet claimed (plans/26): listed with the people, and withdrawable. */}
-        {(acl.pending ?? []).map((p) => [
-          <span key={`${p.id}-a`} className="col-who general-access-icon"><Icon name="person" /></span>,
-          <span key={`${p.id}-n`} className="body-medium min-w-0 truncate">{p.email} <span className="muted">invited</span></span>,
-          <span key={`${p.id}-r`} className="col-role body-medium muted select-plain static">{ROLE_LABEL[p.role as Role]}</span>,
-          <span key={`${p.id}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Withdraw the invite to ${p.email}`} disabled={busy} onClick={() => void act.submit({ intent: "withdraw_invite", invite_id: p.id })}><Icon name="close" /></button></span>,
-        ])}
+        {/* Email invites not yet claimed (plans/26): listed with the people, and withdrawable. The address shows only on invites the viewer sent (plans/44). */}
+        {(acl.pending ?? []).map((p) => {
+          const label = p.invited_by ? `Invited by ${p.invited_by.display_name}` : "Invited";
+          return [
+            <span key={`${p.id}-a`} className="col-who general-access-icon"><Icon name="person" /></span>,
+            <span key={`${p.id}-n`} className="body-medium min-w-0 truncate">{p.email ? <>{p.email} <span className="muted">invited</span></> : <span className="muted">{label}</span>}</span>,
+            <span key={`${p.id}-r`} className="col-role body-medium muted select-plain static">{ROLE_LABEL[p.role as Role]}</span>,
+            <span key={`${p.id}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={p.email ? `Withdraw the invite to ${p.email}` : `Withdraw an invite ${p.invited_by?.display_name ?? "someone"} sent`} disabled={busy} onClick={() => void act.submit({ intent: "withdraw_invite", invite_id: p.id })}><Icon name="close" /></button></span>,
+          ];
+        })}
 
         <p className="body-small muted span-all share-line">{presetMeta.line(ROLE_VERB[level])}</p>
 

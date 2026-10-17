@@ -122,7 +122,7 @@ export async function findOrCreatePerson(env: Env, input: IdentityInput): Promis
     env.DB.prepare("INSERT INTO person (id, handle, display_name, avatar, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, handle, displayName, input.avatar ?? null, now),
     env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES (?, ?, ?, ?, ?)").bind(input.provider, input.subject, id, input.email, now),
   ]);
-  if (input.email) await claimPendingGrants(env, id, input.email);
+  if (input.email) await claimPendingInvites(env, id, input.email);
   const person = (await getPerson(env, id))!;
   // The person's node in the graph (plans/25), with their id, seen by friends.
   const { ensureProfile } = await import("../marks/store");
@@ -130,12 +130,26 @@ export async function findOrCreatePerson(env: Env, input: IdentityInput): Promis
   return { person, created: true };
 }
 
-/** Invites sent to this email before sign-up become grants now (plans/03, Sharing). */
-export async function claimPendingGrants(env: Env, personId: string, email: string): Promise<number> {
+/**
+ * Invites sent to this email before it was the person's: collection invites
+ * become grants (plans/03, Sharing), and friend invites become friend
+ * requests from whoever sent them, for the person to answer (plans/44).
+ */
+export async function claimPendingInvites(env: Env, personId: string, email: string): Promise<number> {
+  const friends = await env.DB.prepare("SELECT id, invited_by FROM friend_invite WHERE email = ? AND claimed_at IS NULL AND invited_by != ?").bind(email, personId).all<{ id: string; invited_by: string }>();
+  if (friends.results.length) {
+    const { askFriend } = await import("../people/routes");
+    const { isBlocked } = await import("../access/roleFor");
+    for (const f of friends.results) {
+      await env.DB.prepare("UPDATE friend_invite SET claimed_at = ?, claimed_by = ? WHERE id = ? AND claimed_at IS NULL").bind(nowIso(), personId, f.id).run();
+      if (await isBlocked(env, f.invited_by, personId)) continue;
+      await askFriend(env, { personId: f.invited_by, clientId: "session", via: null, scopes: ["write:social"], tokenId: null }, personId);
+    }
+  }
   const pending = await env.DB.prepare("SELECT * FROM pending_grant WHERE email = ? AND claimed_at IS NULL").bind(email).all<{
     id: string; resource_kind: string; resource_id: string; role: string; invited_by: string;
   }>();
-  if (pending.results.length === 0) return 0;
+  if (pending.results.length === 0) return friends.results.length;
   const now = nowIso();
   const stmts = pending.results.flatMap((p) => [
     env.DB.prepare(
@@ -146,7 +160,7 @@ export async function claimPendingGrants(env: Env, personId: string, email: stri
     env.DB.prepare("UPDATE pending_grant SET claimed_at = ?, claimed_by = ? WHERE id = ?").bind(now, personId, p.id),
   ]);
   await env.DB.batch(stmts);
-  return pending.results.length;
+  return friends.results.length + pending.results.length;
 }
 
 export async function changeHandle(env: Env, personId: string, newHandle: string): Promise<"ok" | "invalid" | "taken"> {

@@ -10,7 +10,7 @@ import { askFriend, relationship } from "../people/routes";
 import { isBlocked } from "../access/roleFor";
 import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
-import { acceptEmailInvite, describeEmailInvite, findEmailInvite, INVITE_DAYS, newInviteToken } from "./emailInvites";
+import { acceptEmailInvite, describeEmailInvite, findEmailInvite, inviteFootnote, newInviteToken, personWithEmail } from "./emailInvites";
 
 // Grants, links, and the ACL view on a collection. Invites and access
 // requests arrive in step 11. Confirmation for public grants and revoke-all
@@ -50,14 +50,14 @@ sharing.get("/:id/acl", validated("getAcl"), requireScope("read"), async (c) => 
   const token = grants.some((g) => g.principal_kind === "link") ? await linkTokenFor(c.env, r.row.id) : null;
   // One trip for the pending invites and the open requests; who asked comes after, only when someone has.
   const [pending, asked] = await c.env.DB.batch([
-    c.env.DB.prepare("SELECT id, email, role, created_at FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ? AND claimed_at IS NULL").bind(r.row.id),
+    c.env.DB.prepare("SELECT id, email, role, created_at, invited_by FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ? AND claimed_at IS NULL").bind(r.row.id),
     requestsQuery(c.env, r.row.id),
   ]);
   const requests = await withRequesters(c.env, asked!.results as RequestRow[]);
   return c.json({
     grants: await Promise.all(grants.map((g) => serializeGrant(c.env, g))),
     link: token ? linkUrl(c.env, r.row.id, token) : null,
-    pending: pending.results,
+    pending: await pendingFor(c.env, c.var.viewer!.personId, pending!.results as PendingRow[]),
     requests,
   });
 });
@@ -128,6 +128,21 @@ sharing.delete("/:id/link", validated("revokeLink"), requireScope("share"), asyn
   return c.body(null, 204);
 });
 
+type PendingRow = { id: string; email: string; role: Role; created_at: string; invited_by: string };
+
+/**
+ * Email invites not yet claimed, as an admin sees them: the address only on
+ * the invites they sent themselves, since an address is shown only to
+ * whoever typed it (plans/44); every invite says who sent it.
+ */
+async function pendingFor(env: ApiEnv["Bindings"], viewerId: string, rows: PendingRow[]) {
+  const people = await peopleById(env, [...new Set(rows.map((r) => r.invited_by))]);
+  return rows.map((r) => {
+    const by = people.get(r.invited_by);
+    return { id: r.id, email: r.invited_by === viewerId ? r.email : null, role: r.role, created_at: r.created_at, ...(by ? { invited_by: serializePerson(by) } : {}) };
+  });
+}
+
 // ---------------------------------------------------------------- invite links (plans/24)
 
 type Level = "view" | "comment" | "edit";
@@ -168,8 +183,8 @@ invites.get("/:token", validated("peekInvite"), async (c) => {
     // An emailed invite's own link (plans/44).
     const invite = await findEmailInvite(c.env, c.req.param("token"));
     if (!invite) return c.json({ error: "not_found", message: "This invite is no longer valid" }, 404);
-    const { collection, by, email, role } = await describeEmailInvite(c.env, invite);
-    return c.json({ kind: "email", collection, email, role, ...(by && !by.deleted_at ? { by: serializePerson(by) } : {}) });
+    const { by, ...rest } = await describeEmailInvite(c.env, invite);
+    return c.json({ kind: "email", ...rest, ...(by && !by.deleted_at ? { by: serializePerson(by) } : {}) });
   }
   if (link?.resource_kind === "person") {
     const owner = await getPerson(c.env, link.resource_id);
@@ -191,7 +206,12 @@ invites.post("/:token", validated("acceptInvite"), requireScope("write:social"),
     const invite = await findEmailInvite(c.env, c.req.param("token"));
     if (!invite) return c.json({ error: "not_found", message: "This invite is no longer valid" }, 404);
     const accepted = await acceptEmailInvite(c.env, viewer.personId, invite);
+    if (!accepted.ok && accepted.reason === "not_found") return c.json({ error: "not_found", message: "This invite is no longer valid" }, 404);
     if (!accepted.ok) return c.json({ error: "conflict", message: "This invite is for an address on another account. Sign in with that address to accept it." }, 409);
+    if (invite.kind === "friend") {
+      const inviter = (await getPerson(c.env, invite.invitedBy))!;
+      return c.json({ kind: "person", person: { ...serializePerson(inviter), relationship: await relationship(c.env, viewer.personId, inviter.id) }, email_added: accepted.emailAdded });
+    }
     const role = (await collectionRole(c.env, viewer, invite.collection, null)) ?? invite.role;
     return c.json({ kind: "collection", collection: await serializeSummary(c.env, invite.collection, role), email_added: accepted.emailAdded });
   }
@@ -233,8 +253,8 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
   const viewer = c.var.viewer!;
   const { email, role } = c.var.validated.body as { email: string; role: Role };
   const addr = email.trim().toLowerCase();
-  // An address already attached to a person becomes a grant now.
-  const known = await c.env.DB.prepare("SELECT p.* FROM auth_identity a JOIN person p ON p.id = a.person_id WHERE a.email = ? AND p.deleted_at IS NULL LIMIT 1").bind(addr).first<{ id: string }>();
+  // An address already on a person's account, first or added later, becomes a grant now.
+  const known = await personWithEmail(c.env, addr);
   if (known) {
     if (known.id === r.row.owner_id) return c.json({ error: "invalid", message: "That is you" }, 400);
     await putGrant(c.env, viewer, r.row.id, "person", known.id, role);
@@ -262,7 +282,7 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
     const link = `${c.env.PUBLIC_ORIGIN}/i/${token}`;
     const title = (JSON.parse(r.row.body ?? "{}") as { title?: string }).title ?? "a list";
     const who = `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""})`;
-    const after = `The link is yours: it works once, for ${INVITE_DAYS} days, and opening it with another account adds this address to that account.`;
+    const after = inviteFootnote();
     c.executionCtx.waitUntil(
       mailer.send({
         to: addr,

@@ -142,7 +142,7 @@ export const getCollectionPage = createServerFn()
 type InviteLanding =
   | { error: string }
   | { invite: { title: string; by: { display_name: string; handle: string } | null }; next: string }
-  | { emailInvite: { token: string; title: string; by: { display_name: string; handle: string } | null; email: string }; me: { handle: string } | null; next: string };
+  | { emailInvite: { token: string; kind: "collection" | "friend"; title: string | null; by: { display_name: string; handle: string } | null }; me: { handle: string } | null; next: string };
 
 /**
  * An invite link (plans/24). Signed in, it opens: the opener joins the
@@ -157,11 +157,11 @@ export const acceptInvite = createServerFn()
     const here = `/i/${token}`;
     const signedIn = Boolean(readCookie(worker().request, "session"));
     // An emailed invite (plans/44) is accepted by a click, never by opening.
-    const peeked = await apiCall<{ kind: "collection" | "person" | "email"; collection?: { title: string }; by?: { display_name: string; handle: string }; email?: string }>(`/invites/${encodeURIComponent(token)}`);
-    if (peeked.ok && peeked.data.kind === "email" && peeked.data.collection) {
+    const peeked = await apiCall<{ kind: "collection" | "person" | "email"; invite?: "collection" | "friend"; collection?: { title: string }; by?: { display_name: string; handle: string } }>(`/invites/${encodeURIComponent(token)}`);
+    if (peeked.ok && peeked.data.kind === "email") {
       const me = signedIn ? await apiCall<{ handle: string }>("/me") : null;
       return {
-        emailInvite: { token, title: peeked.data.collection.title, by: peeked.data.by ?? null, email: peeked.data.email ?? "" },
+        emailInvite: { token, kind: peeked.data.invite ?? "collection", title: peeked.data.collection?.title ?? null, by: peeked.data.by ?? null },
         me: me?.ok ? { handle: me.data.handle } : null,
         next: here,
       };
@@ -195,8 +195,9 @@ export const acceptEmailInvite = createServerFn({ method: "POST" })
       }
       return { error: errorOf(res, "This invite is no longer valid") ?? "This invite is no longer valid" };
     }
-    const res = await apiCall<{ collection?: CollectionSummary }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    const res = await apiCall<{ collection?: CollectionSummary; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
     if (res.ok && res.data.collection) return { error: null, redirect: collectionPath(res.data.collection, false) };
+    if (res.ok && res.data.person) return { error: null, redirect: `/@${res.data.person.handle}` };
     return { error: errorOf(res, "Could not accept this invite") ?? "Could not accept this invite" };
   });
 

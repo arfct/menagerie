@@ -128,7 +128,7 @@ export function authRoutes(deps: AuthDeps = {}) {
     await acceptEmailInvite(c.env, person.id, invite);
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
-    return c.redirect(`/c/${invite.collection.id}`, 302);
+    return c.redirect(invite.kind === "collection" ? `/c/${invite.collection.id}` : "/friends", 302);
   });
 
   // Development only: sign in as a handle. Gated twice, by DEV_LOGIN=1 and a
