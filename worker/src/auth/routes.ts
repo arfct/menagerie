@@ -100,7 +100,8 @@ export function authRoutes(deps: AuthDeps = {}) {
     const addr = email.trim().toLowerCase();
     if ((await recentLoginRequests(c.env, addr)) >= LOGIN_RATE_PER_HOUR) return c.json({ error: "rate_limited" }, 429);
     const token = await createLoginToken(c.env, addr, safeNext(next));
-    const link = `${c.env.PUBLIC_ORIGIN}/api/auth/email/verify?token=${encodeURIComponent(token)}`;
+    // The short form, /l/<token>, is served as /api/auth/email/verify (workers/app.ts).
+    const link = `${c.env.PUBLIC_ORIGIN}/l/${token}`;
     c.executionCtx.waitUntil(m.send({ to: addr, ...loginEmail(c.env.PUBLIC_ORIGIN, link) }).catch((err) => console.error("magic link send failed", err)));
     return c.body(null, 202);
   });

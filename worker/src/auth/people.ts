@@ -2,9 +2,9 @@ import type { Env } from "../../workers/env";
 import { nowIso, ulid } from "../db/ids";
 
 // Person rows and the auth identities that attach to them (plans/03,
-// Identity). Ownership references person_id, never a provider. Linking a
-// second provider is explicit; email matching is not automatic because Apple
-// issues relay addresses.
+// Identity). Ownership references person_id, never a provider. A new
+// identity whose verified email is already on exactly one person's account
+// joins that account; Apple's relay addresses are never matched.
 
 export interface PersonRow {
   id: string;
@@ -79,7 +79,26 @@ export interface IdentityInput {
   avatar?: string | null;
 }
 
-/** Finds the person behind an identity, or creates one and converts pending grants for the email. */
+/** Apple's private relay addresses: one per app, forwarding to an inbox Menagerie never learns. */
+export function isRelayEmail(email: string): boolean {
+  return email.toLowerCase().endsWith("@privaterelay.appleid.com");
+}
+
+/**
+ * The one person whose account already carries this email. Callers pass only
+ * verified addresses: Google and Apple vouch for theirs, and a magic link
+ * proves its own. Two or more people with the address match no one.
+ */
+async function soleOwnerOfEmail(env: Env, email: string): Promise<PersonRow | null> {
+  const rows = await env.DB.prepare(
+    "SELECT DISTINCT p.* FROM auth_identity a JOIN person p ON p.id = a.person_id WHERE lower(a.email) = ? AND p.deleted_at IS NULL",
+  )
+    .bind(email.toLowerCase())
+    .all<PersonRow>();
+  return rows.results.length === 1 ? rows.results[0]! : null;
+}
+
+/** Finds the person behind an identity, joins it to the account that has its email, or creates one and converts pending grants for the email. */
 export async function findOrCreatePerson(env: Env, input: IdentityInput): Promise<{ person: PersonRow; created: boolean }> {
   const existing = await env.DB.prepare(
     "SELECT p.* FROM auth_identity a JOIN person p ON p.id = a.person_id WHERE a.provider = ? AND a.subject = ? AND p.deleted_at IS NULL",
@@ -87,6 +106,13 @@ export async function findOrCreatePerson(env: Env, input: IdentityInput): Promis
     .bind(input.provider, input.subject)
     .first<PersonRow>();
   if (existing) return { person: existing, created: false };
+  const owner = input.email && !isRelayEmail(input.email) ? await soleOwnerOfEmail(env, input.email) : null;
+  if (owner) {
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(input.provider, input.subject, owner.id, input.email, nowIso())
+      .run();
+    return { person: owner, created: false };
+  }
 
   const id = ulid();
   const now = nowIso();
