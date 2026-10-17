@@ -4,7 +4,7 @@ _Plan 48. 2026-10-17. Built 2026-10-17. Replaces plan 26's mutual friendship and
 
 ## Summary
 
-Today two people become friends when one asks and the other accepts, and nothing is shared until both have. Each step waits on someone. This plan makes it one person's act: everyone has a group called **Friends**, and adding someone to yours lets them see what you share with friends, at once, with nothing for them to accept. They hear that you added them, with **Add back** beside it, and when both have added each other they are friends in the old sense. No one ever sees anything without its owner having added them, so there is nothing to approve and no request to wait on.
+Today two people become friends when one asks and the other accepts, and nothing is shared until both have. Each step waits on someone. This plan makes it one person's act: everyone has a group called **Friends**, and adding someone to yours lets them see what you share with friends, at once, with nothing for them to accept. They see in the app that you added them, with **Add back** beside it, and when both have added each other they are friends in the old sense. No one ever sees anything without its owner having added them, so there is nothing to approve and no request to wait on.
 
 Your feed shows the people you added: what they let you see. Being added by someone puts nothing in your feed until you add them back, so adding is never a way to push into someone's attention.
 
@@ -16,7 +16,7 @@ The change is smaller than it sounds. Friendship is already stored as two one-wa
 
 - **Friends** is a group every person has. It's the only group most people will ever see. Adding a person: from their profile (**Add to Friends**), by handle, by email address, from the welcome page, or from someone who added you (**Add back**).
 - **Adding is immediate and one-way.** The person you add sees what you share with friends: collections shared with Friends, and your marks unless you keep them to yourself (plan 25). It shares nothing of theirs with you.
-- **They're told, once.** "Ada added you to Friends", in the app and by email (plan 47's request email, now this), with **Add back**. Add back is one tap, from the email or the app.
+- **They're told in the app**, "Ada added you to Friends", with **Add back**, one tap. Nothing is emailed: adding someone is never a message (decided 2026-10-17).
 - **Friends means both.** Two people who have each added the other are friends; the app says so. One-way is shown as plain facts: "Ada shares with you", "You share with Ada". Nobody is ever shown which group they're in, or that a group exists beyond Friends.
 - **Removing is quiet.** Remove someone from Friends and they stop seeing what you share with friends; they aren't told. Block stays as it is: it removes both directions and hides each from the other everywhere.
 - **Your feed** is the activity of the people in your Friends that you're allowed to see. Someone who added you, but whom you haven't added, appears under **Shares with you** on Sharing, where their things can be browsed and added back, not in the feed.
@@ -27,16 +27,16 @@ The change is smaller than it sounds. Friendship is already stored as two one-wa
 |---|---|
 | Add friend sends a request; the other accepts | Add to Friends shares at once; they get "added you" with Add back |
 | Friend link opens as a request from its owner to you | The link opens its owner's profile with **Add to Friends** (your act, sharing yours with them) and tells them you did, with Add back. Opening alone does nothing, and the link never shares its owner's things with whoever has it |
-| Ask by email, known address: a request | Add by email: added at once, and they get the "added you" email |
-| Ask by email, new address: an invite; accepting makes friends | An invite; on joining, they're in your Friends, and the welcome page offers **Add Ada to your Friends** |
+| Ask by email, known address: a request | Add by email: added at once, told in the app |
+| Ask by email, new address: an emailed invite; accepting makes friends | The address waits in your Friends, and nothing is sent; when it joins or is added to an account, it becomes the add, and the welcome page offers **Add Ada to your Friends** |
 | Welcome page: a checked box sends the inviter a request | The checked box adds the inviter to your Friends, at once |
 | Friend requests waiting, with a count on Sharing | Nothing waits. "Added you" items show on Sharing, with Add back, and count until seen |
-| A plan 47 request email with Accept | An "added you" email with Add back, once per person |
+| A plan 47 request email with Accept | No email: the app tells them |
 
 ## Kept from plan 47
 
 - The friend link as a **QR code** and through the system **share sheet**.
-- **One email, never a reminder**, and a Settings switch to turn "added you" emails off.
+- No growth email: email is only for inviting someone to see things (a collection), never for adding a friend.
 - **"New collections are seen by"**, Only you or Friends, in Settings, the create sheet, and the welcome page, starting at Only you.
 - **People you already share a collection with**, offered on Sharing with Add to Friends.
 - No growth loop: no rewards, no strangers suggested, no contacts unless asked, no reminders.
@@ -63,7 +63,7 @@ Groups are already in the data (`person_group`, `group_member`) and can already 
 1. **One-way adding** with the "added you" notification, Add back, quiet remove, relationship fields, and the migration of open requests. About a day and a half.
 2. **The feed** reads both rows. About half a day.
 3. **Sharing:** your Friends (mutual marked), Shares with you, and people you already share a collection with. About a day.
-4. **Email:** the "added you" email with one-tap Add back, the Settings switch, and add by email for known addresses. About a day.
+4. **Add by email:** a known address adds at once; any other waits, with nothing sent, until it connects. About half a day.
 5. **The friend link, QR, and share sheet** on the new meaning; welcome's box adds. About a day.
 6. **"New collections are seen by"** in Settings, the create sheet, and the welcome page. About a day; one column.
 
@@ -74,7 +74,7 @@ Following and groups beyond Friends are later plans.
 - **Migration 0016** turns every open request into the add its sender asked for, and adds three person columns: `sharing_seen_at` (Sharing's count of new adds), `default_visibility` (`private` or `friends`), and `friend_emails`. No table is added; the `friend_request` edge kind is no longer written.
 - **Operations renamed** to say what they do: `addFriend` (`add_friend` for agents) and `removeFriend` (`remove_friend`), on the same `/people/{handle}/friend` path. New: `POST /me/friends/seen` and `GET /me/known`.
 - **Accepting an emailed friend invite is mutual**: the invite was the sender's add, and the click is the invitee's add back. Signing up with an invited address, without that click, only puts the invitee in the sender's Friends; the welcome page's box adds back.
-- **The "added you" email goes once per adder**, judged from the activity log: removing someone and adding them again sends nothing. It links to the adder's profile, where Add back is one tap.
+- **No email for adding** (decided 2026-10-17, after first shipping one): being added is told in the app only. Adding an address no account has waits, with nothing sent and no expiry, and becomes an add when the address joins or is added to an account. Email stays for invites to see a collection. The `friend_emails` column from migration 0016 is unused.
 - **The feed never tells a one-way add**, only `befriended`, so no one learns who is in whose Friends. Its marks need the other person's row as well as yours.
 - **Whose marks you see** (friends map, "friends who marked this", overlap) now reads the rows of people who added you; under mutual friendship it read your own, which was the same thing.
 - **The QR code** is drawn from `qrcode-generator`'s module grid in the page's own ink, on Sharing under Add by email. The friend link goes out through the system share sheet on a touch device and is copied elsewhere.

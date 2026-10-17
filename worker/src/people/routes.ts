@@ -70,60 +70,23 @@ people.get("/:handle", validated("getPerson"), async (c) => {
 
 /**
  * Adds `them` to the viewer's Friends (plans/48): at once, one way, logged,
- * and told to them in the app and, the first time this person adds them, by
- * email with the way to add back. Blocked either way, nothing happens.
+ * and told to them in the app. Nothing is emailed: adding someone is never
+ * a message (decided 2026-10-17). Blocked either way, nothing happens.
  */
-export async function addFriend(env: ApiEnv["Bindings"], viewer: Viewer, them: string, ctx?: { waitUntil(p: Promise<unknown>): void }) {
+export async function addFriend(env: ApiEnv["Bindings"], viewer: Viewer, them: string) {
   if (viewer.personId === them || (await isBlocked(env, viewer.personId, them))) return "already" as const;
   const outcome = await addToFriends(env, viewer.personId, them);
   if (outcome === "already") return outcome;
-  const resourceId = await ownResource(env, viewer);
-  const before = await env.DB.prepare("SELECT 1 AS x FROM activity WHERE actor_id = ? AND target_kind = 'person' AND target_id = ? AND verb IN ('friend_added', 'befriended') LIMIT 1")
-    .bind(viewer.personId, them)
-    .first();
-  const seq = await record(env, { resourceKind: "entity", resourceId, viewer, verb: outcome === "befriended" ? "befriended" : "friend_added", targetKind: "person", targetId: them });
+  const seq = await record(env, { resourceKind: "entity", resourceId: await ownResource(env, viewer), viewer, verb: outcome === "befriended" ? "befriended" : "friend_added", targetKind: "person", targetId: them });
   await notify(env, seq, [them], viewer.personId);
-  if (!before) {
-    const sending = tellAdded(env, viewer.personId, them, outcome === "befriended");
-    if (ctx) ctx.waitUntil(sending);
-    else await sending;
-  }
   return outcome;
-}
-
-/** The one email that says someone added you (plans/48), unless you turned them off. Never repeated, never a reminder. */
-async function tellAdded(env: ApiEnv["Bindings"], fromId: string, toId: string, mutual: boolean): Promise<void> {
-  const { resendMailer } = await import("../auth/email");
-  const mailer = resendMailer(env);
-  if (!mailer) return;
-  const to = await env.DB.prepare(
-    `SELECT a.email, p.friend_emails FROM person p JOIN auth_identity a ON a.person_id = p.id
-      WHERE p.id = ? AND p.deleted_at IS NULL AND a.email IS NOT NULL ORDER BY a.created_at LIMIT 1`,
-  )
-    .bind(toId)
-    .first<{ email: string; friend_emails: number }>();
-  const from = await env.DB.prepare("SELECT handle, display_name FROM person WHERE id = ?").bind(fromId).first<{ handle: string; display_name: string }>();
-  if (!to || !to.friend_emails || !from) return;
-  const link = `${env.PUBLIC_ORIGIN}/@${from.handle}`;
-  const what = mutual
-    ? `You're friends now: you each see what the other shares with friends.`
-    : `You can see what ${from.display_name} shares with friends. Add them back and they'll see yours.`;
-  const off = "To stop these emails, turn them off in Settings.";
-  await mailer
-    .send({
-      to: to.email,
-      subject: `${from.display_name} added you to Friends on Menagerie`,
-      text: `${from.display_name} (@${from.handle}) added you to Friends on Menagerie. ${what}\n\n${link}\n\n${off}\n`,
-      html: `<p>${from.display_name} (@${from.handle}) added you to Friends on Menagerie. ${what}</p><p><a href="${link}">${link}</a></p><p style="color:#888">${off}</p>`,
-    })
-    .catch((err) => console.error("friend email failed", err));
 }
 
 people.post("/:handle/friend", validated("addFriend"), requireScope("write:social"), async (c) => {
   const t = await target(c);
   if (t instanceof Response) return t;
   const viewer = c.var.viewer!;
-  await addFriend(c.env, viewer, t.person.id, c.executionCtx);
+  await addFriend(c.env, viewer, t.person.id);
   return c.json(await relationship(c.env, viewer.personId, t.person.id));
 });
 

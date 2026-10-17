@@ -49,10 +49,11 @@ export const personWrite = createServerFn({ method: "POST" })
     if (intent === "friend") return (await apiCall(`${path}/friend`, { method: "POST", json: {} })).ok ? null : { error: "Could not add them" };
     // Quiet: they aren't told (plans/48).
     if (intent === "unfriend") return (await apiCall(`${path}/friend`, { method: "DELETE" })).ok ? null : { error: "Could not remove them" };
-    // By email (plans/44, plans/48): an address on an account adds that person now; any other gets an invite with its own link.
+    // By email (plans/48): an address on an account adds that person now; any other waits until it joins.
     if (intent === "invite_friend") {
       const res = await apiCall<{ kind: "added" | "invite"; person?: { handle: string }; invite?: { email: string } }>("/me/friend-invites", { method: "POST", json: { email: String(form.get("email") ?? "").trim() } });
       if (!res.ok) return { error: errorOf(res, "Could not add that address") ?? "Could not add that address" };
+      // An address no account has waits, with nothing sent (plans/48).
       return res.data.kind === "added" ? { sent: "added", to: `@${res.data.person!.handle}` } : { sent: "invite", to: res.data.invite!.email };
     }
     if (intent === "withdraw_friend_invite") {

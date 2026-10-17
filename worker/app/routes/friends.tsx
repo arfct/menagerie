@@ -146,7 +146,7 @@ function Friends() {
         <AskByEmail />
         <FriendLinkQr />
         {invites.length > 0 && (
-          <ul className="flex flex-col gap-1" aria-label="Invited by email">
+          <ul className="flex flex-col gap-1" aria-label="Added by email, waiting to join">
             {invites.map((i) => <li key={i.id}><Invited invite={i} /></li>)}
           </ul>
         )}
@@ -223,9 +223,9 @@ function PersonRow({ person, note, action }: { person: Person; note?: string; ac
 }
 
 /**
- * Adds by email (plans/44, plans/48): an address on an account, first or
- * added later, adds that person now; any other gets an invite with its own
- * link. The addresses typed here are shown to no one else.
+ * Adds by email (plans/48): an address on an account, first or added later,
+ * adds that person now; any other waits, with nothing sent, and becomes an
+ * add when the address joins. The addresses typed here are shown to no one else.
  */
 function AskByEmail() {
   const [round, setRound] = useState(0);
@@ -238,8 +238,8 @@ function AskByEmail() {
         <input className="field" name="email" type="email" required autoComplete="off" placeholder="Add someone by email" aria-label="Add someone to your Friends by their email" />
         <button className="btn btn-tonal" type="submit" disabled={act.busy}>Add</button>
       </act.Form>
-      {sent === "added" && <p className="body-small muted">Added {act.data?.to} to your Friends. They'll hear, and can add you back.</p>}
-      {sent === "invite" && <p className="body-small muted">Invited {act.data?.to}. The invite works for 14 days.</p>}
+      {sent === "added" && <p className="body-small muted">Added {act.data?.to} to your Friends. They'll see it in Menagerie, and can add you back.</p>}
+      {sent === "invite" && <p className="body-small muted">{act.data?.to} isn't on Menagerie yet. Nothing is sent; they'll be in your Friends when they join.</p>}
       {act.error && <p className="body-small text-error">{act.error}</p>}
     </div>
   );
@@ -251,8 +251,8 @@ function Invited({ invite }: { invite: FriendInvite }) {
     <div className="flex items-center gap-3">
       <Icon name="person" className="muted" />
       <span className="body-medium min-w-0 truncate">{invite.email}</span>
-      <span className="body-small muted">invited {timeAgo(invite.created_at)}</span>
-      <button type="button" className="btn btn-text btn-sm ml-auto" disabled={act.busy} aria-label={`Withdraw the invite to ${invite.email}`} onClick={() => void act.submit({ intent: "withdraw_friend_invite" })}>Withdraw</button>
+      <span className="body-small muted">waiting to join · added {timeAgo(invite.created_at)}</span>
+      <button type="button" className="btn btn-text btn-sm ml-auto" disabled={act.busy} aria-label={`Remove ${invite.email}`} onClick={() => void act.submit({ intent: "withdraw_friend_invite" })}>Remove</button>
     </div>
   );
 }

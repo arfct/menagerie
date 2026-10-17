@@ -101,7 +101,6 @@ paths:
                 marks_visibility: { type: string, enum: [friends, me] }
                 collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "The order your Collections page opens in; null is newest first." }
                 default_visibility: { type: string, enum: [private, friends], description: "Who sees a new collection when you don't say: only you, or your Friends (plans/48)." }
-                friend_emails: { type: boolean, description: "Whether someone adding you to their Friends also comes by email, once per person (plans/48)." }
       responses:
         "200": { $ref: "#/components/responses/Person" }
         "400": { $ref: "#/components/responses/Error" }
@@ -411,8 +410,8 @@ paths:
       x-mcp-tool: invite_friend
       x-scope: write:social
       tags: [people]
-      summary: Ask someone to be friends by their email address
-      description: "An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address."
+      summary: Add someone to your Friends by their email address
+      description: "An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address waits in your Friends (kind `invite`): nothing is sent, and it becomes an add when the address joins or is added to an account. Only you see the address."
       requestBody:
         required: true
         content:
@@ -450,7 +449,7 @@ paths:
       operationId: listFriendInvites
       x-scope: read
       tags: [people]
-      summary: Friend invites you sent that no one has taken up
+      summary: Addresses you added that haven't joined yet
       responses:
         "200":
           description: Open invites, newest first.
@@ -468,9 +467,9 @@ paths:
       operationId: withdrawFriendInvite
       x-scope: write:social
       tags: [people]
-      summary: Withdraw a friend invite no one has taken up
+      summary: Remove an address that hasn't joined yet
       responses:
-        "204": { description: Withdrawn; its link stops working. }
+        "204": { description: Removed; it won't become an add. }
         "404": { $ref: "#/components/responses/Error" }
   /me/invited-by:
     get:
@@ -2048,7 +2047,7 @@ paths:
       x-scope: write:social
       tags: [people]
       summary: Add someone to your Friends
-      description: "At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends."
+      description: "At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told in the app, with the way to add you back; nothing is emailed. When they had already added you, you're friends."
       responses:
         "200":
           description: The relationship after the call.
@@ -2589,7 +2588,6 @@ components:
         bio: { type: [string, "null"] }
         marks_visibility: { type: string, enum: [friends, me], description: "Yours only: who sees your marks, friends (the default) or only you (plans/25)." }
         default_visibility: { type: string, enum: [private, friends], description: "Yours only: who sees a new collection when you don't say, only you (the default) or your Friends (plans/48)." }
-        friend_emails: { type: boolean, description: "Yours only: whether someone adding you to their Friends also comes by email (plans/48)." }
         collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "Yours only: the order your Collections page opens in, when you saved one." }
     Relationship:
       type: object
