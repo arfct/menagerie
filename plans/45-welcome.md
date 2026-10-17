@@ -37,6 +37,11 @@ The box is checked because the person who invited you is the likeliest friend yo
 - `/c/<id>` reached by client navigation dropped the server function's query into the readable address (`?payload=…`); the redirect now keeps a query only when the request was the page itself.
 - Tests: `worker/tests/social.test.ts` covers who invited you and that no one else appears, and the welcome redirect from "continue". Checked by hand in the local app: continuing as a new address, the checked box sending a request, Continue to a clean collection address, and changing the handle.
 
+## Added 2026-10-17
+
+- **A friend link brings a new person through welcome**: "Ada sent you their friend link", with a checked **Add Ada to your Friends**; Continue goes on to Ada's profile, which says that once Ada adds them back they'll see what she shares with friends.
+- **Shared with you**: the collections already shared with the person, and the people who share with them, as links, so a new person has somewhere to go.
+
 ## Reopens when
 
 - A first sign-in mid-flow should still see it once: then it shows on the person's next visit instead.

@@ -126,8 +126,26 @@ export const getWelcomePage = createServerFn()
     const next = samePath(data.next);
     const me = await apiCall<Person>("/me");
     if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(`/welcome?next=${encodeURIComponent(next)}`)}` });
-    const [invitedBy, emails] = await Promise.all([apiCall<{ people: InvitedBy[] }>("/me/invited-by"), apiCall<{ emails: EmailAddress[] }>("/me/emails")]);
-    return { me: me.data, next, invitedBy: invitedBy.ok ? invitedBy.data.people : [], emails: emails.ok ? emails.data.emails : [] };
+    // Headed to someone's friend link (plans/48): welcome says who sent it, with Add to Friends.
+    const link = /^\/@([^/?#]+)\?friend=([A-Za-z0-9_-]{8,64})$/.exec(next);
+    const [invitedBy, emails, shared, friends, linkPeek] = await Promise.all([
+      apiCall<{ people: InvitedBy[] }>("/me/invited-by"),
+      apiCall<{ emails: EmailAddress[] }>("/me/emails"),
+      apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
+      apiCall<{ shares_with_you: Person[] }>("/me/friends"),
+      link ? apiCall<{ kind: string; person?: { handle: string } }>(`/invites/${encodeURIComponent(link[2]!)}`) : Promise.resolve(null),
+    ]);
+    const linkOwner = linkPeek?.ok && linkPeek.data.person?.handle ? await apiCall<InvitedBy>(`/people/${encodeURIComponent(linkPeek.data.person.handle)}`) : null;
+    return {
+      me: me.data,
+      next,
+      invitedBy: invitedBy.ok ? invitedBy.data.people : [],
+      emails: emails.ok ? emails.data.emails : [],
+      // Somewhere to go (plans/45): what's already shared with them, and who shares with them.
+      shared: shared.ok ? shared.data.items.filter((c) => c.kind !== "saved").slice(0, 6) : [],
+      sharers: friends.ok ? friends.data.shares_with_you.slice(0, 6) : [],
+      linkFrom: linkOwner?.ok ? linkOwner.data : null,
+    };
   });
 
 export const welcomeWrite = createServerFn({ method: "POST" })
