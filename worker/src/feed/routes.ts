@@ -84,10 +84,16 @@ export async function serializeActivities(env: ApiEnv["Bindings"], viewer: Viewe
 
 feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
-  // Friendship implies following (plans/26): the feed is your friends'. Whether each shares marks comes in the same read (plans/25).
-  const friends = await c.env.DB.prepare("SELECT e.to_id, p.marks_visibility FROM edge e JOIN person p ON p.id = e.to_id WHERE e.from_id = ? AND e.kind = 'friend' AND p.deleted_at IS NULL").bind(viewer.personId).all<{ to_id: string; marks_visibility: string }>();
+  // The feed is the people you added to Friends (plans/48); being added by someone puts nothing here.
+  // Their marks show only when they added you back and share marks with friends (plans/25), in the same read.
+  const friends = await c.env.DB.prepare(
+    `SELECT e.to_id, p.marks_visibility, EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'friend' AND b.from_id = e.to_id AND b.to_id = e.from_id) AS back
+       FROM edge e JOIN person p ON p.id = e.to_id WHERE e.from_id = ? AND e.kind = 'friend' AND p.deleted_at IS NULL`,
+  )
+    .bind(viewer.personId)
+    .all<{ to_id: string; marks_visibility: string; back: number }>();
   const people = friends.results.map((f) => f.to_id);
-  const sharing = new Set(friends.results.filter((f) => f.marks_visibility === "friends").map((f) => f.to_id));
+  const sharing = new Set(friends.results.filter((f) => f.back && f.marks_visibility === "friends").map((f) => f.to_id));
   if (people.length === 0) return c.json({ items: [], next: null });
   const { cursor } = c.var.validated.query as { cursor?: string };
   const before = cursor ? Number(cursor) : Number.MAX_SAFE_INTEGER;
@@ -97,7 +103,8 @@ feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   )
     .bind(...people, before, PAGE * 3)
     .all<ActivityRow>();
-  const SOCIAL = ["followed", "friend_requested", "befriended", "status", "marked"];
+  // A one-way add is never told to anyone else (plans/48: no one learns who is in whose Friends); becoming friends is.
+  const SOCIAL = ["followed", "befriended", "status", "marked"];
   // A mark is told only when its person shares marks with friends, it isn't private, and the thing is global or the viewer can reach it.
   const marked = rows.results.filter((a) => a.verb === "marked" && sharing.has(a.actor_id));
   const reachable = new Set<string>();

@@ -111,6 +111,18 @@
               }
             ],
             "description": "The order your Collections page opens in; null is newest first."
+          },
+          "default_visibility": {
+            "type": "string",
+            "enum": [
+              "private",
+              "friends"
+            ],
+            "description": "Who sees a new collection when you don't say: only you, or your Friends (plans/48)."
+          },
+          "friend_emails": {
+            "type": "boolean",
+            "description": "Whether someone adding you to their Friends also comes by email, once per person (plans/48)."
           }
         }
       }
@@ -485,13 +497,56 @@
     "method": "GET",
     "path": "/me/friends",
     "mount": "api",
-    "summary": "Friends, and pending requests in both directions",
-    "description": "",
+    "summary": "Your Friends, and who shares with you",
+    "description": "Your Friends are the people you added, who see what you share with friends; each is `mutual` when they added you too (plans/48). `shares_with_you` are people who added you whom you haven't added, newest first, each `new` if added since you last looked at Sharing. Blocked people are left out.",
     "tags": [
       "me",
       "people"
     ],
     "tool": "list_friends",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "markSharingSeen",
+    "method": "POST",
+    "path": "/me/friends/seen",
+    "mount": "api",
+    "summary": "Mark who shares with you as seen",
+    "description": "Clears Sharing's count of new adds (plans/48).",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204"
+    ]
+  },
+  {
+    "operationId": "listKnownPeople",
+    "method": "GET",
+    "path": "/me/known",
+    "mount": "api",
+    "summary": "People you already share a collection with, not in your Friends",
+    "description": "Only people with a grant on a collection you own, or who own one you have a grant on (plans/48); never strangers. Offered on Sharing with Add to Friends.",
+    "tags": [
+      "me",
+      "people"
+    ],
+    "tool": null,
     "scope": "read",
     "confirm": null,
     "openWorld": false,
@@ -601,7 +656,7 @@
     "path": "/me/friend-invites",
     "mount": "api",
     "summary": "Ask someone to be friends by their email address",
-    "description": "An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address.",
+    "description": "An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address.",
     "tags": [
       "people"
     ],
@@ -2268,8 +2323,7 @@
               "friends",
               "public"
             ],
-            "default": "private",
-            "description": "Preset written as grants."
+            "description": "Preset written as grants. Left out, it's the maker's `default_visibility`: private unless they chose Friends (plans/48)."
           }
         }
       }
@@ -4696,8 +4750,8 @@
     "method": "POST",
     "path": "/me/friend-link",
     "mount": "api",
-    "summary": "A link that asks whoever opens it to be your friend",
-    "description": "Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.",
+    "summary": "A link to your profile that offers Add to Friends",
+    "description": "Your profile's address with the link's token, so whoever opens it sees who sent it, with Add to Friends: their own act, which tells you, so you can add them back (plans/48). Opening it shares nothing of yours. One link per person, kept until `regenerate` replaces it.",
     "tags": [
       "people"
     ],
@@ -4875,7 +4929,7 @@
     "path": "/invites/{token}",
     "mount": "api",
     "summary": "Open an invite link",
-    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.",
+    "description": "A collection's link adds the opener to its people (plans/24). A person's friend link changes nothing: it says whose it is and where you stand, and the page offers Add to Friends, the opener's own act (plans/48). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.",
     "tags": [
       "sharing"
     ],
@@ -5211,16 +5265,16 @@
     ]
   },
   {
-    "operationId": "friendRequest",
+    "operationId": "addFriend",
     "method": "POST",
     "path": "/people/{handle}/friend",
     "mount": "api",
-    "summary": "Send a friend request, or accept one they sent",
-    "description": "If they already requested you, this accepts and both `friend` rows are written.",
+    "summary": "Add someone to your Friends",
+    "description": "At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends.",
     "tags": [
       "people"
     ],
-    "tool": "friend_request",
+    "tool": "add_friend",
     "scope": "write:social",
     "confirm": null,
     "openWorld": false,
@@ -5243,16 +5297,16 @@
     ]
   },
   {
-    "operationId": "unfriend",
+    "operationId": "removeFriend",
     "method": "DELETE",
     "path": "/people/{handle}/friend",
     "mount": "api",
-    "summary": "Withdraw a request, decline one, or end a friendship",
-    "description": "",
+    "summary": "Take someone out of your Friends",
+    "description": "Quietly: they stop seeing what you share with friends, and aren't told. Your place in their Friends, if they added you, doesn't change (plans/48).",
     "tags": [
       "people"
     ],
-    "tool": "unfriend",
+    "tool": "remove_friend",
     "scope": "write:social",
     "confirm": null,
     "openWorld": false,

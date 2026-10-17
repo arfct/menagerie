@@ -1,6 +1,6 @@
 # Friends as a group: adding someone is your own act
 
-_Plan 48. 2026-10-17. Proposed. Replaces plan 26's mutual friendship and plan 47's request-based proposals, keeping 47's decided pieces. Siblings: [03](03-social-fabric.md) (edges, groups, grants), [05](05-brand-and-positioning.md) (refusals), [25](25-marks.md) (marks), [26](26-friends-and-notifications.md) (friends only, the friend link), [44](44-email-invites.md) (emailed invites), [45](45-welcome.md) (welcome), [47](47-easy-friends.md) (easy friends), issue #130 (groups as share targets)._
+_Plan 48. 2026-10-17. Built 2026-10-17. Replaces plan 26's mutual friendship and plan 47's request-based proposals, keeping 47's decided pieces. Siblings: [03](03-social-fabric.md) (edges, groups, grants), [05](05-brand-and-positioning.md) (refusals), [25](25-marks.md) (marks), [26](26-friends-and-notifications.md) (friends only, the friend link), [44](44-email-invites.md) (emailed invites), [45](45-welcome.md) (welcome), [47](47-easy-friends.md) (easy friends), issue #130 (groups as share targets)._
 
 ## Summary
 
@@ -53,7 +53,7 @@ Groups are already in the data (`person_group`, `group_member`) and can already 
 - `relationship` on a person: `you_share` (your row to them), `shares_with_you` (theirs to you), `friends` (both), `blocked`. `friend_requested` and `friend_request_received` go.
 - `GET /me/friends` returns `friends` (you added them; mutual flagged) and `shares_with_you` (they added you, you haven't), replacing `incoming` and `outgoing`.
 - **Feed** (`worker/src/feed/routes.ts`): the people you added, and of their activity only what their rows to you allow. Today's query reads your rows; it adds the check of theirs.
-- **Marks** (`worker/src/marks/store.ts`): who sees a person's marks is already their own rows. No change.
+- **Marks** (`worker/src/marks/store.ts`): whose marks a person may see (the friends map, "friends who marked this") read the person's own rows, which mutual friendship made the same as theirs; it now reads the rows of people who added them.
 - `POST /me/friend-invites` becomes "add by email"; `invite_friend` keeps its name for agents, with the new meaning in its description.
 - The welcome page's `GET /me/invited-by` stays; its box's action becomes adding the inviter.
 - Sharing's count becomes unseen "added you" notifications, not requests.
@@ -68,6 +68,17 @@ Groups are already in the data (`person_group`, `group_member`) and can already 
 6. **"New collections are seen by"** in Settings, the create sheet, and the welcome page. About a day; one column.
 
 Following and groups beyond Friends are later plans.
+
+## What the build settled
+
+- **Migration 0016** turns every open request into the add its sender asked for, and adds three person columns: `sharing_seen_at` (Sharing's count of new adds), `default_visibility` (`private` or `friends`), and `friend_emails`. No table is added; the `friend_request` edge kind is no longer written.
+- **Operations renamed** to say what they do: `addFriend` (`add_friend` for agents) and `removeFriend` (`remove_friend`), on the same `/people/{handle}/friend` path. New: `POST /me/friends/seen` and `GET /me/known`.
+- **Accepting an emailed friend invite is mutual**: the invite was the sender's add, and the click is the invitee's add back. Signing up with an invited address, without that click, only puts the invitee in the sender's Friends; the welcome page's box adds back.
+- **The "added you" email goes once per adder**, judged from the activity log: removing someone and adding them again sends nothing. It links to the adder's profile, where Add back is one tap.
+- **The feed never tells a one-way add**, only `befriended`, so no one learns who is in whose Friends. Its marks need the other person's row as well as yours.
+- **Whose marks you see** (friends map, "friends who marked this", overlap) now reads the rows of people who added you; under mutual friendship it read your own, which was the same thing.
+- **The QR code** is drawn from `qrcode-generator`'s module grid in the page's own ink, on Sharing under Add by email. The friend link goes out through the system share sheet on a touch device and is copied elsewhere.
+- **Tests** in `worker/tests/social.test.ts` cover one-way adding, the count and its clearing, the first-time notice and email, adding back to friends, quiet removal, the feed and overlap reading both rows, the friend link changing nothing, add by email, people you already share with, and the default visibility.
 
 ## Steelman: keep friendship mutual
 

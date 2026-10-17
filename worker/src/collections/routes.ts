@@ -258,7 +258,9 @@ collections.post("/", validated("createCollection"), requireScope("write:collect
   const kind = input.kind ?? "list";
   if (kind === "saved") return c.json({ error: "invalid", message: "Saved is implicit; use /me/saved" }, 400);
   if (kind === "ranked" && !input.item_type) return c.json({ error: "invalid", message: "A ranked collection needs item_type" }, 400);
-  const { kind: _k, visibility, ...body } = input;
+  const { kind: _k, visibility: asked, ...body } = input;
+  // Unsaid, a new collection is seen by whom its maker chose in Settings (plans/48): only them, or their Friends.
+  const visibility = asked ?? (await c.env.DB.prepare("SELECT default_visibility FROM person WHERE id = ?").bind(viewer.personId).first<{ default_visibility: "private" | "friends" }>())?.default_visibility ?? "private";
   const row = await createCollection(c.env, viewer, kind, body);
   await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "created", attrs: { title: body.title, kind } });
   if (visibility && visibility !== "private") {

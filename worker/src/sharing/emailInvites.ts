@@ -91,11 +91,12 @@ export async function acceptEmailInvite(env: Env, personId: string, invite: Emai
   const spent = await env.DB.prepare(`UPDATE ${table} SET claimed_at = ?, claimed_by = ? WHERE id = ? AND claimed_at IS NULL`).bind(now, personId, invite.id).run();
   if (!spent.meta.changes) {
     // Claimed a moment ago for this same person, as signing up with the
-    // address does, which leaves a friend request: the click still says yes.
+    // address does, which puts them in the inviter's Friends: the click
+    // still adds the inviter back.
     const mine = await env.DB.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ? AND claimed_by = ?`).bind(invite.id, personId).first();
     if (mine && invite.kind === "friend" && invite.invitedBy !== personId) {
-      const { askFriend } = await import("../people/routes");
-      await askFriend(env, asSession(personId), invite.invitedBy);
+      const { addFriend } = await import("../people/routes");
+      await addFriend(env, asSession(personId), invite.invitedBy);
     }
     return { ok: true, emailAdded: false };
   }
@@ -118,10 +119,10 @@ export async function acceptEmailInvite(env: Env, personId: string, invite: Emai
     const { notify } = await import("../social/notify");
     await notify(env, seq, [invite.invitedBy], personId);
   } else if (invite.invitedBy !== personId) {
-    // The inviter asked; the click answers yes.
-    const { askFriend } = await import("../people/routes");
-    await askFriend(env, asSession(invite.invitedBy), personId);
-    await askFriend(env, asSession(personId), invite.invitedBy);
+    // The invite was the inviter's add; accepting it is the invitee's add back (plans/48).
+    const { addFriend } = await import("../people/routes");
+    await addFriend(env, asSession(invite.invitedBy), personId);
+    await addFriend(env, asSession(personId), invite.invitedBy);
   }
 
   // The address joins the account. Apple's relay addresses are kept off

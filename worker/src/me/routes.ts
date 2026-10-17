@@ -29,11 +29,20 @@ me.get("/", validated("getMe"), requireScope("read"), async (c) => {
   const person = await getPerson(c.env, c.var.viewer!.personId);
   if (!person) return c.json({ error: "unauthenticated" }, 401);
   // Your own setting comes with you, and only to you.
-  return c.json({ ...serializePerson(person), marks_visibility: person.marks_visibility ?? "friends", collections_sort: person.collections_sort ?? null });
+  return c.json({
+    ...serializePerson(person),
+    marks_visibility: person.marks_visibility ?? "friends",
+    collections_sort: person.collections_sort ?? null,
+    default_visibility: person.default_visibility ?? "private",
+    friend_emails: person.friend_emails !== 0,
+  });
 });
 
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
-  const input = c.var.validated.body as { handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me"; collections_sort?: "added" | "updated" | "name" | null };
+  const input = c.var.validated.body as {
+    handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me";
+    collections_sort?: "added" | "updated" | "name" | null; default_visibility?: "private" | "friends"; friend_emails?: boolean;
+  };
   const personId = c.var.viewer!.personId;
   if (input.handle !== undefined) {
     const result = await changeHandle(c.env, personId, input.handle);
@@ -42,11 +51,15 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
   }
   const sets: string[] = [];
   const binds: unknown[] = [];
-  for (const k of ["display_name", "avatar", "bio", "marks_visibility", "collections_sort"] as const) {
+  for (const k of ["display_name", "avatar", "bio", "marks_visibility", "collections_sort", "default_visibility"] as const) {
     if (k in input) {
       sets.push(`${k} = ?`);
       binds.push(input[k] ?? null);
     }
+  }
+  if (input.friend_emails !== undefined) {
+    sets.push("friend_emails = ?");
+    binds.push(input.friend_emails ? 1 : 0);
   }
   if (sets.length) await c.env.DB.prepare(`UPDATE person SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, personId).run();
   return c.json(serializePerson((await getPerson(c.env, personId))!));
@@ -81,7 +94,7 @@ me.post("/friend-link", validated("createFriendLink"), requireScope("write:socia
 
 me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
   const viewerId = c.var.viewer!.personId;
-  // One trip: the collections, and what waits for an answer (plans/26), friend requests from anyone not blocked either way.
+  // One trip: the collections, and what's new on Sharing.
   const [rows, waiting] = await c.env.DB.batch([
     c.env.DB.prepare(
       `SELECT id, title, subtype AS kind, json_extract(body, '$.slug') AS slug, json_extract(body, '$.item_type') AS item_type,
@@ -91,8 +104,11 @@ me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
         ORDER BY updated_at DESC
         LIMIT 50`,
     ).bind(LIST_MEDIA_TYPE, viewerId),
+    // New on Sharing (plans/48): people who added the viewer since they last looked, whom they haven't added, not blocked either way.
     c.env.DB.prepare(
-      `SELECT count(*) AS n FROM edge r WHERE r.to_id = ? AND r.kind = 'friend_request'
+      `SELECT count(*) AS n FROM edge r JOIN person me ON me.id = r.to_id WHERE r.to_id = ?1 AND r.kind = 'friend'
+          AND r.created_at > coalesce(me.sharing_seen_at, '')
+          AND NOT EXISTS (SELECT 1 FROM edge y WHERE y.kind = 'friend' AND y.from_id = ?1 AND y.to_id = r.from_id)
           AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = r.to_id AND b.to_id = r.from_id) OR (b.from_id = r.from_id AND b.to_id = r.to_id)))`,
     ).bind(viewerId),
   ]);
@@ -124,14 +140,13 @@ me.post("/friend-invites", validated("inviteFriend"), requireScope("write:social
   const { email } = c.var.validated.body as { email: string };
   const addr = email.trim().toLowerCase();
   const { personWithEmail, newInviteToken, inviteFootnote } = await import("../sharing/emailInvites");
-  // An address already on an account, its first or one added later, is a friend request to that person now.
+  // An address already on an account, its first or one added later, is that person added to Friends now (plans/48).
   const known = await personWithEmail(c.env, addr);
   if (known) {
     if (known.id === viewer.personId) return c.json({ error: "invalid", message: "That is you" }, 400);
-    const { askFriend, relationship } = await import("../people/routes");
-    const { isBlocked } = await import("../access/roleFor");
-    if (!(await isBlocked(c.env, known.id, viewer.personId))) await askFriend(c.env, viewer, known.id);
-    return c.json({ kind: "request", person: { ...serializePerson(known), relationship: await relationship(c.env, viewer.personId, known.id) } }, 200);
+    const { addFriend, relationship } = await import("../people/routes");
+    await addFriend(c.env, viewer, known.id, c.executionCtx);
+    return c.json({ kind: "added", person: { ...serializePerson(known), relationship: await relationship(c.env, viewer.personId, known.id) } }, 200);
   }
   const since = new Date(Date.now() - 3600_000).toISOString();
   const recent = await c.env.DB.prepare(
@@ -250,28 +265,62 @@ me.delete("/emails/:email", validated("removeEmail"), sessionOnly, async (c) => 
   return c.body(null, 204);
 });
 
+/**
+ * The person's Friends and who shares with them (plans/48): `friends` are the
+ * people they added, each marked `mutual` when that person added them too;
+ * `shares_with_you` are people who added them whom they haven't added, newest
+ * first, each marked `new` when added since they last looked (`POST
+ * /me/friends/seen`). Blocked people, either way, are left out.
+ */
 me.get("/friends", validated("listFriends"), requireScope("read"), async (c) => {
   const me = c.var.viewer!.personId;
+  const [rows, mine] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT e.from_id, e.created_at AS added_at, p.* FROM edge e JOIN person p ON p.id = CASE WHEN e.from_id = ?1 THEN e.to_id ELSE e.from_id END
+        WHERE (e.from_id = ?1 OR e.to_id = ?1) AND e.kind = 'friend' AND p.deleted_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = ?1 AND b.to_id = p.id) OR (b.from_id = p.id AND b.to_id = ?1)))
+        ORDER BY p.handle`,
+    ).bind(me),
+    c.env.DB.prepare("SELECT sharing_seen_at FROM person WHERE id = ?").bind(me),
+  ]);
+  const seenAt = (mine!.results[0] as { sharing_seen_at: string | null } | undefined)?.sharing_seen_at ?? "";
+  const people = rows!.results as (PersonRow & { from_id: string; added_at: string })[];
+  const theirs = new Map(people.filter((r) => r.from_id !== me).map((r) => [r.id, r]));
+  const yours = people.filter((r) => r.from_id === me);
+  const added = new Set(yours.map((r) => r.id));
+  const friends = yours.map((r) => ({ ...serializePerson(r), mutual: theirs.has(r.id) }));
+  const sharesWithYou = [...theirs.values()]
+    .filter((r) => !added.has(r.id))
+    .sort((a, b) => b.added_at.localeCompare(a.added_at))
+    .map((r) => ({ ...serializePerson(r), added_at: r.added_at, new: r.added_at > seenAt }));
+  return c.json({ friends, shares_with_you: sharesWithYou });
+});
+
+/** Marks who shares with the person as seen, so Sharing's count clears. */
+me.post("/friends/seen", validated("markSharingSeen"), requireScope("read"), async (c) => {
+  await c.env.DB.prepare("UPDATE person SET sharing_seen_at = ? WHERE id = ?").bind(nowIso(), c.var.viewer!.personId).run();
+  return c.body(null, 204);
+});
+
+/**
+ * People the person already shares a collection with, either way, who aren't
+ * in their Friends (plans/48): offered on Sharing with Add to Friends. Not
+ * suggestions of strangers; only people already in a collection with them.
+ */
+me.get("/known", validated("listKnownPeople"), requireScope("read"), async (c) => {
+  const me = c.var.viewer!.personId;
   const rows = await c.env.DB.prepare(
-    `SELECT e.kind, e.from_id, e.to_id, p.* FROM edge e JOIN person p ON p.id = CASE WHEN e.from_id = ? THEN e.to_id ELSE e.from_id END
-     WHERE (e.from_id = ? OR e.to_id = ?) AND e.kind IN ('friend', 'friend_request') AND p.deleted_at IS NULL ORDER BY p.handle`,
+    `SELECT DISTINCT p.* FROM person p
+      WHERE p.deleted_at IS NULL AND p.id <> ?1
+        AND (p.id IN (SELECT g.principal_id FROM access_grant g JOIN entity e ON e.id = g.resource_id WHERE g.resource_kind = 'entity' AND g.principal_kind = 'person' AND e.owner_id = ?1 AND e.deleted_at IS NULL)
+          OR p.id IN (SELECT e.owner_id FROM access_grant g JOIN entity e ON e.id = g.resource_id WHERE g.resource_kind = 'entity' AND g.principal_kind = 'person' AND g.principal_id = ?1 AND e.deleted_at IS NULL))
+        AND NOT EXISTS (SELECT 1 FROM edge f WHERE f.kind = 'friend' AND f.from_id = ?1 AND f.to_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = ?1 AND b.to_id = p.id) OR (b.from_id = p.id AND b.to_id = ?1)))
+      ORDER BY p.display_name LIMIT 24`,
   )
-    .bind(me, me, me)
-    .all<PersonRow & { kind: string; from_id: string; to_id: string }>();
-  const friends = [];
-  const incoming = [];
-  const outgoing = [];
-  const seen = new Set<string>();
-  for (const r of rows.results) {
-    if (r.kind === "friend") {
-      if (r.from_id === me && !seen.has(r.id)) {
-        seen.add(r.id);
-        friends.push(serializePerson(r));
-      }
-    } else if (r.to_id === me) incoming.push(serializePerson(r));
-    else outgoing.push(serializePerson(r));
-  }
-  return c.json({ friends, incoming, outgoing });
+    .bind(me)
+    .all<PersonRow>();
+  return c.json({ people: rows.results.map(serializePerson) });
 });
 
 me.delete("/", validated("deleteAccount"), requireScope("share"), async (c) => {

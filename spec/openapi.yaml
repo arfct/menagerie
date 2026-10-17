@@ -100,6 +100,8 @@ paths:
                 bio: { type: [string, "null"], maxLength: 500 }
                 marks_visibility: { type: string, enum: [friends, me] }
                 collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "The order your Collections page opens in; null is newest first." }
+                default_visibility: { type: string, enum: [private, friends], description: "Who sees a new collection when you don't say: only you, or your Friends (plans/48)." }
+                friend_emails: { type: boolean, description: "Whether someone adding you to their Friends also comes by email, once per person (plans/48)." }
       responses:
         "200": { $ref: "#/components/responses/Person" }
         "400": { $ref: "#/components/responses/Error" }
@@ -199,7 +201,7 @@ paths:
                 properties:
                   waiting:
                     type: object
-                    description: "What waits for an answer from the viewer (plans/26): friend requests received."
+                    description: "What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added."
                     required: [friends]
                     properties:
                       friends: { type: integer, minimum: 0 }
@@ -312,19 +314,55 @@ paths:
       x-mcp-tool: list_friends
       x-scope: read
       tags: [me, people]
-      summary: Friends, and pending requests in both directions
+      summary: Your Friends, and who shares with you
+      description: "Your Friends are the people you added, who see what you share with friends; each is `mutual` when they added you too (plans/48). `shares_with_you` are people who added you whom you haven't added, newest first, each `new` if added since you last looked at Sharing. Blocked people are left out."
       responses:
         "200":
-          description: Friends and requests.
+          description: Friends and who shares with you.
           content:
             application/json:
               schema:
                 type: object
-                required: [friends, incoming, outgoing]
+                required: [friends, shares_with_you]
                 properties:
-                  friends: { type: array, items: { $ref: "#/components/schemas/Person" } }
-                  incoming: { type: array, items: { $ref: "#/components/schemas/Person" } }
-                  outgoing: { type: array, items: { $ref: "#/components/schemas/Person" } }
+                  friends:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Person" }
+                        - { type: object, required: [mutual], properties: { mutual: { type: boolean } } }
+                  shares_with_you:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Person" }
+                        - { type: object, required: [added_at, new], properties: { added_at: { $ref: "#/components/schemas/Timestamp" }, new: { type: boolean } } }
+  /me/friends/seen:
+    post:
+      operationId: markSharingSeen
+      x-scope: read
+      tags: [me]
+      summary: Mark who shares with you as seen
+      description: Clears Sharing's count of new adds (plans/48).
+      responses:
+        "204": { description: Marked. }
+  /me/known:
+    get:
+      operationId: listKnownPeople
+      x-scope: read
+      tags: [me, people]
+      summary: People you already share a collection with, not in your Friends
+      description: "Only people with a grant on a collection you own, or who own one you have a grant on (plans/48); never strangers. Offered on Sharing with Add to Friends."
+      responses:
+        "200":
+          description: People.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people]
+                properties:
+                  people: { type: array, items: { $ref: "#/components/schemas/Person" } }
   /me/tokens:
     get:
       operationId: listTokens
@@ -374,7 +412,7 @@ paths:
       x-scope: write:social
       tags: [people]
       summary: Ask someone to be friends by their email address
-      description: "An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address."
+      description: "An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address."
       requestBody:
         required: true
         content:
@@ -386,14 +424,14 @@ paths:
                 email: { type: string, format: email }
       responses:
         "200":
-          description: A friend request to the person with that address.
+          description: The person with that address, added to your Friends.
           content:
             application/json:
               schema:
                 type: object
                 required: [kind, person]
                 properties:
-                  kind: { type: string, enum: [request] }
+                  kind: { type: string, enum: [added] }
                   person: { $ref: "#/components/schemas/PersonWithRelationship" }
         "201":
           description: An invite emailed to the address.
@@ -1765,8 +1803,8 @@ paths:
       x-mcp-tool: create_friend_link
       x-scope: write:social
       tags: [people]
-      summary: A link that asks whoever opens it to be your friend
-      description: "Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it."
+      summary: A link to your profile that offers Add to Friends
+      description: "Your profile's address with the link's token, so whoever opens it sees who sent it, with Add to Friends: their own act, which tells you, so you can add them back (plans/48). Opening it shares nothing of yours. One link per person, kept until `regenerate` replaces it."
       requestBody:
         content:
           application/json:
@@ -1869,7 +1907,7 @@ paths:
       x-scope: write:social
       tags: [sharing]
       summary: Open an invite link
-      description: "A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address."
+      description: "A collection's link adds the opener to its people (plans/24). A person's friend link changes nothing: it says whose it is and where you stand, and the page offers Add to Friends, the opener's own act (plans/48). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address."
       responses:
         "200":
           description: Where the link leads, as the viewer now sees it.
@@ -2005,12 +2043,12 @@ paths:
   /people/{handle}/friend:
     parameters: [{ $ref: "#/components/parameters/handle" }]
     post:
-      operationId: friendRequest
-      x-mcp-tool: friend_request
+      operationId: addFriend
+      x-mcp-tool: add_friend
       x-scope: write:social
       tags: [people]
-      summary: Send a friend request, or accept one they sent
-      description: If they already requested you, this accepts and both `friend` rows are written.
+      summary: Add someone to your Friends
+      description: "At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends."
       responses:
         "200":
           description: The relationship after the call.
@@ -2018,11 +2056,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Relationship" }
     delete:
-      operationId: unfriend
-      x-mcp-tool: unfriend
+      operationId: removeFriend
+      x-mcp-tool: remove_friend
       x-scope: write:social
       tags: [people]
-      summary: Withdraw a request, decline one, or end a friendship
+      summary: Take someone out of your Friends
+      description: "Quietly: they stop seeing what you share with friends, and aren't told. Your place in their Friends, if they added you, doesn't change (plans/48)."
       responses:
         "204": { description: Done. }
   /people/{handle}/block:
@@ -2549,14 +2588,17 @@ components:
         avatar: { type: [string, "null"] }
         bio: { type: [string, "null"] }
         marks_visibility: { type: string, enum: [friends, me], description: "Yours only: who sees your marks, friends (the default) or only you (plans/25)." }
+        default_visibility: { type: string, enum: [private, friends], description: "Yours only: who sees a new collection when you don't say, only you (the default) or your Friends (plans/48)." }
+        friend_emails: { type: boolean, description: "Yours only: whether someone adding you to their Friends also comes by email (plans/48)." }
         collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "Yours only: the order your Collections page opens in, when you saved one." }
     Relationship:
       type: object
-      required: [friend, friend_requested, friend_request_received, blocked]
+      description: "Where you and a person stand (plans/48)."
+      required: [you_share, shares_with_you, friends, blocked]
       properties:
-        friend: { type: boolean }
-        friend_requested: { type: boolean }
-        friend_request_received: { type: boolean }
+        you_share: { type: boolean, description: You added them to your Friends; they see what you share with friends. }
+        shares_with_you: { type: boolean, description: They added you to their Friends; you see what they share with friends. }
+        friends: { type: boolean, description: Both. }
         blocked: { type: boolean }
     PersonWithRelationship:
       allOf:
@@ -2692,7 +2734,7 @@ components:
         category: { type: string, maxLength: 100, description: "Ranking category, such as coffee." }
         display: { $ref: "#/components/schemas/Display" }
         sections: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Section" }, description: "The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty." }
-        visibility: { type: string, enum: [private, link, friends, public], default: private, description: Preset written as grants. }
+        visibility: { type: string, enum: [private, link, friends, public], description: "Preset written as grants. Left out, it's the maker's `default_visibility`: private unless they chose Friends (plans/48)." }
     CollectionPatch:
       type: object
       properties:

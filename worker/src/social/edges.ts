@@ -1,12 +1,14 @@
 import type { Env } from "../../workers/env";
 import { nowIso } from "../db/ids";
 
-// The graph (plans/03, Graph; plans/26): friend is two rows after accept,
-// and implies following; block is one-way, deletes every other edge between
-// the two, and hides each from the other everywhere. People are not followed
-// one-way any more; collections still are (relation kind follows).
+// The graph (plans/03, Graph; plans/48): a friend edge from A to B means A
+// added B to A's Friends, so B sees what A shares with friends. It's one
+// person's act and needs no answer; two people who have each added the other
+// are friends. Block is one-way, deletes every other edge between the two,
+// and hides each from the other everywhere. People are not followed;
+// collections are (relation kind follows).
 
-export type EdgeKind = "friend_request" | "friend" | "block";
+export type EdgeKind = "friend" | "block";
 
 export async function hasEdge(env: Env, from: string, to: string, kind: EdgeKind): Promise<boolean> {
   return (await env.DB.prepare("SELECT 1 AS x FROM edge WHERE from_id = ? AND to_id = ? AND kind = ?").bind(from, to, kind).first()) !== null;
@@ -22,28 +24,17 @@ export async function dropEdge(env: Env, from: string, to: string, kind: EdgeKin
   return r.meta.changes > 0;
 }
 
-export type FriendOutcome = "requested" | "accepted" | "already_friends" | "already_requested";
+export type AddOutcome = "added" | "befriended" | "already";
 
-/** Sends a request, or accepts one they already sent. */
-export async function friendRequest(env: Env, me: string, them: string): Promise<FriendOutcome> {
-  if (await hasEdge(env, me, them, "friend")) return "already_friends";
-  if (await hasEdge(env, them, me, "friend_request")) {
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM edge WHERE from_id = ? AND to_id = ? AND kind = 'friend_request'").bind(them, me),
-      env.DB.prepare("INSERT OR IGNORE INTO edge (from_id, to_id, kind, created_at) VALUES (?, ?, 'friend', ?)").bind(me, them, nowIso()),
-      env.DB.prepare("INSERT OR IGNORE INTO edge (from_id, to_id, kind, created_at) VALUES (?, ?, 'friend', ?)").bind(them, me, nowIso()),
-    ]);
-    return "accepted";
-  }
-  const created = await putEdge(env, me, them, "friend_request");
-  return created ? "requested" : "already_requested";
+/** Adds `them` to `me`'s Friends: at once, one way. "befriended" when they had already added `me`. */
+export async function addToFriends(env: Env, me: string, them: string): Promise<AddOutcome> {
+  if (!(await putEdge(env, me, them, "friend"))) return "already";
+  return (await hasEdge(env, them, me, "friend")) ? "befriended" : "added";
 }
 
-/** Withdraws a request, declines one, or ends a friendship. */
-export async function unfriend(env: Env, me: string, them: string): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM edge WHERE kind IN ('friend', 'friend_request') AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))").bind(me, them, them, me),
-  ]);
+/** Takes `them` out of `me`'s Friends, quietly. Their Friends, if `me` is in it, doesn't change. */
+export async function removeFromFriends(env: Env, me: string, them: string): Promise<void> {
+  await dropEdge(env, me, them, "friend");
 }
 
 /** Blocks: every other edge between the two goes, and the block is written. */
@@ -57,6 +48,7 @@ export async function block(env: Env, me: string, them: string): Promise<void> {
   ]);
 }
 
+/** The people in the person's Friends: whom they added. */
 export async function friendsOf(env: Env, personId: string): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT to_id FROM edge WHERE from_id = ? AND kind = 'friend'").bind(personId).all<{ to_id: string }>();
   return rows.results.map((r) => r.to_id);
