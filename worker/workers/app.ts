@@ -94,7 +94,7 @@ export default {
       return oauth.fetch(request, env, ctx);
     }
     if (pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /unsubscribe/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
     }
     if (AGENT_PATHS.has(pathname)) {
       return agents.fetch(request, env, ctx);

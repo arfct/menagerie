@@ -40,7 +40,7 @@ me.get("/", validated("getMe"), requireScope("read"), async (c) => {
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
   const input = c.var.validated.body as {
     handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me";
-    collections_sort?: "added" | "updated" | "name" | null; default_visibility?: "private" | "friends";
+    collections_sort?: "added" | "updated" | "name" | null; default_visibility?: "private" | "friends"; share_emails?: boolean;
   };
   const personId = c.var.viewer!.personId;
   if (input.handle !== undefined) {
@@ -57,6 +57,12 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
     }
   }
   if (sets.length) await c.env.DB.prepare(`UPDATE person SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, personId).run();
+  if (input.share_emails !== undefined) {
+    // One switch for every address on the account, the same list the emails' unsubscribe links write.
+    const { setUnsubscribed } = await import("../email/unsubscribe");
+    const addresses = (await c.env.DB.prepare("SELECT DISTINCT lower(email) AS email FROM auth_identity WHERE person_id = ? AND email IS NOT NULL").bind(personId).all<{ email: string }>()).results;
+    for (const a of addresses) await setUnsubscribed(c.env, a.email, !input.share_emails);
+  }
   return c.json(serializePerson((await getPerson(c.env, personId))!));
 });
 
@@ -234,7 +240,9 @@ async function emailsOf(env: ApiEnv["Bindings"], personId: string) {
 
 me.get("/emails", validated("listEmails"), sessionOnly, async (c) => {
   if (!isSession(c)) return c.json({ error: "forbidden", message: "Manage email addresses from a signed-in browser" }, 403);
-  return c.json({ emails: await emailsOf(c.env, c.var.viewer!.personId) });
+  const { personUnsubscribed } = await import("../email/unsubscribe");
+  // Whether shares are also emailed comes with the addresses they'd go to (Settings reads both).
+  return c.json({ emails: await emailsOf(c.env, c.var.viewer!.personId), share_emails: !(await personUnsubscribed(c.env, c.var.viewer!.personId)) });
 });
 
 me.delete("/emails/:email", validated("removeEmail"), sessionOnly, async (c) => {

@@ -87,6 +87,10 @@
             "friends"
           ],
           "description": "Who sees a new collection when you don't say: only you, or your Friends (plans/48)."
+        },
+        "share_emails": {
+          "type": "boolean",
+          "description": "Whether a collection shared with you is also emailed, to every address on your account. The same list an email's unsubscribe link writes."
         }
       },
       "additionalProperties": false

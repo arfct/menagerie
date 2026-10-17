@@ -81,8 +81,12 @@ sharing.post("/:id/grants", validated("grant"), requireScope("share"), async (c)
   } else if (principal_kind === "link") {
     await ensureLink(c.env, c.var.viewer!, r.row.id, role, false);
   }
+  // A share with one person who didn't hold it is emailed to them too (decided 2026-10-17); a role change isn't.
+  const { emailShare, holdsGrant } = await import("../email/shared");
+  const fresh = principal_kind === "person" && !(await holdsGrant(c.env, r.row.id, principalId));
   if (principal_kind !== "link") await putGrant(c.env, c.var.viewer!, r.row.id, principal_kind, principalId, role);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "granted", targetKind: principal_kind === "person" ? "person" : principal_kind === "group" ? "group" : undefined, targetId: principalId || undefined, attrs: { principal_kind, role } });
+  if (fresh) c.executionCtx.waitUntil(emailShare(c.env, { sharerId: c.var.viewer!.personId, personId: principalId, collection: r.row }));
   const g = (await grantsFor(c.env, r.row.id)).find((x) => x.principal_kind === principal_kind && x.principal_id === principalId)!;
   return c.json(await serializeGrant(c.env, g));
 });
@@ -256,7 +260,10 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
   const known = await personWithEmail(c.env, addr);
   if (known) {
     if (known.id === r.row.owner_id) return c.json({ error: "invalid", message: "That is you" }, 400);
+    const { emailShare, holdsGrant } = await import("../email/shared");
+    const fresh = !(await holdsGrant(c.env, r.row.id, known.id));
     await putGrant(c.env, viewer, r.row.id, "person", known.id, role);
+    if (fresh) c.executionCtx.waitUntil(emailShare(c.env, { sharerId: viewer.personId, personId: known.id, collection: r.row }));
     const seq = await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "granted", targetKind: "person", targetId: known.id, attrs: { principal_kind: "person", role, by_invite: true } });
     const { notify } = await import("../social/notify");
     await notify(c.env, seq, [known.id], viewer.personId);
@@ -273,8 +280,10 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
     .run();
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "invited", attrs: { role } });
   const { resendMailer } = await import("../auth/email");
+  const { isUnsubscribed, unsubscribeHeaders, unsubscribeLinks } = await import("../email/unsubscribe");
   const mailer = resendMailer(c.env);
-  if (mailer) {
+  // An address that unsubscribed gets no email; the invite still waits, and resolves if they sign up.
+  if (mailer && !(await isUnsubscribed(c.env, addr))) {
     const { getPerson } = await import("../auth/people");
     const inviter = await getPerson(c.env, viewer.personId);
     // The invite's own link (plans/44): it opens the invite with any account, or signs in as this address.
@@ -282,12 +291,15 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
     const title = (JSON.parse(r.row.body ?? "{}") as { title?: string }).title ?? "a list";
     const who = `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""})`;
     const after = inviteFootnote();
+    const { page: stop } = await unsubscribeLinks(c.env, addr);
+    const footer = "Don't want invites from Menagerie? Unsubscribe:";
     c.executionCtx.waitUntil(
       mailer.send({
         to: addr,
         subject: `${inviter?.display_name ?? "Someone"} shared “${title}” with you`,
-        text: `${who} shared “${title}” on Menagerie. Open it here:\n\n${link}\n\n${after}\n`,
-        html: `<p>${who} shared “${title}” on Menagerie. Open it here:</p><p><a href="${link}">${link}</a></p><p style="color:#888">${after}</p>`,
+        text: `${who} shared “${title}” on Menagerie. Open it here:\n\n${link}\n\n${after}\n\n${footer} ${stop}\n`,
+        html: `<p>${who} shared “${title}” on Menagerie. Open it here:</p><p><a href="${link}">${link}</a></p><p style="color:#888">${after}</p><p style="color:#888">Don't want invites from Menagerie? <a href="${stop}">Unsubscribe</a>.</p>`,
+        headers: await unsubscribeHeaders(c.env, addr),
       }).catch((err) => console.error("invite send failed", err)),
     );
   }
@@ -355,6 +367,8 @@ sharing.post("/:id/requests/:request_id", validated("resolveAccessRequest"), req
   await c.env.DB.prepare("UPDATE access_request SET status = ?, resolved_at = ? WHERE id = ?").bind(decision, nowIso(), q.id).run();
   if (decision === "granted") {
     await putGrant(c.env, c.var.viewer!, r.row.id, "person", q.requester_id, q.role);
+    const { emailShare } = await import("../email/shared");
+    c.executionCtx.waitUntil(emailShare(c.env, { sharerId: c.var.viewer!.personId, personId: q.requester_id, collection: r.row, approved: true }));
     const seq = await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "granted", targetKind: "person", targetId: q.requester_id, attrs: { principal_kind: "person", role: q.role, by_request: true } });
     const { notify } = await import("../social/notify");
     await notify(c.env, seq, [q.requester_id], c.var.viewer!.personId);
