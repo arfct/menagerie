@@ -16,7 +16,7 @@ The distillation rejects both a hosted identity platform and link-only sharing, 
 
 ## Graph
 
-`Edge(from, to, kind)` with `follow` (one-way), `friend_request`, `friend` (stored as two rows after accept), `block` (one-way; deletes every other edge between the two and hides each from the other everywhere). `Group(id, owner, name, members_can_add)` and `GroupMember` make a share target.
+`Edge(from, to, kind)` with `follow` (one-way), `friend_request`, `friend` (stored as two rows after accept; since [48](48-friends-as-a-group.md), one row is one person adding another to their Friends, and `friend_request` is gone), `block` (one-way; deletes every other edge between the two and hides each from the other everywhere). `Group(id, owner, name, members_can_add)` and `GroupMember` make a share target.
 
 ## Access
 

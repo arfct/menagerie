@@ -1,6 +1,6 @@
 # Friends and notifications: one relationship, one inbox, one link
 
-_Plan 26. 2026-10-07. Proposed, not built. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [24](24-pages-and-people.md) (the Friends page, invite links for collections), [25](25-marks.md) (friends-visible marks and profiles)._
+_Plan 26. 2026-10-07. Proposed, not built. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [24](24-pages-and-people.md) (the Friends page, invite links for collections), [25](25-marks.md) (friends-visible marks and profiles). Friendship is no longer mutual by request: [48](48-friends-as-a-group.md) makes adding someone to Friends one person's act; the friend link, the counts, and the Share dialog's rows here still stand, with 48's meanings._
 
 ## Summary
 

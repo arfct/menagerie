@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
-import { FriendLinkButton } from "../components/FriendLinkButton";
+import { FriendLinkButton, FriendLinkQr } from "../components/FriendLinkButton";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
@@ -97,7 +97,8 @@ function sentence(r: Run, meId: string | null): string {
 }
 
 function Friends() {
-  const { friends, incoming, outgoing, invites, activity, collections } = Route.useLoaderData();
+  const { friends, sharesWithYou, known, invites, activity, collections } = Route.useLoaderData();
+  const fresh = sharesWithYou.filter((p) => p.new).length;
   const me = useRoot().me;
   const runs = runsOf(activity);
   const days: { day: string; runs: Run[] }[] = [];
@@ -109,32 +110,41 @@ function Friends() {
   return (
     <main className="page">
       <h1 className="sr-only">Sharing</h1>
-      <PageHeader caption={<>{plural(friends.length, "friend")}{incoming.length ? <><br />{plural(incoming.length, "request")} waiting</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
+      <PageHeader caption={<>{plural(friends.length, "friend")}{fresh ? <><br />{fresh} new</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
 
-      {incoming.length > 0 && (
+      {/* People who added you to their Friends, whom you haven't added (plans/48): you see what they share with friends; Add back shares yours. */}
+      {sharesWithYou.length > 0 && (
         <section className="mb-10">
-          <h2 className="type-label mb-3">Asking to be friends</h2>
-          <ul className="flex flex-col gap-2">{incoming.map((p) => <li key={p.id}><Request person={p} /></li>)}</ul>
+          <h2 className="type-label mb-3">Shares with you</h2>
+          <ul className="flex flex-col gap-2">{sharesWithYou.map((p) => <li key={p.id}><PersonRow person={p} note={p.new ? "added you · new" : "added you"} action="Add back" /></li>)}</ul>
         </section>
       )}
 
       <section className="mb-12">
-        {friends.length === 0 && outgoing.length === 0 ? (
+        {friends.length === 0 ? (
           <div className="flex max-w-xl flex-col items-start gap-3">
             <Icon name="people" className="!h-12 !w-12 muted" />
-            <p className="body-large">No friends here yet. Send someone your friend link, ask them by email, or find them by their handle. Friends see what you share with friends, and you see theirs.</p>
+            <p className="body-large">No one in your Friends yet. Add someone from their profile or by email, or send your friend link. The people you add see what you share with friends; when they add you back, you see theirs.</p>
             <div className="flex gap-2"><FriendLinkButton className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
           </div>
         ) : (
-          <ul className="friend-row" aria-label="Friends">
-            {friends.map((p) => <li key={p.id}><FriendTile person={p} /></li>)}
-            {outgoing.map((p) => <li key={p.id}><Asked person={p} /></li>)}
+          <ul className="friend-row" aria-label="Your Friends">
+            {friends.map((p) => <li key={p.id}><FriendTile person={p} note={p.mutual ? undefined : "sees yours"} /></li>)}
           </ul>
         )}
       </section>
 
+      {/* People already in a collection with you (plans/48): never strangers. */}
+      {known.length > 0 && (
+        <section className="mb-10">
+          <h2 className="type-label mb-3">You share collections with</h2>
+          <ul className="flex flex-col gap-2">{known.map((p) => <li key={p.id}><PersonRow person={p} action="Add to Friends" /></li>)}</ul>
+        </section>
+      )}
+
       <section className="mb-12 flex max-w-xl flex-col gap-3">
         <AskByEmail />
+        <FriendLinkQr />
         {invites.length > 0 && (
           <ul className="flex flex-col gap-1" aria-label="Invited by email">
             {invites.map((i) => <li key={i.id}><Invited invite={i} /></li>)}
@@ -197,26 +207,25 @@ function FriendTile({ person, note }: { person: Person; note?: string }) {
   );
 }
 
-function Request({ person }: { person: Person }) {
+/** A person with one action: Add back, or Add to Friends (plans/48). */
+function PersonRow({ person, note, action }: { person: Person; note?: string; action: string }) {
   const act = useAction(personWrite, { extra: { handle: person.handle }, scope: "person" });
   return (
     <div className="flex items-center gap-3">
       <Avatar person={person} size={40} />
       <Link to={`/@${person.handle}`} className="min-w-0 grow">
         <span className="body-large block truncate">{person.display_name || `@${person.handle}`}</span>
-        <span className="label-medium muted">@{person.handle}</span>
+        <span className="label-medium muted">{note ?? `@${person.handle}`}</span>
       </Link>
-      <act.Form><input type="hidden" name="intent" value="unfriend" /><button type="submit" className="btn btn-text btn-sm" disabled={act.busy}>Decline</button></act.Form>
-      <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>Accept</button></act.Form>
+      <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>{action}</button></act.Form>
     </div>
   );
 }
 
-/** A request you sent, waiting on them, with a way to take it back. */
 /**
- * Asks by email (plans/44): an address on an account, first or added later,
- * is a friend request now; any other gets an invite with its own link. The
- * addresses typed here are shown to no one else.
+ * Adds by email (plans/44, plans/48): an address on an account, first or
+ * added later, adds that person now; any other gets an invite with its own
+ * link. The addresses typed here are shown to no one else.
  */
 function AskByEmail() {
   const [round, setRound] = useState(0);
@@ -226,10 +235,10 @@ function AskByEmail() {
     <div className="flex flex-col gap-1">
       <act.Form key={round} className="flex items-start gap-2">
         <input type="hidden" name="intent" value="invite_friend" />
-        <input className="field" name="email" type="email" required autoComplete="off" placeholder="Ask someone by email" aria-label="Ask someone to be friends by their email" />
-        <button className="btn btn-tonal" type="submit" disabled={act.busy}>Ask</button>
+        <input className="field" name="email" type="email" required autoComplete="off" placeholder="Add someone by email" aria-label="Add someone to your Friends by their email" />
+        <button className="btn btn-tonal" type="submit" disabled={act.busy}>Add</button>
       </act.Form>
-      {sent === "request" && <p className="body-small muted">Asked {act.data?.to}. They answer from their Sharing page.</p>}
+      {sent === "added" && <p className="body-small muted">Added {act.data?.to} to your Friends. They'll hear, and can add you back.</p>}
       {sent === "invite" && <p className="body-small muted">Invited {act.data?.to}. The invite works for 14 days.</p>}
       {act.error && <p className="body-small text-error">{act.error}</p>}
     </div>
@@ -244,16 +253,6 @@ function Invited({ invite }: { invite: FriendInvite }) {
       <span className="body-medium min-w-0 truncate">{invite.email}</span>
       <span className="body-small muted">invited {timeAgo(invite.created_at)}</span>
       <button type="button" className="btn btn-text btn-sm ml-auto" disabled={act.busy} aria-label={`Withdraw the invite to ${invite.email}`} onClick={() => void act.submit({ intent: "withdraw_friend_invite" })}>Withdraw</button>
-    </div>
-  );
-}
-
-function Asked({ person }: { person: Person }) {
-  const act = useAction(personWrite, { extra: { handle: person.handle }, scope: "person" });
-  return (
-    <div className="relative">
-      <FriendTile person={person} note="asked" />
-      <button type="button" className="btn btn-text btn-sm friend-withdraw" disabled={act.busy} onClick={() => void act.submit({ intent: "unfriend" })}>Withdraw</button>
     </div>
   );
 }

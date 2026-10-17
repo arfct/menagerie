@@ -6,7 +6,7 @@ import { record } from "../activity/log";
 import { getPerson, getPersonByHandle, serializePerson } from "../auth/people";
 import { requireScope } from "../auth/viewer";
 import { peopleById, serializeSummary } from "../collections/serialize";
-import { askFriend, relationship } from "../people/routes";
+import { relationship } from "../people/routes";
 import { isBlocked } from "../access/roleFor";
 import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
@@ -218,11 +218,10 @@ invites.post("/:token", validated("acceptInvite"), requireScope("write:social"),
   if (link.resource_kind === "person") {
     const owner = await getPerson(c.env, link.resource_id);
     if (!owner || owner.deleted_at) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
-    if (owner.id !== viewer.personId) {
-      if (await isBlocked(c.env, owner.id, viewer.personId)) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
-      // The request is the link owner's, as if they had found the opener and asked; the opener answers it.
-      await askFriend(c.env, { personId: owner.id, clientId: "session", via: null, scopes: ["write:social"], tokenId: null }, viewer.personId);
-    }
+    // Opening a friend link changes nothing (plans/48): it never shares its
+    // owner's things with whoever holds it. The page offers Add to Friends,
+    // the opener's own act, which tells the owner, who can add back.
+    if (owner.id !== viewer.personId && (await isBlocked(c.env, owner.id, viewer.personId))) return c.json({ error: "not_found", message: "This invite link is no longer valid" }, 404);
     return c.json({ kind: "person", person: { ...serializePerson(owner), relationship: await relationship(c.env, viewer.personId, owner.id) } });
   }
   const row = link.role !== "friend" ? await getCollection(c.env, link.resource_id) : null;

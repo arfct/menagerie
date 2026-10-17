@@ -42,16 +42,20 @@ export const getFeed = createServerFn().handler(async () => {
 
 /** Friends (plans/24): the people, the requests, what they share and you follow, and what they have been doing. */
 export const getFriendsPage = createServerFn().handler(async () => {
-  const [friends, feed, shared, followed, invites] = await Promise.all([
-    apiCall<{ friends: Person[]; incoming: Person[]; outgoing: Person[] }>("/me/friends"),
+  const [friends, feed, shared, followed, invites, known] = await Promise.all([
+    apiCall<{ friends: (Person & { mutual: boolean })[]; shares_with_you: (Person & { added_at: string; new: boolean })[] }>("/me/friends"),
     apiCall<{ items: Activity[] }>("/me/feed"),
     apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
     apiCall<{ invites: FriendInvite[] }>("/me/friend-invites"),
+    apiCall<{ people: Person[] }>("/me/known"),
   ]);
   if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
-  // Each friend's own collections that you can see, a dozen friends at most.
-  const theirs = await Promise.all((friends.ok ? friends.data.friends : []).slice(0, 12).map((p) => apiCall<{ items: CollectionSummary[] }>(`/collections?owner=${encodeURIComponent(p.handle)}`)));
+  // Looked at: Sharing's count of new adds clears (plans/48). The flags above are from before.
+  if (friends.ok && friends.data.shares_with_you.some((p) => p.new)) await apiCall("/me/friends/seen", { method: "POST" });
+  // The collections of the people who share with you that you can see, a dozen people at most.
+  const sharers = friends.ok ? [...friends.data.friends.filter((p) => p.mutual), ...friends.data.shares_with_you] : [];
+  const theirs = await Promise.all(sharers.slice(0, 12).map((p) => apiCall<{ items: CollectionSummary[] }>(`/collections?owner=${encodeURIComponent(p.handle)}`)));
   // What friends keep and share with you and what you follow, freshest first, once each.
   const seen = new Set<string>();
   const collections = [...theirs.flatMap((r) => (r.ok ? r.data.items.filter((c) => c.kind !== "saved") : [])), ...(shared.ok ? shared.data.items : []), ...(followed.ok ? followed.data.items : [])]
@@ -59,8 +63,8 @@ export const getFriendsPage = createServerFn().handler(async () => {
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   return {
     friends: friends.ok ? friends.data.friends : [],
-    incoming: friends.ok ? friends.data.incoming : [],
-    outgoing: friends.ok ? friends.data.outgoing : [],
+    sharesWithYou: friends.ok ? friends.data.shares_with_you : [],
+    known: known.ok ? known.data.people : [],
     invites: invites.ok ? invites.data.invites : [],
     activity: feed.ok ? feed.data.items : [],
     collections,
@@ -81,7 +85,15 @@ export const settingsWrite = createServerFn({ method: "POST" })
     if (intent === "profile") {
       const res = await apiCall<Person>("/me", {
         method: "PATCH",
-        json: { handle: String(form.get("handle") ?? "").trim(), display_name: String(form.get("display_name") ?? "").trim(), bio: String(form.get("bio") ?? "").trim() || null, ...(form.get("marks_visibility") ? { marks_visibility: String(form.get("marks_visibility")) } : {}) },
+        json: {
+          handle: String(form.get("handle") ?? "").trim(),
+          display_name: String(form.get("display_name") ?? "").trim(),
+          bio: String(form.get("bio") ?? "").trim() || null,
+          ...(form.get("marks_visibility") ? { marks_visibility: String(form.get("marks_visibility")) } : {}),
+          ...(form.get("default_visibility") ? { default_visibility: String(form.get("default_visibility")) } : {}),
+          // A checkbox sends nothing when off; the form marks that it carries one.
+          ...(form.get("has_friend_emails") ? { friend_emails: form.get("friend_emails") === "on" } : {}),
+        },
       });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not save") ?? "Could not save" };
     }
@@ -126,12 +138,16 @@ export const welcomeWrite = createServerFn({ method: "POST" })
       const res = await apiCall<Person>("/me", { method: "PATCH", json: { handle: String(form.get("handle") ?? "").trim() } });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not change the handle") ?? "Could not change the handle" };
     }
+    if (intent === "default_visibility") {
+      const res = await apiCall<Person>("/me", { method: "PATCH", json: { default_visibility: String(form.get("default_visibility")) } });
+      return res.ok ? { saved: true } : { error: errorOf(res, "Could not save that") ?? "Could not save that" };
+    }
     if (intent === "remove_email") {
       const res = await apiCall(`/me/emails/${encodeURIComponent(String(form.get("email")))}`, { method: "DELETE" });
       return res.ok ? { removed: true } : { error: errorOf(res, "Could not remove that address") ?? "Could not remove that address" };
     }
     if (intent === "continue") {
-      // A checked inviter gets a friend request, or has theirs accepted; they answer it (plans/45).
+      // A checked inviter is added to the person's Friends, at once (plans/45, plans/48).
       for (const handle of form.getAll("friend").map(String)) await apiCall(`/people/${encodeURIComponent(handle)}/friend`, { method: "POST", json: {} });
       return { redirect: samePath(String(form.get("next") ?? "/")) };
     }
@@ -150,9 +166,10 @@ export const getAddPage = createServerFn()
 
 /** /new: signed in only. */
 export const getNewPage = createServerFn().handler(async () => {
-  const me = await apiCall("/me");
+  const me = await apiCall<Person & { default_visibility?: "private" | "friends" }>("/me");
   if (!me.ok) throw redirect({ href: "/login?next=/new" });
-  return { ok: true };
+  // Who sees it starts from the person's own choice in Settings (plans/48).
+  return { defaultVisibility: me.data.default_visibility ?? "private" };
 });
 
 /** /import: whoever is here, with the collections they can add to. */

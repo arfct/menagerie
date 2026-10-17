@@ -198,8 +198,51 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Friends, and pending requests in both directions */
+        /**
+         * Your Friends, and who shares with you
+         * @description Your Friends are the people you added, who see what you share with friends; each is `mutual` when they added you too (plans/48). `shares_with_you` are people who added you whom you haven't added, newest first, each `new` if added since you last looked at Sharing. Blocked people are left out.
+         */
         get: operations["listFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/friends/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark who shares with you as seen
+         * @description Clears Sharing's count of new adds (plans/48).
+         */
+        post: operations["markSharingSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People you already share a collection with, not in your Friends
+         * @description Only people with a grant on a collection you own, or who own one you have a grant on (plans/48); never strangers. Offered on Sharing with Add to Friends.
+         */
+        get: operations["listKnownPeople"];
         put?: never;
         post?: never;
         delete?: never;
@@ -241,7 +284,7 @@ export type paths = {
         put?: never;
         /**
          * Ask someone to be friends by their email address
-         * @description An address already on an account, the one it signed up with or one added later, makes a friend request to that person now (kind `request`). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address turns it into a friend request. Only you see the address.
+         * @description An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address.
          */
         post: operations["inviteFriend"];
         delete?: never;
@@ -1395,8 +1438,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * A link that asks whoever opens it to be your friend
-         * @description Your profile's address with the link's token, so whoever opens it sees who is asking; signed in, it makes a friend request from you to them, which they accept or not (plans/26). One link per person, kept until `regenerate` replaces it.
+         * A link to your profile that offers Add to Friends
+         * @description Your profile's address with the link's token, so whoever opens it sees who sent it, with Add to Friends: their own act, which tells you, so you can add them back (plans/48). Opening it shares nothing of yours. One link per person, kept until `regenerate` replaces it.
          */
         post: operations["createFriendLink"];
         delete?: never;
@@ -1463,7 +1506,7 @@ export type paths = {
         put?: never;
         /**
          * Open an invite link
-         * @description A collection's link adds the opener to its people (plans/24). A person's friend link makes a friend request from that person to the opener, which the opener then accepts or not; a request already running the other way is accepted (plans/26). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.
+         * @description A collection's link adds the opener to its people (plans/24). A person's friend link changes nothing: it says whose it is and where you stand, and the page offers Add to Friends, the opener's own act (plans/48). An emailed invite's own link (plans/44) grants the collection to the viewer in the inviter's name, or makes the two friends, and adds the invited address to the viewer's account, once; it answers 409 when another account already has the address.
          */
         post: operations["acceptInvite"];
         delete?: never;
@@ -1583,12 +1626,15 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Send a friend request, or accept one they sent
-         * @description If they already requested you, this accepts and both `friend` rows are written.
+         * Add someone to your Friends
+         * @description At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends.
          */
-        post: operations["friendRequest"];
-        /** Withdraw a request, decline one, or end a friendship */
-        delete: operations["unfriend"];
+        post: operations["addFriend"];
+        /**
+         * Take someone out of your Friends
+         * @description Quietly: they stop seeing what you share with friends, and aren't told. Your place in their Friends, if they added you, doesn't change (plans/48).
+         */
+        delete: operations["removeFriend"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2014,13 +2060,24 @@ export type components = {
              * @enum {string}
              */
             marks_visibility?: "friends" | "me";
+            /**
+             * @description Yours only: who sees a new collection when you don't say, only you (the default) or your Friends (plans/48).
+             * @enum {string}
+             */
+            default_visibility?: "private" | "friends";
+            /** @description Yours only: whether someone adding you to their Friends also comes by email (plans/48). */
+            friend_emails?: boolean;
             /** @description Yours only: the order your Collections page opens in, when you saved one. */
             collections_sort?: components["schemas"]["CollectionSort"] | null;
         };
+        /** @description Where you and a person stand (plans/48). */
         Relationship: {
-            friend: boolean;
-            friend_requested: boolean;
-            friend_request_received: boolean;
+            /** @description You added them to your Friends; they see what you share with friends. */
+            you_share: boolean;
+            /** @description They added you to their Friends; you see what they share with friends. */
+            shares_with_you: boolean;
+            /** @description Both. */
+            friends: boolean;
             blocked: boolean;
         };
         PersonWithRelationship: components["schemas"]["Person"] & {
@@ -2174,11 +2231,10 @@ export type components = {
             /** @description The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty. */
             sections?: components["schemas"]["Section"][];
             /**
-             * @description Preset written as grants.
-             * @default private
+             * @description Preset written as grants. Left out, it's the maker's `default_visibility`: private unless they chose Friends (plans/48).
              * @enum {string}
              */
-            visibility: "private" | "link" | "friends" | "public";
+            visibility?: "private" | "link" | "friends" | "public";
         };
         CollectionPatch: {
             title?: string;
@@ -2743,6 +2799,13 @@ export interface operations {
                     marks_visibility?: "friends" | "me";
                     /** @description The order your Collections page opens in; null is newest first. */
                     collections_sort?: components["schemas"]["CollectionSort"] | null;
+                    /**
+                     * @description Who sees a new collection when you don't say: only you, or your Friends (plans/48).
+                     * @enum {string}
+                     */
+                    default_visibility?: "private" | "friends";
+                    /** @description Whether someone adding you to their Friends also comes by email, once per person (plans/48). */
+                    friend_emails?: boolean;
                 };
             };
         };
@@ -2865,7 +2928,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description What waits for an answer from the viewer (plans/26): friend requests received. */
+                        /** @description What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added. */
                         waiting: {
                             friends: number;
                         };
@@ -3013,16 +3076,60 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Friends and requests. */
+            /** @description Friends and who shares with you. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        friends: components["schemas"]["Person"][];
-                        incoming: components["schemas"]["Person"][];
-                        outgoing: components["schemas"]["Person"][];
+                        friends: (components["schemas"]["Person"] & {
+                            mutual: boolean;
+                        })[];
+                        shares_with_you: (components["schemas"]["Person"] & {
+                            added_at: components["schemas"]["Timestamp"];
+                            new: boolean;
+                        })[];
+                    };
+                };
+            };
+        };
+    };
+    markSharingSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listKnownPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        people: components["schemas"]["Person"][];
                     };
                 };
             };
@@ -3117,7 +3224,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description A friend request to the person with that address. */
+            /** @description The person with that address, added to your Friends. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3125,7 +3232,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind: "request";
+                        kind: "added";
                         person: components["schemas"]["PersonWithRelationship"];
                     };
                 };
@@ -5244,7 +5351,7 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    friendRequest: {
+    addFriend: {
         parameters: {
             query?: never;
             header?: never;
@@ -5266,7 +5373,7 @@ export interface operations {
             };
         };
     };
-    unfriend: {
+    removeFriend: {
         parameters: {
             query?: never;
             header?: never;
