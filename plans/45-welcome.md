@@ -1,6 +1,6 @@
-# Welcome: where an accepted invite lands
+# Welcome: where a new account and an accepted invite land
 
-_Plan 45. 2026-10-17. Built. Siblings: [44](44-email-invites.md) (emailed invites), [26](26-friends-and-notifications.md) (friends), [03](03-social-fabric.md) (identity). Touches #125 (a new person's handle) and #127 (a sentence at first steps)._
+_Plan 45. 2026-10-17. Built. Siblings: [44](44-email-invites.md) (emailed invites), [26](26-friends-and-notifications.md) (friends), [03](03-social-fabric.md) (identity). Settles #125 (a new person's handle) and touches #127 (a sentence at first steps)._
 
 ## Summary
 
@@ -8,6 +8,7 @@ Accepting an emailed invite used to drop the person straight into the collection
 
 ## When it shows
 
+- **A new account's first sign-in**, by Google, Apple, or an email link, lands here, then goes on to where it was headed (`firstLanding` in `worker/src/auth/routes.ts`). Mid-flow it does not: an agent's or an app's OAuth consent (`/oauth/…`), the share sheet (`/share`), the extension's panel (`/panel`), a quick add (`/add`), and an invite page (`/i/…`) go straight on, because the person came to finish something else.
 - **"Continue with the invited address"** (a new or existing account, signed in by the invite's token) always lands here: `/welcome?next=/c/<id>`, or `next=/friends` for a friend invite.
 - **Accepting while signed in** lands here only when the invited address was added to the account; otherwise it goes straight to the collection, as before.
 - `next` is a path on the site or home; a welcome page never leads elsewhere.
@@ -38,5 +39,5 @@ The box is checked because the person who invited you is the likeliest friend yo
 
 ## Reopens when
 
-- People ask for the welcome page after any first sign-up, not only after an invite.
+- A first sign-in mid-flow should still see it once: then it shows on the person's next visit instead.
 - Inviters say requests from everyone they shared a list with are noise: then the box starts unchecked for collection invites with many recipients.

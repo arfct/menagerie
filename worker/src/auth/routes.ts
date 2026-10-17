@@ -27,6 +27,17 @@ export function safeNext(next: string | undefined): string {
   return next;
 }
 
+/**
+ * Where a new account's first sign-in goes: the welcome page, then on to
+ * where it was headed (plans/45). Mid-flow, an agent's or an app's consent,
+ * the share sheet, the extension's panel, a quick add, or an invite page, the
+ * person came to finish something else, and goes straight there.
+ */
+export function firstLanding(next: string): string {
+  if (/^\/(oauth\/|i\/|(share|panel|add|welcome)(\/|\?|$))/.test(next)) return next;
+  return `/welcome?next=${encodeURIComponent(next)}`;
+}
+
 export function authRoutes(deps: AuthDeps = {}) {
   const fetcher = deps.fetcher ?? fetch;
   const mailer = deps.mailer ?? ((env: ApiEnv["Bindings"]) => resendMailer(env, fetcher));
@@ -71,7 +82,7 @@ export function authRoutes(deps: AuthDeps = {}) {
     } catch (err) {
       return c.json({ error: "sign_in_failed", message: (err as Error).message }, 400);
     }
-    const { person } = await findOrCreatePerson(c.env, {
+    const { person, created } = await findOrCreatePerson(c.env, {
       provider,
       subject: identity.subject,
       email: identity.emailVerified ? identity.email : null,
@@ -80,7 +91,7 @@ export function authRoutes(deps: AuthDeps = {}) {
     });
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
-    return c.redirect(saved.next, 302);
+    return c.redirect(created ? firstLanding(saved.next) : saved.next, 302);
   };
 
   auth.get("/:provider/callback", validated("authCallback"), async (c) => {
@@ -110,10 +121,10 @@ export function authRoutes(deps: AuthDeps = {}) {
     const { token } = c.var.validated.query as { token: string };
     const found = await consumeLoginToken(c.env, token);
     if (!found) return c.json({ error: "invalid", message: "This link has expired or was already used" }, 400);
-    const { person } = await findOrCreatePerson(c.env, { provider: "email", subject: found.email, email: found.email });
+    const { person, created } = await findOrCreatePerson(c.env, { provider: "email", subject: found.email, email: found.email });
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
-    return c.redirect(found.next, 302);
+    return c.redirect(created ? firstLanding(found.next) : found.next, 302);
   });
 
   // An emailed invite's "continue as this address" (plans/44): the invite's
