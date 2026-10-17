@@ -15,18 +15,37 @@ import { Link } from "../lib/nav";
 // switcher tries the layouts side by side (?layout=grid|infinite|phyllotaxis):
 // infinite repeats every type in rows that scroll without end, and
 // phyllotaxis sets them on a golden-angle spiral around the mark.
+//
+// Plan 46's experiment, color as place, adds three more switches:
+// ?color=type|accent|object|solid (what an object's color means; solid
+// shows the white model on hover), ?span=warm|wheel
+// (the field's hues), ?order=rank|hue (the grid and spiral sorted by
+// their accents' hues), and ?fill=on|off (the grid repeated to the edges).
 
 const LAYOUTS = ["grid", "infinite", "phyllotaxis"] as const;
 type Layout = (typeof LAYOUTS)[number];
+const SWITCHES = {
+  layout: LAYOUTS,
+  color: ["type", "accent", "object", "solid"],
+  span: ["warm", "wheel"],
+  order: ["rank", "hue"],
+  fill: ["on", "off"],
+} as const;
+type Search = { [K in keyof typeof SWITCHES]?: (typeof SWITCHES)[K][number] };
+
+const pick = <K extends keyof typeof SWITCHES>(key: K, v: unknown) =>
+  ((SWITCHES[key] as readonly string[]).includes(String(v)) ? v : undefined) as Search[K];
 
 export const Route = createFileRoute("/lab/gallery")({
-  validateSearch: (s: Record<string, unknown>) => ({ layout: (LAYOUTS as readonly string[]).includes(String(s.layout)) ? (s.layout as Layout) : undefined }),
+  validateSearch: (s: Record<string, unknown>): Search => ({ layout: pick("layout", s.layout), color: pick("color", s.color), span: pick("span", s.span), order: pick("order", s.order), fill: pick("fill", s.fill) }),
   head: () => titleHead("Type gallery (lab) · Menagerie", true),
   component: LabGallery,
 });
 
 function LabGallery() {
-  const layout: Layout = Route.useSearch().layout ?? "grid";
+  const search = Route.useSearch();
+  const layout: Layout = search.layout ?? "grid";
+  const { color = "type", span = "warm", order = "rank", fill = "on" } = search;
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [ready, setReady] = useState(false);
@@ -39,21 +58,28 @@ function LabGallery() {
     if (import.meta.env.SSR) return;
     import("../lib/gallery/scene").then(({ createGallery }) => {
       if (cancelled || !container) return;
-      handle = createGallery(container, setLabels, { layout });
+      handle = createGallery(container, setLabels, { layout, color, span, order, fill: fill === "on" });
       setReady(true);
     });
     return () => {
       cancelled = true;
       handle?.dispose();
     };
-  }, [layout]);
+  }, [layout, color, span, order, fill]);
+  const current: Required<Search> = { layout, color, span, order, fill };
+  const href = (key: keyof Search, value: string) => `/lab/gallery?${new URLSearchParams({ ...current, [key]: value }).toString()}`;
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "#eceee4", color: "#23241f" }}>
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} aria-hidden={!ready} />
-      <nav aria-label="Layout" style={{ position: "absolute", left: 24, top: 20, display: "flex", gap: 16, fontSize: 14, zIndex: 1 }}>
-        {LAYOUTS.map((l) => (
-          <Link key={l} to={`/lab/gallery?layout=${l}`} replace style={{ color: l === layout ? "#1f5a3f" : "#565a4f", fontWeight: l === layout ? 600 : 400, textTransform: "capitalize" }}>{l}</Link>
+      <nav aria-label="Switches" style={{ position: "absolute", left: 24, top: 20, display: "flex", flexDirection: "column", gap: 6, fontSize: 14, zIndex: 1 }}>
+        {(Object.keys(SWITCHES) as (keyof Search)[]).map((key) => (
+          <div key={key} style={{ display: "flex", gap: 16 }}>
+            <span style={{ color: "#8a8d82", width: 52 }}>{key}</span>
+            {SWITCHES[key].map((value) => (
+              <Link key={value} to={href(key, value)} replace style={{ color: value === current[key] ? "#1f5a3f" : "#565a4f", fontWeight: value === current[key] ? 600 : 400, textTransform: "capitalize" }}>{value}</Link>
+            ))}
+          </div>
         ))}
       </nav>
 
