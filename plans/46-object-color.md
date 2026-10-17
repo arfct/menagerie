@@ -1,6 +1,6 @@
 # Color as place: a spectrum for the Gallery's objects
 
-_Plan 46. 2026-10-17. Proposed. Siblings: [05](05-brand-and-positioning.md) (visual rules), [11](11-brand-and-shell.md) (the signed-in Gallery), `worker/app/lib/gallery/models/STYLE.md` (how the objects are made), `worker/app/lib/gallery/scene.ts` (how they are shown)._
+_Plan 46. 2026-10-17. Prototyped; direction chosen, solid color with a white reveal on hover. Siblings: [05](05-brand-and-positioning.md) (visual rules), [11](11-brand-and-shell.md) (the signed-in Gallery), `worker/app/lib/gallery/models/STYLE.md` (how the objects are made), `worker/app/lib/gallery/scene.ts` (how they are shown)._
 
 ## Summary
 
@@ -85,6 +85,19 @@ On `/lab/gallery`, add a color switcher beside the layout switcher (`?color=type
 3. Decide the rules above from the screenshots, then do step 2 (the baked mask) only for the mode chosen.
 
 Step 1 is about a day, including the switcher and screenshots. Step 2 is about a day, plus a rebake of every model (about 20 seconds each).
+
+## What the experiment showed
+
+The prototype is on `/lab/gallery`, with `?color=type|accent|object|solid`, `?span=warm|wheel`, `?order=rank|hue`, and `?fill=on|off` (the code is `worker/app/lib/gallery/tint.ts`, wired in `scene.ts`).
+
+- **The hue key works on today's bakes.** Accents turn cleanly, with no fringe at their seams with the stone, so the baked mask (step 2) isn't needed to try any mode. It still is for exactness before shipping, since warm stone near the red and amber keys could catch.
+- **Accent only (A) is too quiet.** At gallery size, 10 to 25 percent of each object can't carry a field; the floor reads as stone with scattered notes.
+- **A light body tint (B) reads as pastel**, which is close to the toy look `STYLE.md` warns against. Dark parts had to be held neutral, or they went muddy.
+- **Solid color is the direction.** Every part takes the seat's hue as a mid-tone plastic, with lightness scaled from the bake so the light and shade still model each form and the accent a step deeper so the focal detail reads. Hovering an object reveals the white model with its own accent, so a person can see what each thing is, and the field holds until then. This is the closest to Cragg: one color per object, the arrangement as the image.
+- **The field needs density.** Seventeen objects can't show a gradient, so the grid repeats its sequence outward to the view's edges, framed on the core grid; the core's seats set the field's ends, and the repeats beyond hold the end hues. In the infinite layout, the hues repeat a whole number of times per period, so one view spans red to blue and the wrap shows no seam.
+- **Kept as they are:** the palette (its subject is color) and the very dark parts, which stay near black at any hue.
+
+Next: settle the rules above for solid mode (which views, the span, dark-theme values), then bake the accent mask, and decide whether the signed-out homepage takes it.
 
 ## Reopens when
 
