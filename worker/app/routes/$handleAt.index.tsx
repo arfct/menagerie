@@ -73,7 +73,7 @@ function PersonPage() {
               ? "You're friends: you each see what the other shares with friends."
               : r.shares_with_you
                 ? `${p.display_name} added you to their Friends, so you see what they share with friends.`
-                : `${p.display_name} sees what you share with friends.`}
+                : `${p.display_name} sees what you share with friends. When they add you back, you'll see theirs.`}
           </p>
         )}
         {act.error && <p className="body-medium text-error">{act.error}</p>}

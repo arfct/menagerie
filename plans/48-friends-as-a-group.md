@@ -80,6 +80,8 @@ Following and groups beyond Friends are later plans.
 - **The QR code** is drawn from `qrcode-generator`'s module grid in the page's own ink, on Sharing under Add by email. The friend link goes out through the system share sheet on a touch device and is copied elsewhere.
 - **Tests** in `worker/tests/social.test.ts` cover one-way adding, the count and its clearing, the first-time notice and email, adding back to friends, quiet removal, the feed and overlap reading both rows, the friend link changing nothing, add by email, people you already share with, and the default visibility.
 
+- **Adding an address not yet on Menagerie offers "Send them your friend link"**, from the person's own mail app, or the share sheet on a phone, so they can reach someone without Menagerie emailing anyone.
+
 ## Steelman: keep friendship mutual
 
 Mutual friendship is one fact, symmetric and easy to read: we're friends or we aren't. One-way adds states (I share with you, you share with me, both), and some people will feel the asymmetry ("she added me but I didn't add her"). Google+ Circles is the cautionary tale: most people never managed their circles. The plan keeps one visible group, never shows anyone which group they're in, and says the states as plain facts. In return it removes every wait, which is the friction this work set out to remove.
