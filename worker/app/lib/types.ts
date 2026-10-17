@@ -15,6 +15,8 @@ export type Grant = components["schemas"]["Grant"];
 export type AccessRequest = components["schemas"]["AccessRequest"];
 export type PendingGrant = components["schemas"]["PendingGrant"];
 export type FriendInvite = components["schemas"]["FriendInvite"];
+/** Someone who invited the viewer, with where they stand (plans/45). */
+export type InvitedBy = Person & { relationship: { friend: boolean; friend_requested: boolean; friend_request_received: boolean; blocked: boolean }; via: "collection" | "friend" };
 /** One of the viewer's addresses and how it signs in (plans/44). */
 export type EmailAddress = { email: string; sign_in: ("google" | "apple" | "email")[]; removable: boolean };
 export type Token = components["schemas"]["Token"];

@@ -268,7 +268,7 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
   const { ulid, nowIso } = await import("../db/ids");
   const id = ulid();
   const now = nowIso();
-  const { token, hash, expiresAt } = await newInviteToken();
+  const { token, hash, expiresAt } = await newInviteToken(now);
   await c.env.DB.prepare("INSERT INTO pending_grant (id, email, resource_kind, resource_id, role, invited_by, created_at, token_hash, expires_at) VALUES (?, ?, 'entity', ?, ?, ?, ?, ?, ?)")
     .bind(id, addr, r.row.id, role, viewer.personId, now, hash, expiresAt)
     .run();
