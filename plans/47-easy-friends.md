@@ -1,6 +1,6 @@
 # Easy friends: one tap each way, and something to see after
 
-_Plan 47. 2026-10-17. Decided 2026-10-17: friend links keep the request, a setting chooses the default for new collections, and requests go out by email once. Siblings: [03](03-social-fabric.md) (edges, blocks, the friends grant), [05](05-brand-and-positioning.md) (refusals: growth loops, engagement optimization, public discovery), [24](24-pages-and-people.md) (Friends and invite links), [25](25-marks.md) (friends-visible marks), [26](26-friends-and-notifications.md) (friends only, the friend link, what waits), [44](44-email-invites.md) (emailed invites), [45](45-welcome.md) (the welcome page)._
+_Plan 47. 2026-10-17. Superseded by [48](48-friends-as-a-group.md), which makes adding a friend one person's act; its QR and share sheet, one email never a reminder, the "New collections are seen by" setting, and people you already share with carry over. Kept for the reasoning._
 
 ## Summary
 
