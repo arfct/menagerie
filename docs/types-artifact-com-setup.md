@@ -26,7 +26,7 @@ This is the easy case, and nothing is created now. A Workers Custom Domain is cr
    - Add zone `artifact.com` to its Zone Resources, with **Zone: Read**, **DNS: Edit** and **Workers Routes: Edit**.
    - Do not create a new token or rotate the secret.
 2. **Nothing conflicts.** There is no DNS record and no Worker route for `types.artifact.com`, and no Page Rule, Redirect Rule or Access application matching `artifact.com/*` that would catch the subdomain. List any that would.
-3. **TLS.** SSL/TLS mode is Full or Full (strict), and Universal SSL is on. Universal SSL covers one level of subdomain, so `types.artifact.com` is covered.
+3. **TLS.** Universal SSL is on. Universal SSL covers one level of subdomain, so `types.artifact.com` is covered. The SSL/TLS mode does not matter: it governs Cloudflare's connection to an origin, and a Workers Custom Domain has none, so Flexible (artifact.com's setting) is fine.
 
 ### Path B: `artifact.com` is on Cloudflare, but in a different account
 
