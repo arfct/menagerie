@@ -34,14 +34,13 @@ me.get("/", validated("getMe"), requireScope("read"), async (c) => {
     marks_visibility: person.marks_visibility ?? "friends",
     collections_sort: person.collections_sort ?? null,
     default_visibility: person.default_visibility ?? "private",
-    friend_emails: person.friend_emails !== 0,
   });
 });
 
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
   const input = c.var.validated.body as {
     handle?: string; display_name?: string; avatar?: string | null; bio?: string | null; marks_visibility?: "friends" | "me";
-    collections_sort?: "added" | "updated" | "name" | null; default_visibility?: "private" | "friends"; friend_emails?: boolean;
+    collections_sort?: "added" | "updated" | "name" | null; default_visibility?: "private" | "friends";
   };
   const personId = c.var.viewer!.personId;
   if (input.handle !== undefined) {
@@ -56,10 +55,6 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
       sets.push(`${k} = ?`);
       binds.push(input[k] ?? null);
     }
-  }
-  if (input.friend_emails !== undefined) {
-    sets.push("friend_emails = ?");
-    binds.push(input.friend_emails ? 1 : 0);
   }
   if (sets.length) await c.env.DB.prepare(`UPDATE person SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, personId).run();
   return c.json(serializePerson((await getPerson(c.env, personId))!));
@@ -134,20 +129,24 @@ me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {
 // ---------------------------------------------------------------- friend invites by email (plans/44)
 
 const INVITES_PER_HOUR = 20;
+// A pending add by email waits until its address connects, however long that takes.
+const PENDING_FOREVER = "9999-12-31T00:00:00.000Z";
 
 me.post("/friend-invites", validated("inviteFriend"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer!;
   const { email } = c.var.validated.body as { email: string };
   const addr = email.trim().toLowerCase();
-  const { personWithEmail, newInviteToken, inviteFootnote } = await import("../sharing/emailInvites");
-  // An address already on an account, its first or one added later, is that person added to Friends now (plans/48).
+  const { personWithEmail, newInviteToken } = await import("../sharing/emailInvites");
+  // An address already on an account, first or added later, is that person added to Friends now (plans/48).
   const known = await personWithEmail(c.env, addr);
   if (known) {
     if (known.id === viewer.personId) return c.json({ error: "invalid", message: "That is you" }, 400);
     const { addFriend, relationship } = await import("../people/routes");
-    await addFriend(c.env, viewer, known.id, c.executionCtx);
+    await addFriend(c.env, viewer, known.id);
     return c.json({ kind: "added", person: { ...serializePerson(known), relationship: await relationship(c.env, viewer.personId, known.id) } }, 200);
   }
+  // Any other address waits, and nothing is sent (decided 2026-10-17): it resolves into an add when the
+  // address joins or is added to an account (claimPendingInvites). Email is only for inviting people to see things.
   const since = new Date(Date.now() - 3600_000).toISOString();
   const recent = await c.env.DB.prepare(
     "SELECT (SELECT count(*) FROM friend_invite WHERE invited_by = ?1 AND created_at > ?2) + (SELECT count(*) FROM pending_grant WHERE invited_by = ?1 AND created_at > ?2) AS n",
@@ -155,34 +154,20 @@ me.post("/friend-invites", validated("inviteFriend"), requireScope("write:social
     .bind(viewer.personId, since)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= INVITES_PER_HOUR) return c.json({ error: "rate_limited" }, 429);
-  const open = await c.env.DB.prepare("SELECT id FROM friend_invite WHERE invited_by = ? AND email = ? AND claimed_at IS NULL AND expires_at > ?").bind(viewer.personId, addr, nowIso()).first();
-  if (open) return c.json({ error: "conflict", message: "You already invited that address" }, 409);
+  const open = await c.env.DB.prepare("SELECT id FROM friend_invite WHERE invited_by = ? AND email = ? AND claimed_at IS NULL").bind(viewer.personId, addr).first();
+  if (open) return c.json({ error: "conflict", message: "That address is already waiting in your Friends" }, 409);
   const id = ulid();
   const now = nowIso();
-  const { token, hash, expiresAt } = await newInviteToken(now);
-  await c.env.DB.prepare("INSERT INTO friend_invite (id, email, invited_by, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, addr, viewer.personId, hash, now, expiresAt).run();
-  const { resendMailer } = await import("../auth/email");
-  const mailer = resendMailer(c.env);
-  if (mailer) {
-    const inviter = await getPerson(c.env, viewer.personId);
-    const who = `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""})`;
-    const link = `${c.env.PUBLIC_ORIGIN}/i/${token}`;
-    c.executionCtx.waitUntil(
-      mailer.send({
-        to: addr,
-        subject: `${inviter?.display_name ?? "Someone"} wants to be friends on Menagerie`,
-        text: `${who} wants to be friends on Menagerie, where friends see the collections and finds they share with friends. Say yes here:\n\n${link}\n\n${inviteFootnote()}\n`,
-        html: `<p>${who} wants to be friends on Menagerie, where friends see the collections and finds they share with friends. Say yes here:</p><p><a href="${link}">${link}</a></p><p style="color:#888">${inviteFootnote()}</p>`,
-      }).catch((err) => console.error("friend invite send failed", err)),
-    );
-  }
-  return c.json({ kind: "invite", invite: { id, email: addr, created_at: now, expires_at: expiresAt } }, 201);
+  // The row's token is never sent; it keeps the table's shape for invites made before.
+  const { hash } = await newInviteToken(now);
+  await c.env.DB.prepare("INSERT INTO friend_invite (id, email, invited_by, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, addr, viewer.personId, hash, now, PENDING_FOREVER).run();
+  return c.json({ kind: "invite", invite: { id, email: addr, created_at: now, expires_at: PENDING_FOREVER } }, 201);
 });
 
-/** The friend invites the person sent that no one has taken up: theirs to see, with the addresses they typed. */
+/** The addresses the person added that haven't connected yet: theirs to see, as they typed them. */
 me.get("/friend-invites", validated("listFriendInvites"), requireScope("read"), async (c) => {
-  const rows = await c.env.DB.prepare("SELECT id, email, created_at, expires_at FROM friend_invite WHERE invited_by = ? AND claimed_at IS NULL AND expires_at > ? ORDER BY created_at DESC")
-    .bind(c.var.viewer!.personId, nowIso())
+  const rows = await c.env.DB.prepare("SELECT id, email, created_at, expires_at FROM friend_invite WHERE invited_by = ? AND claimed_at IS NULL ORDER BY created_at DESC")
+    .bind(c.var.viewer!.personId)
     .all();
   return c.json({ invites: rows.results });
 });

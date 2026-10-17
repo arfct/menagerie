@@ -279,12 +279,12 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Friend invites you sent that no one has taken up */
+        /** Addresses you added that haven't joined yet */
         get: operations["listFriendInvites"];
         put?: never;
         /**
-         * Ask someone to be friends by their email address
-         * @description An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address gets an email with the invite's own link (kind `invite`, plans/44): accepting it with any account makes you friends and adds the address to that account; signing up with the address puts them in your Friends, with the way to add you back. Only you see the address.
+         * Add someone to your Friends by their email address
+         * @description An address already on an account, the one it signed up with or one added later, adds that person to your Friends now (kind `added`, plans/48). Any other address waits in your Friends (kind `invite`): nothing is sent, and it becomes an add when the address joins or is added to an account. Only you see the address.
          */
         post: operations["inviteFriend"];
         delete?: never;
@@ -305,7 +305,7 @@ export type paths = {
         get?: never;
         put?: never;
         post?: never;
-        /** Withdraw a friend invite no one has taken up */
+        /** Remove an address that hasn't joined yet */
         delete: operations["withdrawFriendInvite"];
         options?: never;
         head?: never;
@@ -1627,7 +1627,7 @@ export type paths = {
         put?: never;
         /**
          * Add someone to your Friends
-         * @description At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told, in the app and, the first time you add them, by email, with the way to add you back. When they had already added you, you're friends.
+         * @description At once and one way (plans/48): they see what you share with friends, and nothing of theirs is shared with you. They're told in the app, with the way to add you back; nothing is emailed. When they had already added you, you're friends.
          */
         post: operations["addFriend"];
         /**
@@ -2065,8 +2065,6 @@ export type components = {
              * @enum {string}
              */
             default_visibility?: "private" | "friends";
-            /** @description Yours only: whether someone adding you to their Friends also comes by email (plans/48). */
-            friend_emails?: boolean;
             /** @description Yours only: the order your Collections page opens in, when you saved one. */
             collections_sort?: components["schemas"]["CollectionSort"] | null;
         };
@@ -2804,8 +2802,6 @@ export interface operations {
                      * @enum {string}
                      */
                     default_visibility?: "private" | "friends";
-                    /** @description Whether someone adding you to their Friends also comes by email, once per person (plans/48). */
-                    friend_emails?: boolean;
                 };
             };
         };
@@ -3266,7 +3262,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Withdrawn; its link stops working. */
+            /** @description Removed; it won't become an add. */
             204: {
                 headers: {
                     [name: string]: unknown;

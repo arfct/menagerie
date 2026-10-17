@@ -76,33 +76,25 @@ describe("graph", () => {
     expect((await call("GET", `/people/${b.handle}/overlap`, { headers: a.headers })).status).toBe(403);
   });
 
-  it("emails the person added once, never again for the same adder, and not when they turned it off", async () => {
-    const sent: { to: string[]; subject: string }[] = [];
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).startsWith("https://api.resend.com/")) {
-        const body = JSON.parse(String(init?.body)) as { to: string[]; subject: string };
-        sent.push({ to: body.to, subject: body.subject });
-        return new Response("{}", { status: 200 });
-      }
-      return new Response("not found", { status: 404 });
+  it("adding a friend, by profile or by email, never sends an email (decided 2026-10-17)", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (String(input).startsWith("https://api.resend.com/")) sent.push(String(input));
+      return new Response("{}", { status: 200 });
     });
     try {
       const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.test>" };
       const a = await makePerson("kai");
       const b = await makePerson("lea");
-      const c = await makePerson("max");
       const leaEmail = `lea-${Math.random().toString(36).slice(2, 8)}@example.com`;
       await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('email', ?, ?, ?, ?)").bind(leaEmail, b.id, leaEmail, new Date().toISOString()).run();
       await call("POST", `/people/${b.handle}/friend`, { headers: a.headers, env: mailEnv });
-      expect(sent).toEqual([{ to: [leaEmail], subject: `${a.handle} added you to Friends on Menagerie` }]);
-      // Removed and added again: no second email.
-      await call("DELETE", `/people/${b.handle}/friend`, { headers: a.headers, env: mailEnv });
-      await call("POST", `/people/${b.handle}/friend`, { headers: a.headers, env: mailEnv });
-      expect(sent).toHaveLength(1);
-      // Turned off: none.
-      await call("PATCH", "/me", { headers: b.headers, body: { friend_emails: false }, env: mailEnv });
-      await call("POST", `/people/${b.handle}/friend`, { headers: c.headers, env: mailEnv });
-      expect(sent).toHaveLength(1);
+      // A known address adds at once; an unknown one waits. Neither mails anyone.
+      const c = await makePerson("max");
+      expect((await call("POST", "/me/friend-invites", { headers: c.headers, body: { email: leaEmail }, env: mailEnv })).json.kind).toBe("added");
+      expect((await call("POST", "/me/friend-invites", { headers: c.headers, body: { email: `nobody-${Math.random().toString(36).slice(2, 8)}@example.com` }, env: mailEnv })).status).toBe(201);
+      expect(sent).toEqual([]);
+      expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toEqual(["friend_added", "friend_added"]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -150,11 +142,11 @@ describe("graph", () => {
     expect((await call("GET", "/me/known", { headers: a.headers })).json.people).toEqual([]);
 
     // Private unless the maker chose Friends.
-    expect((await call("GET", "/me", { headers: a.headers })).json).toMatchObject({ default_visibility: "private", friend_emails: true });
+    expect((await call("GET", "/me", { headers: a.headers })).json).toMatchObject({ default_visibility: "private" });
     const quiet = (await call("POST", "/collections", { headers: a.headers, body: { title: "Mine" } })).json;
     expect((await call("GET", `/collections/${quiet.id}`, { headers: b.headers })).status).toBe(404);
-    await call("PATCH", "/me", { headers: a.headers, body: { default_visibility: "friends", friend_emails: false } });
-    expect((await call("GET", "/me", { headers: a.headers })).json).toMatchObject({ default_visibility: "friends", friend_emails: false });
+    await call("PATCH", "/me", { headers: a.headers, body: { default_visibility: "friends" } });
+    expect((await call("GET", "/me", { headers: a.headers })).json).toMatchObject({ default_visibility: "friends" });
     const open = (await call("POST", "/collections", { headers: a.headers, body: { title: "Ours" } })).json;
     expect((await call("GET", `/collections/${open.id}`, { headers: b.headers })).status).toBe(200);
     // Saying so still wins.
@@ -391,7 +383,7 @@ describe("friend invites by email (plans/44)", () => {
     expect((await call("POST", "/me/friend-invites", { headers: b.headers, body: { email: added } })).status).toBe(400);
   });
 
-  it("an unknown address gets its own link; only the sender sees the address; accepting makes friends and adds it", async () => {
+  it("an unknown address waits, seen only by the sender; an earlier emailed link still makes friends and adds the address", async () => {
     const a = await makePerson("ida");
     const b = await makePerson("jon");
     const email = addr("jon-work");

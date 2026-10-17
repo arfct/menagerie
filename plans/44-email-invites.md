@@ -1,6 +1,6 @@
 # Emailed invites: a link of their own, accepted with any account
 
-_Plan 44. 2026-10-17. Built. Siblings: [03](03-social-fabric.md) (identity and pending grants), [24](24-pages-and-people.md) (invite links), [26](26-friends-and-notifications.md) (friends and who sees what changed). Issue #131 generalizes the placeholder to groups; this plan is the collection and friend cases._
+_Plan 44. 2026-10-17. Built. Siblings: [03](03-social-fabric.md) (identity and pending grants), [24](24-pages-and-people.md) (invite links), [26](26-friends-and-notifications.md) (friends and who sees what changed). Issue #131 generalizes the placeholder to groups; this plan is the collection and friend cases. Friend invites by email no longer send anything: since [48](48-friends-as-a-group.md), adding an address no account has waits until it connects, and email is only for collection invites._
 
 ## Summary
 

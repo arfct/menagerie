@@ -19,7 +19,7 @@ export interface PersonRow {
   collections_sort?: "added" | "updated" | "name" | null;
   /** Who sees a new collection its maker doesn't say about (plans/48). */
   default_visibility?: "private" | "friends";
-  /** Whether "added you to Friends" also comes by email (plans/48); 0 or 1. */
+  /** Unused: adding a friend sends no email (decided 2026-10-17). The column stays from migration 0016. */
   friend_emails?: number;
   sharing_seen_at?: string | null;
   deleted_at: string | null;
