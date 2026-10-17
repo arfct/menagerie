@@ -269,6 +269,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/invited-by": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who invited you, from the invites you took up this week
+         * @description The senders of the email invites you accepted, or claimed by signing up, in the last seven days, newest first, each with where you stand with them and whether the invite was to a collection or to be friends (plans/45). Read from the invites, never from a link, so the welcome page can suggest only people who really invited you.
+         */
+        get: operations["listInvitedBy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/emails": {
         parameters: {
             query?: never;
@@ -411,7 +431,7 @@ export type paths = {
         put?: never;
         /**
          * Sign in as an emailed invite's address and accept it
-         * @description The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection.
+         * @description The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the welcome page (plans/45), which goes on to the collection or to Sharing.
          */
         post: operations["authInvite"];
         delete?: never;
@@ -3147,6 +3167,31 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    listInvitedBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        people: (components["schemas"]["PersonWithRelationship"] & {
+                            /** @enum {string} */
+                            via: "collection" | "friend";
+                        })[];
+                    };
+                };
+            };
         };
     };
     listEmails: {

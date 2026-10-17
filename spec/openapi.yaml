@@ -434,6 +434,31 @@ paths:
       responses:
         "204": { description: Withdrawn; its link stops working. }
         "404": { $ref: "#/components/responses/Error" }
+  /me/invited-by:
+    get:
+      operationId: listInvitedBy
+      x-scope: read
+      tags: [me]
+      summary: Who invited you, from the invites you took up this week
+      description: "The senders of the email invites you accepted, or claimed by signing up, in the last seven days, newest first, each with where you stand with them and whether the invite was to a collection or to be friends (plans/45). Read from the invites, never from a link, so the welcome page can suggest only people who really invited you."
+      responses:
+        "200":
+          description: People.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people]
+                properties:
+                  people:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/PersonWithRelationship" }
+                        - type: object
+                          required: [via]
+                          properties:
+                            via: { type: string, enum: [collection, friend] }
   /me/emails:
     get:
       operationId: listEmails
@@ -548,7 +573,7 @@ paths:
       operationId: authInvite
       tags: [auth]
       summary: Sign in as an emailed invite's address and accept it
-      description: "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection."
+      description: "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the welcome page (plans/45), which goes on to the collection or to Sharing."
       security: []
       parameters:
         - { name: token, in: path, required: true, schema: { type: string, minLength: 16, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" } }

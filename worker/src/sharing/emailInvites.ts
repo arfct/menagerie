@@ -21,10 +21,10 @@ export type EmailInvite =
   | { kind: "collection"; id: string; email: string; invitedBy: string; role: Role; collection: CollectionRow }
   | { kind: "friend"; id: string; email: string; invitedBy: string };
 
-/** A new invite's token and the columns that keep it: the hash, and when it stops working. */
-export async function newInviteToken(): Promise<{ token: string; hash: string; expiresAt: string }> {
+/** A new invite's token and the columns that keep it: the hash, and when it stops working, counted from the invite's creation. */
+export async function newInviteToken(createdAt: string): Promise<{ token: string; hash: string; expiresAt: string }> {
   const token = secret(16);
-  return { token, hash: await sha256Hex(token), expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString() };
+  return { token, hash: await sha256Hex(token), expiresAt: new Date(Date.parse(createdAt) + INVITE_DAYS * 86_400_000).toISOString() };
 }
 
 /** The one person whose account already carries this address, or null; several, or none, is null. */

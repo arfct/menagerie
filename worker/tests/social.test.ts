@@ -266,7 +266,7 @@ describe("emailed invites (plans/44)", () => {
     const { token } = await invite(a, list.id as string, email, "comment");
     const res = await call("POST", `/auth/invite/${token}`);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`/c/${list.id}`);
+    expect(res.headers.get("location")).toBe(`/welcome?next=${encodeURIComponent(`/c/${list.id}`)}`);
     const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
     expect((await call("GET", `/collections/${list.id}`, { headers: { cookie } })).json.role).toBe("comment");
     expect((await call("POST", `/auth/invite/${token}`)).status).toBe(404);
@@ -337,7 +337,7 @@ describe("friend invites by email (plans/44)", () => {
     const { token } = await inviteFriend(a, addr("fresh"));
     const res = await call("POST", `/auth/invite/${token}`);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/friends");
+    expect(res.headers.get("location")).toBe("/welcome?next=%2Ffriends");
     const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
     const friends = await call("GET", "/me/friends", { headers: { cookie } });
     expect((friends.json.friends as Json[]).map((p) => p.handle)).toEqual([a.handle]);
@@ -357,6 +357,25 @@ describe("friend invites by email (plans/44)", () => {
     const other = await inviteFriend(a, addr("gone"));
     expect((await call("DELETE", `/me/friend-invites/${(other.res.json.invite as Json).id}`, { headers: a.headers })).status).toBe(204);
     expect((await call("GET", `/invites/${other.token}`)).status).toBe(404);
+  });
+});
+
+describe("welcome (plans/45)", () => {
+  it("lists who invited you from the invites you took up, never anyone else", async () => {
+    const a = await makePerson("oli");
+    const b = await makePerson("pat");
+    const stranger = await makePerson("quinn");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Welcome list" } })).json;
+    const email = `welcome-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const res = await call("POST", `/collections/${list.id}/invites`, { headers: a.headers, body: { email, role: "view" } });
+    const token = secret(16);
+    await env.DB.prepare("UPDATE pending_grant SET token_hash = ? WHERE id = ?").bind(await sha256Hex(token), res.json.id).run();
+    expect((await call("GET", "/me/invited-by", { headers: b.headers })).json.people).toEqual([]);
+    await call("POST", `/invites/${token}`, { headers: b.headers });
+    const people = (await call("GET", "/me/invited-by", { headers: b.headers })).json.people as Json[];
+    expect(people).toHaveLength(1);
+    expect(people[0]).toMatchObject({ handle: a.handle, via: "collection", relationship: { friend: false, friend_requested: false } });
+    expect(JSON.stringify(people)).not.toContain(stranger.handle);
   });
 });
 
