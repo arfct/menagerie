@@ -152,6 +152,12 @@ export interface GalleryOptions {
    * framed on the grid itself.
    */
   fill?: boolean;
+  /**
+   * How the field's hue varies: "one", a single gradient, far to near; or
+   * "two", across both axes of the floor, by direction from its center (the
+   * mark, in the infinite field), a color wheel laid on the floor.
+   */
+  axes?: "one" | "two";
 }
 
 // How far a dimmed type fades toward the floor color, in the encoded output.
@@ -455,8 +461,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const pitchQ = new THREE.Quaternion();
   const scrollTarget = { u: 0, v: 0 };
   const period = { u: 0, v: 0 };
-  // Infinite field: how far along V one view reaches, so the color field (plans/46) spans a view.
+  // Infinite field: how far along U and V one view reaches, so the color field (plans/46) spans a view.
   let viewV = 0;
+  let viewU = 0;
   const reachOf = (e: Entry) => {
     const box = e.local.clone().translate(new THREE.Vector3(e.model.position.x, 0, e.model.position.z));
     box.max.y += LIFT;
@@ -609,7 +616,28 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           layout === "infinite" && e.slot ? (cycles * e.slot.v) / period.v + (span === "warm" ? 0.25 : 0)
           : layout === "phyllotaxis" ? (Math.atan2(z, x) + Math.PI) / (Math.PI * 2)
           : (depth(e) - far) / Math.max(1e-6, near - far);
-        const paint = fieldPaint(t, span, layout !== "grid");
+        // Two axes: the hue turns with the direction from the floor's center,
+        // measured on screen and clockwise from straight up, so red sits
+        // above the center and the wheel runs through right, foot, and left.
+        const across = (x - z) / Math.SQRT2;
+        const down = ((x + z) / Math.SQRT2) * V_ON_SCREEN;
+        // In the infinite field a direction from the center would break at the
+        // wrap, so two gradients cross there instead, down the rows and across
+        // them, each a whole number of times per period: the field is diamonds
+        // of color, and the wrap never shows a seam.
+        const tri = (s: number) => 1 - Math.abs(2 * (((s % 1) + 1) % 1) - 1);
+        const crossing = () => {
+          const cyclesU = Math.max(1, Math.round(period.u / (viewU || period.u)));
+          const cyclesV = Math.max(1, Math.round(period.v / (viewV || period.v)));
+          const mean = 0.5 * (tri((cyclesV * e.slot!.v) / period.v + 0.25) + tri((cyclesU * e.slot!.u) / period.u + 0.25));
+          // A mean of two gradients crowds toward the middle of the span;
+          // stretched, the ends (red and blue) get regions of their own.
+          return Math.min(1, Math.max(0, (mean - 0.5) * 1.8 + 0.5));
+        };
+        const paint =
+          options.axes !== "two" ? fieldPaint(t, span, layout !== "grid")
+          : layout === "infinite" && e.slot ? fieldPaint(crossing(), span, false)
+          : fieldPaint((Math.atan2(across, -down) / (Math.PI * 2) + 1) % 1, span, true);
         // The palette's accent is its dabs, in every hue (anyHue), so their light
         // is read against a mid gray rather than one dab's color.
         const anyHue = e.type === "palette";
@@ -626,6 +654,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       const cols = across + 4;
       const visibleRows = (across * hexU * tall) / V_ON_SCREEN / hexV;
       viewV = visibleRows * hexV;
+      viewU = across * hexU;
       const rowCount = Math.ceil((visibleRows + 4) / 2) * 2;
       period.u = cols * hexU;
       period.v = rowCount * hexV;
