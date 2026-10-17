@@ -3,7 +3,7 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { changeHandle, getPerson, serializePerson, type PersonRow } from "../auth/people";
 import { requireScope, type Scope } from "../auth/viewer";
-import { nowIso, secret, sha256Hex } from "../db/ids";
+import { nowIso, secret, sha256Hex, ulid } from "../db/ids";
 import { deleteAccount } from "./delete";
 import { clearSessionCookie } from "../auth/session";
 import { LIST_MEDIA_TYPE } from "../entities/types";
@@ -18,6 +18,12 @@ import type { MarkChange } from "../marks/store";
 // feed, notifications, and friends mount here in later steps.
 
 export const me = new Hono<ApiEnv>();
+
+// Tokens and sign-in addresses are managed from a signed-in browser, never by an agent.
+const sessionOnly = requireScope("share");
+function isSession(c: { var: { viewer: { clientId: string } | null } }) {
+  return c.var.viewer?.clientId === "session";
+}
 
 me.get("/", validated("getMe"), requireScope("read"), async (c) => {
   const person = await getPerson(c.env, c.var.viewer!.personId);
@@ -109,6 +115,111 @@ me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {
   return c.json({ types: rows.results });
 });
 
+// ---------------------------------------------------------------- friend invites by email (plans/44)
+
+const INVITES_PER_HOUR = 20;
+
+me.post("/friend-invites", validated("inviteFriend"), requireScope("write:social"), async (c) => {
+  const viewer = c.var.viewer!;
+  const { email } = c.var.validated.body as { email: string };
+  const addr = email.trim().toLowerCase();
+  const { personWithEmail, newInviteToken, inviteFootnote } = await import("../sharing/emailInvites");
+  // An address already on an account, its first or one added later, is a friend request to that person now.
+  const known = await personWithEmail(c.env, addr);
+  if (known) {
+    if (known.id === viewer.personId) return c.json({ error: "invalid", message: "That is you" }, 400);
+    const { askFriend, relationship } = await import("../people/routes");
+    const { isBlocked } = await import("../access/roleFor");
+    if (!(await isBlocked(c.env, known.id, viewer.personId))) await askFriend(c.env, viewer, known.id);
+    return c.json({ kind: "request", person: { ...serializePerson(known), relationship: await relationship(c.env, viewer.personId, known.id) } }, 200);
+  }
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const recent = await c.env.DB.prepare(
+    "SELECT (SELECT count(*) FROM friend_invite WHERE invited_by = ?1 AND created_at > ?2) + (SELECT count(*) FROM pending_grant WHERE invited_by = ?1 AND created_at > ?2) AS n",
+  )
+    .bind(viewer.personId, since)
+    .first<{ n: number }>();
+  if ((recent?.n ?? 0) >= INVITES_PER_HOUR) return c.json({ error: "rate_limited" }, 429);
+  const open = await c.env.DB.prepare("SELECT id FROM friend_invite WHERE invited_by = ? AND email = ? AND claimed_at IS NULL AND expires_at > ?").bind(viewer.personId, addr, nowIso()).first();
+  if (open) return c.json({ error: "conflict", message: "You already invited that address" }, 409);
+  const id = ulid();
+  const now = nowIso();
+  const { token, hash, expiresAt } = await newInviteToken();
+  await c.env.DB.prepare("INSERT INTO friend_invite (id, email, invited_by, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, addr, viewer.personId, hash, now, expiresAt).run();
+  const { resendMailer } = await import("../auth/email");
+  const mailer = resendMailer(c.env);
+  if (mailer) {
+    const inviter = await getPerson(c.env, viewer.personId);
+    const who = `${inviter?.display_name ?? "Someone"} (@${inviter?.handle ?? ""})`;
+    const link = `${c.env.PUBLIC_ORIGIN}/i/${token}`;
+    c.executionCtx.waitUntil(
+      mailer.send({
+        to: addr,
+        subject: `${inviter?.display_name ?? "Someone"} wants to be friends on Menagerie`,
+        text: `${who} wants to be friends on Menagerie, where friends see the collections and finds they share with friends. Say yes here:\n\n${link}\n\n${inviteFootnote()}\n`,
+        html: `<p>${who} wants to be friends on Menagerie, where friends see the collections and finds they share with friends. Say yes here:</p><p><a href="${link}">${link}</a></p><p style="color:#888">${inviteFootnote()}</p>`,
+      }).catch((err) => console.error("friend invite send failed", err)),
+    );
+  }
+  return c.json({ kind: "invite", invite: { id, email: addr, created_at: now, expires_at: expiresAt } }, 201);
+});
+
+/** The friend invites the person sent that no one has taken up: theirs to see, with the addresses they typed. */
+me.get("/friend-invites", validated("listFriendInvites"), requireScope("read"), async (c) => {
+  const rows = await c.env.DB.prepare("SELECT id, email, created_at, expires_at FROM friend_invite WHERE invited_by = ? AND claimed_at IS NULL AND expires_at > ? ORDER BY created_at DESC")
+    .bind(c.var.viewer!.personId, nowIso())
+    .all();
+  return c.json({ invites: rows.results });
+});
+
+me.delete("/friend-invites/:invite_id", validated("withdrawFriendInvite"), requireScope("write:social"), async (c) => {
+  const res = await c.env.DB.prepare("DELETE FROM friend_invite WHERE id = ? AND invited_by = ? AND claimed_at IS NULL").bind(c.req.param("invite_id"), c.var.viewer!.personId).run();
+  return res.meta.changes ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+// ---------------------------------------------------------------- email addresses (plans/44)
+
+type IdentityRow = { provider: "google" | "apple" | "email"; email: string | null };
+
+/**
+ * The person's addresses, each with how it signs in. An address that only
+ * email sign-in uses, such as one an accepted invite added, can be removed;
+ * one Google or Apple carries goes with that sign-in, and the last way in
+ * stays.
+ */
+async function emailsOf(env: ApiEnv["Bindings"], personId: string) {
+  const rows = (await env.DB.prepare("SELECT provider, email FROM auth_identity WHERE person_id = ? ORDER BY created_at").bind(personId).all<IdentityRow>()).results;
+  const byAddress = new Map<string, Set<IdentityRow["provider"]>>();
+  for (const r of rows) {
+    if (!r.email) continue;
+    const key = r.email.toLowerCase();
+    byAddress.set(key, (byAddress.get(key) ?? new Set()).add(r.provider));
+  }
+  return [...byAddress].map(([email, providers]) => {
+    const emailOnly = [...providers].every((p) => p === "email");
+    const others = rows.filter((r) => r.email?.toLowerCase() !== email).length;
+    return { email, sign_in: [...providers].sort(), removable: emailOnly && others > 0 };
+  });
+}
+
+me.get("/emails", validated("listEmails"), sessionOnly, async (c) => {
+  if (!isSession(c)) return c.json({ error: "forbidden", message: "Manage email addresses from a signed-in browser" }, 403);
+  return c.json({ emails: await emailsOf(c.env, c.var.viewer!.personId) });
+});
+
+me.delete("/emails/:email", validated("removeEmail"), sessionOnly, async (c) => {
+  if (!isSession(c)) return c.json({ error: "forbidden", message: "Manage email addresses from a signed-in browser" }, 403);
+  const personId = c.var.viewer!.personId;
+  const addr = decodeURIComponent(c.req.param("email")).trim().toLowerCase();
+  const entry = (await emailsOf(c.env, personId)).find((e) => e.email === addr);
+  if (!entry) return c.json({ error: "not_found" }, 404);
+  if (!entry.removable) {
+    return c.json({ error: "invalid", message: entry.sign_in.some((p) => p !== "email") ? "This address comes with a Google or Apple sign-in" : "This is your only way to sign in" }, 400);
+  }
+  await c.env.DB.prepare("DELETE FROM auth_identity WHERE person_id = ? AND provider = 'email' AND lower(email) = ?").bind(personId, addr).run();
+  return c.body(null, 204);
+});
+
 me.get("/friends", validated("listFriends"), requireScope("read"), async (c) => {
   const me = c.var.viewer!.personId;
   const rows = await c.env.DB.prepare(
@@ -163,12 +274,7 @@ const serializeToken = (t: TokenRow) => ({
   expires_at: t.expires_at,
 });
 
-// Tokens are managed from a browser session only; a token cannot mint tokens.
-const sessionOnly = requireScope("share");
-function isSession(c: { var: { viewer: { clientId: string } | null } }) {
-  return c.var.viewer?.clientId === "session";
-}
-
+// A token cannot mint tokens.
 me.get("/tokens", validated("listTokens"), sessionOnly, async (c) => {
   if (!isSession(c)) return c.json({ error: "forbidden", message: "Manage tokens from a signed-in browser" }, 403);
   const rows = await c.env.DB.prepare(

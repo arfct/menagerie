@@ -1,6 +1,6 @@
 import { notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import { apiCall } from "../lib/api.server";
+import { apiCall, errorOf } from "../lib/api.server";
 import { worker } from "../lib/cloudflare.server";
 import { readCookie } from "../lib/cookies.server";
 import type { CollectionSummary, PersonWithRelationship } from "../lib/types";
@@ -47,7 +47,7 @@ export const openFriendLink = createServerFn()
 /** Ask, accept, decline, withdraw, or unfriend (plans/26), and the viewer's friend link. The form carries handle. */
 export const personWrite = createServerFn({ method: "POST" })
   .validator((form: FormData) => form)
-  .handler(async ({ data: form }): Promise<{ error?: string; url?: string } | null> => {
+  .handler(async ({ data: form }): Promise<{ error?: string; url?: string; sent?: "request" | "invite"; to?: string } | null> => {
     const handle = String(form.get("handle") ?? "");
     const intent = String(form.get("intent"));
     const path = `/people/${encodeURIComponent(handle)}`;
@@ -55,6 +55,15 @@ export const personWrite = createServerFn({ method: "POST" })
     if (intent === "friend") return (await apiCall(`${path}/friend`, { method: "POST", json: {} })).ok ? null : { error: "Could not send the request" };
     // Declining a request, withdrawing one, and ending a friendship are the same call.
     if (intent === "unfriend") return (await apiCall(`${path}/friend`, { method: "DELETE" })).ok ? null : { error: "Could not change that" };
+    // By email (plans/44): an address on an account asks that person now; any other gets an invite with its own link.
+    if (intent === "invite_friend") {
+      const res = await apiCall<{ kind: "request" | "invite"; person?: { handle: string }; invite?: { email: string } }>("/me/friend-invites", { method: "POST", json: { email: String(form.get("email") ?? "").trim() } });
+      if (!res.ok) return { error: errorOf(res, "Could not send the invite") ?? "Could not send the invite" };
+      return res.data.kind === "request" ? { sent: "request", to: `@${res.data.person!.handle}` } : { sent: "invite", to: res.data.invite!.email };
+    }
+    if (intent === "withdraw_friend_invite") {
+      return (await apiCall(`/me/friend-invites/${encodeURIComponent(String(form.get("invite_id")))}`, { method: "DELETE" })).ok ? null : { error: "Could not withdraw the invite" };
+    }
     if (intent === "friend_link") {
       const res = await apiCall<{ url: string }>("/me/friend-link", { method: "POST", json: { regenerate: form.get("regenerate") === "1" } });
       return res.ok ? { url: res.data.url } : { error: "Could not make a friend link" };

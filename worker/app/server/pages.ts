@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { TypeCount } from "../components/Gallery";
 import { apiCall, env, errorOf } from "../lib/api.server";
-import type { Activity, CollectionSummary, Entity, Person, Token } from "../lib/types";
+import type { Activity, CollectionSummary, EmailAddress, Entity, FriendInvite, Person, Token } from "../lib/types";
 
 // The remaining pages' reads and writes (plans/23): home, search, Following, settings, add, import, the share sheet.
 
@@ -42,11 +42,12 @@ export const getFeed = createServerFn().handler(async () => {
 
 /** Friends (plans/24): the people, the requests, what they share and you follow, and what they have been doing. */
 export const getFriendsPage = createServerFn().handler(async () => {
-  const [friends, feed, shared, followed] = await Promise.all([
+  const [friends, feed, shared, followed, invites] = await Promise.all([
     apiCall<{ friends: Person[]; incoming: Person[]; outgoing: Person[] }>("/me/friends"),
     apiCall<{ items: Activity[] }>("/me/feed"),
     apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
+    apiCall<{ invites: FriendInvite[] }>("/me/friend-invites"),
   ]);
   if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
   // Each friend's own collections that you can see, a dozen friends at most.
@@ -60,6 +61,7 @@ export const getFriendsPage = createServerFn().handler(async () => {
     friends: friends.ok ? friends.data.friends : [],
     incoming: friends.ok ? friends.data.incoming : [],
     outgoing: friends.ok ? friends.data.outgoing : [],
+    invites: invites.ok ? invites.data.invites : [],
     activity: feed.ok ? feed.data.items : [],
     collections,
   };
@@ -68,8 +70,8 @@ export const getFriendsPage = createServerFn().handler(async () => {
 export const getSettings = createServerFn().handler(async () => {
   const me = await apiCall<Person>("/me");
   if (!me.ok) throw redirect({ href: "/login?next=/settings" });
-  const tokens = await apiCall<{ items: Token[] }>("/me/tokens");
-  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], origin: env().PUBLIC_ORIGIN };
+  const [tokens, emails] = await Promise.all([apiCall<{ items: Token[] }>("/me/tokens"), apiCall<{ emails: EmailAddress[] }>("/me/emails")]);
+  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], emails: emails.ok ? emails.data.emails : [], origin: env().PUBLIC_ORIGIN };
 });
 
 export const settingsWrite = createServerFn({ method: "POST" })
@@ -91,6 +93,10 @@ export const settingsWrite = createServerFn({ method: "POST" })
     if (intent === "revoke") {
       const res = await apiCall(`/me/tokens/${encodeURIComponent(String(form.get("id")))}`, { method: "DELETE" });
       return res.ok ? { revoked: true } : { error: "Could not revoke" };
+    }
+    if (intent === "remove_email") {
+      const res = await apiCall(`/me/emails/${encodeURIComponent(String(form.get("email")))}`, { method: "DELETE" });
+      return res.ok ? { saved: true } : { error: errorOf(res, "Could not remove that address") ?? "Could not remove that address" };
     }
     if (intent === "delete_account") return { error: "Account deletion arrives with the social step." };
     return { error: "Unknown action" };
