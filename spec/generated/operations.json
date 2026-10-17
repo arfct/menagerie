@@ -119,6 +119,10 @@
               "friends"
             ],
             "description": "Who sees a new collection when you don't say: only you, or your Friends (plans/48)."
+          },
+          "share_emails": {
+            "type": "boolean",
+            "description": "Whether a collection shared with you is also emailed, to every address on your account. The same list an email's unsubscribe link writes."
           }
         }
       }
@@ -1048,6 +1052,76 @@
     "responses": [
       "302",
       "404"
+    ]
+  },
+  {
+    "operationId": "unsubscribeStatus",
+    "method": "GET",
+    "path": "/unsubscribe/{token}",
+    "mount": "api",
+    "summary": "Whether an unsubscribe link is valid and already used",
+    "description": "Changes nothing, so a link scanner can't unsubscribe anyone.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": true,
+    "params": [
+      {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "400"
+    ]
+  },
+  {
+    "operationId": "unsubscribe",
+    "method": "POST",
+    "path": "/unsubscribe/{token}",
+    "mount": "api",
+    "summary": "Stop invite emails to an address",
+    "description": "The one-click target of an invite email's List-Unsubscribe header (RFC 8058), and the unsubscribe page's button. The token is a signed hash of the address. Collection invites to the address stop being emailed; they still wait, and resolve if the address signs up. Sign-in links, which a person requests, are unaffected.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": true,
+    "params": [
+      {
+        "name": "token",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "400"
     ]
   },
   {

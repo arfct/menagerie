@@ -33,7 +33,7 @@ function Appearance() {
 const SIGN_IN_LABEL = { google: "Google", apple: "Apple", email: "Email link" } as const;
 
 function Settings() {
-  const { me, tokens, emails, origin } = Route.useLoaderData();
+  const { me, tokens, emails, shareEmails, origin } = Route.useLoaderData();
   const act = useAction(settingsWrite, { scope: "settings" });
   const [showToken, setShowToken] = useState(true);
   const personal = tokens.filter((t) => t.client_id === "personal");
@@ -74,6 +74,11 @@ function Settings() {
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="default_visibility" value="private" defaultChecked={(me.default_visibility ?? "private") === "private"} /> Only you</label>
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="default_visibility" value="friends" defaultChecked={me.default_visibility === "friends"} /> Your Friends</label>
           </fieldset>
+          <div>
+            <input type="hidden" name="has_share_emails" value="1" />
+            <label className="flex items-center gap-2 body-medium"><input type="checkbox" name="share_emails" defaultChecked={shareEmails} /> Email me when someone shares a collection with me</label>
+            <p className="body-small muted mt-1">To every address on your account. Sign-in links come either way.</p>
+          </div>
           <div className="flex items-center gap-3">
             <button className="btn btn-filled" type="submit" disabled={act.busy}>Save</button>
             {act.data?.saved && <span className="body-medium muted">Saved.</span>}

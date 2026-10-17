@@ -432,6 +432,91 @@ describe("friend invites by email (plans/44)", () => {
   });
 });
 
+describe("share emails and unsubscribe", () => {
+  async function withMail<T>(run: (sent: { to: string[]; subject: string; text: string; headers?: Record<string, string> }[], mailEnv: typeof env) => Promise<T>) {
+    const sent: { to: string[]; subject: string; text: string; headers?: Record<string, string> }[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).startsWith("https://api.resend.com/")) sent.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { status: 200 });
+    });
+    try {
+      return await run(sent, { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.test>" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+  const mailOf = async (personId: string) => {
+    const email = `p-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    await env.DB.prepare("INSERT INTO auth_identity (provider, subject, person_id, email, created_at) VALUES ('email', ?, ?, ?, ?)").bind(email, personId, email, new Date().toISOString()).run();
+    return email;
+  };
+
+  it("a share with one person is emailed once, with unsubscribe; a role change, Friends, and a link aren't", async () => {
+    await withMail(async (sent, mailEnv) => {
+      const a = await makePerson("nell");
+      const b = await makePerson("omar");
+      const bEmail = await mailOf(b.id);
+      const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Picnic spots" } })).json;
+      await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" }, env: mailEnv });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ to: [bEmail], subject: `${a.handle} shared “Picnic spots” with you` });
+      expect(sent[0]!.headers).toMatchObject({ "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+      expect(sent[0]!.headers!["List-Unsubscribe"]).toMatch(/^<https?:\/\/[^>]+\/api\/unsubscribe\/[A-Za-z0-9_.-]+>$/);
+      expect(sent[0]!.headers!["List-Unsubscribe"]).not.toContain("example.com");
+      // A role change isn't news; sharing with Friends or a link emails no one.
+      await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "edit" }, env: mailEnv });
+      await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "friends", role: "view" }, env: mailEnv });
+      await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "link", role: "view" }, env: mailEnv });
+      expect(sent).toHaveLength(1);
+    });
+  });
+
+  it("one click unsubscribes: no more shares or invites by email, sign-in links still come; Settings can turn it back on", async () => {
+    await withMail(async (sent, mailEnv) => {
+      const a = await makePerson("pia");
+      const b = await makePerson("quin");
+      await mailOf(b.id);
+      const session = await createSession(env.DB, b.id);
+      const bSession = { cookie: `session=${session.cookieValue}` };
+      const one = (await call("POST", "/collections", { headers: a.headers, body: { title: "One" } })).json;
+      await call("POST", `/collections/${one.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" }, env: mailEnv });
+      const oneClick = sent[0]!.headers!["List-Unsubscribe"]!.slice(1, -1);
+      const token = oneClick.split("/api/unsubscribe/")[1]!;
+      // Opening the link changes nothing; posting to it does.
+      expect((await call("GET", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: false });
+      expect((await call("POST", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: true });
+      expect((await call("GET", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: true });
+      expect((await call("POST", "/unsubscribe/not-a-real-token-at-all")).status).toBe(400);
+      expect((await call("GET", "/me/emails", { headers: bSession })).json.share_emails).toBe(false);
+      const two = (await call("POST", "/collections", { headers: a.headers, body: { title: "Two" } })).json;
+      await call("POST", `/collections/${two.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" }, env: mailEnv });
+      expect(sent).toHaveLength(1);
+      // Settings turns it back on, for every address on the account.
+      await call("PATCH", "/me", { headers: b.headers, body: { share_emails: true } });
+      expect((await call("GET", "/me/emails", { headers: bSession })).json.share_emails).toBe(true);
+      const three = (await call("POST", "/collections", { headers: a.headers, body: { title: "Three" } })).json;
+      await call("POST", `/collections/${three.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" }, env: mailEnv });
+      expect(sent).toHaveLength(2);
+    });
+  });
+
+  it("an invite to an unsubscribed address isn't emailed, and still waits", async () => {
+    await withMail(async (sent, mailEnv) => {
+      const a = await makePerson("rae");
+      const email = `stranger-${Math.random().toString(36).slice(2, 8)}@example.com`;
+      const first = (await call("POST", "/collections", { headers: a.headers, body: { title: "First" } })).json;
+      await call("POST", `/collections/${first.id}/invites`, { headers: a.headers, body: { email, role: "view" }, env: mailEnv });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.text).toContain("/unsubscribe/");
+      const token = sent[0]!.headers!["List-Unsubscribe"]!.slice(1, -1).split("/api/unsubscribe/")[1]!;
+      await call("POST", `/unsubscribe/${token}`);
+      const second = (await call("POST", "/collections", { headers: a.headers, body: { title: "Second" } })).json;
+      expect((await call("POST", `/collections/${second.id}/invites`, { headers: a.headers, body: { email, role: "view" }, env: mailEnv })).status).toBe(201);
+      expect(sent).toHaveLength(1);
+    });
+  });
+});
+
 describe("welcome (plans/45)", () => {
   it("lists who invited you from the invites you took up, never anyone else", async () => {
     const a = await makePerson("oli");

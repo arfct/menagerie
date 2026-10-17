@@ -74,8 +74,8 @@ export const getFriendsPage = createServerFn().handler(async () => {
 export const getSettings = createServerFn().handler(async () => {
   const me = await apiCall<Person>("/me");
   if (!me.ok) throw redirect({ href: "/login?next=/settings" });
-  const [tokens, emails] = await Promise.all([apiCall<{ items: Token[] }>("/me/tokens"), apiCall<{ emails: EmailAddress[] }>("/me/emails")]);
-  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], emails: emails.ok ? emails.data.emails : [], origin: env().PUBLIC_ORIGIN };
+  const [tokens, emails] = await Promise.all([apiCall<{ items: Token[] }>("/me/tokens"), apiCall<{ emails: EmailAddress[]; share_emails: boolean }>("/me/emails")]);
+  return { me: me.data, tokens: tokens.ok ? tokens.data.items : [], emails: emails.ok ? emails.data.emails : [], shareEmails: emails.ok ? emails.data.share_emails : true, origin: env().PUBLIC_ORIGIN };
 });
 
 export const settingsWrite = createServerFn({ method: "POST" })
@@ -91,6 +91,8 @@ export const settingsWrite = createServerFn({ method: "POST" })
           bio: String(form.get("bio") ?? "").trim() || null,
           ...(form.get("marks_visibility") ? { marks_visibility: String(form.get("marks_visibility")) } : {}),
           ...(form.get("default_visibility") ? { default_visibility: String(form.get("default_visibility")) } : {}),
+          // A checkbox sends nothing when off; the form marks that it carries one.
+          ...(form.get("has_share_emails") ? { share_emails: form.get("share_emails") === "on" } : {}),
         },
       });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not save") ?? "Could not save" };
@@ -185,3 +187,19 @@ export const getSharePage = createServerFn().handler(async () => {
   const [saved, mine] = await Promise.all([apiCall<CollectionSummary>("/me/saved?limit=0"), apiCall<{ items: CollectionSummary[] }>("/collections")]);
   return { signedIn: true as const, collections: [...(saved.ok ? [saved.data] : []), ...(mine.ok ? mine.data.items : [])], origin };
 });
+
+/** /unsubscribe/{token}: whether the link is valid and already used. Opening it changes nothing. */
+export const getUnsubscribePage = createServerFn()
+  .validator((d: { token: string }) => d)
+  .handler(async ({ data }) => {
+    const res = await apiCall<{ unsubscribed: boolean }>(`/unsubscribe/${encodeURIComponent(data.token)}`);
+    return res.ok ? { valid: true, unsubscribed: res.data.unsubscribed } : { valid: false, unsubscribed: false };
+  });
+
+/** The unsubscribe page's button: stops invite and share emails to the link's address. */
+export const unsubscribeWrite = createServerFn({ method: "POST" })
+  .validator((form: FormData) => form)
+  .handler(async ({ data: form }): Promise<{ done?: boolean; error?: string }> => {
+    const res = await apiCall(`/unsubscribe/${encodeURIComponent(String(form.get("token") ?? ""))}`, { method: "POST" });
+    return res.ok ? { done: true } : { error: errorOf(res, "Could not unsubscribe") ?? "Could not unsubscribe" };
+  });
