@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { TypeCount } from "../components/Gallery";
 import { apiCall, env, errorOf } from "../lib/api.server";
-import type { Activity, CollectionSummary, EmailAddress, Entity, FriendInvite, Person, Token } from "../lib/types";
+import type { Activity, CollectionSummary, EmailAddress, Entity, FriendInvite, InvitedBy, Person, Token } from "../lib/types";
 
 // The remaining pages' reads and writes (plans/23): home, search, Following, settings, add, import, the share sheet.
 
@@ -99,6 +99,42 @@ export const settingsWrite = createServerFn({ method: "POST" })
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not remove that address") ?? "Could not remove that address" };
     }
     if (intent === "delete_account") return { error: "Account deletion arrives with the social step." };
+    return { error: "Unknown action" };
+  });
+
+/** A path on this site, or home: a welcome page's next never leaves it. */
+function samePath(next: string): string {
+  return next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/";
+}
+
+/** /welcome (plans/45): after an invite, who invited the person, the addresses on their account, and where things are. */
+export const getWelcomePage = createServerFn()
+  .validator((d: { next: string }) => d)
+  .handler(async ({ data }) => {
+    const next = samePath(data.next);
+    const me = await apiCall<Person>("/me");
+    if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(`/welcome?next=${encodeURIComponent(next)}`)}` });
+    const [invitedBy, emails] = await Promise.all([apiCall<{ people: InvitedBy[] }>("/me/invited-by"), apiCall<{ emails: EmailAddress[] }>("/me/emails")]);
+    return { me: me.data, next, invitedBy: invitedBy.ok ? invitedBy.data.people : [], emails: emails.ok ? emails.data.emails : [] };
+  });
+
+export const welcomeWrite = createServerFn({ method: "POST" })
+  .validator((form: FormData) => form)
+  .handler(async ({ data: form }): Promise<{ error?: string; redirect?: string; removed?: boolean; saved?: boolean }> => {
+    const intent = String(form.get("intent"));
+    if (intent === "handle") {
+      const res = await apiCall<Person>("/me", { method: "PATCH", json: { handle: String(form.get("handle") ?? "").trim() } });
+      return res.ok ? { saved: true } : { error: errorOf(res, "Could not change the handle") ?? "Could not change the handle" };
+    }
+    if (intent === "remove_email") {
+      const res = await apiCall(`/me/emails/${encodeURIComponent(String(form.get("email")))}`, { method: "DELETE" });
+      return res.ok ? { removed: true } : { error: errorOf(res, "Could not remove that address") ?? "Could not remove that address" };
+    }
+    if (intent === "continue") {
+      // A checked inviter gets a friend request, or has theirs accepted; they answer it (plans/45).
+      for (const handle of form.getAll("friend").map(String)) await apiCall(`/people/${encodeURIComponent(handle)}/friend`, { method: "POST", json: {} });
+      return { redirect: samePath(String(form.get("next") ?? "/")) };
+    }
     return { error: "Unknown action" };
   });
 

@@ -669,6 +669,27 @@
     ]
   },
   {
+    "operationId": "listInvitedBy",
+    "method": "GET",
+    "path": "/me/invited-by",
+    "mount": "api",
+    "summary": "Who invited you, from the invites you took up this week",
+    "description": "The senders of the email invites you accepted, or claimed by signing up, in the last seven days, newest first, each with where you stand with them and whether the invite was to a collection or to be friends (plans/45). Read from the invites, never from a link, so the welcome page can suggest only people who really invited you.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "listEmails",
     "method": "GET",
     "path": "/me/emails",
@@ -949,7 +970,7 @@
     "path": "/auth/invite/{token}",
     "mount": "api",
     "summary": "Sign in as an emailed invite's address and accept it",
-    "description": "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the collection.",
+    "description": "The invite's token reached the invited inbox, so it signs in as that address the way a magic link does (plans/44): the person with the address, or a new one. Then it accepts the invite and redirects to the welcome page (plans/45), which goes on to the collection or to Sharing.",
     "tags": [
       "auth"
     ],

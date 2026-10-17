@@ -144,7 +144,7 @@ me.post("/friend-invites", validated("inviteFriend"), requireScope("write:social
   if (open) return c.json({ error: "conflict", message: "You already invited that address" }, 409);
   const id = ulid();
   const now = nowIso();
-  const { token, hash, expiresAt } = await newInviteToken();
+  const { token, hash, expiresAt } = await newInviteToken(now);
   await c.env.DB.prepare("INSERT INTO friend_invite (id, email, invited_by, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, addr, viewer.personId, hash, now, expiresAt).run();
   const { resendMailer } = await import("../auth/email");
   const mailer = resendMailer(c.env);
@@ -175,6 +175,36 @@ me.get("/friend-invites", validated("listFriendInvites"), requireScope("read"), 
 me.delete("/friend-invites/:invite_id", validated("withdrawFriendInvite"), requireScope("write:social"), async (c) => {
   const res = await c.env.DB.prepare("DELETE FROM friend_invite WHERE id = ? AND invited_by = ? AND claimed_at IS NULL").bind(c.req.param("invite_id"), c.var.viewer!.personId).run();
   return res.meta.changes ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+/**
+ * Who invited the person, for the welcome page (plans/45): the senders of the
+ * email invites they accepted or claimed by signing up in the last week, newest
+ * first, with where each stands with them. Read from the invites themselves,
+ * so a link cannot put a stranger here.
+ */
+me.get("/invited-by", validated("listInvitedBy"), requireScope("read"), async (c) => {
+  const personId = c.var.viewer!.personId;
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const rows = await c.env.DB.prepare(
+    `SELECT invited_by, claimed_at, 'collection' AS via, resource_id FROM pending_grant WHERE claimed_by = ?1 AND claimed_at > ?2
+     UNION ALL SELECT invited_by, claimed_at, 'friend' AS via, NULL FROM friend_invite WHERE claimed_by = ?1 AND claimed_at > ?2
+     ORDER BY claimed_at DESC`,
+  )
+    .bind(personId, since)
+    .all<{ invited_by: string; claimed_at: string; via: "collection" | "friend"; resource_id: string | null }>();
+  const { relationship } = await import("../people/routes");
+  const { isBlocked } = await import("../access/roleFor");
+  const seen = new Set<string>();
+  const people = [];
+  for (const r of rows.results) {
+    if (r.invited_by === personId || seen.has(r.invited_by)) continue;
+    seen.add(r.invited_by);
+    const p = await getPerson(c.env, r.invited_by);
+    if (!p || p.deleted_at || (await isBlocked(c.env, p.id, personId))) continue;
+    people.push({ ...serializePerson(p), relationship: await relationship(c.env, personId, p.id), via: r.via });
+  }
+  return c.json({ people });
 });
 
 // ---------------------------------------------------------------- email addresses (plans/44)

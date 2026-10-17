@@ -195,9 +195,10 @@ export const acceptEmailInvite = createServerFn({ method: "POST" })
       }
       return { error: errorOf(res, "This invite is no longer valid") ?? "This invite is no longer valid" };
     }
-    const res = await apiCall<{ collection?: CollectionSummary; person?: { handle: string } }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
-    if (res.ok && res.data.collection) return { error: null, redirect: collectionPath(res.data.collection, false) };
-    if (res.ok && res.data.person) return { error: null, redirect: `/@${res.data.person.handle}` };
+    const res = await apiCall<{ collection?: CollectionSummary; person?: { handle: string }; email_added?: boolean }>(`/invites/${encodeURIComponent(token)}`, { method: "POST" });
+    const opened = res.ok ? (res.data.collection ? collectionPath(res.data.collection, false) : res.data.person ? `/@${res.data.person.handle}` : null) : null;
+    // A new address on the account: the welcome page shows it, with the way to remove it (plans/45).
+    if (opened) return { error: null, redirect: res.data.email_added ? `/welcome?next=${encodeURIComponent(opened)}` : opened };
     return { error: errorOf(res, "Could not accept this invite") ?? "Could not accept this invite" };
   });
 
@@ -216,7 +217,9 @@ export const resolveCollectionId = createServerFn()
     const me = readCookie(request, "session");
     // A key is kept only when it opened something the session could not already see.
     if (key && !(me && res.data.role === "admin")) setResponseHeader("set-cookie", setLinkKeyCookie(id, key, url.protocol === "https:"));
-    throw redirect({ href: `${collectionPath(res.data, false)}${rest ? `/${rest}` : ""}${url.search}`, statusCode: 302 });
+    // The page's own query rides along; a call from the client carries the server function's instead, which stays behind.
+    const search = url.pathname.startsWith("/c/") ? url.search : "";
+    throw redirect({ href: `${collectionPath(res.data, false)}${rest ? `/${rest}` : ""}${search}`, statusCode: 302 });
   });
 
 export const getSaved = createServerFn()

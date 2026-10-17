@@ -27,6 +27,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as HandleAtIndexRouteImport } from './routes/$handleAt.index'
 import { Route as HandleAtSlugRouteImport } from './routes/$handleAt.$slug'
 import { Route as EIdRouteImport } from './routes/e.$id'
@@ -134,6 +135,11 @@ const SupportRoute = SupportRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HandleAtIndexRoute = HandleAtIndexRouteImport.update({
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/welcome': typeof WelcomeRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
   '/i/$token': typeof ITokenRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/welcome': typeof WelcomeRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
   '/i/$token': typeof ITokenRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/share': typeof ShareRoute
   '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
+  '/welcome': typeof WelcomeRoute
   '/$handleAt/$slug': typeof HandleAtSlugRouteWithChildren
   '/e/$id': typeof EIdRoute
   '/i/$token': typeof ITokenRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/support'
     | '/terms'
+    | '/welcome'
     | '/$handleAt/$slug'
     | '/e/$id'
     | '/i/$token'
@@ -401,6 +411,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/support'
     | '/terms'
+    | '/welcome'
     | '/$handleAt/$slug'
     | '/e/$id'
     | '/i/$token'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/share'
     | '/support'
     | '/terms'
+    | '/welcome'
     | '/$handleAt/$slug'
     | '/e/$id'
     | '/i/$token'
@@ -478,6 +490,7 @@ export interface RootRouteChildren {
   ShareRoute: typeof ShareRoute
   SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
+  WelcomeRoute: typeof WelcomeRoute
   HandleAtSlugRoute: typeof HandleAtSlugRouteWithChildren
   EIdRoute: typeof EIdRoute
   ITokenRoute: typeof ITokenRoute
@@ -614,6 +627,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$handleAt/': {
@@ -802,6 +822,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShareRoute: ShareRoute,
   SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
+  WelcomeRoute: WelcomeRoute,
   HandleAtSlugRoute: HandleAtSlugRouteWithChildren,
   EIdRoute: EIdRoute,
   ITokenRoute: ITokenRoute,

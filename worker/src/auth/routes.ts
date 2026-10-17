@@ -128,7 +128,9 @@ export function authRoutes(deps: AuthDeps = {}) {
     await acceptEmailInvite(c.env, person.id, invite);
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
-    return c.redirect(invite.kind === "collection" ? `/c/${invite.collection.id}` : "/friends", 302);
+    // The welcome page (plans/45) says where things are, then goes on to what the invite opened.
+    const next = invite.kind === "collection" ? `/c/${invite.collection.id}` : "/friends";
+    return c.redirect(`/welcome?next=${encodeURIComponent(next)}`, 302);
   });
 
   // Development only: sign in as a handle. Gated twice, by DEV_LOGIN=1 and a

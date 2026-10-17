@@ -53,6 +53,6 @@ export function viewTitle(pathname: string, search = ""): { label: string; to: s
   if (pathname.startsWith("/@") && !pathname.slice(2).includes("/")) return { label: pathname.slice(1).toLowerCase(), to: pathname };
   if (tab === "collections") return { label: "collections", to: "/collections" };
   const first = pathname.split("/")[1] ?? "";
-  const named: Record<string, string> = { settings: "settings", add: "add", new: "new collection", import: "import", terms: "terms", privacy: "privacy", support: "support", e: "thing" };
+  const named: Record<string, string> = { settings: "settings", welcome: "welcome", add: "add", new: "new collection", import: "import", terms: "terms", privacy: "privacy", support: "support", e: "thing" };
   return named[first] ? { label: named[first]!, to: pathname } : null;
 }
