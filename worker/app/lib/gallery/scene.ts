@@ -611,7 +611,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
           : (depth(e) - far) / Math.max(1e-6, near - far);
         const paint = fieldPaint(t, span, layout !== "grid");
         const key = GALLERY_TYPES.find((g) => g.key === e.type)!.color;
-        // The model and its reflection share one reveal, so both show white on hover in solid mode.
+        // The model and its reflection share one reveal, so both crossfade together on hover in solid mode.
         e.reveal = tintModel(e.model, key, paint, mode);
         tintModel(e.reflection, key, paint, mode, e.reveal);
       }
@@ -912,7 +912,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       e.lift = Math.abs(target - e.lift) < 1e-4 ? target : e.lift + (target - e.lift) * ease;
       e.model.position.y = e.lift;
       e.reflection.position.y = -e.lift;
-      // Solid color (plans/46): the lift reveals the white model.
+      // Solid color (plans/46): the lift crossfades to the white model with its accent painted.
       if (e.reveal && options.color === "solid") e.reveal.value = e.lift / LIFT;
       renderer.shadowMap.needsUpdate = true;
     }

@@ -8,7 +8,8 @@ import * as THREE from "three";
 // each takes the light the bake put on the pixel it replaces. In "object" mode the stone body
 // also takes a light tint of the hue. In "solid" mode the whole object is
 // the hue, as one molded plastic, like the found fragments in Tony Cragg's
-// floor pieces, and hovering it reveals the white model underneath.
+// floor pieces, and hovering it crossfades to the white model with its
+// accent in the seat's paint.
 
 export type ColorMode = "type" | "accent" | "object" | "solid";
 /** The field's span: red to blue ("warm"), or every paint around the wheel. */
@@ -94,8 +95,15 @@ export function fieldPaint(t: number, span: Span, periodic = false): [number, nu
   const f = x - i;
   const a = lab(toLinear(PAINTS[i % PAINTS.length]!));
   const b = lab(toLinear(PAINTS[(i + 1) % PAINTS.length]!));
-  return linear(a.map((v, k) => v + (b[k]! - v) * f));
+  const [L, A, B] = a.map((v, k) => v + (b[k]! - v) * f) as [number, number, number];
+  // Muted, like used plastic left in the sun: the chroma eased back and the
+  // lightness lifted a little toward white, the hue kept.
+  return linear([L + (1 - L) * FADE_LIFT, A * FADE_CHROMA, B * FADE_CHROMA]);
 }
+
+// How far the paints are faded from Euclid's natural steps (plans/46).
+const FADE_CHROMA = 0.8;
+const FADE_LIFT = 0.04;
 
 /** Relative luminance of an sRGB hex. */
 const luminance = (hex: number) => {
@@ -141,12 +149,19 @@ vec3 tintToPlace(vec3 rgb) {
   // takes that light, so it keeps its full saturation in light and in shade.
   float Y = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
   float light = Y / mix(uBodyY, uKeyY, accent);
+  // Matte: the models carry no live light, so there is no material to make
+  // matte. A dusty plastic's surface scatters a little white where the
+  // light is strongest instead, which softens the paint toward chalk there.
+  vec3 chalk = vec3(0.07 * smoothstep(0.35, 1.0, light));
   // The accent takes the paint in every colored mode; in solid mode so does
   // everything else, and the accent sits a step deeper so the focal detail reads.
-  vec3 painted = clamp(uPaint * light * mix(1.0, mix(1.0, 0.62, uSolid), accent), 0.0, 1.0);
+  vec3 paintedAccent = clamp(uPaint * light + chalk, 0.0, 1.0);
+  vec3 painted = clamp(uPaint * light * mix(1.0, mix(1.0, 0.62, uSolid), accent) + chalk, 0.0, 1.0);
   vec3 color = mix(tinted, painted, max(accent, uSolid));
-  // Hovered, the white model shows through.
-  return mix(color, rgb, uReveal);
+  // Hovered, the solid object crossfades to the white model with its accent
+  // in the seat's paint.
+  vec3 hovered = mix(rgb, paintedAccent, accent);
+  return mix(color, hovered, uReveal);
 }
 `;
 
@@ -154,7 +169,7 @@ vec3 tintToPlace(vec3 rgb) {
  * Gives every mesh of `model` its own material, recolored toward `hue`
  * (radians). The baked map and the shader program are shared; only the
  * uniforms differ, so many seats cost one program. Returns the seat's
- * reveal, 0 to 1, which shows the white model through the color.
+ * reveal, 0 to 1, which crossfades to the white model with a painted accent.
  */
 export function tintModel(model: THREE.Object3D, keyHex: number, paint: [number, number, number], mode: Exclude<ColorMode, "type">, reveal = { value: 0 }): { value: number } {
   const keyHue = oklch(keyHex).h;
