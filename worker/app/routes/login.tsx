@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Wordmark } from "../components/Wordmark";
+import { useState } from "react";
 import { useAction } from "../lib/action";
 import { titleHead } from "../lib/meta";
 import { Link } from "../lib/nav";
@@ -17,24 +17,35 @@ function Login() {
   const data = Route.useLoaderData();
   const { next } = data;
   // Signing in changes everything the pages know about the viewer.
-  const act = useAction(login, { scope: "all" });
+  const [email, setEmail] = useState("");
+  // The address a link went to; editing the field brings the button back.
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const act = useAction(login, { scope: "all", onDone: (r) => r?.sent && setSentTo(email) });
+  const fine = (
+    <p className="body-small muted">No passwords. Signing in creates an account if you do not have one. By signing in you agree to the <Link to="/terms" className="link">terms</Link>; the <Link to="/privacy" className="link">privacy page</Link> says what is stored.</p>
+  );
   return (
     <main className="page">
       <div className="flex w-full max-w-sm flex-col gap-5 pt-8">
-        <Link to="/" aria-label="Menagerie"><Wordmark size={34} /></Link>
         <p className="body-large">Collect anything. Curate together, with your friends and agents.</p>
         <div className="flex flex-col gap-2">
-          {data.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Continue with Google</a>}
-          {data.apple && <a className="btn btn-outlined" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Continue with Apple</a>}
+          {data.google && <a className="btn btn-outlined" href={`/api/auth/google?next=${encodeURIComponent(next)}`}>Sign in with Google</a>}
+          {data.apple && <a className="btn btn-outlined" href={`/api/auth/apple?next=${encodeURIComponent(next)}`}>Sign in with Apple</a>}
           {!data.google && !data.apple && !data.email && !data.dev && <p className="body-medium muted">No sign-in provider is configured on this server.</p>}
         </div>
         {data.email && (
           <act.Form className="flex flex-col gap-2">
             <input type="hidden" name="intent" value="email" />
             <input type="hidden" name="next" value={next} />
-            <input id="email" className="field" name="email" type="email" aria-label="Your email, for a sign-in link" placeholder="Your email, for a sign-in link" required autoComplete="email" />
-            <button className="btn btn-filled" type="submit" disabled={act.busy}>Send link</button>
-            {act.data?.sent && <p className="body-medium muted">If that address can receive mail, a link is on its way. It works once, for fifteen minutes.</p>}
+            <input id="email" className="field" name="email" type="email" aria-label="Sign in with Email" placeholder="Sign in with Email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            {/* The send button takes the fine print's place once an address is typed. */}
+            {sentTo !== null && sentTo === email ? (
+              <p className="body-medium muted">If that address can receive mail, a link is on its way. It works once, for fifteen minutes.</p>
+            ) : email.trim() ? (
+              <button className="btn btn-filled" type="submit" disabled={act.busy}>Send sign-in link</button>
+            ) : (
+              fine
+            )}
           </act.Form>
         )}
         {data.dev && (
@@ -46,7 +57,7 @@ function Login() {
           </act.Form>
         )}
         {act.error && <p className="body-medium text-error">{act.error}</p>}
-        <p className="body-small muted">No passwords. Signing in creates an account if you do not have one. By signing in you agree to the <Link to="/terms" className="link">terms</Link>; the <Link to="/privacy" className="link">privacy page</Link> says what is stored.</p>
+        {!data.email && fine}
       </div>
     </main>
   );
