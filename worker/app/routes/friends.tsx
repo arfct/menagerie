@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
-import { FriendLinkButton, FriendLinkQr, SendFriendLink } from "../components/FriendLinkButton";
+import { AddFriend } from "../components/AddFriend";
 import { Thumb } from "../components/Cover";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
@@ -137,7 +137,7 @@ function Friends() {
   return (
     <main className="page">
       <h1 className="sr-only">Sharing</h1>
-      <PageHeader caption={<>{plural(friends.length, "friend")}{fresh ? <><br />{fresh} new</> : null}</>} actions={<FriendLinkButton className="btn btn-tonal" />} />
+      <PageHeader caption={<>{plural(friends.length, "friend")}{fresh ? <><br />{fresh} new</> : null}</>} actions={<AddFriend />} />
 
       {/* People who added you to their Friends, whom you haven't added (plans/48): you see what they share with friends; Add back shares yours. */}
       {sharesWithYou.length > 0 && (
@@ -152,7 +152,7 @@ function Friends() {
           <div className="flex max-w-xl flex-col items-start gap-3">
             <Icon name="people" className="!h-12 !w-12 muted" />
             <p className="body-large">No one in your Friends yet. Add someone from their profile or by email, or send your friend link. The people you add see what you share with friends; when they add you back, you see theirs.</p>
-            <div className="flex gap-2"><FriendLinkButton className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
+            <div className="flex gap-2"><AddFriend className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
           </div>
         ) : (
           <ul className="friend-row" aria-label="Your Friends">
@@ -169,15 +169,15 @@ function Friends() {
         </section>
       )}
 
-      <section className="mb-12 flex max-w-xl flex-col gap-3">
-        <AskByEmail />
-        <FriendLinkQr />
-        {invites.length > 0 && (
+      {/* Addresses added by email that haven't joined yet (plans/48); adding happens in Add a friend. */}
+      {invites.length > 0 && (
+        <section className="mb-12 flex max-w-xl flex-col gap-2">
+          <h2 className="type-label">Waiting to join</h2>
           <ul className="flex flex-col gap-1" aria-label="Added by email, waiting to join">
             {invites.map((i) => <li key={i.id}><Invited invite={i} /></li>)}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
 
       <section className="mb-12 flex flex-col gap-4">
         <h2 className="sr-only">Collections</h2>
@@ -259,34 +259,6 @@ function PersonRow({ person, note, action }: { person: Person; note?: string; ac
         <span className="label-medium muted">{note ?? `@${person.handle}`}</span>
       </Link>
       <act.Form><input type="hidden" name="intent" value="friend" /><button type="submit" className="btn btn-filled btn-sm" disabled={act.busy}>{action}</button></act.Form>
-    </div>
-  );
-}
-
-/**
- * Adds by email (plans/48): an address on an account, first or added later,
- * adds that person now; any other waits, with nothing sent, and becomes an
- * add when the address joins. The addresses typed here are shown to no one else.
- */
-function AskByEmail() {
-  const [round, setRound] = useState(0);
-  const act = useAction(personWrite, { scope: "person", onDone: (r) => r?.sent && setRound((n) => n + 1) });
-  const sent = act.data?.sent;
-  return (
-    <div className="flex flex-col gap-1">
-      <act.Form key={round} className="flex items-start gap-2">
-        <input type="hidden" name="intent" value="invite_friend" />
-        <input className="field" name="email" type="email" required autoComplete="off" placeholder="Add someone by email" aria-label="Add someone to your Friends by their email" />
-        <button className="btn btn-tonal" type="submit" disabled={act.busy}>Add</button>
-      </act.Form>
-      {sent === "added" && <p className="body-small muted">Added {act.data?.to} to your Friends. They'll see it in Menagerie, and can add you back.</p>}
-      {sent === "invite" && (
-        <>
-          <p className="body-small muted">{act.data?.to} isn't on Menagerie yet. Nothing is sent; they'll be in your Friends when they join.</p>
-          <SendFriendLink to={act.data?.to ?? ""} />
-        </>
-      )}
-      {act.error && <p className="body-small text-error">{act.error}</p>}
     </div>
   );
 }
