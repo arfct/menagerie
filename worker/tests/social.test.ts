@@ -83,7 +83,7 @@ describe("graph", () => {
       return new Response("{}", { status: 200 });
     });
     try {
-      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
+      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SESSION_SECRET: "mail-test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
       const a = await makePerson("kai");
       const b = await makePerson("lea");
       const leaEmail = `lea-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -440,7 +440,7 @@ describe("share emails and unsubscribe", () => {
       return new Response("{}", { status: 200 });
     });
     try {
-      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
+      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SESSION_SECRET: "mail-test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
       return await run(sent, mailEnv);
     } finally {
       vi.unstubAllGlobals();
@@ -484,10 +484,10 @@ describe("share emails and unsubscribe", () => {
       const oneClick = sent[0]!.headers!["List-Unsubscribe"]!.slice(1, -1);
       const token = oneClick.split("/api/unsubscribe/")[1]!;
       // Opening the link changes nothing; posting to it does.
-      expect((await call("GET", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: false });
-      expect((await call("POST", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: true });
-      expect((await call("GET", `/unsubscribe/${token}`)).json).toEqual({ unsubscribed: true });
-      expect((await call("POST", "/unsubscribe/not-a-real-token-at-all")).status).toBe(400);
+      expect((await call("GET", `/unsubscribe/${token}`, { env: mailEnv })).json).toEqual({ unsubscribed: false });
+      expect((await call("POST", `/unsubscribe/${token}`, { env: mailEnv })).json).toEqual({ unsubscribed: true });
+      expect((await call("GET", `/unsubscribe/${token}`, { env: mailEnv })).json).toEqual({ unsubscribed: true });
+      expect((await call("POST", "/unsubscribe/not-a-real-token-at-all", { env: mailEnv })).status).toBe(400);
       expect((await call("GET", "/me/emails", { headers: bSession })).json.share_emails).toBe(false);
       const two = (await call("POST", "/collections", { headers: a.headers, body: { title: "Two" } })).json;
       await call("POST", `/collections/${two.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" }, env: mailEnv });
@@ -510,7 +510,7 @@ describe("share emails and unsubscribe", () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]!.text).toContain("/unsubscribe/");
       const token = sent[0]!.headers!["List-Unsubscribe"]!.slice(1, -1).split("/api/unsubscribe/")[1]!;
-      await call("POST", `/unsubscribe/${token}`);
+      await call("POST", `/unsubscribe/${token}`, { env: mailEnv });
       const second = (await call("POST", "/collections", { headers: a.headers, body: { title: "Second" } })).json;
       expect((await call("POST", `/collections/${second.id}/invites`, { headers: a.headers, body: { email, role: "view" }, env: mailEnv })).status).toBe(201);
       expect(sent).toHaveLength(1);
