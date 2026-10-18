@@ -25,10 +25,10 @@ import { personWrite } from "../server/people";
 // shared with named people, groups, or a link; others' you can see; and
 // yours open to everyone. The tab is in the address, so each can be linked.
 const TABS = [
-  { key: "friends", label: "Shared with friends", empty: "Nothing of yours is shared with your Friends yet. Choose Friends in a collection's Share, or make it the default for new collections in Settings." },
-  { key: "by-you", label: "Shared by you", empty: "You haven't shared a collection with anyone in particular, or by link. Use Share on a collection." },
-  { key: "with-you", label: "Shared with you", empty: "Nothing is shared with you yet. When someone adds you to their Friends or shares a collection with you, it shows here." },
-  { key: "all", label: "Shared with all", empty: "None of your collections is public. Public ones can be seen by anyone, signed in or not." },
+  { key: "friends", label: "Shared with friends", empty: "Nothing shared with your Friends yet." },
+  { key: "by-you", label: "Shared by you", empty: "Nothing shared with anyone yet." },
+  { key: "with-you", label: "Shared with you", empty: "Nothing shared with you yet." },
+  { key: "all", label: "Shared with all", empty: "No public collections." },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -151,7 +151,7 @@ function Friends() {
         {friends.length === 0 ? (
           <div className="flex max-w-xl flex-col items-start gap-3">
             <Icon name="people" className="!h-12 !w-12 muted" />
-            <p className="body-large">No one in your Friends yet. Add someone from their profile or by email, or send your friend link. The people you add see what you share with friends; when they add you back, you see theirs.</p>
+            <p className="body-large">No one in your Friends yet.</p>
             <div className="flex gap-2"><AddFriend className="btn btn-filled" /><Link to="/search" className="btn btn-tonal">Find people</Link></div>
           </div>
         ) : (
@@ -205,7 +205,7 @@ function Friends() {
       {tab === "with-you" && (
         <section className="max-w-3xl">
           <h2 className="type-label mb-2">Lately</h2>
-          {days.length === 0 && <p className="body-large muted">Nothing yet. When friends change their collections, it shows here.</p>}
+          {days.length === 0 && <p className="body-large muted">Nothing yet.</p>}
           {days.map(({ day, runs }) => (
             <div key={day} className="mb-6">
               <h3 className="label-medium muted mb-1 mt-4">{day}</h3>

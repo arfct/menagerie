@@ -22,7 +22,7 @@ function Login() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const act = useAction(login, { scope: "all", onDone: (r) => r?.sent && setSentTo(email) });
   const fine = (
-    <p className="body-small muted">No passwords. Signing in creates an account if you do not have one. By signing in you agree to the <Link to="/terms" className="link">terms</Link>; the <Link to="/privacy" className="link">privacy page</Link> says what is stored.</p>
+    <p className="body-small muted">By signing in you agree to the <Link to="/terms" className="link">terms</Link>; the <Link to="/privacy" className="link">privacy page</Link> says what is stored.</p>
   );
   return (
     <main className="page">

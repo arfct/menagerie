@@ -81,7 +81,6 @@ function PersonPage() {
         {invite === "open" && me && !own && !r.you_share && (
           <aside className="rounded-squircle-md flex max-w-xl flex-col items-start gap-2 p-4" style={{ background: "var(--md-surface-container-high)" }}>
             <p className="title-medium">{p.display_name} sent you their friend link</p>
-            <p className="body-medium muted">Add them to your Friends and they'll see what you share with friends. They'll hear, and can add you back.</p>
             <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => act.submit({ intent: "friend" })}><Icon name="add" />Add to Friends</button>
           </aside>
         )}

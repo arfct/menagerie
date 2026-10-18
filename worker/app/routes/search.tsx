@@ -69,7 +69,6 @@ function Search() {
           </ul>
         </section>
       )}
-      {!q && <p className="body-large muted mt-6 expanded:mt-0">Search your collections, the things in them, and people.</p>}
     </main>
   );
 }
