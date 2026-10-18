@@ -42,13 +42,14 @@ export const getFeed = createServerFn().handler(async () => {
 
 /** Friends (plans/24): the people, the requests, what they share and you follow, and what they have been doing. */
 export const getFriendsPage = createServerFn().handler(async () => {
-  const [friends, feed, shared, followed, invites, known] = await Promise.all([
+  const [friends, feed, shared, followed, invites, known, mine] = await Promise.all([
     apiCall<{ friends: (Person & { mutual: boolean })[]; shares_with_you: (Person & { added_at: string; new: boolean })[] }>("/me/friends"),
     apiCall<{ items: Activity[] }>("/me/feed"),
     apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
     apiCall<{ invites: FriendInvite[] }>("/me/friend-invites"),
     apiCall<{ people: Person[] }>("/me/known"),
+    apiCall<{ items: CollectionSummary[] }>("/collections"),
   ]);
   if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
   // Looked at: Sharing's count of new adds clears (plans/48). The flags above are from before.
@@ -65,6 +66,8 @@ export const getFriendsPage = createServerFn().handler(async () => {
     friends: friends.ok ? friends.data.friends : [],
     sharesWithYou: friends.ok ? friends.data.shares_with_you : [],
     known: known.ok ? known.data.people : [],
+    // Yours that someone else can see: your Friends, named people or groups, a link, or everyone; newest change first.
+    sharedByYou: mine.ok ? mine.data.items.filter((c) => c.kind !== "saved" && (c.visibility !== "private" || c.shared_with > 0)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [],
     invites: invites.ok ? invites.data.invites : [],
     activity: feed.ok ? feed.data.items : [],
     collections,
