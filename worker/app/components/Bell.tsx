@@ -90,7 +90,7 @@ export function Bell({ unread, variant }: { unread: number; variant: "rail" | "b
         <p className="title-small px-4 pb-1">Notifications</p>
         {failed && <p className="body-medium muted px-4 py-2">Couldn't load your notifications.</p>}
         {!notes && !failed && <p className="body-medium muted px-4 py-2">Loading…</p>}
-        {notes && shown.length === 0 && <p className="body-medium muted px-4 py-2">Nothing waiting. When someone shares a collection with you, or asks to see one of yours, it shows here.</p>}
+        {notes && shown.length === 0 && <p className="body-medium muted px-4 py-2">Nothing waiting.</p>}
         {shown.length > 0 && (
           <ul className="flex flex-col">
             {shown.map(({ n, told }) => (

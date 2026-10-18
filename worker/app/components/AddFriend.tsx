@@ -53,7 +53,6 @@ export function AddFriend({ className = "btn btn-tonal" }: { className?: string 
         <p className="title-small">Add a friend</p>
         <AddByEmail />
         <div className="flex flex-col items-start gap-2">
-          <p className="body-small muted">Or send your friend link. It opens your profile, where they can add you.</p>
           <FriendLinkButton className="btn btn-outlined" />
           {url && <QrCode url={url} />}
         </div>

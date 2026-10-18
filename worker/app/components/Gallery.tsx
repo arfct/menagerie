@@ -151,8 +151,8 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
 
   const summary =
     lit.size === 0
-      ? "Nothing saved yet. Click any type to read about it."
-      : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all. Faded types are ones you haven't saved yet. Click any type to read about it.`;
+      ? "Nothing saved yet."
+      : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all.`;
   const hovered = labels.find((l) => l.hovered && l.visible);
   const hoveredType = hovered?.key.split("#")[0] ?? "";
 

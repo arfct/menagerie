@@ -60,9 +60,8 @@ function Import() {
       <TakeoutImport signedIn={loaderData.signedIn} collections={loaderData.collections} />
       <section className="flex flex-col gap-4">
       <h1 className="headline-small">Import a link</h1>
-      <p className="body-medium muted">Paste an itty-bitty or Menagerie ephemeral link. It is decoded here in your browser.</p>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); try { decode(new URL(input).hash); } catch { decode(input); } }}>
-        <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="https://…/#Title/…" aria-label="Link" />
+        <input className="field" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Paste an itty-bitty or Menagerie link" aria-label="Link" />
         <button className="btn btn-tonal" type="submit">Decode</button>
       </form>
       {state.phase === "decoding" && <p className="body-medium muted">Decoding…</p>}
