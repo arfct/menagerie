@@ -29,7 +29,7 @@ import { plural, timeAgo } from "../lib/format";
 import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type Collection, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
 import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
@@ -99,7 +99,12 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   markFilter?: "want" | "done" | "own" | "like" | null;
   chips?: ReactNode;
 }) {
-  const { collection: c, basePath, savedMode } = data;
+  const { collection: served, basePath, savedMode } = data;
+  // Edits show at once: the fields an edit changed lie over the collection the
+  // page was served until the page's data comes back, which then wins; a save
+  // that fails drops them, and the old values return.
+  const [pending, setPending] = useState<{ over: Collection; fields: Partial<Collection> } | null>(null);
+  const c: Collection = pending && pending.over === served ? { ...served, ...pending.fields } : served;
   // The global Add defaults to the collection last open (AddFlow).
   useEffect(() => {
     if (savedMode) return;
@@ -118,6 +123,20 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const params = useSearch({ strict: false }) as CollectionSearch;
   const { search } = useHere();
   const act = useAction(collectionWrite, { extra: { collection_id: c.id }, scope: "items" });
+  /** Saves an edit and shows its fields at once (see `pending`). */
+  const editNow = (fields: Partial<Collection>, form: Record<string, string>) => {
+    setPending((p) => ({ over: served, fields: { ...(p && p.over === served ? p.fields : {}), ...fields } }));
+    return act.submit({ intent: "edit", ...form }).then(
+      (r) => {
+        if ((r as { error?: string | null } | null)?.error) setPending(null);
+        return r;
+      },
+      (err: unknown) => {
+        setPending(null);
+        throw err;
+      },
+    );
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // "Edit details" from a context menu arrives as ?edit=1.
   const [editing, setEditing] = useState(() => params.edit === "1");
@@ -190,7 +209,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return map;
   }, [items, sections]);
   const writeSections = (next: Section[], remove?: { id: string; things: "move" | "remove"; to?: string | null }) =>
-    act.submit({ intent: "edit", sections: JSON.stringify(next.map(({ id, header, view: v, display: d, item_type, item_subtype }) => ({ id, header, view: v, display: d, item_type, item_subtype }))), ...(remove ? { remove_section: JSON.stringify(remove) } : {}) });
+    editNow(
+      { sections: next as Collection["sections"] },
+      { sections: JSON.stringify(next.map(({ id, header, view: v, display: d, item_type, item_subtype }) => ({ id, header, view: v, display: d, item_type, item_subtype }))), ...(remove ? { remove_section: JSON.stringify(remove) } : {}) },
+    );
   const addSection = (afterIndex: number) => {
     const next = [...sections];
     next.splice(afterIndex + 1, 0, { id: "", header: "## New section" });
@@ -315,7 +337,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
         <h1 className="sr-only">Saved</h1>
       ) : (
         !selecting && !reordering && (
-          <InlineEdit as="h1" className="p-name title-sans mb-3 text-[34px] leading-[1.1] compact:text-[44px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void act.submit({ intent: "edit", title })} />
+          <InlineEdit as="h1" className="p-name title-sans mb-3 text-[34px] leading-[1.1] compact:text-[44px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void editNow({ title }, { title })} />
         )
       )}
 
@@ -327,7 +349,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {sectioned ? (
               <p className="p-summary sr-only">{c.description}</p>
             ) : (
-              <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void act.submit({ intent: "edit", description })} />
+              <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void editNow({ description }, { description })} />
             )}
             {sectioned && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
