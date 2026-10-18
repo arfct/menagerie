@@ -2952,9 +2952,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added. */
+                        /** @description What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added. And what the bell holds unread (plans/49). */
                         waiting: {
                             friends: number;
+                            /** @description Unread notifications that ask for attention: collections shared with the viewer, and requests for access to theirs. */
+                            inbox: number;
                         };
                         collections: {
                             id: components["schemas"]["Id"];
@@ -3043,6 +3045,8 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
+                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs. */
+                attention?: boolean;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
             };

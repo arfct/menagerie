@@ -30,7 +30,7 @@ describe("MCP server", () => {
   it("negotiates the protocol version and lists the spec's tools", async () => {
     const p = await makePerson("host");
     const init = await rpc(p.headers, "initialize", { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "test", version: "0" } });
-    expect(init.body.result).toMatchObject({ protocolVersion: "2026-07-28", serverInfo: { name: "collections" } });
+    expect(init.body.result).toMatchObject({ protocolVersion: "2026-07-28", serverInfo: { name: "menagerie", title: "Menagerie" } });
     const older = await rpc(p.headers, "initialize", { protocolVersion: "2025-11-25" });
     expect(older.body.result!.protocolVersion).toBe("2025-11-25");
     const unknown = await rpc(p.headers, "initialize", { protocolVersion: "2019-01-01" });

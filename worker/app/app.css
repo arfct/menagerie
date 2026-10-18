@@ -381,6 +381,9 @@ select.field { appearance: auto; }
 .rail-collections { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rail-collections .rail-row { min-width: 0; padding-right: 44px; }
 /* What waits for an answer (plans/26), at the end of its destination's row. */
+/* The bell (plans/49): a dot, not a count. */
+.bell-glyph { position: relative; display: inline-flex; }
+.bell-dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 999px; background: var(--md-primary); box-shadow: 0 0 0 2px var(--md-surface); }
 .rail-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font-size: 12px; font-weight: 600; line-height: 22px; text-align: center; }
 /* The account menu in the column takes the column's sizes, its icons in line with the avatar. */
 /* Large menus: the account menu and a page's menu share the column's sizes. */
