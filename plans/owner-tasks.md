@@ -32,3 +32,4 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 - [x] Google Places API (New): `GOOGLE_PLACES_API_KEY` set in production.
 - [x] Basemap: the whole planet, zoom 0 to 15 (139 GB), uploaded as `collections-tiles/tiles/basemap.pmtiles`; the render origin serves tiles from it.
 - [x] `types.artifact.com` (plan 43): the CI token "Cloudflare deploy" got Zone Read on `artifact.com`, and a Configuration Rule turns Browser Integrity Check off for the host; the Custom Domain went live with the deploy of 2026-10-12. See `docs/types-artifact-com-setup.md`.
+- [x] Agents through Cloudflare: a Configuration Rule on `menagerie.fyi` turns Browser Integrity Check off for `/mcp`, `/api/`, `/oauth/`, and `/.well-known/`, after Muse's `Python-urllib` requests got error 1010: 2026-10-18. See `docs/deploy.md`.
