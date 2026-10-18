@@ -67,7 +67,7 @@ export function SendFriendLink({ to }: { to: string }) {
 }
 
 /** The friend link as a QR code, drawn in the page's own ink. */
-function QrCode({ url }: { url: string }) {
+export function QrCode({ url }: { url: string }) {
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();
@@ -79,29 +79,5 @@ function QrCode({ url }: { url: string }) {
       <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="var(--md-surface-container-lowest, #fff)" />
       <path d={d} fill="currentColor" />
     </svg>
-  );
-}
-
-/** Shows or hides the friend link's QR code. */
-export function FriendLinkQr() {
-  const act = useAction(personWrite, { scope: "person" });
-  const [url, setUrl] = useState<string | null>(null);
-  const toggle = async () => {
-    if (url) return setUrl(null);
-    const r = await act.submit({ intent: "friend_link" });
-    if (r?.url) setUrl(r.url);
-  };
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <button type="button" className="btn btn-text" disabled={act.busy} aria-expanded={Boolean(url)} onClick={() => void toggle()}>
-        <Icon name={url ? "close" : "image"} />{url ? "Hide QR code" : "Show QR code"}
-      </button>
-      {url && (
-        <figure className="flex flex-col items-start gap-2">
-          <QrCode url={url} />
-          <figcaption className="body-small muted">Scanned, it opens your profile, where they can add you to their Friends.</figcaption>
-        </figure>
-      )}
-    </div>
   );
 }
