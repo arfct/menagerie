@@ -22,6 +22,17 @@ export const SCOPES: { name: Scope; line: string }[] = [
 ];
 const SCOPE_NAMES = SCOPES.map((s) => s.name);
 
+/**
+ * What a client gets asked for when it names no scope of ours: reading, and
+ * changing the person's own lists. Following, friends, comments, and sharing
+ * stay out unless the client asks; MCP clients read this from the 401's
+ * challenge before falling back to every scope the metadata lists.
+ */
+export const DEFAULT_SCOPE = "read write:collections";
+
+/** The 401 challenge for a missing bearer: where the metadata is, and the scope to ask for. */
+export const bearerChallenge = (origin: string) => `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="${DEFAULT_SCOPE}"`;
+
 export const ACCESS_TOKEN_HOURS = 24;
 export const REFRESH_TOKEN_DAYS = 90;
 export const CODE_MINUTES = 10;
@@ -51,6 +62,38 @@ function redirectWithError(redirectUri: string, error: string, description: stri
   return Response.redirect(u.toString(), 302);
 }
 
+/** A token or revoke request's fields: a form, as OAuth sends them, or JSON, which some clients send instead. */
+async function readForm(c: Context<{ Bindings: Env }>): Promise<Record<string, unknown>> {
+  if ((c.req.header("content-type") ?? "").includes("application/json")) {
+    const body = await c.req.json().catch(() => null);
+    return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  }
+  return c.req.parseBody();
+}
+
+/**
+ * The client a token request names: in the body, or in an HTTP Basic header,
+ * which RFC 6749 (2.3.1) says a token endpoint must accept. Google's custom
+ * apps send Basic. Clients here are public, so any secret is ignored; a body
+ * and a header that disagree name no one.
+ */
+export function clientIdOf(form: Record<string, unknown>, authorization: string | undefined): string | null {
+  const inBody = form.client_id ? String(form.client_id) : "";
+  let inHeader = "";
+  const m = /^Basic\s+(.+)$/i.exec(authorization ?? "");
+  if (m) {
+    try {
+      const decoded = atob(m[1]!.trim());
+      const colon = decoded.indexOf(":");
+      inHeader = decodeURIComponent((colon < 0 ? decoded : decoded.slice(0, colon)).replace(/\+/g, " "));
+    } catch {
+      return null;
+    }
+  }
+  if (inBody && inHeader && inBody !== inHeader) return null;
+  return inBody || inHeader || null;
+}
+
 export function parseScopes(scope: string | undefined): Scope[] | null {
   const wanted = (scope ?? "read").split(/[\s+]+/).filter(Boolean);
   if (wanted.some((s) => !SCOPE_NAMES.includes(s as Scope))) return null;
@@ -63,12 +106,12 @@ export function parseScopes(scope: string | undefined): Scope[] | null {
  * The scopes to ask consent for (plans/14, Muse): a generic OAuth client may
  * send none, or names from another vocabulary such as openid or email. Those
  * are dropped rather than refused; with nothing left, the client's registered
- * scope applies, and failing that, read. The person still sees and approves
- * exactly what is granted.
+ * scope applies, and failing that, DEFAULT_SCOPE. The person still sees and
+ * approves exactly what is granted.
  */
 export function scopesForConsent(requested: string | undefined, registered: string | undefined): Scope[] {
   const known = (requested ?? "").split(/[\s+]+/).filter((s): s is Scope => SCOPE_NAMES.includes(s as Scope));
-  const base = known.length ? known : (registered ?? "read").split(/[\s+]+/).filter((s): s is Scope => SCOPE_NAMES.includes(s as Scope));
+  const base = known.length ? known : (registered?.trim() || DEFAULT_SCOPE).split(/[\s+]+/).filter((s): s is Scope => SCOPE_NAMES.includes(s as Scope));
   const set = new Set<Scope>(base);
   set.add("read");
   return SCOPE_NAMES.filter((s) => set.has(s));
@@ -103,18 +146,24 @@ export function oauthApp(deps: OAuthDeps = {}) {
     });
   });
 
-  app.get("/.well-known/oauth-protected-resource", (c) => {
+  // RFC 9728 also puts a resource's metadata at the well-known path plus the
+  // resource's own path; clients that skip the 401's pointer look there.
+  app.get("/.well-known/oauth-protected-resource/mcp", (c) => protectedResource(c));
+  app.get("/.well-known/oauth-protected-resource", (c) => protectedResource(c));
+  function protectedResource(c: Context<{ Bindings: Env }>) {
     const iss = issuer(c.env);
     c.header("access-control-allow-origin", "*");
     return c.json({
       resource: `${iss}/mcp`,
       authorization_servers: [iss],
-      scopes_supported: SCOPE_NAMES,
+      // MCP clients ask for every scope listed here when the 401 names none,
+      // so it lists the default; the server's own metadata lists them all.
+      scopes_supported: DEFAULT_SCOPE.split(" "),
       bearer_methods_supported: ["header"],
       resource_name: "Menagerie",
       resource_documentation: "https://github.com/arfct/menagerie",
     });
-  });
+  }
 
   interface AuthorizeParams {
     client_id: string;
@@ -215,9 +264,9 @@ export function oauthApp(deps: OAuthDeps = {}) {
 
   app.post("/oauth/token", async (c) => {
     c.header("cache-control", "no-store");
-    const form = await c.req.parseBody();
+    const form = await readForm(c);
     const grant = String(form.grant_type ?? "");
-    const clientId = String(form.client_id ?? "");
+    const clientId = clientIdOf(form, c.req.header("authorization"));
     if (!clientId) return oauthError(c, 400, "invalid_client", "client_id is required");
     if (grant === "authorization_code") {
       const code = String(form.code ?? "");
@@ -272,7 +321,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
   });
 
   app.post("/oauth/revoke", async (c) => {
-    const form = await c.req.parseBody();
+    const form = await readForm(c);
     const token = String(form.token ?? "");
     if (!token) return oauthError(c, 400, "invalid_request", "token is required");
     const id = await sha256Hex(token);
@@ -324,7 +373,7 @@ export function oauthApp(deps: OAuthDeps = {}) {
     c.header("access-control-allow-origin", "*");
     const viewer = c.var.viewer;
     if (!viewer) {
-      c.header("WWW-Authenticate", `Bearer resource_metadata="${issuer(c.env)}/.well-known/oauth-protected-resource"`);
+      c.header("WWW-Authenticate", bearerChallenge(issuer(c.env)));
       return oauthError(c, 401, "invalid_token", "A bearer token is required");
     }
     const person = await getPerson(c.env, viewer.personId);
