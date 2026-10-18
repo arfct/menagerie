@@ -43,8 +43,8 @@ export const Route = createFileRoute("/friends")({
 interface Run { key: number; actor: Activity["actor"]; via: string | null; verb: string; collection: Activity["collection"]; person: Person | null; count: number; targets: Entity[]; at: string }
 
 const SIX_HOURS = 6 * 3600_000;
-// The changes worth telling a friend about; sharing and housekeeping stay in the collection's own history.
-const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "marked", "created", "renamed", "befriended"]);
+// The changes worth telling a friend about; sharing and housekeeping, renames included, stay in the collection's own history.
+const TOLD = new Set(["added", "removed", "noted", "tagged", "commented", "liked", "marked", "created", "befriended"]);
 
 export function runsOf(items: Activity[]): Run[] {
   const out: Run[] = [];
@@ -91,9 +91,9 @@ function sentence(r: Run, meId: string | null): string {
     case "commented": return `commented in ${c}`;
     case "liked": return `liked ${what} in ${c}`;
     case "created": return `started ${c}`;
-    case "renamed": return `renamed ${c}`;
     case "followed": return r.person ? `followed ${r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}` : `followed ${c}`;
-    case "befriended": return `became friends with ${!r.person || r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}`;
+    // Adding someone to Friends shares with them (plans/48); this add made it both ways.
+    case "befriended": return `started sharing with ${!r.person || r.person.id === meId ? "you" : r.person.display_name || `@${r.person.handle}`}`;
     case "marked:like": return `likes ${what}`;
     default: {
       // A mark, in the type's words: "read Piranesi", "went to Canlis", "wants to try Kedai".
@@ -201,39 +201,42 @@ function Friends() {
         )}
       </section>
 
-      <section className="max-w-3xl">
-        <h2 className="type-label mb-2">Lately</h2>
-        {days.length === 0 && <p className="body-large muted">Nothing yet. When friends change their collections, it shows here.</p>}
-        {days.map(({ day, runs }) => (
-          <div key={day} className="mb-6">
-            <h3 className="label-medium muted mb-1 mt-4">{day}</h3>
-            <ul className="flex flex-col">
-              {runs.map((r) => {
-                const to = r.collection ? collectionPath(r.collection, false) : r.actor ? `/@${r.actor.handle}` : "/";
-                return (
-                  <li key={r.key}>
-                    <Link to={to} className="row-item items-start">
-                      {r.actor ? <Avatar person={r.actor} size={40} /> : <span className="tile h-10 w-10 rounded-full" />}
-                      <span className="min-w-0 grow">
-                        <span className="body-large block">
-                          <b className="font-medium">{r.actor ? r.actor.display_name || `@${r.actor.handle}` : "Someone"}</b>{r.via ? <span className="muted"> via {r.via}</span> : null} {sentence(r, me?.id ?? null)}
-                        </span>
-                        <span className="label-medium muted">{timeAgo(r.at)}</span>
-                        {r.targets.length > 0 && (
-                          <span className="activity-strip" aria-hidden>
-                            {r.targets.slice(0, 6).map((t) => <Thumb key={t.id} entity={t} size={56} />)}
-                            {r.count > Math.min(6, r.targets.length) && <span className="activity-more">+{r.count - Math.min(6, r.targets.length)}</span>}
+      {/* What the people you added have been doing belongs with what they share with you. */}
+      {tab === "with-you" && (
+        <section className="max-w-3xl">
+          <h2 className="type-label mb-2">Lately</h2>
+          {days.length === 0 && <p className="body-large muted">Nothing yet. When friends change their collections, it shows here.</p>}
+          {days.map(({ day, runs }) => (
+            <div key={day} className="mb-6">
+              <h3 className="label-medium muted mb-1 mt-4">{day}</h3>
+              <ul className="flex flex-col">
+                {runs.map((r) => {
+                  const to = r.collection ? collectionPath(r.collection, false) : r.actor ? `/@${r.actor.handle}` : "/";
+                  return (
+                    <li key={r.key}>
+                      <Link to={to} className="row-item items-start">
+                        {r.actor ? <Avatar person={r.actor} size={40} /> : <span className="tile h-10 w-10 rounded-full" />}
+                        <span className="min-w-0 grow">
+                          <span className="body-large block">
+                            <b className="font-medium">{r.actor ? r.actor.display_name || `@${r.actor.handle}` : "Someone"}</b>{r.via ? <span className="muted"> via {r.via}</span> : null} {sentence(r, me?.id ?? null)}
                           </span>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </section>
+                          <span className="label-medium muted">{timeAgo(r.at)}</span>
+                          {r.targets.length > 0 && (
+                            <span className="activity-strip" aria-hidden>
+                              {r.targets.slice(0, 6).map((t) => <Thumb key={t.id} entity={t} size={56} />)}
+                              {r.count > Math.min(6, r.targets.length) && <span className="activity-more">+{r.count - Math.min(6, r.targets.length)}</span>}
+                            </span>
+                          )}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
     </main>
   );
 }
