@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
 import { FriendLinkButton, FriendLinkQr, SendFriendLink } from "../components/FriendLinkButton";
@@ -21,7 +21,19 @@ import { personWrite } from "../server/people";
 // with you, and the collections you follow; then what they have been doing, a run of the same change
 // to the same collection told once with its pictures.
 
+// The collections, in tabs (2026-10-18): yours your Friends see; yours
+// shared with named people, groups, or a link; others' you can see; and
+// yours open to everyone. The tab is in the address, so each can be linked.
+const TABS = [
+  { key: "friends", label: "Shared with friends", empty: "Nothing of yours is shared with your Friends yet. Choose Friends in a collection's Share, or make it the default for new collections in Settings." },
+  { key: "by-you", label: "Shared by you", empty: "You haven't shared a collection with anyone in particular, or by link. Use Share on a collection." },
+  { key: "with-you", label: "Shared with you", empty: "Nothing is shared with you yet. When someone adds you to their Friends or shares a collection with you, it shows here." },
+  { key: "all", label: "Shared with all", empty: "None of your collections is public. Public ones can be seen by anyone, signed in or not." },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
 export const Route = createFileRoute("/friends")({
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.some((t) => t.key === s.tab) ? (s.tab as Tab) : undefined }),
   loader: ({ context }) => context.queryClient.fetchQuery(friendsPageQuery),
   head: () => titleHead("Sharing · Menagerie"),
   component: Friends,
@@ -98,8 +110,21 @@ function sentence(r: Run, meId: string | null): string {
 
 function Friends() {
   const { friends, sharesWithYou, known, invites, activity, collections, sharedByYou } = Route.useLoaderData();
-  const withFriends = sharedByYou.filter((c) => c.visibility === "friends");
-  const withOthers = sharedByYou.filter((c) => c.visibility !== "friends");
+  const tab: Tab = Route.useSearch().tab ?? "friends";
+  const byTab: Record<Tab, typeof collections> = {
+    friends: sharedByYou.filter((c) => c.visibility === "friends"),
+    "by-you": sharedByYou.filter((c) => c.visibility !== "friends" && c.visibility !== "public"),
+    "with-you": collections,
+    all: sharedByYou.filter((c) => c.visibility === "public"),
+  };
+  const shown = byTab[tab];
+  // On a phone the tabs scroll sideways; keep the current one in view.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabsRef.current;
+    const current = row?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (row && current) row.scrollLeft = Math.max(0, current.offsetLeft - 16);
+  }, [tab]);
   const fresh = sharesWithYou.filter((p) => p.new).length;
   const me = useRoot().me;
   const runs = runsOf(activity);
@@ -154,33 +179,27 @@ function Friends() {
         )}
       </section>
 
-      {collections.length > 0 && (
-        <section className="mb-12">
-          <h2 className="type-label mb-4">Shared with you</h2>
-          <ul className="grid-cards grid-columns">{collections.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
-          {collections.length > 8 && <Link to="/collections" className="btn btn-text mt-4">All {collections.length}</Link>}
-        </section>
-      )}
-
-      {/* What you share (plans/48): your Friends see the first group; the second is named people or groups, a link, or everyone. */}
-      {sharedByYou.length > 0 && (
-        <section className="mb-12 flex flex-col gap-6">
-          <h2 className="type-label">Shared by you</h2>
-          {withFriends.length > 0 && (
-            <div>
-              <h3 className="title-small mb-3">With your Friends</h3>
-              <ul className="grid-cards grid-columns">{withFriends.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
-            </div>
-          )}
-          {withOthers.length > 0 && (
-            <div>
-              <h3 className="title-small mb-3">With people, a link, or everyone</h3>
-              <ul className="grid-cards grid-columns">{withOthers.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
-            </div>
-          )}
-          {(withFriends.length > 8 || withOthers.length > 8) && <Link to="/collections" className="btn btn-text self-start">All your collections</Link>}
-        </section>
-      )}
+      <section className="mb-12 flex flex-col gap-4">
+        <h2 className="sr-only">Collections</h2>
+        <div ref={tabsRef} className="-mx-1 overflow-x-auto px-1">
+          <nav className="segmented" aria-label="Which collections">
+            {/* The current tab is a label, not a link to itself. */}
+            {TABS.map((t) => {
+              const label = <>{t.label}{byTab[t.key].length > 0 && <span className="muted">{byTab[t.key].length}</span>}</>;
+              return t.key === tab ? (
+                <span key={t.key} aria-current="true">{label}</span>
+              ) : (
+                <Link key={t.key} to={`/friends?tab=${t.key}`} replace>{label}</Link>
+              );
+            })}
+          </nav>
+        </div>
+        {shown.length === 0 ? (
+          <p className="body-large muted max-w-xl">{TABS.find((t) => t.key === tab)!.empty}</p>
+        ) : (
+          <ul className="grid-cards grid-columns">{shown.map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+        )}
+      </section>
 
       <section className="max-w-3xl">
         <h2 className="type-label mb-2">Lately</h2>
