@@ -67,14 +67,14 @@ export type IconName =
   | "search" | "add" | "back" | "close" | "more" | "share" | "check" | "check-circle" | "circle" | "drag" | "grid" | "list" | "map" | "ranked"
   | "prev" | "next" | "open" | "edit" | "delete" | "bookmark" | "bookmarks" | "person" | "people" | "settings" | "logout" | "sun" | "moon" | "auto"
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
-  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "heart" | "heart-filled" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
+  | "rss" | "move" | "select" | "reorder" | "import" | "star" | "heart" | "heart-filled" | "bell" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
   | "agent" | "down" | "gavel" | "policy" | "tune" | "help"
   | "camera" | "paste" | "note" | "comment" | "move-up" | "move-down" | "takeout" | "attach" | "marble" | "shuffle" | "game" | "refresh";
 
 /** Type vocabulary (plans/18): the catalog, with inheritance applied, as the UI reads it. */
 export interface TypeMeta { key: string; label: string; plural: string; icon: IconName; about: string | null; statuses: Status[]; ranked: boolean }
 
-const ICON_NAMES = new Set<string>(["search", "add", "back", "close", "more", "share", "check", "check-circle", "circle", "drag", "grid", "list", "map", "ranked", "prev", "next", "open", "edit", "delete", "bookmark", "bookmarks", "person", "people", "settings", "logout", "sun", "moon", "auto", "link", "lock", "group", "globe", "download", "copy", "filter", "image", "place", "recipe", "palette", "text", "code", "home", "rss", "move", "select", "reorder", "import", "star", "heart", "heart-filled", "tag", "info", "gallery", "collections", "history", "expand", "collapse", "agent", "down", "gavel", "policy", "tune", "help", "camera", "paste", "note", "comment", "move-up", "move-down", "takeout", "attach", "marble", "shuffle", "game", "refresh"]);
+const ICON_NAMES = new Set<string>(["search", "add", "back", "close", "more", "share", "check", "check-circle", "circle", "drag", "grid", "list", "map", "ranked", "prev", "next", "open", "edit", "delete", "bookmark", "bookmarks", "person", "people", "settings", "logout", "sun", "moon", "auto", "link", "lock", "group", "globe", "download", "copy", "filter", "image", "place", "recipe", "palette", "text", "code", "home", "rss", "move", "select", "reorder", "import", "star", "heart", "heart-filled", "bell", "tag", "info", "gallery", "collections", "history", "expand", "collapse", "agent", "down", "gavel", "policy", "tune", "help", "camera", "paste", "note", "comment", "move-up", "move-down", "takeout", "attach", "marble", "shuffle", "game", "refresh"]);
 
 const metaCache = new Map<string, TypeMeta>();
 

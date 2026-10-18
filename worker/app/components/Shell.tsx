@@ -9,6 +9,7 @@ import { useAgentDialog } from "./AgentDialog";
 import { logout } from "../server/auth";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
+import { Bell } from "./Bell";
 import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import type { NavCollection } from "../server/session";
@@ -43,6 +44,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   const title = viewTitle(pathname, search);
   const about = pathname === "/about" || (pathname === "/" && !signedIn);
   const withRail = signedIn && !bare && !about;
+  const inbox = useRoot()?.inbox ?? 0;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -85,7 +87,8 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
             <div id="band-actions" className="band-actions" />
             {me ? (
               // On desktop the account sits at the foot of the column; the phone keeps it here.
-              <div className="expanded:hidden">
+              <div className="flex items-center gap-1 expanded:hidden">
+                <Bell unread={inbox} variant="band" />
                 <Menu trigger={<Avatar person={me} size={32} />} label="Account">
                   <AccountMenu me={me} />
                 </Menu>
@@ -230,10 +233,13 @@ function MenuCollections({ open }: { open: boolean }) {
   );
 }
 
-/** The account at the foot of the column, lined up with the icons above it; its menu opens upward. */
+/** The account at the foot of the column, lined up with the icons above it, the bell over it; both open upward. */
 function RailAccount({ me }: { me: Person }) {
+  const inbox = useRoot()?.inbox ?? 0;
   return (
     <div className="rail-account">
+      {/* The bell sits just above the account (plans/49). */}
+      <Bell unread={inbox} variant="rail" />
       <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-large menu-rail rounded-squircle-md">
         <AccountMenu me={me} />
       </Menu>

@@ -20,7 +20,8 @@ export interface McpOptions {
   listen?: ListenOptions;
 }
 
-const SERVER_INFO = { name: "collections", version: "0.1.0" };
+// What a host shows for the connected app: `title` where it reads one (MCP 2025-06-18), `name` otherwise.
+const SERVER_INFO = { name: "menagerie", title: "Menagerie", version: "0.1.0" };
 
 export function mcpApp(opts: McpOptions = {}) {
   const app = new Hono<{ Bindings: Env }>();

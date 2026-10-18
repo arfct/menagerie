@@ -7,6 +7,7 @@ import { nowIso, secret, sha256Hex, ulid } from "../db/ids";
 import { deleteAccount } from "./delete";
 import { clearSessionCookie } from "../auth/session";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { NEEDS_ATTENTION } from "../social/notify";
 import { ensureInviteLink } from "../sharing/routes";
 import { canSeeEntity } from "../entities/access";
 import { entitiesById } from "../collections/serialize";
@@ -95,8 +96,8 @@ me.post("/friend-link", validated("createFriendLink"), requireScope("write:socia
 
 me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
   const viewerId = c.var.viewer!.personId;
-  // One trip: the collections, and what's new on Sharing.
-  const [rows, waiting] = await c.env.DB.batch([
+  // One trip: the collections, what's new on Sharing, and what the bell holds unread.
+  const [rows, waiting, inbox] = await c.env.DB.batch([
     c.env.DB.prepare(
       `SELECT id, title, subtype AS kind, json_extract(body, '$.slug') AS slug, json_extract(body, '$.item_type') AS item_type,
               json_extract(body, '$.item_subtype') AS item_subtype, updated_at
@@ -112,9 +113,11 @@ me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
           AND NOT EXISTS (SELECT 1 FROM edge y WHERE y.kind = 'friend' AND y.from_id = ?1 AND y.to_id = r.from_id)
           AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = r.to_id AND b.to_id = r.from_id) OR (b.from_id = r.from_id AND b.to_id = r.to_id)))`,
     ).bind(viewerId),
+    // The bell (plans/49): unread notifications that ask for attention.
+    c.env.DB.prepare(`SELECT count(*) AS n FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE n.person_id = ? AND n.read_at IS NULL AND ${NEEDS_ATTENTION}`).bind(viewerId),
   ]);
   const collections = rows!.results as { id: string; title: string | null; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }[];
-  return c.json({ collections: collections.map((r) => ({ ...r, title: r.title ?? "Untitled" })), waiting: { friends: (waiting!.results[0] as { n: number } | undefined)?.n ?? 0 } });
+  return c.json({ collections: collections.map((r) => ({ ...r, title: r.title ?? "Untitled" })), waiting: { friends: (waiting!.results[0] as { n: number } | undefined)?.n ?? 0, inbox: (inbox!.results[0] as { n: number } | undefined)?.n ?? 0 } });
 });
 
 me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {

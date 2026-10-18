@@ -10,6 +10,7 @@ import { visibleThroughCollection } from "../collections/store";
 import { nowIso, ulid } from "../db/ids";
 import { previewOf } from "../entities/preview";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { NEEDS_ATTENTION } from "../social/notify";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
 // feed is a reverse-chronological read of activity by your friends
@@ -128,10 +129,11 @@ feed.get("/", validated("feed"), requireScope("read"), async (c) => {
 
 notifications.get("/", validated("notifications"), requireScope("read"), async (c) => {
   const viewer = c.var.viewer!;
-  const { unread, cursor } = c.var.validated.query as { unread?: boolean; cursor?: string };
+  const { unread, attention, cursor } = c.var.validated.query as { unread?: boolean; attention?: boolean; cursor?: string };
   const conds = ["n.person_id = ?"];
   const binds: unknown[] = [viewer.personId];
   if (unread) conds.push("n.read_at IS NULL");
+  if (attention) conds.push(NEEDS_ATTENTION);
   if (cursor) {
     conds.push("n.id < ?");
     binds.push(cursor);

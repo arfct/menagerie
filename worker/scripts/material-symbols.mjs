@@ -19,7 +19,7 @@ const ICONS = {
   agent: "smart_toy", down: "expand_more", gavel: "gavel", policy: "policy", tune: "tune", help: "help",
   camera: "photo_camera", paste: "content_paste", note: "edit_note", comment: "chat_bubble", "move-up": "arrow_upward", "move-down": "arrow_downward", takeout: "move_to_inbox", attach: "attach_file",
   marble: "cyclone", shuffle: "shuffle", game: "stadia_controller", refresh: "refresh",
-  heart: "favorite", "heart-filled": "favorite:fill1",
+  heart: "favorite", "heart-filled": "favorite:fill1", bell: "notifications",
 };
 
 const WEIGHT = 100;

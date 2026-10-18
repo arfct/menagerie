@@ -29,9 +29,9 @@ describe("graph", () => {
     // Ada's Friends holds Bob; Bob sees Ada under who shares with him, new, and the rail counts it until he looks.
     expect((await call("GET", "/me/friends", { headers: a.headers })).json).toMatchObject({ friends: [{ id: b.id, mutual: false }], shares_with_you: [] });
     expect((await call("GET", "/me/friends", { headers: b.headers })).json).toMatchObject({ friends: [], shares_with_you: [{ id: a.id, new: true }] });
-    expect((await call("GET", "/me/nav", { headers: b.headers })).json.waiting).toEqual({ friends: 1 });
+    expect((await call("GET", "/me/nav", { headers: b.headers })).json.waiting).toEqual({ friends: 1, inbox: 0 });
     expect((await call("POST", "/me/friends/seen", { headers: b.headers })).status).toBe(204);
-    expect((await call("GET", "/me/nav", { headers: b.headers })).json.waiting).toEqual({ friends: 0 });
+    expect((await call("GET", "/me/nav", { headers: b.headers })).json.waiting).toEqual({ friends: 0, inbox: 0 });
     expect(((await call("GET", "/me/friends", { headers: b.headers })).json.shares_with_you as Json[])[0]!.new).toBe(false);
     // Bob was told; adding again tells nothing new.
     expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toEqual(["friend_added"]);
@@ -682,5 +682,45 @@ describe("account deletion", () => {
     expect((await call("DELETE", `/collections/${c.id}/invites/${id}`, { headers: owner.headers })).status).toBe(204);
     expect((await call("DELETE", `/collections/${c.id}/invites/${id}`, { headers: owner.headers })).status).toBe(404);
     expect(((await call("GET", `/collections/${c.id}/acl`, { headers: owner.headers })).json.pending as Json[])).toEqual([]);
+  });
+});
+
+describe("the bell (plans/49)", () => {
+  const bell = async (headers: Record<string, string>) => items((await call("GET", "/me/notifications?attention=true", { headers })).json).map((n) => ({ verb: (n.activity as Json).verb, read: n.read }));
+  const inbox = async (headers: Record<string, string>) => ((await call("GET", "/me/nav", { headers })).json.waiting as Json).inbox;
+
+  it("holds a collection shared with you and a request for yours; comments and friend adds stay out", async () => {
+    const a = await makePerson("bella");
+    const b = await makePerson("belb");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Shared one" } })).json;
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "comment" } });
+    // A role change isn't a new share.
+    await call("POST", `/collections/${list.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "comment" } });
+    expect(await bell(b.headers)).toEqual([{ verb: "granted", read: false }]);
+    expect(await inbox(b.headers)).toBe(1);
+    // b comments; the owner hears of it, but not in the bell. A friend add is Sharing's.
+    await call("POST", "/comments", { headers: b.headers, body: { target_kind: "collection", target_id: list.id, body: "Nice." } });
+    await call("POST", `/people/${a.handle}/friend`, { headers: b.headers });
+    expect(items((await call("GET", "/me/notifications", { headers: a.headers })).json).length).toBe(2);
+    expect(await bell(a.headers)).toEqual([]);
+    expect(await inbox(a.headers)).toBe(0);
+    // Marking read clears the count.
+    const ids = items((await call("GET", "/me/notifications?attention=true", { headers: b.headers })).json).map((n) => n.id);
+    await call("POST", "/me/notifications", { headers: b.headers, body: { ids } });
+    expect(await inbox(b.headers)).toBe(0);
+    expect(await bell(b.headers)).toEqual([{ verb: "granted", read: true }]);
+  });
+
+  it("clears a request once it's answered", async () => {
+    const a = await makePerson("belc");
+    const b = await makePerson("beld");
+    const list = (await call("POST", "/collections", { headers: a.headers, body: { title: "Wanted", visibility: "public" } })).json;
+    const req = await call("POST", `/collections/${list.id}/requests`, { headers: b.headers, body: { role: "edit" } });
+    expect(await bell(a.headers)).toEqual([{ verb: "requested_access", read: false }]);
+    expect(await inbox(a.headers)).toBe(1);
+    await call("POST", `/collections/${list.id}/requests/${req.json.id}`, { headers: a.headers, body: { decision: "granted" } });
+    expect(await inbox(a.headers)).toBe(0);
+    // And the requester hears they're in.
+    expect(await bell(b.headers)).toEqual([{ verb: "granted", read: false }]);
   });
 });

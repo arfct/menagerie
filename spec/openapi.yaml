@@ -201,10 +201,11 @@ paths:
                 properties:
                   waiting:
                     type: object
-                    description: "What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added."
-                    required: [friends]
+                    description: "What's new on Sharing (plans/48): people who added the viewer to their Friends since the viewer last looked, whom the viewer hasn't added. And what the bell holds unread (plans/49)."
+                    required: [friends, inbox]
                     properties:
                       friends: { type: integer, minimum: 0 }
+                      inbox: { type: integer, minimum: 0, description: "Unread notifications that ask for attention: collections shared with the viewer, and requests for access to theirs." }
                   collections:
                     type: array
                     items:
@@ -281,6 +282,7 @@ paths:
       summary: Notifications, unread first
       parameters:
         - { name: unread, in: query, schema: { type: boolean } }
+        - { name: attention, in: query, schema: { type: boolean }, description: "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200":

@@ -292,6 +292,10 @@
         "unread": {
           "type": "boolean"
         },
+        "attention": {
+          "type": "boolean",
+          "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs."
+        },
         "cursor": {
           "type": "string",
           "description": "Opaque page cursor from a previous response's `next`."

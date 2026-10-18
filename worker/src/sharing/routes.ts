@@ -85,8 +85,13 @@ sharing.post("/:id/grants", validated("grant"), requireScope("share"), async (c)
   const { emailShare, holdsGrant } = await import("../email/shared");
   const fresh = principal_kind === "person" && !(await holdsGrant(c.env, r.row.id, principalId));
   if (principal_kind !== "link") await putGrant(c.env, c.var.viewer!, r.row.id, principal_kind, principalId, role);
-  await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "granted", targetKind: principal_kind === "person" ? "person" : principal_kind === "group" ? "group" : undefined, targetId: principalId || undefined, attrs: { principal_kind, role } });
-  if (fresh) c.executionCtx.waitUntil(emailShare(c.env, { sharerId: c.var.viewer!.personId, personId: principalId, collection: r.row }));
+  const seq = await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "granted", targetKind: principal_kind === "person" ? "person" : principal_kind === "group" ? "group" : undefined, targetId: principalId || undefined, attrs: { principal_kind, role } });
+  if (fresh) {
+    // The bell tells them in the app (plans/49), as the email does outside it.
+    const { notify } = await import("../social/notify");
+    await notify(c.env, seq, [principalId], c.var.viewer!.personId);
+    c.executionCtx.waitUntil(emailShare(c.env, { sharerId: c.var.viewer!.personId, personId: principalId, collection: r.row }));
+  }
   const g = (await grantsFor(c.env, r.row.id)).find((x) => x.principal_kind === principal_kind && x.principal_id === principalId)!;
   return c.json(await serializeGrant(c.env, g));
 });
@@ -365,6 +370,8 @@ sharing.post("/:id/requests/:request_id", validated("resolveAccessRequest"), req
   const { decision } = c.var.validated.body as { decision: "granted" | "denied" };
   const { nowIso } = await import("../db/ids");
   await c.env.DB.prepare("UPDATE access_request SET status = ?, resolved_at = ? WHERE id = ?").bind(decision, nowIso(), q.id).run();
+  const { clearRequestNotice } = await import("../social/notify");
+  await clearRequestNotice(c.env, r.row.owner_id, r.row.id, q.requester_id);
   if (decision === "granted") {
     await putGrant(c.env, c.var.viewer!, r.row.id, "person", q.requester_id, q.role);
     const { emailShare } = await import("../email/shared");
