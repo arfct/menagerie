@@ -83,7 +83,7 @@ describe("graph", () => {
       return new Response("{}", { status: 200 });
     });
     try {
-      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.test>" };
+      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
       const a = await makePerson("kai");
       const b = await makePerson("lea");
       const leaEmail = `lea-${Math.random().toString(36).slice(2, 8)}@example.com`;
@@ -440,7 +440,8 @@ describe("share emails and unsubscribe", () => {
       return new Response("{}", { status: 200 });
     });
     try {
-      return await run(sent, { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.test>" });
+      const mailEnv = { ...env, RESEND_API_KEY: "re_test", SEND_FROM_EMAIL: "Menagerie <hello@menagerie.fyi>" as const };
+      return await run(sent, mailEnv);
     } finally {
       vi.unstubAllGlobals();
     }
