@@ -875,24 +875,84 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const perPixelU = () => (camera.right - camera.left) / camera.zoom / Math.max(1, container.clientWidth);
   const perPixelV = () => (camera.top - camera.bottom) / camera.zoom / Math.max(1, container.clientHeight) / V_ON_SCREEN;
   let dragFrom: { x: number; y: number } | null = null;
+  // Pinch to zoom: a trackpad pinch (a wheel with ctrlKey, or Safari's
+  // gesture events) or two fingers. It zooms in from the resting view, not
+  // out: the field holds only the seats one view needs, with room to wrap.
+  // The point under the pinch stays put, as the scroll moves to hold it.
+  let zoomTarget = 1;
+  const ZOOM_MAX = 2.5;
+  const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(1, z));
+  function zoomAt(next: number, clientX: number, clientY: number) {
+    const z0 = zoomTarget;
+    const z1 = clampZoom(next);
+    if (z1 === z0) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const px = clientX - (rect.left + rect.width / 2);
+    const py = clientY - (rect.top + rect.height / 2);
+    const spanU = (camera.right - camera.left) / Math.max(1, container.clientWidth);
+    const spanV = (camera.top - camera.bottom) / Math.max(1, container.clientHeight) / V_ON_SCREEN;
+    scrollTarget.u += px * spanU * (1 / z0 - 1 / z1);
+    scrollTarget.v += py * spanV * (1 / z0 - 1 / z1);
+    zoomTarget = z1;
+  }
+  let gestureBase: number | null = null;
+  function onGestureStart(e: Event) {
+    e.preventDefault();
+    gestureBase = zoomTarget;
+  }
+  function onGestureChange(e: Event) {
+    e.preventDefault();
+    const g = e as Event & { scale: number; clientX: number; clientY: number };
+    if (gestureBase !== null) zoomAt(gestureBase * g.scale, g.clientX, g.clientY);
+  }
+  function onGestureEnd(e: Event) {
+    e.preventDefault();
+    gestureBase = null;
+  }
+  // Two fingers: the distance between them, against where it started.
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: { dist: number; zoom: number } | null = null;
+  const touchSpread = () => {
+    const [a, b] = [...touches.values()];
+    return { dist: Math.hypot(a!.x - b!.x, a!.y - b!.y), x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+  };
   function onWheel(e: WheelEvent) {
     e.preventDefault();
+    if (e.ctrlKey) {
+      if (gestureBase === null) zoomAt(zoomTarget * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+      return;
+    }
     const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
     const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
     scrollTarget.u += dx * perPixelU();
     scrollTarget.v += dy * perPixelV();
   }
   function onDragStart(e: PointerEvent) {
-    dragFrom = { x: e.clientX, y: e.clientY };
     renderer.domElement.setPointerCapture(e.pointerId);
+    if (e.pointerType === "touch") touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      // A second finger turns the drag into a pinch.
+      pinch = { dist: Math.max(1, touchSpread().dist), zoom: zoomTarget };
+      dragFrom = null;
+      return;
+    }
+    if (!pinch) dragFrom = { x: e.clientX, y: e.clientY };
   }
   function onDragMove(e: PointerEvent) {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size === 2) {
+      const { dist, x, y } = touchSpread();
+      zoomAt(pinch.zoom * (dist / pinch.dist), x, y);
+      return;
+    }
     if (!dragFrom) return;
     scrollTarget.u -= (e.clientX - dragFrom.x) * perPixelU();
     scrollTarget.v -= (e.clientY - dragFrom.y) * perPixelV();
     dragFrom = { x: e.clientX, y: e.clientY };
   }
-  function onDragEnd() {
+  function onDragEnd(e: PointerEvent) {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
     dragFrom = null;
   }
   if (layout === "infinite") {
@@ -901,6 +961,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     renderer.domElement.addEventListener("pointermove", onDragMove);
     renderer.domElement.addEventListener("pointerup", onDragEnd);
     renderer.domElement.addEventListener("pointercancel", onDragEnd);
+    renderer.domElement.addEventListener("gesturestart", onGestureStart);
+    renderer.domElement.addEventListener("gesturechange", onGestureChange);
+    renderer.domElement.addEventListener("gestureend", onGestureEnd);
     renderer.domElement.style.touchAction = "none";
   }
 
@@ -980,6 +1043,11 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       }
       positionField();
       renderer.shadowMap.needsUpdate = true;
+    }
+    // Ease the zoom toward its target, at the scroll's rate, so a pinch's anchor holds.
+    if (layout === "infinite" && Math.abs(zoomTarget - camera.zoom) > 1e-4) {
+      camera.zoom += (zoomTarget - camera.zoom) * (1 - Math.exp(-dt * 12));
+      camera.updateProjectionMatrix();
     }
 
     // Lean the camera toward the drag: dragging right moves the content right
@@ -1083,6 +1151,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     renderer.domElement.removeEventListener("pointerdown", onPointerDown);
     renderer.domElement.removeEventListener("pointerup", onPointerUp);
     renderer.domElement.removeEventListener("wheel", onWheel);
+    renderer.domElement.removeEventListener("gesturestart", onGestureStart);
+    renderer.domElement.removeEventListener("gesturechange", onGestureChange);
+    renderer.domElement.removeEventListener("gestureend", onGestureEnd);
     renderer.domElement.removeEventListener("pointerdown", onDragStart);
     renderer.domElement.removeEventListener("pointermove", onDragMove);
     renderer.domElement.removeEventListener("pointerup", onDragEnd);
