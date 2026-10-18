@@ -13,13 +13,15 @@ export interface Session {
   nav: NavCollection[];
   /** People who added the viewer to their Friends since the viewer last looked (plans/48), counted on Sharing in the rail. */
   waiting: number;
+  /** Unread notifications that ask for attention (plans/49), shown as the bell's dot. */
+  inbox: number;
   origin: string;
   renderOrigin: string;
   devLogin: boolean;
 }
 
 export const getSession = createServerFn().handler(async (): Promise<Session> => {
-  const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[]; waiting: { friends: number } }>("/me/nav")]);
+  const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[]; waiting: { friends: number; inbox: number } }>("/me/nav")]);
   const e = env();
-  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], waiting: nav.ok ? nav.data.waiting.friends : 0, origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], waiting: nav.ok ? nav.data.waiting.friends : 0, inbox: nav.ok ? nav.data.waiting.inbox : 0, origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
 });

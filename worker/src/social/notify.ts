@@ -18,6 +18,26 @@ export async function notify(env: Env, activitySeq: number, personIds: Iterable<
   return ids.length;
 }
 
+/**
+ * The notifications that ask for the person's attention, which the bell shows
+ * (plans/49): a collection shared with them, whether directly, by an emailed
+ * invite to an address they hold, or by approving their request; and someone
+ * asking for access to one of theirs. Comments, likes, accepted invites, and
+ * friend adds are news, which Sharing and the collection already tell. A SQL
+ * condition over the notification as `n` and its activity as `a`.
+ */
+export const NEEDS_ATTENTION = "((a.verb = 'granted' AND a.target_kind = 'person' AND a.target_id = n.person_id) OR a.verb = 'requested_access')";
+
+/** Marks read the owner's notice of a request once it's answered, wherever it was answered. */
+export async function clearRequestNotice(env: Env, ownerId: string, collectionId: string, requesterId: string): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE notification SET read_at = ? WHERE person_id = ? AND read_at IS NULL
+        AND activity_seq IN (SELECT seq FROM activity WHERE verb = 'requested_access' AND resource_kind = 'entity' AND resource_id = ? AND actor_id = ?)`,
+  )
+    .bind(nowIso(), ownerId, collectionId, requesterId)
+    .run();
+}
+
 /** People with a follows relation on the collection. */
 export async function followersOf(env: Env, collectionId: string): Promise<string[]> {
   const rows = await env.DB.prepare("SELECT author_id FROM relation WHERE kind = 'follows' AND to_id = ?").bind(collectionId).all<{ author_id: string }>();

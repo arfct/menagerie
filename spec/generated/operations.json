@@ -441,6 +441,15 @@
         }
       },
       {
+        "name": "attention",
+        "in": "query",
+        "required": false,
+        "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
         "name": "cursor",
         "in": "query",
         "required": false,

@@ -41,7 +41,7 @@ And one count: **the number of requests waiting**, on **Friends in the rail** an
 
 - Decline on a friend request is the existing unfriend call on the requester (it removes the request edge). Approve on an access request is the existing `resolveAccessRequest`.
 - Answering marks the notification read. Everything else the API notifies about (a grant received, a comment, a like) stays unread and uncounted for now; those are news, not questions, and Friends and the collection's activity already tell them.
-- No bell, no list of notifications, no email digests. If news ever needs a place, it is a section on Friends, not a new page.
+- No bell, no list of notifications, no email digests. If news ever needs a place, it is a section on Friends, not a new page. (Plan 49 adds a bell for what asks for attention only: shares with you and requests for yours. News still has no bell.)
 
 ## Data and API
 
