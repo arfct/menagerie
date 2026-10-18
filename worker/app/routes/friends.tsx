@@ -97,7 +97,9 @@ function sentence(r: Run, meId: string | null): string {
 }
 
 function Friends() {
-  const { friends, sharesWithYou, known, invites, activity, collections } = Route.useLoaderData();
+  const { friends, sharesWithYou, known, invites, activity, collections, sharedByYou } = Route.useLoaderData();
+  const withFriends = sharedByYou.filter((c) => c.visibility === "friends");
+  const withOthers = sharedByYou.filter((c) => c.visibility !== "friends");
   const fresh = sharesWithYou.filter((p) => p.new).length;
   const me = useRoot().me;
   const runs = runsOf(activity);
@@ -154,9 +156,29 @@ function Friends() {
 
       {collections.length > 0 && (
         <section className="mb-12">
-          <h2 className="type-label mb-4">From friends</h2>
+          <h2 className="type-label mb-4">Shared with you</h2>
           <ul className="grid-cards grid-columns">{collections.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
           {collections.length > 8 && <Link to="/collections" className="btn btn-text mt-4">All {collections.length}</Link>}
+        </section>
+      )}
+
+      {/* What you share (plans/48): your Friends see the first group; the second is named people or groups, a link, or everyone. */}
+      {sharedByYou.length > 0 && (
+        <section className="mb-12 flex flex-col gap-6">
+          <h2 className="type-label">Shared by you</h2>
+          {withFriends.length > 0 && (
+            <div>
+              <h3 className="title-small mb-3">With your Friends</h3>
+              <ul className="grid-cards grid-columns">{withFriends.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+            </div>
+          )}
+          {withOthers.length > 0 && (
+            <div>
+              <h3 className="title-small mb-3">With people, a link, or everyone</h3>
+              <ul className="grid-cards grid-columns">{withOthers.slice(0, 8).map((c) => <li key={c.id}><CollectionCard c={c} viewerId={me?.id} /></li>)}</ul>
+            </div>
+          )}
+          {(withFriends.length > 8 || withOthers.length > 8) && <Link to="/collections" className="btn btn-text self-start">All your collections</Link>}
         </section>
       )}
 
