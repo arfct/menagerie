@@ -97,11 +97,12 @@ describe("first-party clients", () => {
 });
 
 describe("a generic OAuth client, such as Muse's custom connector", () => {
-  it("drops unknown scopes, falls back to the client's registered scope, and always keeps read", () => {
+  it("drops unknown scopes, falls back to the client's registered scope, then read and write:collections, and always keeps read", () => {
     expect(scopesForConsent("openid email", "read write:collections")).toEqual(["read", "write:collections"]);
     expect(scopesForConsent(undefined, "read write:collections")).toEqual(["read", "write:collections"]);
     expect(scopesForConsent("write:social", "read write:collections")).toEqual(["read", "write:social"]);
-    expect(scopesForConsent(undefined, undefined)).toEqual(["read"]);
+    expect(scopesForConsent(undefined, undefined)).toEqual(["read", "write:collections"]);
+    expect(scopesForConsent("", " ")).toEqual(["read", "write:collections"]);
     expect(scopesForConsent("share+read", "")).toEqual(["read", "share"]);
   });
 

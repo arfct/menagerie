@@ -63,6 +63,46 @@ describe("OAuth 2.1", () => {
     expect(as).toMatchObject({ issuer: origin, token_endpoint: `${origin}/oauth/token`, code_challenge_methods_supported: ["S256"], client_id_metadata_document_supported: true });
     const pr = (await (await oauth.request(`${origin}/.well-known/oauth-protected-resource`, {}, testEnv, ctx)).json()) as Json;
     expect(pr).toMatchObject({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+    // The resource's own path finds the same document, and both name the default scopes, not social or sharing.
+    const atPath = (await (await oauth.request(`${origin}/.well-known/oauth-protected-resource/mcp`, {}, testEnv, ctx)).json()) as Json;
+    expect(atPath).toEqual(pr);
+    expect(pr.scopes_supported).toEqual(["read", "write:collections"]);
+    expect(as.scopes_supported).toEqual(["read", "write:collections", "write:social", "share"]);
+  });
+
+  it("asks MCP clients for read and write:collections in the 401 challenge", async () => {
+    const res = await mcp.request("http://x/", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }, testEnv, ctx);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBe(`Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="read write:collections"`);
+  });
+
+  it("serves a client like Google's custom apps: no scope asks for the default, and the code redeems with HTTP Basic", async () => {
+    const p = await makePerson("gem");
+    const s = await createSession(env.DB, p.id);
+    const cookie = `session=${s.cookieValue}`;
+    const redirect = "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-collections_test";
+    const reg = await oauth.request(`${origin}/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Google", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }) }, testEnv, ctx);
+    const clientId = ((await reg.json()) as { client_id: string }).client_id;
+    const v = verifier();
+    const page = await oauth.request(await authorizeUrl(v, { client_id: clientId, redirect_uri: redirect, scope: "" }), { headers: { cookie } }, testEnv, ctx);
+    const html = await page.text();
+    expect(html).toContain("<code>write:collections</code>");
+    expect(html).not.toContain("<code>write:social</code>");
+    expect(html).not.toContain("<code>share</code>");
+    const csrf = /name="csrf" value="([^"]+)"/.exec(html)![1]!;
+    const allow = await oauth.request(`${origin}/oauth/authorize`, { ...form({ csrf, decision: "allow" }), headers: { ...form({}).headers, cookie } }, testEnv, ctx);
+    const code = new URL(allow.headers.get("location")!).searchParams.get("code")!;
+    const basic = (id: string) => `Basic ${btoa(`${encodeURIComponent(id)}:`)}`;
+    // A header and a body that name different clients name no one.
+    const clash = await oauth.request(`${origin}/oauth/token`, { ...form({ grant_type: "authorization_code", code, client_id: "someone-else", code_verifier: v, redirect_uri: redirect }), headers: { ...form({}).headers, authorization: basic(clientId) } }, testEnv, ctx);
+    expect(clash.status).toBe(400);
+    const tok = await oauth.request(`${origin}/oauth/token`, { ...form({ grant_type: "authorization_code", code, code_verifier: v, redirect_uri: redirect }), headers: { ...form({}).headers, authorization: basic(clientId) } }, testEnv, ctx);
+    expect(tok.status).toBe(200);
+    const tokens = (await tok.json()) as { refresh_token: string; scope: string };
+    expect(tokens.scope).toBe("read write:collections");
+    // A JSON body works too.
+    const refreshed = await oauth.request(`${origin}/oauth/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: clientId }) }, testEnv, ctx);
+    expect(refreshed.status).toBe(200);
   });
 
   it("completes the flow for a Client ID Metadata Document client, then the token works and refreshes and revokes", async () => {
