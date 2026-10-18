@@ -15,7 +15,7 @@ function Support() {
       <h2 className="title-medium mt-4">Something is broken</h2>
       <p>Open an issue at <a className="link" href="https://github.com/arfct/menagerie/issues">github.com/arfct/menagerie/issues</a> with what you did, what you expected, and what happened. A link to the collection, if it is one you can share, helps most.</p>
       <h2 className="title-medium mt-4">Your account or your data</h2>
-      <p>Write to <a className="link" href="mailto:support@menagerie.fyi">support@menagerie.fyi</a> from the address you sign in with. Export is always available from any collection's menu; account deletion arrives with the social step and is available on request until then.</p>
+      <p>Write to <a className="link" href="mailto:support@menagerie.fyi">support@menagerie.fyi</a> from the address you sign in with. Export is always available from any collection's menu; account deletion is available on request.</p>
       <h2 className="title-medium mt-4">Content that should not be here</h2>
       <p>Every item and collection has a Report action in its menu. Reports reach a person.</p>
       <h2 className="title-medium mt-4">Terms and privacy</h2>

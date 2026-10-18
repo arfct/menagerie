@@ -1,6 +1,6 @@
 # Color as place: a spectrum for the Gallery's objects
 
-_Plan 46. 2026-10-17. Prototyped; direction chosen, solid color with a white reveal on hover. Siblings: [05](05-brand-and-positioning.md) (visual rules), [11](11-brand-and-shell.md) (the signed-in Gallery), `worker/app/lib/gallery/models/STYLE.md` (how the objects are made), `worker/app/lib/gallery/scene.ts` (how they are shown)._
+_Plan 46. 2026-10-17. Prototyped; direction chosen, solid color with a white reveal on hover. Adopted 2026-10-18 for the Gallery (signed in and on the about page): `color=accent`, `span=wheel`, `axes=two`, each accent taking its seat's hue in a wheel around the mark, with the Gallery's own spacing, origin, labels, and dimming. Siblings: [05](05-brand-and-positioning.md) (visual rules), [11](11-brand-and-shell.md) (the signed-in Gallery), `worker/app/lib/gallery/models/STYLE.md` (how the objects are made), `worker/app/lib/gallery/scene.ts` (how they are shown)._
 
 ## Summary
 

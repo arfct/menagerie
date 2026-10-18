@@ -72,7 +72,7 @@ function Welcome() {
             {v === "private" ? "Only you, until you share one" : "Your Friends"}
           </label>
         ))}
-        <p className="body-small muted">{seen.data?.saved ? "Saved. " : ""}You can share any collection differently, and change this in Settings.</p>
+        {seen.data?.saved && <p className="body-small muted">Saved.</p>}
       </fieldset>
 
       <go.Form className="flex flex-col gap-4">
@@ -81,14 +81,12 @@ function Welcome() {
           <section className="flex flex-col gap-3">
             <h2 className="title-medium">{linkFrom.display_name} sent you their friend link</h2>
             <Inviter person={linkFrom} />
-            <p className="body-small muted">They'll see what you share with friends, and hear that you added them. When they add you back, you'll see theirs.</p>
           </section>
         )}
         {invitedBy.length > 0 && (
           <section className="flex flex-col gap-3">
             <h2 className="title-medium">{inviters.length === 1 ? `${inviters[0]} invited you` : `${inviters.slice(0, -1).join(", ")} and ${inviters.at(-1)} invited you`}</h2>
             {ask.map((p) => <Inviter key={p.id} person={p} />)}
-            {ask.length > 0 && <p className="body-small muted">They'll see what you share with friends, and hear that you added them.</p>}
             {friends.map((p) => <p key={p.id} className="body-medium">You and {p.display_name} are friends.</p>)}
             {asked.map((p) => <p key={p.id} className="body-medium muted">{p.display_name} is in your Friends.</p>)}
           </section>

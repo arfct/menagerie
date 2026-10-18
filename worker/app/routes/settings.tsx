@@ -110,13 +110,11 @@ function Settings() {
 
       <section className="mt-8">
         <h2 className="title-medium mb-1">Agents</h2>
-        <p className="body-medium muted mb-3">Connect an assistant and it acts as you, within the scopes you choose. Every change it makes is labeled with its name.</p>
         <AgentsPanel origin={origin} />
       </section>
 
       <section className="mt-8">
         <h2 className="title-medium mb-1">Connected</h2>
-        <p className="body-medium muted mb-3">Hosts that signed in over OAuth appear here with their scopes; personal tokens are for hosts without MCP.</p>
         {secret && showToken && (
           <div className="card card-outlined mb-3 flex flex-col gap-2 p-4">
             <p className="body-medium">Copy this token now; it is not shown again.</p>
@@ -158,7 +156,7 @@ function Settings() {
 
       <section className="mt-8">
         <h2 className="title-medium mb-1">Export everything</h2>
-        <p className="body-medium muted">Each collection exports from its own menu. One export of everything arrives with the launch step.</p>
+        <p className="body-medium muted">Each collection exports from its own menu.</p>
       </section>
 
       <section className="mt-8">
@@ -168,7 +166,7 @@ function Settings() {
 
       <section className="mt-8">
         <h2 className="title-medium mb-1 text-error">Delete account</h2>
-        <p className="body-medium muted">Deleting your account removes your collections and notes and anonymizes your comments on others' collections. It arrives with the social step.</p>
+        <p className="body-medium muted">Write to <a className="link" href="mailto:support@menagerie.fyi">support@menagerie.fyi</a> to delete your account. It removes your collections and notes and anonymizes your comments on others' collections.</p>
       </section>
     </main>
   );

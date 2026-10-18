@@ -19,7 +19,8 @@ function makerFor(type: string): string | null {
 
 // The Gallery (plans/11): an endless hex field of the types behind
 // the page, fading under the band and the column, with the mark at its
-// origin. The types a person saves are lit and carry their counts, the rest
+// origin. Each object's accent takes the hue of its place in the field,
+// a color wheel around the mark (plans/46). The types a person saves are lit and carry their counts, the rest
 // faded; the summary sits beside the title in the band. Any object opens a card where it was clicked: a lit type
 // says how many and where; a faded one describes the type.
 
@@ -133,6 +134,13 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
         markColors: pageColors(),
         originOffset: desktop ? { x: 140, y: 40 } : { x: 0, y: 32 },
         labels: new Map([...counts.entries()].map(([k, n]) => [k, { title: TYPES[k]?.plural ?? k, count: n }])),
+        // Color as place (plans/46): each accent takes its seat's hue, a full
+        // wheel around the mark across both axes of the floor.
+        color: "accent",
+        span: "wheel",
+        order: "rank",
+        fill: true,
+        axes: "two",
       });
     });
     return () => {
@@ -151,8 +159,8 @@ export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCo
 
   const summary =
     lit.size === 0
-      ? "Nothing saved yet. Click any type to read about it."
-      : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all. Faded types are ones you haven't saved yet. Click any type to read about it.`;
+      ? "Nothing saved yet."
+      : `${plural(lit.size, "type")} saved, ${plural(total, "thing")} in all.`;
   const hovered = labels.find((l) => l.hovered && l.visible);
   const hoveredType = hovered?.key.split("#")[0] ?? "";
 
