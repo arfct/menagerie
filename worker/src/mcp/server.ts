@@ -3,6 +3,7 @@ import { guideHtml } from "@arfct/agent-connection";
 import { product, SUMMARY } from "../agents/product";
 import type { Env } from "../../workers/env";
 import { authenticate, type Viewer } from "../auth/viewer";
+import { bearerChallenge } from "../oauth/server";
 import { hit, LIMITS } from "../auth/ratelimit";
 import { listenStream, resolveSubscriptions, type ListenOptions } from "./listen";
 import { promptMessages, prompts } from "./prompts";
@@ -38,7 +39,7 @@ export function mcpApp(opts: McpOptions = {}) {
   app.post("/", async (c) => {
     const viewer = c.var.viewer;
     if (!viewer) {
-      c.header("WWW-Authenticate", `Bearer resource_metadata="${c.env.PUBLIC_ORIGIN}/.well-known/oauth-protected-resource"`);
+      c.header("WWW-Authenticate", bearerChallenge(c.env.PUBLIC_ORIGIN));
       return c.json({ error: "unauthenticated", message: "A bearer token is required" }, 401);
     }
     let payload: unknown;
