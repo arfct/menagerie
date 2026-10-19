@@ -710,15 +710,6 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
 });
 
-collections.get("/:id/live", validated("liveCollection"), async (c) => {
-  const r = await load(c, "view");
-  if (r instanceof Response) return r;
-  if (!c.env.COORDINATOR) return c.json({ error: "unavailable", message: "Live updates are not enabled" }, 426);
-  if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "upgrade_required", message: "Connect with a WebSocket" }, 426);
-  const stub = c.env.COORDINATOR.get(c.env.COORDINATOR.idFromName(r.row.id));
-  return stub.fetch("https://coordinator/connect", c.req.raw);
-});
-
 // The threads on the collection and its items (plans/22), read by whoever may view it.
 collections.get("/:id/comments", validated("listComments"), async (c) => {
   const r = await load(c, "view");
