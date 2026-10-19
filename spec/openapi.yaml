@@ -1487,18 +1487,6 @@ paths:
           content:
             image/png: { schema: { type: string, format: binary } }
             image/svg+xml: { schema: { type: string } }
-  /collections/{id}/live:
-    parameters: [{ $ref: "#/components/parameters/id" }]
-    get:
-      operationId: liveCollection
-      tags: [collections]
-      summary: WebSocket of change notices for a collection you can view
-      description: "Upgrades to a WebSocket. Each message is a JSON object with seq when the collection's activity gains a row; clients re-fetch. Served by the CollectionCoordinator Durable Object (plans/02)."
-      parameters:
-        - { name: token, in: query, schema: { type: string } }
-      responses:
-        "101": { description: Switching protocols. }
-        "426": { $ref: "#/components/responses/Error" }
   /collections/{id}/activity:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

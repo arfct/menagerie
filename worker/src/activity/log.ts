@@ -1,7 +1,6 @@
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { nowIso } from "../db/ids";
-import { pushLive } from "../collections/coordinator";
 import { deliverActivity } from "../webhooks";
 import { currentContext } from "../api/context";
 
@@ -46,7 +45,6 @@ export async function record(env: Env, input: RecordInput, ctx?: ExecutionContex
   const seq = r?.seq ?? 0;
   if (seq) {
     const exec = ctx ?? currentContext();
-    pushLive(env, exec, input.resourceId, seq);
     const delivery = deliverActivity(env, seq).catch((err) => console.error("webhook delivery", err));
     if (exec) exec.waitUntil(delivery);
   }

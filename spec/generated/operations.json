@@ -3947,49 +3947,6 @@
     ]
   },
   {
-    "operationId": "liveCollection",
-    "method": "GET",
-    "path": "/collections/{id}/live",
-    "mount": "api",
-    "summary": "WebSocket of change notices for a collection you can view",
-    "description": "Upgrades to a WebSocket. Each message is a JSON object with seq when the collection's activity gains a row; clients re-fetch. Served by the CollectionCoordinator Durable Object (plans/02).",
-    "tags": [
-      "collections"
-    ],
-    "tool": null,
-    "scope": null,
-    "confirm": null,
-    "openWorld": false,
-    "public": false,
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "ULID."
-        }
-      },
-      {
-        "name": "token",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "string"
-        }
-      }
-    ],
-    "body": null,
-    "responses": [
-      "101",
-      "426"
-    ]
-  },
-  {
     "operationId": "collectionActivity",
     "method": "GET",
     "path": "/collections/{id}/activity",
