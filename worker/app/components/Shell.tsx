@@ -10,6 +10,7 @@ import { logout } from "../server/auth";
 import { Avatar } from "./Avatar";
 import { AddPopover } from "./AddPopover";
 import { Bell } from "./Bell";
+import { useRefreshOnRefocus } from "../lib/refresh";
 import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import type { NavCollection } from "../server/session";
@@ -45,6 +46,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   const about = pathname === "/about" || (pathname === "/" && !signedIn);
   const withRail = signedIn && !bare && !about;
   const inbox = useRoot()?.inbox ?? 0;
+  const refreshing = useRefreshOnRefocus();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -75,6 +77,8 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
               <Wordmark size={28} />
             </Link>
             {!withRail && <Link to="/" className="band-mark-plain" aria-label="Menagerie"><Mark size={28} /></Link>}
+            {/* While the page loads again after coming back to it: beside the mark on a phone, at the band's end on desktop. */}
+            {refreshing && <span className="band-spinner expanded:hidden" role="status" aria-label="Refreshing" />}
           </div>
           <div className="band-view">
             {/* A page can name itself here (a collection's title, with a back button); otherwise the view's title shows. */}
@@ -85,6 +89,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
             <div id="band-caption" className="band-caption" />
             <span className="grow" />
             <div id="band-actions" className="band-actions" />
+            {refreshing && <span className="band-spinner hidden expanded:block" role="status" aria-label="Refreshing" />}
             {me ? (
               // On desktop the account sits at the foot of the column; the phone keeps it here.
               <div className="flex items-center gap-1 expanded:hidden">
