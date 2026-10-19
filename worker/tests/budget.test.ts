@@ -70,19 +70,20 @@ beforeAll(async () => {
   b = await makePerson("friend");
   await call("POST", `/people/${a.handle}/friend`, { headers: b.headers });
   await call("POST", `/people/${b.handle}/friend`, { headers: a.headers });
-  const ids: string[] = [];
-  for (let i = 0; i < 24; i++) {
-    const r = await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: i % 2 ? "Place" : "Book", body: JSON.stringify({ name: `Thing ${i}` }), title: `Thing ${i}` } });
-    ids.push(r.json.id as string);
-  }
+  // Saved makes and adds all 24 things in one add_items call: a request each
+  // made this hook slow enough to time out under a full parallel run.
+  const saved = await call("GET", "/me/saved", { headers: a.headers });
+  const made = await call("POST", `/collections/${saved.json.id}/items`, {
+    headers: a.headers,
+    body: { items: Array.from({ length: 24 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: i % 2 ? "Place" : "Book", body: JSON.stringify({ name: `Thing ${i}` }), title: `Thing ${i}` } })) },
+  });
+  const ids = (made.json.added as { entity: { id: string } }[]).map((i) => i.entity.id);
   for (let c = 0; c < 8; c++) {
     const r = await call("POST", "/collections", { headers: a.headers, body: { title: `List ${c}` } });
     const id = r.json.id as string;
     if (c === 0) collectionId = id;
     await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { items: ids.slice(c * 3, c * 3 + 6).map((entity_id) => ({ entity_id })) } });
   }
-  const saved = await call("GET", "/me/saved", { headers: a.headers });
-  await call("POST", `/collections/${saved.json.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
   await call("PUT", `/entities/${ids[1]}/status`, { headers: a.headers, body: { status: "want" } });
   await call("PUT", `/collections/${collectionId}/follow`, { headers: a.headers });
   await call("POST", `/collections/${collectionId}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
