@@ -4,6 +4,11 @@ import { DurableObject } from "cloudflare:workers";
 // collection that has live viewers. It holds WebSocket connections with the
 // hibernation API and fans out {seq} when the API records activity. It
 // keeps no data of record; D1 has everything.
+//
+// Dormant since 2026-10-18: live updates don't use Durable Objects for now,
+// so nothing connects to it or notifies it. The class stays exported and
+// bound only because removing a deployed class takes a one-way
+// deleted_classes migration; pages refresh when they're refocused instead.
 
 export class CollectionCoordinator extends DurableObject {
   async fetch(request: Request): Promise<Response> {
@@ -42,12 +47,4 @@ export class CollectionCoordinator extends DurableObject {
       /* already closed */
     }
   }
-}
-
-/** Fire-and-forget: tells live viewers of a collection that activity advanced. */
-export function pushLive(env: { COORDINATOR?: DurableObjectNamespace<CollectionCoordinator> }, ctx: ExecutionContext | undefined, collectionId: string, seq: number): void {
-  if (!env.COORDINATOR) return;
-  const stub = env.COORDINATOR.get(env.COORDINATOR.idFromName(collectionId));
-  const p = stub.fetch("https://coordinator/notify", { method: "POST", body: JSON.stringify({ seq }) }).catch(() => undefined);
-  if (ctx) ctx.waitUntil(p);
 }
