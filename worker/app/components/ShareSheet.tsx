@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { collectionPath } from "../lib/urls";
 import type { CollectionSummary, Marks } from "../lib/types";
+import { CoverMosaic } from "./Cover";
 import { Icon } from "./Icon";
 import { MarkToggles } from "./MarkToggles";
+import { Popover } from "./Popover";
 import type { SaveResult } from "./AddFlow";
 
 // The share sheet's two parts besides the Add flow (plans/40): the link as
@@ -92,11 +94,16 @@ interface Placed {
  * is left and before the sheet closes, and travel when the thing moves.
  */
 export function ShareSaved({ result, collections, origin, send }: { result: SaveResult; collections: CollectionSummary[]; origin: string; send: (m: Record<string, unknown>) => void }) {
-  const editable = collections.filter((c) => c.role === "admin" || c.role === "edit");
+  // Collections made from the sheet join the list the page loaded with.
+  const [made, setMade] = useState<CollectionSummary[]>([]);
+  const editable = [...made, ...collections].filter((c) => c.role === "admin" || c.role === "edit");
   const ordered = [...editable].sort((a, b) => Number(b.kind === "saved") - Number(a.kind === "saved") || b.updated_at.localeCompare(a.updated_at));
   const [placed, setPlaced] = useState<Placed>(() => ({ collectionId: result.collectionId, items: result.items.map((i) => ({ item_id: i.item_id, entity_id: i.entity_id, ours: i.status === "added" })) }));
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"moving" | "creating" | false>(false);
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  // A new collection's name, kept while the grid is closed, so one that failed to save needn't be typed again.
+  const [draft, setDraft] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [tags, setTags] = useState("");
   // What has been written to the items where they are now, so a field left unchanged writes nothing.
@@ -155,7 +162,7 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
 
   /** Closes the sheet, or opens the app, after the note and tags are written. */
   async function finish(message: Record<string, unknown>) {
-    setBusy(true);
+    setBusy("moving");
     const ok = await write();
     setBusy(false);
     if (ok) send(message);
@@ -163,7 +170,7 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
 
   async function place(to: string) {
     if (to === placed.collectionId || busy) return;
-    setBusy(true);
+    setBusy("moving");
     setError(null);
     // What is written travels with what this share added; write it first so the move carries it.
     if (!(await write())) {
@@ -201,26 +208,80 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
     }
   }
 
+  /**
+   * A collection named in the picker, then the move into it as any pick
+   * makes. It declares the thing's type when everything shared is one type,
+   * as the Add flow's new typed collection does (plans/15); a mix stays open.
+   */
+  async function create(title: string): Promise<void> {
+    if (busy) return;
+    setBusy("creating");
+    setError(null);
+    const one = first?.media_type && result.items.every((i) => i.media_type === first.media_type && i.subtype === first.subtype) ? first : null;
+    let created: CollectionSummary;
+    try {
+      const r = await fetch("/api/collections", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, visibility: "private", ...(one ? { item_type: one.media_type, ...(one.subtype ? { item_subtype: one.subtype } : {}) } : {}) }) });
+      if (!r.ok) {
+        const e = (await r.json().catch(() => null)) as { message?: string } | null;
+        setError(e?.message ? `Could not create the collection: ${e.message}` : "Could not create the collection. Try again.");
+        return;
+      }
+      created = (await r.json()) as CollectionSummary;
+    } catch {
+      setError("Could not create the collection. Try again.");
+      return;
+    } finally {
+      setBusy(false);
+    }
+    setMade((m) => [created, ...m]);
+    setDraft(null);
+    // This render's busy is still false, so the move goes ahead.
+    await place(created.id);
+  }
+
   return (
     <>
       {/* The options, one floating card: where it is, a note, and a row of what else to keep (plans/41). */}
       <section className="save-options" aria-label="Where and how it's kept">
-        {/* An iOS settings row; the native picker lies over it, so a tap opens iOS's own menu. */}
-        <label className="ios-row">
-          <span className="ios-row-label">Collection</span>
-          <span className="ios-row-value">{busy ? "Moving…" : name(here)}</span>
-          <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <select className="ios-row-select" aria-label="Collection" value={placed.collectionId} onChange={(e) => void place(e.target.value)} disabled={busy}>
-            {ordered.map((c) => (
-              <option key={c.id} value={c.id}>{name(c)}</option>
-            ))}
-          </select>
-        </label>
-        <textarea className="opt-note margin-note" aria-label="Note" rows={2} maxLength={5000} value={note} placeholder="Add a note" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={busy} />
+        {/* An iOS settings row; a tap opens the collections as a grid of covers, where a pick moves the thing (plans/40). */}
+        <Popover
+          label="Collections"
+          triggerLabel={`Collection: ${name(here)}`}
+          triggerClassName="ios-row"
+          className="collection-picker"
+          align="center"
+          disabled={Boolean(busy)}
+          open={picking}
+          onOpenChange={setPicking}
+          trigger={
+            <>
+              <span className="ios-row-label">Collection</span>
+              <span className="ios-row-value">{busy === "creating" ? "Creating…" : busy ? "Moving…" : name(here)}</span>
+              <svg className="ios-row-chevrons" viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 6 5 2.5 8.5 6M1.5 10 5 13.5 8.5 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </>
+          }
+        >
+          <CollectionGrid
+            collections={ordered}
+            current={placed.collectionId}
+            name={name}
+            onPick={(id) => {
+              setPicking(false);
+              void place(id);
+            }}
+            draft={draft}
+            onDraft={setDraft}
+            onCreate={(title) => {
+              setPicking(false);
+              void create(title);
+            }}
+          />
+        </Popover>
+        <textarea className="opt-note margin-note" aria-label="Note" rows={2} maxLength={5000} value={note} placeholder="Add a note" onChange={(e) => setNote(e.target.value)} onBlur={() => void write()} disabled={Boolean(busy)} />
         {showTags && (
           <label className="opt-row">
             <Icon name="tag" className="opt-row-icon" />
-            <input aria-label="Tags, separated by commas" value={tags} placeholder="Tags, separated by commas" autoComplete="off" autoCapitalize="none" autoFocus={!tags} onChange={(e) => setTags(e.target.value)} onBlur={() => void write()} disabled={busy} />
+            <input aria-label="Tags, separated by commas" value={tags} placeholder="Tags, separated by commas" autoComplete="off" autoCapitalize="none" autoFocus={!tags} onChange={(e) => setTags(e.target.value)} onBlur={() => void write()} disabled={Boolean(busy)} />
           </label>
         )}
         {/* What else to keep, each a button; one that needs a field adds its row above. */}
@@ -233,9 +294,54 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
       {error && <p className="body-medium text-error px-1">{error}</p>}
       {/* At the bottom of the sheet, whatever scrolls above. */}
       <footer className="share-footer">
-        {path && <button type="button" className="btn btn-tonal grow" disabled={busy} onClick={() => void finish({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
-        <button type="button" className="btn btn-filled grow" disabled={busy} onClick={() => void finish({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
+        {path && <button type="button" className="btn btn-tonal grow" disabled={Boolean(busy)} onClick={() => void finish({ type: "open", url: `${origin}${path}` })}>Open in Menagerie</button>}
+        <button type="button" className="btn btn-filled grow" disabled={Boolean(busy)} onClick={() => void finish({ type: "done", added: placed.items.filter((i) => i.ours).length, name: name(here), path })}>Done</button>
       </footer>
     </>
+  );
+}
+
+/**
+ * The collections as tiles, three across in the sheet's width: each its
+ * cover mosaic, as the collections grid draws it, over its name, Saved
+ * first, the one the thing is in checked. The last tile makes a new
+ * collection, named where the tile was.
+ */
+function CollectionGrid({ collections, current, name, draft, onDraft, onPick, onCreate }: { collections: CollectionSummary[]; current: string; name: (c: CollectionSummary) => string; draft: string | null; onDraft: (title: string | null) => void; onPick: (id: string) => void; onCreate: (title: string) => void }) {
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const t = draft?.trim();
+    if (t) onCreate(t);
+  }
+  return (
+    <ul className="cp-grid" aria-label="Collections">
+      {collections.map((c) => (
+        <li key={c.id}>
+          <button type="button" className="cp-tile" aria-current={c.id === current ? "true" : undefined} onClick={() => onPick(c.id)}>
+            <span className="cp-cover">
+              <CoverMosaic previews={c.previews} />
+              {c.id === current && <span className="cp-check" aria-hidden><Icon name="check" /></span>}
+            </span>
+            <span className="cp-title">{name(c)}</span>
+          </button>
+        </li>
+      ))}
+      {draft === null ? (
+        <li>
+          <button type="button" className="cp-tile" onClick={() => onDraft("")}>
+            <span className="cp-cover cp-new" aria-hidden><Icon name="add" /></span>
+            <span className="cp-title">New collection</span>
+          </button>
+        </li>
+      ) : (
+        // The name in place of the tile, across the row; left empty, it goes back to the tile.
+        <li className="cp-name">
+          <form onSubmit={submit}>
+            <input value={draft} placeholder="New collection name" aria-label="New collection name" maxLength={200} autoFocus autoComplete="off" enterKeyHint="done" onChange={(e) => onDraft(e.target.value)} onBlur={() => !draft.trim() && onDraft(null)} />
+            <button type="submit" className="btn btn-filled btn-sm" disabled={!draft.trim()}>Create</button>
+          </form>
+        </li>
+      )}
+    </ul>
   );
 }
