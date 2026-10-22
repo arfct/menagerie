@@ -2738,7 +2738,7 @@ components:
     Anchor:
       type: object
       description: "A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url."
-      required: [url, kind, domain, site_name, title, description, image_url, rating, rating_count, read_at, removable]
+      required: [url, kind, domain, site_name, title, description, image_url, image_width, image_height, image_grid, rating, rating_count, read_at, removable]
       properties:
         url: { type: string, format: uri, description: The canonical link. }
         kind: { type: string, enum: [google-kg, google-maps, yelp, wikipedia, imdb, openlibrary, web], description: "The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page." }
@@ -2747,6 +2747,11 @@ components:
         title: { type: [string, "null"] }
         description: { type: [string, "null"] }
         image_url: { type: [string, "null"], format: uri, description: "The preview's image, at its source, sized for a card." }
+        image_width: { type: [integer, "null"], description: "The image's width, to show it whole at its own shape. For a Google composite, read from its URL." }
+        image_height: { type: [integer, "null"] }
+        image_grid:
+          oneOf: [{ type: object, required: [rows, cols], properties: { rows: { type: integer }, cols: { type: integer } } }, { type: "null" }]
+          description: "When the image is a matrix of other pictures, such as Google's 2x2 composite of a film's posters and stills: its rows and columns."
         rating: { type: [number, "null"], description: "The source's rating, on its own scale." }
         rating_count: { type: [integer, "null"] }
         read_at: { type: [string, "null"], description: When the preview was last read; null before the first read. }

@@ -33,7 +33,7 @@ export const personQuery = (handleAt: string) => queryOptions({ queryKey: ["pers
 export const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome() });
 export const searchQuery = (q: string) => queryOptions({ queryKey: ["search", q], queryFn: () => search({ data: { q } }) });
 export const feedQuery = queryOptions({ queryKey: ["feed"], queryFn: () => getFeed() });
-export const friendsPageQuery = queryOptions({ queryKey: ["feed", "friends"], queryFn: () => getFriendsPage() });
+export const friendsPageQuery = (activity: boolean) => queryOptions({ queryKey: ["feed", "friends", activity], queryFn: () => getFriendsPage({ data: { activity } }) });
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), staleTime: 0 });
 export const addPageQuery = (next: string) => queryOptions({ queryKey: ["collections", "add", next], queryFn: () => getAddPage({ data: { next } }) });
 export const importPageQuery = queryOptions({ queryKey: ["collections", "import"], queryFn: () => getImportPage() });

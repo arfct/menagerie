@@ -34,7 +34,9 @@ type Tab = (typeof TABS)[number]["key"];
 
 export const Route = createFileRoute("/friends")({
   validateSearch: (s: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.some((t) => t.key === s.tab) ? (s.tab as Tab) : undefined }),
-  loader: ({ context }) => context.queryClient.fetchQuery(friendsPageQuery),
+  // The feed is read only for the tab that shows it.
+  loaderDeps: ({ search }) => ({ activity: search.tab === "with-you" }),
+  loader: ({ context, deps }) => context.queryClient.fetchQuery(friendsPageQuery(deps.activity)),
   head: () => titleHead("Sharing · Menagerie"),
   component: Friends,
 });

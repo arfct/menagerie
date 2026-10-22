@@ -6,10 +6,13 @@ import { useRef, type ReactNode } from "react";
 // keeps it on screen, and closes it on a click outside or Escape; clicks
 // inside keep it open. Shares the menu's material.
 
-export function Popover({ trigger, children, label, align = "end", side = "bottom", triggerClassName = "btn btn-icon", className = "", onOpen, open, onOpenChange }: {
+export function Popover({ trigger, children, label, triggerLabel = label, disabled, align = "end", side = "bottom", triggerClassName = "btn btn-icon", className = "", onOpen, open, onOpenChange }: {
   trigger: ReactNode;
   children: ReactNode;
   label: string;
+  /** The trigger's name when it says more than the panel's, as a row that names its value does. */
+  triggerLabel?: string;
+  disabled?: boolean;
   align?: "start" | "end" | "center";
   side?: "top" | "bottom" | "left" | "right";
   triggerClassName?: string;
@@ -32,7 +35,7 @@ export function Popover({ trigger, children, label, align = "end", side = "botto
       }}
       modal={false}
     >
-      <Base.Trigger className={triggerClassName} aria-label={label}>{trigger}</Base.Trigger>
+      <Base.Trigger className={triggerClassName} aria-label={triggerLabel} disabled={disabled}>{trigger}</Base.Trigger>
       <Base.Portal>
         <Base.Positioner className="menu-positioner" side={side} align={align} sideOffset={4} collisionPadding={8}>
           <Base.Popup className={`popover ${className}`} aria-label={label}>{children}</Base.Popup>

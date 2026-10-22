@@ -19,7 +19,18 @@ function AnchorCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: 
   return (
     <li className="anchor-card">
       <a className="link-preview link-preview-button" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
-        {a.image_url && !broken && <img src={a.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />}
+        {/* The whole picture at its own shape, not cropped to a link preview's 1.91:1; a 2x2 matrix (Google's composite) keeps its four tiles intact. */}
+        {a.image_url && !broken && (
+          <img
+            src={a.image_url}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className={a.image_grid ? "anchor-matrix" : undefined}
+            style={a.image_width && a.image_height ? { aspectRatio: `${a.image_width} / ${a.image_height}` } : undefined}
+            onError={() => setBroken(true)}
+          />
+        )}
         <span className="lp-text">
           <span className="lp-title">{a.title ?? site}</span>
           {a.description && <span className="lp-desc">{a.description}</span>}
