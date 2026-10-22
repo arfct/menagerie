@@ -4,7 +4,6 @@
 export interface Env {
   DB: D1Database;
   BYTES: R2Bucket;
-  COORDINATOR?: DurableObjectNamespace<import("../src/collections/coordinator").CollectionCoordinator>;
   RATE_LIMITER?: DurableObjectNamespace<import("../src/auth/ratelimit").TokenRateLimiter>;
   PUBLIC_ORIGIN: string;
   RENDER_ORIGIN: string;

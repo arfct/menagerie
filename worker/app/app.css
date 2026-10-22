@@ -876,6 +876,8 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .anchor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; max-width: 720px; margin: 0; padding: 0; list-style: none; }
 .anchor-card { position: relative; min-width: 0; }
 .anchor-card .link-preview-button { height: 100%; color: inherit; text-decoration: none; }
+/* The picture whole: its own aspect ratio when known (set inline), its natural height otherwise, never cropped; capped so a tall poster doesn't run on. */
+.anchor-card .link-preview img { aspect-ratio: auto; height: auto; max-height: 420px; object-fit: contain; }
 .anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }

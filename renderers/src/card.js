@@ -80,7 +80,9 @@ function draw(host, p) {
         const kept = i === 0 ? p.preview : null;
         const img = kept?.url ?? (typeof named === "string" ? sizedImage(named, CARD_WIDTH) : null);
         const name = it.name ?? it.headline ?? it.url ?? "Untitled";
-        const link = safeHref(it.url);
+        // The thing's own page, else the page that defines it (sameAs, such as its Google Knowledge Graph page, plans/50), else its canonical page.
+        const sameAs = [it.sameAs].flat().find((u) => typeof u === "string" && safeHref(u));
+        const link = safeHref(it.url) ?? (sameAs ? safeHref(sameAs) : null) ?? (i === 0 ? safeHref(p.page?.url) : null);
         return el(preview ? "div.card" : "a.card", { href: link ?? undefined, target: "_top", rel: "noopener" }, [
           img ? picture(img, kept?.hash, preview ? name : null) : el("div.noimage", preview ? name : null),
           preview ? null : el("div.body", [
@@ -88,7 +90,8 @@ function draw(host, p) {
             detailsOf(it, p) ? el("p.brand", detailsOf(it, p)) : it.brand ? el("p.brand", it.brand.name ?? String(it.brand)) : null,
             it.description ? el("p", String(it.description).slice(0, 280)) : null,
             price(it.offers) ? el("p.price", price(it.offers)) : null,
-            link ? el("p.url", new URL(link).hostname) : null,
+            // The source's domain along the bottom, as a link preview shows it.
+            link ? el("p.url", new URL(link).hostname.replace(/^www\./, "")) : null,
           ]),
         ]);
       }) : el("p", "Nothing to show.")),

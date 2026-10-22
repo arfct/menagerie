@@ -461,7 +461,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
         </label>
         <span className="grow" />
         {!making && phase.kind !== "pick" && (
-          <button type="button" className="btn btn-filled btn-sm" disabled={busy || !text.trim()} onClick={submit}>{phase.kind === "resolving" ? "Looking…" : phase.kind === "saving" ? "Saving…" : noteMode ? "Save" : "Add"}</button>
+          <button type="button" className="btn btn-filled btn-sm" disabled={busy || !text.trim()} onClick={submit}>{phase.kind === "resolving" ? "Inspecting…" : phase.kind === "saving" ? "Saving…" : noteMode ? "Save" : "Add"}</button>
         )}
       </div>
 

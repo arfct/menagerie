@@ -10,8 +10,8 @@
     { "binding": "DB", "database_name": "collections", "database_id": "776c1fa5-bb72-499d-9671-fde74fcd6627", "migrations_dir": "migrations" }
   ],
   "r2_buckets": [{ "binding": "BYTES", "bucket_name": "collections-bytes" }],
-  "durable_objects": { "bindings": [{ "name": "COORDINATOR", "class_name": "CollectionCoordinator" }, { "name": "RATE_LIMITER", "class_name": "TokenRateLimiter" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CollectionCoordinator"] }, { "tag": "v2", "new_sqlite_classes": ["TokenRateLimiter"] }],
+  "durable_objects": { "bindings": [{ "name": "RATE_LIMITER", "class_name": "TokenRateLimiter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CollectionCoordinator"] }, { "tag": "v2", "new_sqlite_classes": ["TokenRateLimiter"] }, { "tag": "v3", "deleted_classes": ["CollectionCoordinator"] }],
   "vars": {
     "PUBLIC_ORIGIN": "http://localhost:5173",
     "RENDER_ORIGIN": "http://localhost:8788",

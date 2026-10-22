@@ -41,10 +41,13 @@ export const getFeed = createServerFn().handler(async () => {
 });
 
 /** Friends (plans/24): the people, the requests, what they share and you follow, and what they have been doing. */
-export const getFriendsPage = createServerFn().handler(async () => {
+/** Sharing (plans/48); `activity` asks for the feed, which only the Shared with you tab shows. */
+export const getFriendsPage = createServerFn()
+  .validator((data: { activity?: boolean } | undefined) => ({ activity: Boolean(data?.activity) }))
+  .handler(async ({ data }) => {
   const [friends, feed, shared, followed, invites, known, mine] = await Promise.all([
     apiCall<{ friends: (Person & { mutual: boolean })[]; shares_with_you: (Person & { added_at: string; new: boolean })[] }>("/me/friends"),
-    apiCall<{ items: Activity[] }>("/me/feed"),
+    data.activity ? apiCall<{ items: Activity[] }>("/me/feed") : Promise.resolve(null),
     apiCall<{ items: CollectionSummary[] }>("/collections?shared=true"),
     apiCall<{ items: CollectionSummary[] }>("/collections?followed=true"),
     apiCall<{ invites: FriendInvite[] }>("/me/friend-invites"),
@@ -69,7 +72,7 @@ export const getFriendsPage = createServerFn().handler(async () => {
     // Yours that someone else can see: your Friends, named people or groups, a link, or everyone; newest change first.
     sharedByYou: mine.ok ? mine.data.items.filter((c) => c.kind !== "saved" && (c.visibility !== "private" || c.shared_with > 0)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [],
     invites: invites.ok ? invites.data.invites : [],
-    activity: feed.ok ? feed.data.items : [],
+    activity: feed?.ok ? feed.data.items : [],
     collections,
   };
 });

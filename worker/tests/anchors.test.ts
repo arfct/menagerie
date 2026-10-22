@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { anchorSource, anchorsOf, syncAnchors } from "../src/entities/anchors";
+import { anchorSource, anchorsOf, ratingOf, serializeAnchor, syncAnchors, type AnchorRow } from "../src/entities/anchors";
+import { googleComposite } from "../src/images/collage";
 import { getEntity, putEntity } from "../src/entities/store";
 import { LD_JSON } from "../src/entities/types";
 import { resolveHint } from "../src/resolvers";
@@ -154,5 +155,87 @@ describe("a thing's anchors", () => {
     });
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "https://www.imdb.com/title/tt11145118/" } })).status).toBe(201);
     expect((await call("GET", `/entities/${entity.id}`)).json.aliases).toContain("imdb:tt11145118");
+  });
+});
+
+/** A Google composite's URL, built the way Google builds one: a protobuf of its tiles, layout, height, width, and background, base64url in the path. */
+function compositeUrl(cells: string[], layout: number, height: number, width: number): string {
+  const bytes: number[] = [];
+  const varint = (n: number) => {
+    while (n >= 0x80) {
+      bytes.push((n & 0x7f) | 0x80);
+      n = Math.floor(n / 128);
+    }
+    bytes.push(n);
+  };
+  const str = (field: number, v: string) => {
+    const b = new TextEncoder().encode(v);
+    varint(field * 8 + 2);
+    varint(b.length);
+    bytes.push(...b);
+  };
+  for (const c of cells) str(1, c);
+  varint(2 * 8);
+  varint(layout);
+  varint(4 * 8);
+  varint(height);
+  varint(5 * 8);
+  varint(width);
+  str(6, "#FFFFFF");
+  const b64 = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_");
+  return `https://dimg-pa.googleapis.com/ic/${b64}.png?sig=x`;
+}
+
+describe("pictures that are matrices of pictures", () => {
+  const tiles = [1, 2, 3, 4].map((n) => `https://encrypted-tbn0.gstatic.com/images?q=tbn:cell${n}`);
+
+  it("reads a Google composite's tiles, size, and 2x2 matrix from its URL alone", () => {
+    expect(googleComposite(compositeUrl(tiles, 4, 300, 300))).toEqual({ cells: tiles, layout: 4, width: 300, height: 300, grid: { rows: 2, cols: 2 } });
+    // Six tiles at 615 by 321, as the link preview for Facebook's crawler has it: a composite, its first four in the matrix.
+    const wide = googleComposite(compositeUrl([...tiles, ...tiles.slice(0, 2)], 4, 321, 615));
+    expect(wide).toMatchObject({ width: 615, height: 321, grid: { rows: 2, cols: 2 } });
+    expect(wide!.cells).toHaveLength(6);
+    // Fewer than four tiles make no matrix; any other image isn't a composite.
+    expect(googleComposite(compositeUrl(tiles.slice(0, 2), 4, 300, 300))!.grid).toBeNull();
+    expect(googleComposite("https://upload.wikimedia.org/coyote.jpg")).toBeNull();
+    expect(googleComposite("https://dimg-pa.googleapis.com/ic/not-a-payload!.png")).toBeNull();
+  });
+
+  it("shows an anchor's picture at the composite's true shape, over the page's own width tags", () => {
+    const row = { entity_id: "e", url: KG_URL, kind: "google-kg", position: 0, site_name: "Google", title: "Coyote vs. Acme", description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: compositeUrl(tiles, 4, 300, 300), image_width: 183, image_height: 275 } satisfies AnchorRow;
+    expect(serializeAnchor(row, null)).toMatchObject({ image_width: 300, image_height: 300, image_grid: { rows: 2, cols: 2 } });
+    expect(serializeAnchor({ ...row, image_src: "https://upload.wikimedia.org/coyote.jpg" }, null)).toMatchObject({ image_width: 183, image_height: 275, image_grid: null });
+  });
+});
+
+describe("a source's rating", () => {
+  it("is read from the page's JSON-LD, as Yelp states it", () => {
+    expect(ratingOf([{ "@type": "Restaurant", name: "Tartine", aggregateRating: { "@type": "AggregateRating", ratingValue: "4.4", reviewCount: 8123 } }])).toEqual({ rating: 4.4, rating_count: 8123 });
+    expect(ratingOf([{ "@graph": [{ "@type": "LocalBusiness", aggregateRating: { ratingValue: 4.25, ratingCount: "12" } }] }])).toEqual({ rating: 4.3, rating_count: 12 });
+    expect(ratingOf([{ "@type": "WebPage" }])).toEqual({ rating: null, rating_count: null });
+  });
+
+  it("a Yelp link added to a place reads through the fetcher when Yelp walls off the Worker, with its rating", async () => {
+    const owner = await makePerson("yelper");
+    const list = (await call("POST", "/collections", { headers: owner.headers, body: { title: "Bakeries" } })).json;
+    const place = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: new TextEncoder().encode(JSON.stringify({ "@context": "https://schema.org", "@type": "Place", name: "Tartine Bakery", address: "600 Guerrero St" })), title: "Tartine Bakery", aliases: [], ownerId: "someone" });
+    await call("POST", `/collections/${list.id}/items`, { headers: owner.headers, body: { items: [{ entity_id: place.entity.id }] } });
+    const yelp = "https://www.yelp.com/biz/tartine-bakery-san-francisco";
+    const html = `<meta property="og:title" content="Tartine Bakery - San Francisco"><meta property="og:image" content="https://s3-media0.fl.yelpcdn.com/bphoto/tartine/o.jpg"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="750"><script type="application/ld+json">{"@type":"Bakery","aggregateRating":{"ratingValue":4.4,"reviewCount":8123}}</script>`;
+    const log: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input);
+      log.push(u);
+      if (u === yelp) return new Response("Forbidden", { status: 403 });
+      if (u === FETCHER) {
+        const asked = JSON.parse(String(init?.body)) as { url: string };
+        return asked.url === yelp ? Response.json({ final_url: yelp, status: 200, content_type: "text/html", html }) : Response.json({ error: "fetch" }, { status: 422 });
+      }
+      throw new TypeError("fetch failed");
+    });
+    const added = await call("POST", `/entities/${place.entity.id}/anchors`, { headers: owner.headers, env: relayed as typeof env, body: { url: "https://m.yelp.com/biz/tartine-bakery-san-francisco?osq=bakery" } });
+    expect(added.status).toBe(201);
+    expect(added.json).toMatchObject({ url: yelp, kind: "yelp", site_name: "Yelp", title: "Tartine Bakery - San Francisco", rating: 4.4, rating_count: 8123, image_width: 1000, image_height: 750, image_grid: null });
+    expect(log).toContain(FETCHER);
   });
 });

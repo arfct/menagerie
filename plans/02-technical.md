@@ -44,7 +44,7 @@ The render origin is a separate registrable domain, not a subdomain. A subdomain
 
 Each call is a billable request and SQLite storage is billed on the D1 schedule (since January 2026), so an object exists only where one writer is required, writes through to D1, and keeps nothing D1 has.
 
-- `CollectionCoordinator`, per collection with more than one `edit` grant: serializes reorders, batches writes, pushes to WebSocket clients. Dormant since 2026-10-18: no Durable Objects for live updates for now. Writes no longer notify it and the `/collections/{id}/live` endpoint is gone; open pages refresh when they're refocused instead. Only the WebSocket fan-out was ever built. The class stays bound until a `deleted_classes` migration is worth its one-way step.
+- `CollectionCoordinator`, per collection with more than one `edit` grant: serializes reorders, batches writes, pushes to WebSocket clients. Dormant since 2026-10-18: no Durable Objects for live updates for now. Writes no longer notify it and the `/collections/{id}/live` endpoint is gone; open pages refresh when they're refocused instead. Only the WebSocket fan-out was ever built. Removed 2026-10-22 by the `deleted_classes` migration (v3); it held no data.
 - `RankingSession` was planned here and dropped in step 10 (2026-09-22): the binary-search bounds derive from the stored `beats` relations, so there is no pending state to hold.
 - `TokenRateLimiter`, per token: sliding window on writes and MCP calls, not public reads.
 
