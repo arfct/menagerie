@@ -143,8 +143,20 @@ async function applyWebPage(env: Env, row: EntityRow, page: { url: string; site:
     .run();
 }
 
-/** Queues applyCanonicalPage behind the response, for a thing that has a canonical page. */
-export function schedulePage(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow): void {
-  if (!ctx || !canonicalPage(row)) return;
-  ctx.waitUntil(applyCanonicalPage(env, row).catch((err) => console.warn("canonical page", row.id, (err as Error).message)));
+/**
+ * Queues the thing's canonical page and its anchors (plans/38, plans/50)
+ * behind the response. With the aliases the save had, a thing with neither
+ * costs nothing; without them (a thing added again) they are read first.
+ */
+export function schedulePage(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow, aliases?: string[]): void {
+  if (!ctx) return;
+  if (aliases && !canonicalPage(row, aliases) && !aliases.some((a) => /^https:\/\//i.test(a))) return;
+  const run = async () => {
+    const { getAliases } = await import("./store");
+    const known = aliases ?? (await getAliases(env, row.id));
+    const { hasAnchors, syncAnchors } = await import("./anchors");
+    if (hasAnchors(row, known)) await syncAnchors(env, row, known);
+    else if (canonicalPage(row, known)) await applyCanonicalPage(env, row);
+  };
+  ctx.waitUntil(run().catch((err) => console.warn("canonical page", row.id, (err as Error).message)));
 }

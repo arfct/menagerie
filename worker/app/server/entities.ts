@@ -62,5 +62,14 @@ export const entityWrite = createServerFn({ method: "POST" })
       if (collectionId !== form.get("collection_id")) return { redirect: `/c/${collectionId}` };
       return { message: res.data.added.length ? "Added" : "Already in that collection" };
     }
+    if (intent === "add_anchor") {
+      // A link that defines the thing (plans/50): the API keeps it in its canonical form and reads its preview.
+      const res = await apiCall<{ message?: string }>(`/entities/${id}/anchors`, { method: "POST", json: { url: String(form.get("url") ?? "").trim() } });
+      return res.ok ? { message: "Added" } : { error: (res.data as { message?: string } | null)?.message ?? "Could not add that link" };
+    }
+    if (intent === "remove_anchor") {
+      const res = await apiCall(`/entities/${id}/anchors?url=${encodeURIComponent(String(form.get("url") ?? ""))}`, { method: "DELETE" });
+      return res.ok ? { message: "Removed" } : { error: "Could not remove that link" };
+    }
     return { error: "Unknown action" };
   });

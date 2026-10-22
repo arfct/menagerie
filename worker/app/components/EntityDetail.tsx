@@ -14,6 +14,7 @@ import { canRender, DraftDrawing, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
+import { Anchors } from "./Anchors";
 import { useRoot } from "../lib/session";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
@@ -121,8 +122,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
-      {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38). */}
-      <PageLine page={e.page} link className="body-small muted" />
+      {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38); its sources show in full below. */}
+      {!e.anchors?.length && <PageLine page={e.page} link className="body-small muted" />}
       {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
 
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
@@ -195,6 +196,9 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </collectionAct.Form>
       )}
+
+      {/* The links that define the thing and supply its picture and words, as their sources' link previews (plans/50). */}
+      <Anchors entity={e} signedIn={Boolean(signedIn)} />
 
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (

@@ -4,7 +4,8 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, InvalidEntity, addAliases, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { anchorsOf, canonicalAnchor, holdsEntity, putAnchor, readAnchor, serializeAnchor, type AnchorRow } from "./anchors";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
@@ -17,7 +18,7 @@ import { peopleById } from "../collections/serialize";
 import { serializePerson } from "../auth/people";
 import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
-import { resolve as resolveType } from "@menagerie/spec/catalog";
+import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
 
@@ -111,7 +112,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
     schedulePreview(c.env, c.executionCtx, result.entity, input.image);
-    schedulePage(c.env, c.executionCtx, result.entity);
+    schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
@@ -155,7 +156,49 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
 entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  return c.json(await serializeEntity(c.env, row));
+  // The aliases and the anchors (plans/50) in one trip; only this read carries the anchors, so the lists keep their budget.
+  const [aliases, anchors] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(row.id),
+    c.env.DB.prepare("SELECT * FROM entity_anchor WHERE entity_id = ? ORDER BY position, created_at").bind(row.id),
+  ]);
+  const viewerId = c.var.viewer?.personId ?? null;
+  return c.json({
+    ...(await serializeEntity(c.env, row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
+    anchors: (anchors!.results as AnchorRow[]).map((a) => serializeAnchor(a, viewerId)),
+  });
+});
+
+/**
+ * POST /entities/{id}/anchors: anchors the thing to a link (plans/50), by
+ * someone who holds it in a collection of theirs. Only a known source is
+ * taken, in its canonical form; its preview is read before the answer so the
+ * card shows at once. A link that anchors another thing is refused.
+ */
+entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collections"), async (c) => {
+  const viewer = c.var.viewer!;
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!(await holdsEntity(c.env, viewer.personId, row.id))) return c.json({ error: "forbidden", message: "Add the thing to a collection of yours first" }, 403);
+  const { url } = c.var.validated.body as { url: string };
+  const src = await canonicalAnchor(url);
+  if (!src) return c.json({ error: "invalid", message: "Anchor a link from Google, Google Maps, Yelp, Wikipedia, IMDb, or Open Library" }, 400);
+  const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
+  if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
+  await putAnchor(c.env, row.id, src, { addedBy: viewer.personId });
+  // The identifier the link names joins the thing's aliases, unless it names another thing already.
+  if (src.alias && !checkAlias({ media_type: row.media_type, subtype: row.subtype }, src.alias)) await addAliases(c.env, row.id, row.scope, [src.alias]).catch(() => []);
+  await readAnchor(c.env, row.id, src).catch(() => false);
+  const kept = (await anchorsOf(c.env, row.id)).find((a) => a.url === src.url)!;
+  return c.json(serializeAnchor(kept, viewer.personId), 201);
+});
+
+/** DELETE /entities/{id}/anchors?url=: takes off a link the viewer added (plans/50); a thing's own anchors stay. */
+entities.delete("/:id/anchors", validated("removeAnchor"), requireScope("write:collections"), async (c) => {
+  const viewer = c.var.viewer!;
+  const { url } = c.var.validated.query as { url: string };
+  const res = await c.env.DB.prepare("DELETE FROM entity_anchor WHERE entity_id = ? AND url = ? AND added_by = ?").bind(c.var.validated.params.id!, url, viewer.personId).run();
+  if (!res.meta.changes) return c.json({ error: "not_found", message: "No link you added has that address" }, 404);
+  return c.body(null, 204);
 });
 
 entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
