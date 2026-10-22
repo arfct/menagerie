@@ -8,7 +8,7 @@ Two Workers, one D1 database, two R2 buckets, and two Durable Object classes, al
 2. Database: `cd worker && npx wrangler d1 create collections`. Put the returned `database_id` in `worker/wrangler.jsonc` and `worker/wrangler.test.jsonc`.
 3. Buckets: `npx wrangler r2 bucket create collections-bytes` and `npx wrangler r2 bucket create collections-tiles`.
 4. Zone: add `menagerie.fyi` to the account, set its nameservers at the registrar, then uncomment the `routes` line in `worker/wrangler.jsonc`.
-5. Secrets, from `worker/`: `npx wrangler secret put NAME` for `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `RESEND_API_KEY`, `GOOGLE_PLACES_API_KEY`. Vars in `wrangler.jsonc`: `PUBLIC_ORIGIN` (`https://menagerie.fyi`), `RENDER_ORIGIN` (the render Worker's URL), `SEND_FROM_EMAIL`, `OG_SVG_URL` (an og-svg deployment; unset serves SVG cards). For the apps and the ChatGPT app (plans/14): `APPLE_TEAM_ID` also publishes `/.well-known/apple-app-site-association`; `ANDROID_CERT_SHA256` (comma-separated signing certificate fingerprints) publishes `/.well-known/assetlinks.json`; `OPENAI_APPS_CHALLENGE` publishes `/.well-known/openai-apps-challenge`. Each file is a 404 until its var is set. The page fetcher (plans/39): `OG_FETCHER_URL` in `wrangler.jsonc` and the secret `OG_FETCHER_TOKEN`; the fetcher itself deploys to Netlify with `npm run deploy -w fetcher` (see `fetcher/README.md`).
+5. Secrets, from `worker/`: `npx wrangler secret put NAME` for `SESSION_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `RESEND_API_KEY`, `GOOGLE_PLACES_API_KEY`. Vars in `wrangler.jsonc`: `PUBLIC_ORIGIN` (`https://menagerie.fyi`), `RENDER_ORIGIN` (the render Worker's URL), `SEND_FROM_EMAIL`. Link-preview cards are drawn to PNG in the Worker itself (`worker/src/exports/og.ts`), so no card service is needed. For the apps and the ChatGPT app (plans/14): `APPLE_TEAM_ID` also publishes `/.well-known/apple-app-site-association`; `ANDROID_CERT_SHA256` (comma-separated signing certificate fingerprints) publishes `/.well-known/assetlinks.json`; `OPENAI_APPS_CHALLENGE` publishes `/.well-known/openai-apps-challenge`. Each file is a 404 until its var is set. The page fetcher (plans/39): `OG_FETCHER_URL` in `wrangler.jsonc` and the secret `OG_FETCHER_TOKEN`; the fetcher itself deploys to Netlify with `npm run deploy -w fetcher` (see `fetcher/README.md`).
 6. Agents: in the zone's Rules, a Configuration Rule named "Agents skip Browser Integrity Check" sets Browser Integrity Check to Off for the agent and API paths. Cloudflare's check turns away some agent sandboxes by user agent (Muse sends `Python-urllib`, which got error 1010) before the Worker sees them; the pages keep the check, and the paths still need a token. Expression:
 
    ```
@@ -35,7 +35,7 @@ cd .. && npm run deploy
 
 Run the migration as its own step and read its output: piped or chained, a failed migration can let the deploy run anyway. A deploy from a branch is overwritten by the next push to `main`, so merge it soon after.
 
-The first deploy of the product Worker runs the Durable Object migrations for `CollectionCoordinator` and `TokenRateLimiter`.
+The first deploy of the product Worker runs the Durable Object migrations: `TokenRateLimiter` (v2), and the removal of `CollectionCoordinator` (v3, 2026-10-22), whose live updates were dropped in plan 02.
 
 ## Checks after deploy
 

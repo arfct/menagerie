@@ -6,7 +6,6 @@ import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 
-export { CollectionCoordinator } from "../src/collections/coordinator";
 export { TokenRateLimiter } from "../src/auth/ratelimit";
 import { APP_IDS } from "../src/oauth/firstparty";
 import { oauthApp } from "../src/oauth/server";

@@ -10,7 +10,7 @@ The share sheet and the web's Add show the same things the same way: a floating 
 
 - **Content card:** the link as the phone passed it in, drawn as iOS draws a link preview (plan 40). When the host says it can browse (`capabilities: ["browse"]` in the payload), the card is a button with a chevron: a tap sends `{type: "browse", url}` and the app shows the page over the sheet.
 - **Options card:** one card in the web's standard rounding and shadow, rows divided by iOS's inset hairline:
-  1. Collection: the iOS settings row; a tap opens iOS's menu, and a pick moves the thing (plan 40).
+  1. Collection: the iOS settings row; a tap opens a grid of the collections' covers, where a pick moves the thing and New collection makes one to move it to (plan 40).
   2. Note: a borderless field, "Add a note", in the margin voice.
   3. Tags, when asked for: a row with a tag icon and a comma-separated field.
   4. The chips row: Tags (shows or hides its row), then the person's marks in the thing's own words (Been, Want to go, Own, and the privacy lock), the same toggles the item view has.

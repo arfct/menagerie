@@ -4,6 +4,7 @@ import { fetchSnapshot, type PageSnapshot } from "../pages/snapshot";
 import { cidOf, expandGoogleLink, isGoogleShortLink, mapsPageUrl } from "../resolvers/google";
 import { stripTags } from "../resolvers/html";
 import { nowIso } from "../db/ids";
+import { googleComposite } from "../images/collage";
 import { applyCanonicalPage, canonicalPage, recallMapsPreview } from "./page";
 import type { EntityRow } from "./store";
 
@@ -125,11 +126,24 @@ export interface AnchorRow {
   fetched_at: string | null;
   added_by: string | null;
   created_at: string;
+  image_width: number | null;
+  image_height: number | null;
 }
 
 export async function anchorsOf(env: Env, entityId: string): Promise<AnchorRow[]> {
   const rows = await env.DB.prepare("SELECT * FROM entity_anchor WHERE entity_id = ? ORDER BY position, created_at").bind(entityId).all<AnchorRow>();
   return rows.results;
+}
+
+/**
+ * The picture's shape, so it shows whole: a Google composite's own size and
+ * matrix from its URL (the page's width tags describe another picture),
+ * else what the source stated.
+ */
+function imageShape(a: Pick<AnchorRow, "image_src" | "image_width" | "image_height">): { image_width: number | null; image_height: number | null; image_grid: { rows: number; cols: number } | null } {
+  const composite = googleComposite(a.image_src);
+  if (composite?.width && composite.height) return { image_width: composite.width, image_height: composite.height, image_grid: composite.grid };
+  return { image_width: a.image_width, image_height: a.image_height, image_grid: composite?.grid ?? null };
 }
 
 /** An anchor as the API shows it: the link, its source, what its preview said, and whether the viewer may take it off. */
@@ -148,6 +162,7 @@ export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
     title: a.title,
     description: a.description,
     image_url: a.image_src ? sizedImage(a.image_src, 640) : null,
+    ...imageShape(a),
     rating: a.rating,
     rating_count: a.rating_count,
     read_at: a.fetched_at,
@@ -174,12 +189,47 @@ const clip = (s: string | null | undefined, n: number) => {
 };
 
 /** What a page's link preview says, for an anchor: a Knowledge Graph page's poster-shaped twitter:image first, as iOS would pick it. */
-export function previewFromSnapshot(src: Pick<AnchorSource, "kind" | "site">, snap: PageSnapshot): { site_name: string | null; title: string | null; description: string | null; image_src: string | null } {
+export function previewFromSnapshot(src: Pick<AnchorSource, "kind" | "site">, snap: PageSnapshot): { site_name: string | null; title: string | null; description: string | null; image_src: string | null; image_width: number | null; image_height: number | null; rating: number | null; rating_count: number | null } {
   const poster = src.kind === "google-kg" ? (snap.meta["twitter:image"] ?? null) : null;
   const image = [poster, ...snap.images].find((x): x is string => typeof x === "string" && /^https:\/\//i.test(x) && x.length <= 4096) ?? null;
   // Google calls itself www.google.com; the source's own name reads better.
   const site = src.kind === "web" ? (clip(snap.site_name, 100) ?? src.site) : src.site;
-  return { site_name: site, title: clip(snap.title, 300), description: clip(snap.description, 1000), image_src: image };
+  // The stated size of whichever tag named the picture; a Google composite's own URL overrides it when shown (imageShape).
+  const tag = image && image === snap.meta["twitter:image"] ? "twitter:image" : "og:image";
+  const size = (k: string) => {
+    const n = Number(snap.meta[`${tag}:${k}`]);
+    return Number.isInteger(n) && n > 0 && n < 100_000 ? n : null;
+  };
+  return { site_name: site, title: clip(snap.title, 300), description: clip(snap.description, 1000), image_src: image, image_width: size("width"), image_height: size("height"), ...ratingOf(snap.jsonld) };
+}
+
+/** A rating the page states in its JSON-LD (Yelp's aggregateRating), on the page's own scale. */
+export function ratingOf(jsonld: unknown[]): { rating: number | null; rating_count: number | null } {
+  const seen = new Set<unknown>();
+  const visit = (node: unknown): { rating: number | null; rating_count: number | null } | null => {
+    if (!node || typeof node !== "object" || seen.has(node)) return null;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const n of node) {
+        const r = visit(n);
+        if (r) return r;
+      }
+      return null;
+    }
+    const o = node as Record<string, unknown>;
+    const agg = o.aggregateRating as Record<string, unknown> | undefined;
+    if (agg && typeof agg === "object") {
+      const value = Number(agg.ratingValue);
+      const count = Number(agg.reviewCount ?? agg.ratingCount);
+      if (Number.isFinite(value) && value >= 0 && value <= 10) return { rating: Math.round(value * 10) / 10, rating_count: Number.isInteger(count) && count >= 0 ? count : null };
+    }
+    for (const v of Object.values(o)) {
+      const r = typeof v === "object" ? visit(v) : null;
+      if (r) return r;
+    }
+    return null;
+  };
+  return visit(jsonld) ?? { rating: null, rating_count: null };
 }
 
 /**
@@ -189,7 +239,7 @@ export function previewFromSnapshot(src: Pick<AnchorSource, "kind" | "site">, sn
  * any page that walls off the Worker to the fetcher on Netlify.
  */
 export async function readAnchor(env: Env, entityId: string, src: AnchorSource, fetcher: typeof fetch = fetch, opts: { refresh?: boolean } = {}): Promise<boolean> {
-  let preview: { site_name: string | null; title: string | null; description: string | null; image_src: string | null; rating?: number | null; rating_count?: number | null; read_at: string } | null = null;
+  let preview: { site_name: string | null; title: string | null; description: string | null; image_src: string | null; image_width?: number | null; image_height?: number | null; rating?: number | null; rating_count?: number | null; read_at: string } | null = null;
   if (src.kind === "google-maps") {
     const cid = cidOf(src.url);
     const kept = cid ? await recallMapsPreview(env, cid) : null;
@@ -213,9 +263,10 @@ export async function readAnchor(env: Env, entityId: string, src: AnchorSource, 
   if (!preview) return false;
   await env.DB.prepare(
     `UPDATE entity_anchor SET site_name = coalesce(?, site_name), title = ?, description = ?, image_src = coalesce(?, image_src),
+       image_width = CASE WHEN ? IS NOT NULL THEN ? ELSE image_width END, image_height = CASE WHEN ? IS NOT NULL THEN ? ELSE image_height END,
        rating = coalesce(?, rating), rating_count = coalesce(?, rating_count), fetched_at = ? WHERE entity_id = ? AND url = ?`,
   )
-    .bind(preview.site_name, preview.title, preview.description, preview.image_src, preview.rating ?? null, preview.rating_count ?? null, preview.read_at, entityId, src.url)
+    .bind(preview.site_name, preview.title, preview.description, preview.image_src, preview.image_src, preview.image_width ?? null, preview.image_src, preview.image_height ?? null, preview.rating ?? null, preview.rating_count ?? null, preview.read_at, entityId, src.url)
     .run();
   return true;
 }

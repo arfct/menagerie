@@ -13,6 +13,9 @@ const CSS = `
 .r-cards .card .picture::before { content: ""; position: absolute; inset: 0; background: var(--placeholder, none) center / cover var(--placeholder-color, transparent); opacity: 0.5; }
 .r-cards .card .picture img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
 .r-cards .card .picture img.is-loading { opacity: 0; }
+.r-cards .card.whole { grid-template-rows: auto 1fr; }
+.r-cards .card.whole .picture { height: auto; max-height: 420px; }
+.r-cards .card.whole .picture img { object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { .r-cards .card .picture img { transition: none; } }
 .r-cards .card .body { padding: 12px; } .r-cards .card h1 { font-size: 1.05em; margin: 0 0 4px; } .r-cards .card p { margin: 2px 0; font-size: 0.9em; }
 .r-cards .card .url, .r-cards .card .brand { opacity: 0.6; } .r-cards .card .price { font-weight: 600; }
@@ -59,12 +62,13 @@ function placeholder(hash) {
  * allows. Its ThumbHash paints the box and the picture fades in over it
  * once loaded, without a referrer; if it fails, the hash stays.
  */
-function picture(src, hash, fallback) {
+function picture(src, hash, fallback, shape) {
   const tint = placeholder(hash);
   const img = el("img", { src, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onload: () => img.classList.remove("is-loading"), onerror: () => img.replaceWith(tint ? el("span") : el("div.noimage", fallback)) });
   if (!img.complete) img.classList.add("is-loading");
   const box = el("div.picture", img);
   for (const [k, v] of Object.entries(tint ?? {})) box.style.setProperty(k, v);
+  if (shape) box.style.aspectRatio = shape;
   return box;
 }
 
@@ -80,15 +84,20 @@ function draw(host, p) {
         const kept = i === 0 ? p.preview : null;
         const img = kept?.url ?? (typeof named === "string" ? sizedImage(named, CARD_WIDTH) : null);
         const name = it.name ?? it.headline ?? it.url ?? "Untitled";
-        const link = safeHref(it.url);
-        return el(preview ? "div.card" : "a.card", { href: link ?? undefined, target: "_top", rel: "noopener" }, [
-          img ? picture(img, kept?.hash, preview ? name : null) : el("div.noimage", preview ? name : null),
+        // The thing's own page, else the page that defines it (sameAs, such as its Google Knowledge Graph page, plans/50), else its canonical page.
+        const sameAs = [it.sameAs].flat().find((u) => typeof u === "string" && safeHref(u));
+        const link = safeHref(it.url) ?? (sameAs ? safeHref(sameAs) : null) ?? (i === 0 ? safeHref(p.page?.url) : null);
+        // The thing's own picture whole, at its own shape, when its size is known: a poster stays a poster, and a 2x2 matrix (Google's composite, plans/50) keeps every tile.
+        const shape = !preview && kept?.width && kept?.height ? `${kept.width} / ${kept.height}` : null;
+        return el(preview ? "div.card" : shape ? "a.card.whole" : "a.card", { href: link ?? undefined, target: "_top", rel: "noopener" }, [
+          img ? picture(img, kept?.hash, preview ? name : null, shape) : el("div.noimage", preview ? name : null),
           preview ? null : el("div.body", [
             el("h1", name),
             detailsOf(it, p) ? el("p.brand", detailsOf(it, p)) : it.brand ? el("p.brand", it.brand.name ?? String(it.brand)) : null,
             it.description ? el("p", String(it.description).slice(0, 280)) : null,
             price(it.offers) ? el("p.price", price(it.offers)) : null,
-            link ? el("p.url", new URL(link).hostname) : null,
+            // The source's domain along the bottom, as a link preview shows it.
+            link ? el("p.url", new URL(link).hostname.replace(/^www\./, "")) : null,
           ]),
         ]);
       }) : el("p", "Nothing to show.")),

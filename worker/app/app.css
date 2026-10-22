@@ -860,14 +860,36 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .link-preview .lp-desc { font-size: 13px; line-height: 1.3; color: var(--lp-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .link-preview .lp-domain { font-size: 13px; line-height: 1.3; color: var(--lp-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* An iOS settings row (plans/40, 41): a cell 44 points tall in the options card, the label at the left, the value in the secondary color at the right with a menu's up-and-down chevrons; a native select lies invisibly over the row so a tap opens the system menu. */
-.ios-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 11px 16px; font-size: 17px; line-height: 22px; cursor: pointer; }
+/* An iOS settings row (plans/40, 41): a cell 44 points tall in the options card, the label at the left, the value in the secondary color at the right with a menu's up-and-down chevrons. A button, so a tap opens the collection grid; it stays tinted while the grid is open. */
+.ios-row { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 11px 16px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 17px; line-height: 22px; text-align: left; cursor: pointer; }
 .ios-row-label { flex: none; }
 .ios-row-value { flex: 1 1 auto; min-width: 0; text-align: right; color: var(--ios-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ios-row-chevrons { flex: none; width: 10px; height: 16px; color: var(--ios-secondary); }
-.ios-row-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; appearance: none; }
-.ios-row:active { background: color-mix(in srgb, var(--ios-secondary) 18%, var(--ios-cell)); }
-.ios-row:has(.ios-row-select:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: -2px; border-radius: var(--radius-md); }
+.ios-row:active, .ios-row[aria-expanded="true"] { background: color-mix(in srgb, var(--ios-secondary) 18%, var(--ios-cell)); }
+.ios-row:disabled { cursor: default; }
+.ios-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; border-radius: var(--radius-md); }
+
+/* The collection grid the row opens: the popover's blurred material in iOS's colors, three tiles across in the sheet's width, each a cover over its name, scrolling inside the room the popover has. The current one is ringed and checked; the first tile makes a new collection, its name typed across the row. */
+.popover.collection-picker { --ios-secondary: #8a8a8e; --cp-surface: #ffffff; --cp-fill: rgba(118, 118, 128, 0.12); width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, 460px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; background: color-mix(in srgb, var(--cp-surface) 90%, transparent); color: #000; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
+:root[data-theme="dark"] .popover.collection-picker { --ios-secondary: #98989f; --cp-surface: #2c2c2e; --cp-fill: rgba(118, 118, 128, 0.24); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .popover.collection-picker { --ios-secondary: #98989f; --cp-surface: #2c2c2e; --cp-fill: rgba(118, 118, 128, 0.24); color: #fff; } }
+.cp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; margin: 0; padding: 0; list-style: none; }
+.cp-tile { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.cp-tile:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; border-radius: var(--radius-sm); }
+.cp-tile:active .cp-cover { filter: brightness(0.92); }
+.cp-cover { position: relative; display: block; }
+.collection-picker .cover { border-radius: var(--radius-sm); box-shadow: none; }
+.cp-tile[aria-current] .cover { outline: 2.5px solid var(--md-primary); outline-offset: 2px; }
+.cp-check { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 0 0 2px var(--cp-surface); }
+.cp-check .icon { width: 14px; height: 14px; }
+.cp-new { display: grid; place-items: center; aspect-ratio: 1 / 1; border-radius: var(--radius-sm); background: var(--cp-fill); color: var(--md-primary); }
+.cp-new .icon { width: 32%; height: 32%; }
+.cp-title { font-size: 13px; line-height: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cp-name { grid-column: 1 / -1; }
+.cp-name form { display: flex; align-items: center; gap: 8px; }
+.cp-name input { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--cp-fill); color: inherit; font-size: 17px; outline: none; }
+.cp-name input::placeholder { color: var(--ios-secondary); }
+.cp-name input:focus-visible { box-shadow: 0 0 0 2px var(--md-primary); }
 
 /* The share sheet as two floating cards (plans/41): the content above, the options below, and the buttons held at the bottom of the sheet. */
 .share-page { display: flex; flex-direction: column; min-height: 100dvh; }
@@ -876,6 +898,8 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .anchor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; max-width: 720px; margin: 0; padding: 0; list-style: none; }
 .anchor-card { position: relative; min-width: 0; }
 .anchor-card .link-preview-button { height: 100%; color: inherit; text-decoration: none; }
+/* The picture whole: its own aspect ratio when known (set inline), its natural height otherwise, never cropped; capped so a tall poster doesn't run on. */
+.anchor-card .link-preview img { aspect-ratio: auto; height: auto; max-height: 420px; object-fit: contain; }
 .anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }

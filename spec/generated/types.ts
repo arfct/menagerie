@@ -2208,6 +2208,14 @@ export type components = {
              * @description The preview's image, at its source, sized for a card.
              */
             image_url: string | null;
+            /** @description The image's width, to show it whole at its own shape. For a Google composite, read from its URL. */
+            image_width: number | null;
+            image_height: number | null;
+            /** @description When the image is a matrix of other pictures, such as Google's 2x2 composite of a film's posters and stills: its rows and columns. */
+            image_grid: {
+                rows: number;
+                cols: number;
+            } | null;
             /** @description The source's rating, on its own scale. */
             rating: number | null;
             rating_count: number | null;
