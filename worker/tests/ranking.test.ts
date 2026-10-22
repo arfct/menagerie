@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { rankedMembers, recomputeOrder, scoreFor } from "../src/ranking";
+import type { Viewer } from "../src/auth/viewer";
+import { advance, rankedMembers, recomputeOrder, recordComparison, scoreFor } from "../src/ranking";
 import { LD_JSON } from "../src/entities/types";
 import { call, makePerson, type Json } from "./helpers";
 
@@ -8,8 +9,10 @@ import { call, makePerson, type Json } from "./helpers";
 // ceil(log2(n + 1)) comparisons, and recomputing the order from the raw
 // answers equals the stored order.
 
+const placeInput = (name: string) => ({ media_type: LD_JSON, subtype: "Place", body: JSON.stringify({ name, "@type": "Place" }), title: name });
+
 async function place(headers: Record<string, string>, name: string) {
-  const r = await call("POST", "/entities", { headers, body: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify({ name, "@type": "Place" }), title: name } });
+  const r = await call("POST", "/entities", { headers, body: placeInput(name) });
   return r.json.id as string;
 }
 
@@ -29,22 +32,42 @@ async function insert(headers: Record<string, string>, collectionId: string, ent
   return n;
 }
 
+/** The same insertion through the ranking module, without the API around it. Returns comparisons used. */
+async function insertDirect(viewer: Viewer, collectionId: string, entityId: string, rankOf: (id: string) => number): Promise<number> {
+  let step = await advance(env, collectionId, entityId);
+  let n = 0;
+  while (!step.done) {
+    const against = step.against!.to_id!;
+    const iWin = rankOf(entityId) < rankOf(against);
+    await (iWin ? recordComparison(env, viewer, collectionId, entityId, against) : recordComparison(env, viewer, collectionId, against, entityId));
+    step = await advance(env, collectionId, entityId);
+    n++;
+    if (n > 20) throw new Error("did not converge");
+  }
+  return n;
+}
+
 describe("ranking", () => {
   it("slots 64 items by comparison within ceil(log2(n + 1)) questions each, and the stored order matches the answers", async () => {
     const a = await makePerson("ranker");
     const c = (await call("POST", "/collections", { headers: a.headers, body: { title: "Top coffee", kind: "ranked", item_type: LD_JSON, category: "coffee" } })).json as { id: string };
-    const ids: string[] = [];
-    for (let i = 0; i < 64; i++) ids.push(await place(a.headers, `Cafe ${String(i).padStart(2, "0")}`));
-    // A hidden true order, shuffled insertion sequence.
-    const truth = [...ids].sort(() => Math.random() - 0.5);
-    const rankOf = (id: string) => truth.indexOf(id);
-    const order = [...ids].sort(() => Math.random() - 0.5);
-    const added = await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: order.map((id) => ({ entity_id: id })) } });
+    // One add_items call makes and adds all 64, in a shuffled insertion sequence.
+    const added = await call("POST", `/collections/${c.id}/items`, { headers: a.headers, body: { items: Array.from({ length: 64 }, (_, i) => ({ entity: placeInput(`Cafe ${String(i).padStart(2, "0")}`) })).sort(() => Math.random() - 0.5) } });
     expect((added.json.added as Json[]).every((i) => i.position === 0)).toBe(true);
+    const order = (added.json.added as Json[]).map((i) => (i.entity as Json).id as string);
+    expect(order).toHaveLength(64);
+    // A hidden true order.
+    const truth = [...order].sort(() => Math.random() - 0.5);
+    const rankOf = (id: string) => truth.indexOf(id);
+    // The first 60 go straight through the ranking module, the last 4 through
+    // the API. All 64 over the API took about 460 requests, each with its
+    // token lookup and rate limiter round trips, and timed out under a full
+    // parallel run. The last 4 are the deepest: 6 comparisons each.
+    const viewer = { personId: a.id, clientId: "personal", via: null } as Viewer;
     let worst = 0;
     let total = 0;
     for (const [k, id] of order.entries()) {
-      const n = await insert(a.headers, c.id, id, rankOf);
+      const n = k < 60 ? await insertDirect(viewer, c.id, id, rankOf) : await insert(a.headers, c.id, id, rankOf);
       const bound = Math.ceil(Math.log2(k + 1));
       expect(n, `item ${k}`).toBeLessThanOrEqual(bound);
       worst = Math.max(worst, n);
@@ -62,7 +85,7 @@ describe("ranking", () => {
     expect(items[0]!.score).toBe(10);
     expect(items[63]!.score).toBe(0.2);
     expect(items.map((i) => (i.entity as Json).id)).toEqual(truth);
-  }, 60_000); // about 400 requests; the CI runner is several times slower than a laptop
+  }, 60_000); // about 30 requests and 300 direct steps; the CI runner is several times slower than a laptop
 
   it("re-comparing two ranked items moves the winner above the loser when the order disagrees", async () => {
     const a = await makePerson("ranker");

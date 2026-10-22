@@ -397,10 +397,11 @@ describe("the light paths behind a page (plans/13 latency)", () => {
 
   it("pages a long collection by a cursor that reaches unslotted ranked items too", async () => {
     const a = await makePerson("pager");
-    const made = await Promise.all(Array.from({ length: 120 }, (_, i) => call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `P${i}` }), title: `P${i}` } })));
-    const ids = made.map((e) => e.json.id as string);
     const plain = await list(a.headers, "Cast");
-    await call("POST", `/collections/${plain.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
+    // One add_items call makes and adds all 120: a request each took long enough to time out under a full parallel run.
+    const made = await call("POST", `/collections/${plain.id}/items`, { headers: a.headers, body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `P${i}` }), title: `P${i}` } })) } });
+    const ids = (made.json.added as Json[]).map((i) => (i.entity as Json).id as string);
+    expect(ids).toHaveLength(120);
     const one = await call("GET", `/collections/${plain.id}`, { headers: a.headers });
     expect((one.json.items as Json[]).length).toBe(100);
     // The triple (plans/30): section, position, id; the default section is empty.

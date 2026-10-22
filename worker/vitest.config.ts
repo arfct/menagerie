@@ -23,6 +23,9 @@ export default defineConfig(async () => {
       // network call, so a generous ceiling costs nothing on the common
       // path and only matters when the runner is slow.
       testTimeout: 20_000,
+      // Setup hooks do the same kind of work, so they get the same ceiling
+      // in place of vitest's 10s.
+      hookTimeout: 20_000,
     },
   };
 });
