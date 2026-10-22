@@ -872,6 +872,11 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 /* The share sheet as two floating cards (plans/41): the content above, the options below, and the buttons held at the bottom of the sheet. */
 .share-page { display: flex; flex-direction: column; min-height: 100dvh; }
 .link-preview-button { display: block; width: 100%; padding: 0; border: 0; text-align: left; cursor: pointer; }
+/* A thing's links (plans/50): its sources' link previews in a grid, two across where there is room; a link someone added has a remove button over its corner. */
+.anchor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; max-width: 720px; margin: 0; padding: 0; list-style: none; }
+.anchor-card { position: relative; min-width: 0; }
+.anchor-card .link-preview-button { height: 100%; color: inherit; text-decoration: none; }
+.anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }
 .link-preview .lp-domain-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

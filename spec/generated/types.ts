@@ -677,6 +677,32 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/anchors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anchor a thing to a link that defines it
+         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
+         */
+        post: operations["addAnchor"];
+        /**
+         * Take off a link you anchored a thing to
+         * @description Plans/50. Only a link the viewer added; the anchors a thing's own data names stay.
+         */
+        delete: operations["removeAnchor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}/preview": {
         parameters: {
             query?: never;
@@ -2151,6 +2177,8 @@ export type components = {
             aliases?: components["schemas"]["Alias"][];
             /** @description The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one. */
             page?: components["schemas"]["LinkPreview"] | null;
+            /** @description On get_entity only: the links that define the thing and supply its data, primary first (plans/50). Show each as a link preview, so the picture and words read as the source's. */
+            anchors?: components["schemas"]["Anchor"][];
             /** @description Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes. */
             body?: string | null;
             created_at: components["schemas"]["Timestamp"];
@@ -2158,6 +2186,35 @@ export type components = {
             warnings?: string[];
             /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
             problems?: components["schemas"]["BodyProblem"][];
+        };
+        /** @description A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url. */
+        Anchor: {
+            /**
+             * Format: uri
+             * @description The canonical link.
+             */
+            url: string;
+            /**
+             * @description The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page.
+             * @enum {string}
+             */
+            kind: "google-kg" | "google-maps" | "yelp" | "wikipedia" | "imdb" | "openlibrary" | "web";
+            domain: string;
+            site_name: string | null;
+            title: string | null;
+            description: string | null;
+            /**
+             * Format: uri
+             * @description The preview's image, at its source, sized for a card.
+             */
+            image_url: string | null;
+            /** @description The source's rating, on its own scale. */
+            rating: number | null;
+            rating_count: number | null;
+            /** @description When the preview was last read; null before the first read. */
+            read_at: string | null;
+            /** @description Whether the viewer added this link and so may take it off. */
+            removable: boolean;
         };
         /** @description A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name. */
         LinkPreview: {
@@ -3659,6 +3716,10 @@ export interface operations {
                         address?: string;
                         /** @description For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32). */
                         neighborhood?: string;
+                        /** @description The type the caller expects, such as the type of the collection it is adding to, for a link that doesn't say what it is: a Google Knowledge Graph link is kept as that type (plans/50). Unlike subtype, it never stops another resolver. */
+                        expect?: {
+                            subtype: string;
+                        };
                     };
                 };
             };
@@ -3726,6 +3787,62 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Entity"];
+            404: components["responses"]["Error"];
+        };
+    };
+    addAnchor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The anchor. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Anchor"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removeAnchor: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken off. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             404: components["responses"]["Error"];
         };
     };

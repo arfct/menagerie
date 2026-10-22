@@ -356,7 +356,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     try {
       const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
       schedulePreview(env, ctx, result.entity, entity.image);
-      schedulePage(env, ctx, result.entity);
+      schedulePage(env, ctx, result.entity, result.created ? (entity.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
       // Bytes that don't fit their type come back unresolved, like a hint nothing matched.
@@ -378,7 +378,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
       const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
       // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
       schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
-      schedulePage(env, ctx, result.entity);
+      schedulePage(env, ctx, result.entity, result.created ? (best.entity_input.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
       // A candidate the store refuses (a resolver's alias outside its type's identifiers) comes back as a choice, not a failure.

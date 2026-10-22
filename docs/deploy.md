@@ -39,7 +39,7 @@ The first deploy of the product Worker runs the Durable Object migrations for `C
 
 ## Checks after deploy
 
-- `GET /api/health` answers `{ok: true, tables: 27}` (the deploy job checks `ok`).
+- `GET /api/health` answers `{ok: true, tables: 30}` (the deploy job checks `ok`).
 - The render origin answers `/` with the frame CSP and `/tiles/3/2/3.mvt` with a tile or a 404 message.
 - A collection shared by link opens logged out and its `og:image` renders.
 - An MCP host discovers `/.well-known/oauth-protected-resource` and completes consent.
