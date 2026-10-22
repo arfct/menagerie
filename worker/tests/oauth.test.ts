@@ -224,11 +224,19 @@ describe("TokenRateLimiter", () => {
   });
 
   it("returns 429 on the API once a token exceeds its write limit", async () => {
+    // Scaled so the token's limit is 5 writes a minute: reaching the real 360
+    // takes 361 writes, each a few D1 and Durable Object round trips, which
+    // has timed out under a full parallel run. The budget scales up from 5
+    // too, so the minute limit is the one that refuses.
+    const limit = 5;
+    const tight = { ...env, RATE_LIMIT_SCALE: String(limit / LIMITS.tokenWrites) } as typeof env;
     const p = await makePerson("busy");
-    let status = 200;
-    for (let i = 0; i < LIMITS.tokenWrites + 1 && status !== 429; i++) {
-      status = (await call("PUT", `/entities/01J8Z3A9K7QWERTYASDFGH1234/note`, { headers: p.headers, body: { body: "x" }, env: { ...env, RATE_LIMIT_SCALE: "1" } })).status;
-    }
-    expect(status).toBe(429);
+    const write = () => call("PUT", `/entities/01J8Z3A9K7QWERTYASDFGH1234/note`, { headers: p.headers, body: { body: "x" }, env: tight });
+    for (let i = 0; i < limit; i++) expect((await write()).status).not.toBe(429);
+    const over = await write();
+    expect(over.status).toBe(429);
+    expect(over.json.limit).toBe("minute");
+    expect(over.json.retry_after_seconds).toBeGreaterThan(0);
+    expect(Number(over.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 });

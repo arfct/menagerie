@@ -95,11 +95,13 @@ describe("comments", () => {
 
   it("reads a page of more than a hundred items, their counts in lists under D1's cap", async () => {
     const { a, collectionId } = await setup();
-    const made = await Promise.all(
-      Array.from({ length: 120 }, (_, i) => call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `Person ${i}` }), title: `Person ${i}` } })),
-    );
-    const added = await call("POST", `/collections/${collectionId}/items`, { headers: a.headers, body: { items: made.map((e) => ({ entity_id: e.json.id as string, tags: ["cast"] })) } });
+    // One add_items call makes and adds all 120: a request each took long enough to time out under a full parallel run.
+    const added = await call("POST", `/collections/${collectionId}/items`, {
+      headers: a.headers,
+      body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `Person ${i}` }), title: `Person ${i}` }, tags: ["cast"] })) },
+    });
     expect(added.status).toBe(200);
+    expect(added.json.added as Json[]).toHaveLength(120);
     const page = await call("GET", `/collections/${collectionId}`, { headers: a.headers });
     expect(page.status).toBe(200);
     expect((page.json.items as Json[]).length).toBe(100);
