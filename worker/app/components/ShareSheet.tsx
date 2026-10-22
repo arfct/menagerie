@@ -304,8 +304,8 @@ export function ShareSaved({ result, collections, origin, send }: { result: Save
 /**
  * The collections as tiles, three across in the sheet's width: each its
  * cover mosaic, as the collections grid draws it, over its name, Saved
- * first, the one the thing is in checked. The last tile makes a new
- * collection, named where the tile was.
+ * first after the tile that makes a new collection (named where the tile
+ * was), the one the thing is in checked.
  */
 function CollectionGrid({ collections, current, name, draft, onDraft, onPick, onCreate }: { collections: CollectionSummary[]; current: string; name: (c: CollectionSummary) => string; draft: string | null; onDraft: (title: string | null) => void; onPick: (id: string) => void; onCreate: (title: string) => void }) {
   function submit(e: FormEvent) {
@@ -315,17 +315,7 @@ function CollectionGrid({ collections, current, name, draft, onDraft, onPick, on
   }
   return (
     <ul className="cp-grid" aria-label="Collections">
-      {collections.map((c) => (
-        <li key={c.id}>
-          <button type="button" className="cp-tile" aria-current={c.id === current ? "true" : undefined} onClick={() => onPick(c.id)}>
-            <span className="cp-cover">
-              <CoverMosaic previews={c.previews} />
-              {c.id === current && <span className="cp-check" aria-hidden><Icon name="check" /></span>}
-            </span>
-            <span className="cp-title">{name(c)}</span>
-          </button>
-        </li>
-      ))}
+      {/* New collection first, as iOS's Add to Album puts New Album, so it's never a scroll away. */}
       {draft === null ? (
         <li>
           <button type="button" className="cp-tile" onClick={() => onDraft("")}>
@@ -342,6 +332,17 @@ function CollectionGrid({ collections, current, name, draft, onDraft, onPick, on
           </form>
         </li>
       )}
+      {collections.map((c) => (
+        <li key={c.id}>
+          <button type="button" className="cp-tile" aria-current={c.id === current ? "true" : undefined} onClick={() => onPick(c.id)}>
+            <span className="cp-cover">
+              <CoverMosaic previews={c.previews} />
+              {c.id === current && <span className="cp-check" aria-hidden><Icon name="check" /></span>}
+            </span>
+            <span className="cp-title">{name(c)}</span>
+          </button>
+        </li>
+      ))}
     </ul>
   );
 }

@@ -869,7 +869,7 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .ios-row:disabled { cursor: default; }
 .ios-row:focus-visible { outline: 2px solid var(--md-primary); outline-offset: -2px; border-radius: var(--radius-md); }
 
-/* The collection grid the row opens: the popover's blurred material in iOS's colors, three tiles across in the sheet's width, each a cover over its name, scrolling inside the room the popover has. The current one is ringed and checked; the last tile makes a new collection, its name typed across the row. */
+/* The collection grid the row opens: the popover's blurred material in iOS's colors, three tiles across in the sheet's width, each a cover over its name, scrolling inside the room the popover has. The current one is ringed and checked; the first tile makes a new collection, its name typed across the row. */
 .popover.collection-picker { --ios-secondary: #8a8a8e; --cp-surface: #ffffff; --cp-fill: rgba(118, 118, 128, 0.12); width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, 460px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; background: color-mix(in srgb, var(--cp-surface) 90%, transparent); color: #000; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
 :root[data-theme="dark"] .popover.collection-picker { --ios-secondary: #98989f; --cp-surface: #2c2c2e; --cp-fill: rgba(118, 118, 128, 0.24); color: #fff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .popover.collection-picker { --ios-secondary: #98989f; --cp-surface: #2c2c2e; --cp-fill: rgba(118, 118, 128, 0.24); color: #fff; } }
