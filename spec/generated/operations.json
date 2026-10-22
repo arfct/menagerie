@@ -1340,6 +1340,19 @@
                 "type": "string",
                 "maxLength": 200,
                 "description": "For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32)."
+              },
+              "expect": {
+                "type": "object",
+                "required": [
+                  "subtype"
+                ],
+                "description": "The type the caller expects, such as the type of the collection it is adding to, for a link that doesn't say what it is: a Google Knowledge Graph link is kept as that type (plans/50). Unlike subtype, it never stops another resolver.",
+                "properties": {
+                  "subtype": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
               }
             }
           }
@@ -1506,6 +1519,103 @@
     "body": null,
     "responses": [
       "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "addAnchor",
+    "method": "POST",
+    "path": "/entities/{id}/anchors",
+    "mount": "api",
+    "summary": "Anchor a thing to a link that defines it",
+    "description": "Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.",
+    "tags": [
+      "entities"
+    ],
+    "tool": "add_anchor",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2048
+          }
+        }
+      }
+    },
+    "responses": [
+      "201",
+      "400",
+      "403",
+      "404",
+      "409"
+    ]
+  },
+  {
+    "operationId": "removeAnchor",
+    "method": "DELETE",
+    "path": "/entities/{id}/anchors",
+    "mount": "api",
+    "summary": "Take off a link you anchored a thing to",
+    "description": "Plans/50. Only a link the viewer added; the anchors a thing's own data names stay.",
+    "tags": [
+      "entities"
+    ],
+    "tool": "remove_anchor",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "url",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
       "404"
     ]
   },

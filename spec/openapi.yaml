@@ -762,6 +762,12 @@ paths:
                         lng: { type: number }
                     address: { type: string, maxLength: 500, description: "For a place: its street address, held apart from the name. Searched with the name, and a branch whose address matches is chosen over others of the same name (plans/32)." }
                     neighborhood: { type: string, maxLength: 200, description: "For a place: a neighborhood or town, when that is all the caller has apart from the name. Searched with the name (plans/32)." }
+                    expect:
+                      type: object
+                      required: [subtype]
+                      description: "The type the caller expects, such as the type of the collection it is adding to, for a link that doesn't say what it is: a Google Knowledge Graph link is kept as that type (plans/50). Unlike subtype, it never stops another resolver."
+                      properties:
+                        subtype: { type: string, maxLength: 100 }
       responses:
         "200":
           description: Candidates, best first.
@@ -816,6 +822,47 @@ paths:
       summary: An entity's record without its bytes
       responses:
         "200": { $ref: "#/components/responses/Entity" }
+        "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/anchors:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: addAnchor
+      x-mcp-tool: add_anchor
+      x-scope: write:collections
+      tags: [entities]
+      summary: Anchor a thing to a link that defines it
+      description: "Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              additionalProperties: false
+              properties:
+                url: { type: string, format: uri, maxLength: 2048 }
+      responses:
+        "201":
+          description: The anchor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Anchor" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeAnchor
+      x-mcp-tool: remove_anchor
+      x-scope: write:collections
+      tags: [entities]
+      summary: Take off a link you anchored a thing to
+      description: "Plans/50. Only a link the viewer added; the anchors a thing's own data names stay."
+      parameters:
+        - { name: url, in: query, required: true, schema: { type: string, maxLength: 2048 } }
+      responses:
+        "204": { description: Taken off. }
         "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/preview:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -2683,10 +2730,27 @@ components:
         page:
           oneOf: [{ $ref: "#/components/schemas/LinkPreview" }, { type: "null" }]
           description: "The thing as a rich link (plans/38): the canonical page its picture and rating come from, such as a place's Google Maps page. Null for a thing without one."
+        anchors: { type: array, items: { $ref: "#/components/schemas/Anchor" }, description: "On get_entity only: the links that define the thing and supply its data, primary first (plans/50). Show each as a link preview, so the picture and words read as the source's." }
         body: { type: [string, "null"], description: "Present when the bytes are small and either JSON or a type whose renderer draws every item at once (a `many` view, such as a wall of palettes); otherwise fetch /bytes." }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         warnings: { type: array, items: { type: string }, description: "On create only: what would make the thing better, such as an identifier its type declares." }
         problems: { type: array, items: { $ref: "#/components/schemas/BodyProblem" }, description: "On create only: where the body misses its type's schema (get_type_schema). Stored anyway." }
+    Anchor:
+      type: object
+      description: "A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url."
+      required: [url, kind, domain, site_name, title, description, image_url, rating, rating_count, read_at, removable]
+      properties:
+        url: { type: string, format: uri, description: The canonical link. }
+        kind: { type: string, enum: [google-kg, google-maps, yelp, wikipedia, imdb, openlibrary, web], description: "The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page." }
+        domain: { type: string }
+        site_name: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        image_url: { type: [string, "null"], format: uri, description: "The preview's image, at its source, sized for a card." }
+        rating: { type: [number, "null"], description: "The source's rating, on its own scale." }
+        rating_count: { type: [integer, "null"] }
+        read_at: { type: [string, "null"], description: When the preview was last read; null before the first read. }
+        removable: { type: boolean, description: Whether the viewer added this link and so may take it off. }
     LinkPreview:
       type: object
       description: "A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name."

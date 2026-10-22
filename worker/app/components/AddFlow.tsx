@@ -284,7 +284,9 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
         // Text typed into a collection of places resolves as a place (plans/15);
         // a URL resolves by its page whatever the collection holds, with the host's page when it sent one (plans/10).
         const bias = !isUrl ? (picked ?? targetCollection()?.type ?? null) : null;
-        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: bias?.media_type ?? "application/ld+json", ...(bias?.subtype ? { subtype: bias.subtype } : {}), hint: isUrl ? { url: hint, ...(initialPage && (initialPage.url === hint || initial === hint) ? { page: initialPage } : {}) } : { text: hint } }) });
+        // A link names its own type, but one that doesn't (a Google Knowledge Graph link) is kept as the collection's (plans/50).
+        const expect = isUrl ? (picked ?? targetCollection()?.type ?? null) : null;
+        const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: bias?.media_type ?? "application/ld+json", ...(bias?.subtype ? { subtype: bias.subtype } : {}), hint: isUrl ? { url: hint, ...(initialPage && (initialPage.url === hint || initial === hint) ? { page: initialPage } : {}), ...(expect?.subtype ? { expect: { subtype: expect.subtype } } : {}) } : { text: hint } }) });
         if (!res.ok) throw new Error(`Could not resolve (${res.status})`);
         candidates = ((await res.json()) as { candidates: Candidate[] }).candidates;
       }

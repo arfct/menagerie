@@ -1,3 +1,5 @@
+import { anchorSource } from "../entities/anchors";
+import { kgResolver } from "./kg";
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere, type MemberCheck } from "../entities/access";
@@ -23,7 +25,8 @@ import { pageOf } from "../entities/page";
 // caller can add without creating a duplicate (plans/02, Resolvers).
 
 // Order matters: the first resolver with candidates wins. Open Library before Apple for books (it carries the identifiers that dedupe); both before the page scrapers, since a store link is a lookup, not a page. Typefaces and routes kept as links read their sites' pages by host. JSON-LD of any known type, then a titled link, come last.
-export const RESOLVERS: Resolver[] = [placesResolver, recipesResolver, openLibraryResolver, appleResolver, productsResolver, colorsResolver, fontsResolver, trailsResolver, ldResolver, linkResolver];
+// A Knowledge Graph link with a type to keep it as goes before places, which would otherwise read a film's name as a place's (plans/50).
+export const RESOLVERS: Resolver[] = [kgResolver, placesResolver, recipesResolver, openLibraryResolver, appleResolver, productsResolver, colorsResolver, fontsResolver, trailsResolver, ldResolver, linkResolver];
 
 export interface ResolveRequest {
   type: string;
@@ -49,7 +52,9 @@ export function sniffSubtype(type: string, subtype: string | null | undefined, h
   // An Apple id alone says only that it is some work; the lookup tells which.
   if (hint.uri?.startsWith("apple:")) return "CreativeWork";
   if (hint.uri?.startsWith("google-fonts:")) return "Typeface";
-  if (hint.url && parseMapsUrl(hint.url)) return "Place";
+  // A Knowledge Graph link names a place only when nothing says otherwise: with another type expected, it is that thing's (plans/50).
+  const kgElsewhere = Boolean(hint.expect?.subtype && hint.expect.subtype !== "Place" && hint.url && anchorSource(hint.url)?.kind === "google-kg");
+  if (hint.url && !kgElsewhere && parseMapsUrl(hint.url)) return "Place";
   if (hint.url) {
     const apple = parseAppleUrl(hint.url);
     if (apple) return apple.type;

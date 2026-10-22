@@ -18,6 +18,8 @@ export interface Hint {
   neighborhood?: string;
   /** What the caller already has of the page at `url` (plans/10, step 3): the extension, the share sheet, an agent. */
   page?: PageHint;
+  /** The type the caller expects, such as its collection's (plans/50): a link that doesn't say what it is (a Knowledge Graph link) is kept as this. Unlike the requested subtype, it stops no other resolver. */
+  expect?: { subtype: string };
 }
 
 export interface EntityInput {
