@@ -30,27 +30,49 @@ function inline(text: string, key = 0): ReactNode[] {
   return out;
 }
 
+type Kind = "ul" | "ol" | "quote" | "heading" | "p";
+const BULLET = /^\s*[-*+]\s+/;
+const NUMBER = /^\s*(\d+)[.)]\s+/;
+const kindOf = (line: string): Kind => (BULLET.test(line) ? "ul" : NUMBER.test(line) ? "ol" : /^>\s?/.test(line) ? "quote" : /^#{1,6}\s+/.test(line) ? "heading" : "p");
+
+/** A block's lines in runs of one kind, so a list may follow its lead-in line without a blank line between. Each heading is its own run. */
+function runsOf(block: string): { kind: Kind; lines: string[] }[] {
+  const runs: { kind: Kind; lines: string[] }[] = [];
+  for (const line of block.split("\n")) {
+    const kind = kindOf(line);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === kind && kind !== "heading") last.lines.push(line);
+    else runs.push({ kind, lines: [line] });
+  }
+  return runs;
+}
+
 /** The markdown as elements. Headings start at the given level, so a section's `#` reads as an h2 under the page's h1. */
 export function Markdown({ text, level = 2, className }: { text: string; level?: 1 | 2 | 3; className?: string }) {
   const blocks = text.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
-  const nodes = blocks.map((block, i) => {
-    const h = /^(#{1,6})\s+(.*)$/.exec(block);
-    if (h && !block.includes("\n")) {
-      const n = Math.min(6, level + h[1]!.length - 1);
-      const Tag = `h${n}` as "h2";
-      return <Tag key={i}>{inline(h[2]!)}</Tag>;
-    }
-    const lines = block.split("\n");
-    if (lines.every((l) => /^\s*[-*+]\s+/.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*+]\s+/, ""))}</li>)}</ul>;
-    if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) return <ol key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>)}</ol>;
-    if (lines.every((l) => /^>\s?/.test(l))) return <blockquote key={i}>{inline(lines.map((l) => l.replace(/^>\s?/, "")).join(" "))}</blockquote>;
-    return (
-      <p key={i}>
-        {lines.map((l, j) => (
-          <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>
-        ))}
-      </p>
-    );
-  });
+  const nodes = blocks.flatMap((block, i) =>
+    runsOf(block).map(({ kind, lines }, r) => {
+      const key = `${i}.${r}`;
+      if (kind === "heading") {
+        const h = /^(#{1,6})\s+(.*)$/.exec(lines[0]!)!;
+        const Tag = `h${Math.min(6, level + h[1]!.length - 1)}` as "h2";
+        return <Tag key={key}>{inline(h[2]!)}</Tag>;
+      }
+      if (kind === "ul") return <ul key={key}>{lines.map((l, j) => <li key={j}>{inline(l.replace(BULLET, ""))}</li>)}</ul>;
+      if (kind === "ol") {
+        // A list may start past 1, as one continued after a paragraph does.
+        const start = Number(NUMBER.exec(lines[0]!)![1]);
+        return <ol key={key} start={start === 1 ? undefined : start}>{lines.map((l, j) => <li key={j}>{inline(l.replace(NUMBER, ""))}</li>)}</ol>;
+      }
+      if (kind === "quote") return <blockquote key={key}>{inline(lines.map((l) => l.replace(/^>\s?/, "")).join(" "))}</blockquote>;
+      return (
+        <p key={key}>
+          {lines.map((l, j) => (
+            <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>
+          ))}
+        </p>
+      );
+    }),
+  );
   return <div className={`prose ${className ?? ""}`}>{nodes}</div>;
 }
