@@ -277,7 +277,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   ];
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
-    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption });
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size });
     setSavedKey(defaultsKey);
   };
 
