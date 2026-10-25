@@ -944,3 +944,25 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .panel-row { gap: 12px; padding: 8px 10px; margin: 0 -10px; }
 .panel-cover { flex: none; width: 44px; height: 44px; }
 .panel-cover .cover { width: 44px; height: 44px; aspect-ratio: auto; border-radius: 10px; }
+
+/* Drag and drop (plans/52). The line a drop would land on, in the brand green, on the edge of the item it lands beside. */
+.dnd-item { position: relative; }
+/* The item drags as a whole: its link and pictures don't start drags of their own. */
+.dnd-item img { -webkit-user-drag: none; user-select: none; }
+.dnd-dragging { opacity: 0.4; }
+.drop-line { position: absolute; z-index: 2; pointer-events: none; background: var(--md-primary); border-radius: 2px; }
+.drop-line[data-edge="top"], .drop-line[data-edge="bottom"] { left: 0; right: 0; height: 2px; }
+.drop-line[data-edge="top"] { top: -1px; }
+.drop-line[data-edge="bottom"] { bottom: -1px; }
+.drop-line[data-edge="left"], .drop-line[data-edge="right"] { top: 0; bottom: 0; width: 2px; }
+/* Half the grid's column gap, so the line sits between two cards. */
+.drop-line[data-edge="left"] { left: -9px; }
+.drop-line[data-edge="right"] { right: -9px; }
+@media (min-width: 600px) { .drop-line[data-edge="left"] { left: -13px; } .drop-line[data-edge="right"] { right: -13px; } }
+/* A section, a list, or a collection in the rail that something can land in. */
+.section.drop-over, .drop-over > .rail-row, .rail-row.drop-over { background: color-mix(in srgb, var(--md-primary) 9%, transparent); border-radius: var(--radius-md); }
+.section.drop-over { outline: 2px dashed color-mix(in srgb, var(--md-primary) 45%, transparent); outline-offset: 6px; }
+/* An empty section is only its title; during a drag it opens a band to drop into. */
+.is-dragging .section-empty { padding-bottom: 56px; }
+/* What a drag of several things shows under the pointer. */
+.drag-preview { padding: 6px 12px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font: 600 14px/20px var(--font-sans); box-shadow: var(--elev-card); }

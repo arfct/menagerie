@@ -12,6 +12,12 @@ import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
+import { useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+
+/** Where a drop would land beside an item (plans/52): a line on that edge. */
+function DropLine({ edge }: { edge: Edge | null }) {
+  return edge ? <span className="drop-line" data-edge={edge} aria-hidden /> : null;
+}
 
 /** A collection in a grid: a square cover, its count as a label, its title in italic (plans/11). */
 export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId?: string | null }) {
@@ -43,8 +49,9 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 }
 
 /** An item as a card, for the Grid view. `showType` is false in a single-type list, where the header says the type once (plans/35). */
-export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean }) {
+export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true, dnd = null }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean; /** Dragging and dropping beside it (plans/52); null when it can't move. */ dnd?: ItemDndContext | null }) {
   const e = shownEntity(item);
+  const { ref: dragRef, edge, dragging } = useItemDnd<HTMLDivElement>(item, dnd);
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   // Opening this item turns its picture into the dialog (ItemOverlay); closing turns it back.
@@ -87,18 +94,22 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   );
   if (selecting) {
     return (
-      <button type="button" className={`block w-full text-left ${selected ? "opacity-100" : ""}`} onClick={onSelect} aria-pressed={selected}>
-        {body}
-      </button>
+      <div ref={dragRef} className={`relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
+        <button type="button" className={`block w-full text-left ${selected ? "opacity-100" : ""}`} onClick={onSelect} aria-pressed={selected}>
+          {body}
+        </button>
+        <DropLine edge={edge} />
+      </div>
     );
   }
   // The context menu answers a right click or a long press; nothing sits on the picture.
   return (
-    <div className="group relative">
-      {/* The item opens as a dialog over the list, so the list keeps its place. */}
-      <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" {...menuProps} onClick={mark}>
+    <div ref={dragRef} className={`group relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
+      {/* The item opens as a dialog over the list, so the list keeps its place. The card drags, not the link (plans/52). */}
+      <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>
         {body}
       </Link>
+      <DropLine edge={edge} />
     </div>
   );
 }
@@ -152,13 +163,17 @@ function iconFor(e: Item["entity"]): IconName {
  * the type line leaves the type out (plans/35) but keeps its height, so the
  * handle, the tick, and the rank stay level with the name.
  */
-export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint, showType = true }: {
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint, showType = true, dnd = null }: {
   item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none";
   /** Called as the pointer comes onto the row, and with null as it leaves (the side map follows it). */
   onPoint?: (id: string | null) => void;
   showType?: boolean;
+  /** Dragging and dropping beside it (plans/52); null when it can't move. */
+  dnd?: ItemDndContext | null;
 }) {
   const e = shownEntity(item);
+  const { ref: dragRef, edge, dragging } = useItemDnd<HTMLLIElement>(item, dnd);
+  const dndClass = `${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`;
   const me = useRoot()?.me;
   const menuProps = useContextMenu(menu ?? (() => []));
   const words = describeEntity(e);
@@ -189,14 +204,16 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   );
   if (selecting) {
     return (
-      <li>
+      <li ref={dragRef} className={`relative ${dndClass}`} data-item-id={item.id}>
         <button type="button" className={`row-item specimen w-full text-left ${selected ? "selected" : ""}`} onClick={onSelect} aria-pressed={selected}>{content}</button>
+        <DropLine edge={edge} />
       </li>
     );
   }
   return (
-    <li className="h-entry relative" onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
-      <Link to={to} className="row-item specimen" viewTransition preventScrollReset prefetch="intent" {...menuProps} onClick={mark}>{content}</Link>
+    <li ref={dragRef} className={`h-entry relative ${dndClass}`} data-item-id={item.id} onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
+      <Link to={to} className="row-item specimen" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>{content}</Link>
+      <DropLine edge={edge} />
     </li>
   );
 }
