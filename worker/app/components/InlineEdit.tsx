@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from "r
 // the same room, and the same faint border, so nothing changes but the
 // caret. Enter or leaving the field saves; Escape puts the words back.
 
-export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label, render }: {
+export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label, render, aside, autoEdit = false, onClose }: {
   as?: ElementType;
   value: string;
   /** How the words show when not being edited (markdown, say); the field still holds the source. */
@@ -17,8 +17,14 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
   multiline?: boolean;
   maxLength?: number;
   label: string;
+  /** Shown under the field while it's being edited, out of the flow, so nothing around it moves. */
+  aside?: ReactNode;
+  /** Opens as a field, for one that was just asked for. */
+  autoEdit?: boolean;
+  /** Called when editing ends, saved or not. */
+  onClose?: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit);
   const [draft, setDraft] = useState(value);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -43,14 +49,16 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
     setEditing(false);
     const next = draft.trim();
     if (next !== value) onSave(next);
+    onClose?.();
   };
   const cancel = () => {
     setDraft(value);
     setEditing(false);
+    onClose?.();
   };
 
   if (editing) {
-    return (
+    const textarea = (
       <textarea
         ref={field}
         className={`inline-edit ${className}`}
@@ -74,6 +82,13 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
           }
         }}
       />
+    );
+    if (!aside) return textarea;
+    return (
+      <div className="relative">
+        {textarea}
+        <div className="inline-edit-aside">{aside}</div>
+      </div>
     );
   }
   const shown = value ? (render ? render(value) : value) : placeholder;
