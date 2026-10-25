@@ -512,6 +512,12 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
   .grid-columns { grid-template-columns: repeat(auto-fill, 240px); column-gap: 0; row-gap: 36px; }
   .grid-columns > li { padding-right: 40px; }
 }
+/* A collection's grid at desktop width takes the size its display asks for (plans/20): three, four, or five across. Before the sheet's rules, which win when it is open. */
+@media (min-width: 1100px) {
+  .grid-cards[data-size="large"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-cards[data-size="medium"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grid-cards[data-size="small"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .with-sheet > .grid-cards, .with-sheet .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 1200px) { .with-sheet .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* min-height: 0 keeps the box at its ratio when its overflow shows (frameless): a ratio box otherwise grows to its picture's natural height. */

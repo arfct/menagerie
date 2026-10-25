@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { call, makePerson, type Json } from "./helpers";
+import { IMAGES } from "./fixtures/images";
 
 // The cover item (plans/51): one thing in a collection chosen as its picture.
 
@@ -47,6 +48,18 @@ describe("the cover item", () => {
     const card = await call("GET", `/collections/${id}/og.png`, { headers: ada.headers });
     expect(card.status).toBe(302);
     expect(card.headers.get("location")).toContain("example.com/mine.jpg");
+  });
+
+  it("serves an uploaded picture as the share image", async () => {
+    const ada = await makePerson("uploader");
+    const list = await call("POST", "/collections", { headers: ada.headers, body: { title: "Photos", visibility: "private" } });
+    const id = list.json.id as string;
+    const added = await call("POST", `/collections/${id}/items`, { headers: ada.headers, body: { items: [{ entity: { media_type: "image/webp", bytes_base64: IMAGES.webp } }] } });
+    const item = (added.json.added as { id: string }[])[0]!;
+    await call("PATCH", `/collections/${id}/items/${item.id}`, { headers: ada.headers, body: { cover: true } });
+    const card = await call("GET", `/collections/${id}/og.png?v=${item.id}`, { headers: ada.headers });
+    expect(card.status).toBe(200);
+    expect(card.headers.get("content-type")).toBe("image/webp");
   });
 
   it("refuses a cover that isn't in the collection", async () => {

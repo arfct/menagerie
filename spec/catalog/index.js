@@ -25,7 +25,7 @@ const ROOT_MARKS = { want: { label: "Want", verb: "wants" }, done: null, own: nu
  * merges field by field up the chain, so a type sets only what differs.
  * @type {import("./index.d.ts").Display}
  */
-export const DEFAULT_DISPLAY = Object.freeze({ view: null, preview: "image", align: "center", frame: true, caption: "start", ratio: "1 / 1" });
+export const DEFAULT_DISPLAY = Object.freeze({ view: null, preview: "image", align: "center", frame: true, caption: "start", ratio: "1 / 1", size: "medium" });
 
 /** The `major/*` entry a media type falls back to, such as image/* or font/*. */
 function wildcard(mediaType) {

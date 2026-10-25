@@ -17,6 +17,7 @@ const PREVIEWS: [Display["preview"], string][] = [["image", "Pictures"], ["text"
 const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left", "Top left"]];
 const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
 const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
+const SIZES: [Display["size"], string][] = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"], ["1.91 / 1", "Wide"], ["2 / 3", "Tall"]];
 
 export interface SortChoice<T extends string> { value: T; options: [T, string][]; onSort: (v: T) => void }
@@ -52,6 +53,7 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
       {display && onDisplay && (
         <>
           <Setting icon="image" label="Cards show" value={display.preview} options={PREVIEWS} onChange={(preview) => onDisplay({ preview })} />
+          {cards && <Setting label="Size" value={display.size} options={SIZES} onChange={(size) => onDisplay({ size })} />}
           {cards && display.preview !== "none" && <Setting label="Shape" value={display.ratio} options={RATIOS} onChange={(ratio) => onDisplay({ ratio })} />}
           {cards && display.preview === "image" && <Setting label="Pictures sit" value={display.align} options={ALIGNS} onChange={(align) => onDisplay({ align })} />}
           {cards && display.preview !== "none" && <Setting label="Frames" value={display.frame ? "on" : "off"} options={FRAMES} onChange={(f) => onDisplay({ frame: f === "on" })} />}

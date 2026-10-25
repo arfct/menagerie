@@ -12,7 +12,7 @@ import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
-import { getEntity, InvalidEntity, putEntity } from "../entities/store";
+import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
@@ -710,6 +710,11 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
         return new Response(out.body, { headers: { "Content-Type": out.contentType, "Cache-Control": "public, max-age=86400" } });
       }
       if (obj) return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType ?? "image/png", "Cache-Control": "public, max-age=86400" } });
+    }
+    // An uploaded picture is its own preview; served from here, since a crawler that may see the collection may not reach the thing's own address.
+    if (cover && cover.media_type.startsWith("image/") && cover.media_type !== "image/svg+xml") {
+      const bytes = await readBytes(c.env, cover);
+      if (bytes) return new Response(bytes as BodyInit, { headers: { "Content-Type": cover.media_type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
     }
   }
   const rows = await members(c.env, r.row, { limit: 5 });
