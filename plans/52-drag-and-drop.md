@@ -90,6 +90,17 @@ URLs and files save without a step because they're unambiguous. Text is the one 
 - **Tablets and foldables** (iPad, the Galaxy Z Fold8 unfolded) get drag in place and the rail targets if phase 0 shows the browsers deliver drag events reliably there. Dragging between apps in split screen is the reason to: from Chrome on Android into another app, and from another app into Chrome (**unverified**).
 - **The apps.** The iOS and Android apps are share targets that host the web Add flow (plans 14, 16), so they get nothing new now. A later plan can let the Android app take drops in split screen, and can give the iOS share extension the custom type, so a drag from Safari to the app lands exactly. Both platforms are planned together when that comes.
 
+### Framework
+
+**Pragmatic drag and drop** (`@atlaskit/pragmatic-drag-and-drop`, Apache-2.0), not dnd-kit.
+
+- **It is built on the browser's own drag and drop.** Dragging out to other apps and in from them, files, `text/uri-list`, `text/html`, the custom type between tabs and windows, `DownloadURL`, and the OS cursor for copy or move with ⌥ and ⌘ (`dropEffect`) only work through native HTML drag events. dnd-kit, including the 0.5 rewrite (`@dnd-kit/react` on `@dnd-kit/dom`), simulates drags with pointer events inside the page. Nothing it drags can leave the window, and nothing from outside reaches it, so the plan's "out" and "in" sections would need a second system beside it.
+- **One system for both directions.** Its element adapter drags our own items, and its external adapter (`dropTargetForExternal`, with `containsFiles`, `getFiles`, `getText`, `getURLs`) takes drops from other windows and apps. The same drop targets (sections, rows, rail collections) accept both.
+- **The pieces the plan needs exist as small optional packages:** auto-scroll near edges (`/auto-scroll`), closest-edge hit testing for the line between rows and cards (`/hitbox`), and drop indicators (`/react-drop-indicator`). The core is a few kB, isn't tied to React, and leaves the look to us.
+- **Atlassian runs it in Jira, Confluence, and Trello**, across the browsers we support.
+- **What it doesn't give, and dnd-kit would:** a keyboard drag and a smooth, animated reorder where other things shift out of the way during the drag. The keyboard path is the menus, Reorder mode, and ⌘X/⌘V, which this plan needs anyway. Rows will show a drop line rather than sliding apart, as the Finder's list view does. Native drag on touch also needs a long press, which is why phones keep the modes.
+- **Reopens if** step 0 finds native drag unusable on tablets we care about. Then dnd-kit takes touch drag in place on coarse pointers only, and Pragmatic keeps the desktop and everything crossing the window's edge.
+
 ### API
 
 Moves within a collection and between collections already exist (`reorder`, `items/move` with `section`). The drop model needs two additions:
@@ -131,7 +142,7 @@ Drag is invisible until someone tries it. It fights text selection, links, and t
 ## Steps
 
 0. **Measure the browsers.** Build a scratch page that logs every `DataTransfer` and `ClipboardEvent` it gets. Run it in Chrome, Safari, and Firefox on macOS, Chrome on the Fold8, and Safari on an iPad. Drag to and from Finder, Photos, Messages, Mail, Notes, Docs, Slack, and another tab. Exit: `docs/sources/drag-and-drop.md`, a table of what each pair delivers, with the payloads saved as fixtures for step 4's tests.
-1. **Drag in place.** List and Grid, between sections, the indicator, auto-scroll, Esc, and Undo, on the existing APIs. The placement logic is a pure module (`app/lib/drop.ts`: pointer and layout in, target and index out). Exit: unit tests for placement across rows, cards, section titles, and empty sections, and a headless-Chrome screenshot of the line mid-drag.
+1. **Drag in place.** Add Pragmatic drag and drop with its hitbox, auto-scroll, and drop-indicator packages. List and Grid, between sections, the indicator, auto-scroll, Esc, and Undo, on the existing APIs. The placement logic is a pure module (`app/lib/drop.ts`: pointer and layout in, target and index out). Exit: unit tests for placement across rows, cards, section titles, and empty sections, and a headless-Chrome screenshot of the line mid-drag.
 2. **The API.** `after` on move, `items/copy`, `copy_items`, and the carried fields. Exit: worker tests for copy carrying note and tags, permission on each side, undo by remove, and `after` placement.
 3. **The rail and modifiers.** Rail targets, spring loading, the plus making a collection, the defaults table, the modifier keys, and multi-select drag. Exit: unit tests of the drop model's table (source, target, keys → effect), and a manual run on macOS and Windows.
 4. **Out and in.** The writer and the sorter, both shared by drag and the clipboard. Exit: the writer's output snapshot-tested per type, and the sorter tested against step 0's fixtures, including a drag from the second tab.
