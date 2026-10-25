@@ -9,8 +9,9 @@ import { Menu, MenuItem } from "./Menu";
 // on or off by itself, in the type's words: [○ Read] [Want to read] [Own],
 // an icon each (the circle fills when done), the same quiet shape as the
 // rest of the item's action row.
-// Done a second time asks first and counts it. The lock keeps this thing's
-// marks to you. The heart lives with the tags; it is the like mark.
+// Done a second time asks first and counts it. Who sees marks is set once,
+// in Settings; a thing kept private from before shows a lock that hands it
+// back to that setting. The heart lives with the tags; it is the like mark.
 
 export function MarkToggles({ entity, marks: given, fromItemId = null }: { entity: Pick<Entity, "id" | "media_type" | "subtype">; marks: Marks | null; /** The item the thing is marked from, so Saved credits whoever added it (plans/37). */ fromItemId?: string | null }) {
   const act = useAction(entityWrite, { extra: { entity_id: entity.id, ...(fromItemId ? { from_item_id: fromItemId } : {}) }, scope: "status" });
@@ -59,9 +60,11 @@ export function MarkToggles({ entity, marks: given, fromItemId = null }: { entit
           <Icon name="home" />{words.own.label}
         </button>
       )}
-      <button type="button" className="btn btn-icon mark-lock" aria-pressed={marks.private} title={marks.private ? "Only you see your marks on this" : "Your friends see your marks on this"} aria-label={marks.private ? "Marks on this are yours only" : "Keep marks on this to yourself"} disabled={act.busy} onClick={() => void set({ private: !marks.private })}>
-        <Icon name={marks.private ? "lock" : "people"} />
-      </button>
+      {marks.private && (
+        <button type="button" className="btn btn-icon mark-lock" aria-pressed title="Only you see your marks on this. Tap to follow your setting." aria-label="Marks on this are yours only; follow your setting instead" disabled={act.busy} onClick={() => void set({ private: false })}>
+          <Icon name="lock" />
+        </button>
+      )}
     </div>
   );
 }
