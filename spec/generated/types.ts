@@ -2358,6 +2358,11 @@ export type components = {
              * @enum {string}
              */
             ratio?: "1 / 1" | "4 / 5" | "3 / 2" | "1.91 / 1" | "2 / 3";
+            /**
+             * @description How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns.
+             * @enum {string}
+             */
+            size?: "small" | "medium" | "large";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */
@@ -4693,6 +4698,8 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string;
+                /** @description Ignored. The page's tag carries the cover item's id here, so share sites that cache by address fetch again when the cover changes. */
+                v?: string;
             };
             header?: never;
             path: {

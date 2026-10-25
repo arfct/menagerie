@@ -108,7 +108,7 @@ describe("the catalog", () => {
   });
 
   it("merges display field by field up the chain, over the defaults (plans/20)", () => {
-    assert.deepEqual(resolve(ld("Restaurant")).display, { view: null, preview: "image", align: "center", frame: true, caption: "start", ratio: "1 / 1" });
+    assert.deepEqual(resolve(ld("Restaurant")).display, { view: null, preview: "image", align: "center", frame: true, caption: "start", ratio: "1 / 1", size: "medium" });
     const marble = resolve({ media_type: "application/vnd.menagerie.marble+json" }).display;
     assert.equal(marble.view, "grid");
     assert.equal(marble.frame, false);

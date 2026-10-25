@@ -1529,6 +1529,7 @@ paths:
       summary: The OpenGraph image, a stored cover or a synthesized card
       parameters:
         - { name: token, in: query, schema: { type: string } }
+        - { name: v, in: query, schema: { type: string }, description: "Ignored. The page's tag carries the cover item's id here, so share sites that cache by address fetch again when the cover changes." }
       responses:
         "200":
           description: PNG when og-svg is configured, otherwise SVG.
@@ -2868,6 +2869,7 @@ components:
         frame: { type: boolean, description: "Whether a card's picture sits on a tinted, rounded frame." }
         caption: { type: string, enum: [start, center], description: "How a card's caption aligns." }
         ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2", "1.91 / 1", "2 / 3"], description: "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)." }
+        size: { type: string, enum: [small, medium, large], description: "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns." }
     CatalogType:
       type: object
       required: [type, media_type, subtype, key, label, plural, icon, statuses, marks, card, ranked, display, identity, chain, known]

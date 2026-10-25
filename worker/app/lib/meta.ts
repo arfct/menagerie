@@ -93,6 +93,9 @@ export function collectionHead(data: { collection: Collection; canonical: string
   if (!data) return { meta: [{ title: "Not found" }] };
   const c = data.collection;
   const description = c.description ?? `${countOf(c, c.item_count)} by @${c.owner.handle}`;
+  // With a cover (plans/51) the image is the cover's picture, at its own size; the address changes with it so share caches refetch.
+  const cover = c.cover_item_id ? (c.previews[0] ?? null) : null;
+  const query = new URLSearchParams({ ...(data.token ? { token: data.token } : {}), ...(cover ? { v: c.cover_item_id! } : {}) }).toString();
   const meta: Meta[] = [
     { title: `${c.title} · Menagerie` },
     { name: "description", content: description },
@@ -102,9 +105,8 @@ export function collectionHead(data: { collection: Collection; canonical: string
     { property: "og:url", content: data.canonical },
     { property: "og:site_name", content: "Menagerie" },
     { name: "twitter:card", content: "summary_large_image" },
-    { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${data.token ? `?token=${encodeURIComponent(data.token)}` : ""}` },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
+    { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${query ? `?${query}` : ""}` },
+    ...(cover ? (cover.title ? [{ property: "og:image:alt", content: cover.title }] : []) : [{ property: "og:image:width", content: "1200" }, { property: "og:image:height", content: "630" }]),
   ];
   if (c.visibility !== "public") meta.push({ name: "robots", content: "noindex" });
   return { meta };
