@@ -20,9 +20,9 @@ import { sizedImage } from "@menagerie/spec/catalog";
 /** Ids per IN (...) list, under D1's 100 bound parameters with room for a few more. */
 const PER = 90;
 const inList = (n: number) => new Array(n).fill("?").join(", ");
-function chunks<T>(xs: T[]): T[][] {
+function chunks<T>(xs: T[], size = PER): T[][] {
   const out: T[][] = [];
-  for (let i = 0; i < xs.length; i += PER) out.push(xs.slice(i, i + PER));
+  for (let i = 0; i < xs.length; i += size) out.push(xs.slice(i, i + size));
   return out;
 }
 
@@ -79,7 +79,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const slugs = await Promise.all(rows.map((r) => ensureSlug(env, r)));
   const bodies = rows.map(parseBody);
   const ids = rows.map((r) => r.id);
-  const coverIds = [...new Set(bodies.map((b) => b.cover_entity_id).filter((x): x is string => Boolean(x)))];
+  const withCover = rows.flatMap((r, i) => (bodies[i]!.cover_entity_id ? [{ id: r.id, entityId: bodies[i]!.cover_entity_id! }] : []));
   const ownerIds = [...new Set(rows.map((r) => r.owner_id))];
 
   const stmts: D1PreparedStatement[] = [];
@@ -141,8 +141,15 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     stmts.push(env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c));
     kinds.push("owners");
   }
-  for (const c of chunks(coverIds)) {
-    stmts.push(env.DB.prepare(`SELECT e.id, e.media_type, ${PREVIEW_COLUMNS("e")} FROM entity e WHERE e.deleted_at IS NULL AND e.id IN (${inList(c.length)})`).bind(...c));
+  // The cover counts only while its thing is still in the collection (plans/51), so a removed or moved item stops being the cover by itself.
+  for (const c of chunks(withCover, PER / 2)) {
+    stmts.push(
+      env.DB.prepare(
+        `SELECT r.id AS item_id, r.from_id, r.attrs, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}
+           FROM relation r JOIN entity e ON e.id = r.to_id AND e.deleted_at IS NULL
+          WHERE r.kind = 'member' AND r.from_id IN (${inList(c.length)}) AND r.to_id IN (${inList(c.length)})`,
+      ).bind(...c.map((x) => x.id), ...c.map((x) => x.entityId)),
+    );
     kinds.push("covers");
   }
   const results = await env.DB.batch(stmts);
@@ -155,7 +162,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   const comments = new Map<string, number>();
   const sectionCounts = new Map<string, Map<string | null, number>>();
   const owners = new Map<string, PersonRow>();
-  const covers = new Map<string, string | null>();
+  const covers = new Map<string, { item_id: string; preview: Preview }>();
+  const coverOf = new Map(withCover.map((x) => [x.id, x.entityId]));
   results.forEach((res, i) => {
     const kind = kinds[i]!;
     for (const r of res.results as Record<string, unknown>[]) {
@@ -188,8 +196,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       } else if (kind === "owners") {
         owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
       } else {
-        const c = r as PreviewRow;
-        covers.set(c.id, previewOf(env, c).preview_url);
+        const c = r as PreviewRow & { item_id: string; from_id: string; attrs: string | null; subtype: string | null; title: string | null };
+        if (coverOf.get(c.from_id) !== c.id) continue;
+        covers.set(c.from_id, { item_id: c.item_id, preview: coverPreview(env, c) });
       }
     }
   });
@@ -199,7 +208,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
     const owner = owners.get(row.owner_id);
     const g = grants.get(row.id) ?? [];
     const t = types.get(row.id) ?? [];
-    const coverUrl = body.cover_entity_id ? (covers.get(body.cover_entity_id) ?? null) : null;
+    const cover = covers.get(row.id);
     // The type (plans/15): declared, or the one type every item shares.
     const declared = body.item_type ? { media_type: body.item_type, subtype: body.item_subtype ?? null } : null;
     const inferred = t.length === 1 ? { media_type: t[0]!.media_type, subtype: t[0]!.subtype } : null;
@@ -214,8 +223,10 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       // The first section's header, as a line (plans/30).
       description: descriptionOf(body),
       sections: withCounts(sectionsOf(body), sectionCounts.get(row.id)).map(({ sec, n }) => ({ id: sec.id, header: sec.header ?? null, view: sec.view ?? null, display: sec.display ?? null, item_type: sec.item_type ?? null, item_subtype: sec.item_subtype ?? null, item_count: n })),
-      cover_url: coverUrl,
-      previews: previews.get(row.id) ?? [],
+      cover_item_id: cover?.item_id ?? null,
+      cover_url: cover?.preview.preview_url ?? null,
+      // A chosen cover is the collection's picture alone; otherwise the first four make the mosaic.
+      previews: cover ? [cover.preview] : (previews.get(row.id) ?? []),
       region: body.region ?? null,
       item_type: body.item_type ?? null,
       item_subtype: body.item_subtype ?? null,
@@ -247,6 +258,13 @@ function agentOf(env: Env, r: RelationRow, clientName: string | null): { name: s
   if (stored) return { name: stored };
   if (!r.via_client_id || !clientName || firstPartyClientFor(env, r.via_client_id)) return null;
   return { name: clientName };
+}
+
+/** The cover item's picture: its own when it has one (plans/38), else the thing's. */
+function coverPreview(env: Env, c: PreviewRow & { attrs: string | null; subtype: string | null; title: string | null }): Preview {
+  const own = imageOf(c as unknown as RelationRow);
+  const shared = previewOf(env, c);
+  return { entity_id: c.id, media_type: c.media_type, subtype: c.subtype, title: c.title, ...(own ? { preview_url: own, preview_hash: null, preview_width: null, preview_height: null } : shared) };
 }
 
 function imageOf(r: RelationRow): string | null {
