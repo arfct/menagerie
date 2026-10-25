@@ -1031,8 +1031,8 @@ export type paths = {
         options?: never;
         head?: never;
         /**
-         * Change an item's note, tags, source, or picture
-         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back.
+         * Change an item's note, tags, source, or picture, or make it the cover
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -2319,6 +2319,7 @@ export type components = {
             default_view?: components["schemas"]["View"] | null;
             default_sort?: components["schemas"]["ItemSort"] | null;
             description?: string | null;
+            /** @description The thing in this collection whose picture is the collection's (plans/51); null returns to the mosaic. update_item's cover does the same by item. */
             cover_entity_id?: components["schemas"]["Id"] | null;
             region?: string | null;
             /** @description null returns the collection to inference from its items (plans/15). */
@@ -2492,8 +2493,11 @@ export type components = {
             description?: string | null;
             /** @description In order; always at least one. A collection that never had sections reports one, with an empty id, made from its description and default view. */
             sections?: components["schemas"]["Section"][];
+            /** @description The item chosen as the collection's picture (plans/51); null when none is, or when it has left the collection. */
+            cover_item_id?: components["schemas"]["Id"] | null;
+            /** @description The cover item's picture: its own (plans/38), else its thing's. */
             cover_url?: string | null;
-            /** @description The first items with a preview, for the cover mosaic. */
+            /** @description What the collection's picture shows: the cover item alone when one is chosen (plans/51), else the first items with a preview, for the mosaic. */
             previews: components["schemas"]["Preview"][];
             region?: string | null;
             /** @description The declared type's media type. */
@@ -4471,6 +4475,8 @@ export interface operations {
                     image?: string | null;
                     /** @description Moves the item to the end of that section (plans/30); null for the default. */
                     section?: string | null;
+                    /** @description true makes this item the collection's cover, replacing any other; false clears the cover if it is this item (plans/51). Needs admin. */
+                    cover?: boolean;
                 };
             };
         };

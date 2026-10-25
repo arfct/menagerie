@@ -1,4 +1,4 @@
-import { resolve as resolveType } from "@menagerie/spec/catalog";
+import { resolve as resolveType, sizedImage } from "@menagerie/spec/catalog";
 import { Hono, type Context } from "hono";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
@@ -11,7 +11,7 @@ import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
-import { previewOf, schedulePreview } from "../entities/preview";
+import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
@@ -21,7 +21,7 @@ import { rankedMembers, scoreFor } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
-  addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
+  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
   normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor,
 } from "./store";
@@ -303,6 +303,8 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
       if (await memberCount(c.env, row.id, sectionColumn(before, sec.id))) return c.json({ error: "invalid", message: `Section ${sec.id} still holds things; use remove_section` }, 400);
     }
   }
+  // The cover is one of the collection's own things (plans/51).
+  if (patch.cover_entity_id && !(await memberOf(c.env, row.id, patch.cover_entity_id))) return c.json({ error: "invalid", message: "The cover must be a thing in this collection" }, 400);
   if (slug) {
     try {
       row = await setSlug(c.env, row, slug);
@@ -462,7 +464,9 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null; cover?: boolean };
+  // The cover is the collection's picture, so choosing it takes what changing the title takes (plans/51).
+  if ("cover" in body && !roleAtLeast(r.role, "admin")) return c.json({ error: "forbidden", message: "Needs admin to choose the cover" }, 403);
   const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
   // The item's own picture, in place of the thing's shared one (plans/38); null puts the shared one back.
@@ -476,6 +480,14 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
     if (body.section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === body.section)) return c.json({ error: "invalid", message: "No such section" }, 400);
     const col = sectionColumn(parseBody(r.row), body.section);
     if (col !== item.section) updated = (await appendToSection(c.env, r.row.id, [item.id], col))[0] ?? updated;
+  }
+  if ("cover" in body) {
+    const current = parseBody(r.row).cover_entity_id ?? null;
+    const next = body.cover ? item.to_id! : current === item.to_id ? null : current;
+    if (next !== current) {
+      await updateCollectionBody(c.env, r.row, { cover_entity_id: next });
+      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "renamed", attrs: { from: parseBody(r.row).title, to: parseBody(r.row).title, fields: ["cover_entity_id"] } });
+    }
   }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
   if ("tags" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", targetKind: "entity", targetId: item.to_id!, attrs: { tags: normalizeTags(body.tags) } });
@@ -505,6 +517,8 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
   const already = await memberOf(c.env, r.row.id, stored.entity.id);
   if (already) return c.json({ error: "conflict", message: "This collection already holds that thing" }, 409);
   const updated = await replaceEntity(c.env, item, stored.entity.id);
+  // The cover follows the item to its new thing (plans/51).
+  if (parseBody(r.row).cover_entity_id === item.to_id) await updateCollectionBody(c.env, r.row, { cover_entity_id: stored.entity.id });
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", targetKind: "entity", targetId: stored.entity.id, attrs: { was: item.to_id } });
   return c.json((await serializeItems(c.env, viewer, [updated]))[0]);
 });
@@ -680,9 +694,12 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   const r = await load(c, "view");
   if (r instanceof Response) return r;
   const body = parseBody(r.row);
-  if (body.cover_entity_id) {
-    const cover = await getEntity(c.env, body.cover_entity_id);
-    // A fetched cover is referenced at its source (plans/29); crawlers follow the redirect.
+  const coverItem = body.cover_entity_id ? await memberOf(c.env, r.row.id, body.cover_entity_id) : null;
+  if (coverItem) {
+    const cover = await getEntity(c.env, body.cover_entity_id!);
+    // The item's own picture (plans/38), or a fetched cover, is referenced at its source (plans/29); crawlers follow the redirect.
+    const own = attrsOf<{ image?: string }>(coverItem).image;
+    if (own) return c.redirect(sizedImage(own, CARD_WIDTH), 302);
     if (cover?.preview_src) return c.redirect(previewOf(c.env, cover).preview_url!, 302);
     if (cover?.preview_key) {
       const obj = await c.env.BYTES.get(cover.preview_key);
