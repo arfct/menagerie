@@ -33,6 +33,9 @@ import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type Collectio
 import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
+import { anchorFor, arrange, dropMessage, incoming, outgoing, type Dragged, type Effect } from "../lib/drop";
+import { moveWithin, spotsOf, transfer } from "../lib/dropActions";
+import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edge, type ItemDndContext } from "./ItemDnd";
 
 // The collection page as a document (plans/10, Layout): centered title and
 // description, one row with the count and age at the left and the actions at
@@ -176,7 +179,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return [...c.items, ...more.filter((i) => !seen.has(i.id) && seen.add(i.id))];
   }, [c.items, pages.data]);
   const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
-  const items = useMemo(() => allItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!markFilter || Boolean(i.marks?.[markFilter])) && (!tag || (i.tags ?? []).includes(tag))), [allItems, typeFilter, markFilter, tag]);
+  // A drop shows at once (plans/52): the list as it was arranged lies over the loaded one until that changes.
+  const [arranged, setArranged] = useState<{ over: Item[]; list: Item[] } | null>(null);
+  const shownItems = arranged && arranged.over === allItems ? arranged.list : allItems;
+  const items = useMemo(() => shownItems.filter((i) => (!typeFilter || typeKey(i.entity) === typeFilter) && (!markFilter || Boolean(i.marks?.[markFilter])) && (!tag || (i.tags ?? []).includes(tag))), [shownItems, typeFilter, markFilter, tag]);
   const filtered = Boolean(typeFilter || markFilter || tag);
   // One type across the list says it once, not on every row (plans/35): the whole collection's counts decide for the
   // unfiltered page, so a later page never changes the answer; a filter decides from what it leaves loaded.
@@ -258,6 +264,142 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
+
+  // Drag and drop (plans/52). A section as the API names it: null for the first, the default.
+  const dnd = useDnd();
+  const apiSection = (i: Item): string | null => {
+    if (!sectioned) return i.section ?? null;
+    const id = sectionOf(i, sections);
+    return id === sections[0]!.id ? null : id;
+  };
+  const sectionName = (section: string | null | undefined) => {
+    const sec = section ? sections.find((s) => s.id === section) : null;
+    return sec ? splitHeader(sec.header ?? null).title || c.title : c.title;
+  };
+  // Drops beside things reorder only in hand order, in a view that shows hand order.
+  const canReorder = canEdit && sort === "position" && view !== "ranked" && c.kind !== "ranked";
+  const itemDnd = (axis: ItemDndContext["axis"]): ItemDndContext | null =>
+    signedIn
+      ? {
+          collection: c,
+          canEdit,
+          reorder: canReorder,
+          carried: (item) => (selecting && selected.has(item.id) ? items.filter((i) => selected.has(i.id)) : [item]),
+          pathFor: itemPath,
+          sectionOf: apiSection,
+          spotsOf: (list) => spotsOf(shownItems, list.map((i) => i.id), apiSection),
+          axis,
+        }
+      : null;
+  const listDrop = (section: string | null | undefined) => (signedIn ? { kind: "section" as const, collectionId: c.id, section, canEdit } : null);
+  const onItems = ({ dragged, effect, section, overId, edge }: { dragged: Dragged; effect: Effect; section: string | null; overId: string | null; edge: Edge | null }) => {
+    if (!dnd) return;
+    const ids = dragged.itemIds;
+    const order = shownItems.filter((i) => apiSection(i) === section).map((i) => i.id);
+    const rest = order.filter((id) => !ids.includes(id));
+    const after = overId ? anchorFor(order, overId, edge === "top" || edge === "left" ? "before" : "after", ids) : (rest[rest.length - 1] ?? null);
+    const names = dragged.titles ?? [];
+    const fail = (e: Error) => {
+      setArranged(null);
+      dnd.announce(`Could not move it: ${e.message}`);
+    };
+    if (dragged.collectionId === c.id) {
+      const inOrder = shownItems.filter((i) => ids.includes(i.id)).map((i) => i.id);
+      const was = spotsOf(shownItems, inOrder, apiSection);
+      // Dropped where it already was: nothing to do.
+      if (was.every((s, k) => s.section === section && s.after === (k === 0 ? after : inOrder[k - 1]))) return;
+      setArranged({ over: allItems, list: arrange(allItems, inOrder, after, section, (i) => apiSection(i) === section) });
+      const changedSection = was.some((s) => s.section !== section);
+      moveWithin(c.id, inOrder, section, after, was).then((undo) => {
+        dnd.refresh();
+        dnd.announce(changedSection ? dropMessage("move", names, sectionName(section)) : `Moved ${names.length === 1 ? names[0] : `${names.length} things`}`, undo);
+      }, fail);
+      return;
+    }
+    transfer(effect, dragged.collectionId, ids, c.id, { section, after }, dragged.spots).then((done) => {
+      dnd.refresh();
+      dnd.announce(dropMessage(effect, names, sectioned ? sectionName(section) : c.title), done.undo);
+    }, fail);
+  };
+  useCollectionDrops({ collection: c, onItems, sectionName: (s) => (sectioned ? sectionName(s) : c.title) });
+
+  // The clipboard (plans/52): ⌘C and ⌘X write what a drag writes, and ⌘V takes in what a drop takes, into the section in view. A field keeps its own.
+  const [cutIds, setCutIds] = useState<string[]>([]);
+  const clip = useRef({ items, selecting, selected, canEdit, onItems, sectioned });
+  useEffect(() => {
+    clip.current = { items, selecting, selected, canEdit, onItems, sectioned };
+  });
+  useEffect(() => {
+    if (!signedIn || !dnd) return;
+    const inField = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    const chosen = () => {
+      const { items, selecting, selected } = clip.current;
+      if (selecting && selected.size) return items.filter((i) => selected.has(i.id));
+      const id = document.activeElement?.closest("[data-item-id]")?.getAttribute("data-item-id");
+      return id ? items.filter((i) => i.id === id) : [];
+    };
+    const sectionInView = (): { section: string | null; el: HTMLElement | null } => {
+      if (!clip.current.sectioned) return { section: null, el: document.querySelector<HTMLElement>("main h1") };
+      const all = [...document.querySelectorAll<HTMLElement>("[data-section]")];
+      const seen = all.filter((el) => el.getBoundingClientRect().top < window.innerHeight / 2);
+      const el = seen[seen.length - 1] ?? all[0] ?? null;
+      return { section: el?.dataset.section || null, el };
+    };
+    const write = (e: ClipboardEvent, cut: boolean) => {
+      if (inField(e.target) || !(window.getSelection()?.isCollapsed ?? true) || !e.clipboardData) return;
+      const list = chosen();
+      if (!list.length) return;
+      e.preventDefault();
+      const out = outgoing(list, { origin: window.location.origin, pathFor: itemPath, source: { collectionId: c.id, saved: c.kind === "saved", canEdit: clip.current.canEdit } });
+      for (const [type, value] of Object.entries(out)) e.clipboardData.setData(type, value);
+      if (cut && clip.current.canEdit) {
+        clipboardCut.set({ collectionId: c.id, itemIds: list.map((i) => i.id) });
+        setCutIds(list.map((i) => i.id));
+        dnd.announce(`Cut ${list.length === 1 ? (list[0]!.entity.title ?? "it") : `${list.length} things`}. Paste in another collection to move ${list.length === 1 ? "it" : "them"}.`);
+      } else {
+        dnd.announce(`Copied ${list.length === 1 ? (list[0]!.entity.title ?? "it") : `${list.length} things`}`);
+      }
+    };
+    const onCopy = (e: ClipboardEvent) => write(e, false);
+    const onCut = (e: ClipboardEvent) => write(e, true);
+    const onPaste = (e: ClipboardEvent) => {
+      if (inField(e.target) || e.defaultPrevented || !clip.current.canEdit || !e.clipboardData) return;
+      const data = e.clipboardData;
+      const what = incoming((type) => data.getData(type) || null, Array.from(data.files), window.location.origin);
+      if (!what) return;
+      e.preventDefault();
+      const { section, el } = sectionInView();
+      if (what.kind === "menagerie") {
+        const d = what.dragged;
+        const held = clipboardCut.get();
+        const cut = Boolean(held && held.collectionId === d.collectionId && held.itemIds.join() === d.itemIds.join());
+        if (d.collectionId === c.id) return void dnd.announce(cut ? "Paste in another collection to move it" : "Already here");
+        clip.current.onItems({ dragged: d, effect: cut ? "move" : "copy", section, overId: null, edge: null });
+        if (cut) clipboardCut.set(null);
+        return;
+      }
+      void takeIn(dnd, what, c, section, el ?? document.body, { altKey: false, metaKey: false, ctrlKey: false, shiftKey: false, button: 0, buttons: 0, clientX: 0, clientY: 0, pageX: 0, pageY: 0 }, clip.current.sectioned ? sectionName(section) : c.title).catch((err: Error) => dnd.announce(`Could not paste it: ${err.message}`));
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && clipboardCut.get()?.collectionId === c.id) {
+        clipboardCut.set(null);
+        setCutIds([]);
+      }
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCut);
+    document.addEventListener("paste", onPaste);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCut);
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("keydown", onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, dnd, c.id, c.kind]);
+  // What was cut stays dimmed until it's pasted elsewhere (and the list reloads without it) or Esc.
+  const cutShown = cutIds.filter((id) => items.some((i) => i.id === id));
   const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
   // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it.
   const sidebar = !savedMode && commentsOpen;
@@ -283,6 +425,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 
   return (
     <main className="page h-feed">
+      {cutShown.length > 0 && <style>{`${cutShown.map((id) => `[data-item-id="${id}"]`).join(", ")} { opacity: 0.4; }`}</style>}
       {/* Modes render their own bar at the top of the page */}
       {(selecting || reordering) && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
 
@@ -366,7 +509,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       {!selecting && !reordering && (c.tags ?? []).length > 0 && <TagChips tags={c.tags ?? []} current={tag} />}
 
       <div className="mt-6">
-        <div className="min-w-0 grow">
+        {/* Without sections, the whole list takes drops at its end (plans/52). */}
+        <DropSection as="div" className="min-w-0 grow" data={!sectioned && !reordering ? listDrop(sections.length > 1 ? undefined : null) : null}>
           {items.length === 0 && !sectioned ? (
             <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
           ) : reordering ? (
@@ -384,7 +528,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                 const secShared = sharedType(list.map((i) => i.entity));
                 const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
                 return (
-                  <section key={sec.id || "default"} id={anchorOf(sec)} className="section" aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
+                  <DropSection key={sec.id || "default"} data={listDrop(idx === 0 ? null : sec.id)} data-section={idx === 0 ? "" : sec.id} id={anchorOf(sec)} className={`section ${list.length === 0 ? "section-empty" : ""}`} aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 grow">
                         {idx === 0 ? (
@@ -424,17 +568,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                     {list.length === 0 ? null : secView === "grid" ? (
                       <ul className="grid-cards mt-4" data-size={secDisplay.size}>
                         {list.map((item) => (
-                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} /></li>
+                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
                         ))}
                       </ul>
                     ) : secView === "stack" ? (
                       <StackList items={list} itemPath={itemPath} showType={!secShared} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
-                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} />)}
+                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
                       </ol>
                     )}
-                  </section>
+                  </DropSection>
                 );
               })}
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
@@ -444,7 +588,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : view === "grid" ? (
             <ul className="grid-cards" data-size={display.size}>
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
               ))}
             </ul>
           ) : showsMany ? (
@@ -458,19 +602,19 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} dnd={itemDnd("vertical")} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
               ))}
             </ol>
           )}
           {!reordering && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
-        </div>
+        </DropSection>
         {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>
       {sidebar && (

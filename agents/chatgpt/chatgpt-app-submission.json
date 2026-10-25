@@ -356,6 +356,18 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "copy_items": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "remove_items": {
       "annotations": {
         "readOnlyHint": false,

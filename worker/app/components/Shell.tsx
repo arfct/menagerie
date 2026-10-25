@@ -15,6 +15,7 @@ import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import type { NavCollection } from "../server/session";
 import { Icon } from "./Icon";
+import { DndProvider, useRailTarget } from "./ItemDnd";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
 import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
@@ -56,6 +57,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   }, [menuOpen]);
 
   return (
+    <DndProvider>
     <div className={`shell ${withRail ? "with-rail" : ""} ${pathname === "/" && signedIn ? "over-field" : about ? "over-field-wide" : ""}`} data-menu={menuOpen ? "open" : undefined}>
       {withRail && (
         <aside className="push-menu" aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
@@ -116,6 +118,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
         {menuOpen && <button type="button" className="push-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
       </div>
     </div>
+    </DndProvider>
   );
 }
 
@@ -127,11 +130,7 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
     <>
       <RailSearch />
       {DESTINATIONS.map((d) => (
-        <Link key={d.key} to={d.to} className="rail-row" aria-current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me)))) ? "page" : undefined} viewTransition prefetch="intent">
-          <Icon name={d.icon} />
-          {d.label}
-          {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} new`}>{waiting}</span>}
-        </Link>
+        <RailDestination key={d.key} d={d} current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me))))} waiting={waiting} />
       ))}
       <RailPlus />
       {/* The person's own collections, below the plus and the same size as the destinations, newest change first. */}
@@ -145,12 +144,25 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
   );
 }
 
-/** The rail's plus: a menu of New collection and Add something, the second opening the Add flow beside it. */
+/** A destination in the rail. Saved takes drops (plans/52): things dragged onto it are saved there. */
+function RailDestination({ d, current, waiting }: { d: (typeof DESTINATIONS)[number]; current: boolean; waiting: number }) {
+  const { ref, over } = useRailTarget(d.key === "saved" ? { kind: "collection", collectionId: null, canEdit: true, title: "Saved", path: "/saved", saved: true } : null);
+  return (
+    <Link ref={ref} to={d.to} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} viewTransition prefetch="intent">
+      <Icon name={d.icon} />
+      {d.label}
+      {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} new`}>{waiting}</span>}
+    </Link>
+  );
+}
+
+/** The rail's plus: a menu of New collection and Add something, the second opening the Add flow beside it. Things dropped on it make a new collection (plans/52). */
 function RailPlus() {
   const anchor = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
+  const { ref, over } = useRailTarget({ kind: "new" });
   return (
-    <div ref={anchor}>
+    <div ref={(el) => { anchor.current = el; ref(el); }} className={over ? "drop-over" : undefined}>
       <Menu trigger={<><Icon name="add" /><span className="rail-hint">New</span></>} label="New" triggerClassName="rail-row rail-reveal bg-transparent border-0 cursor-pointer" align="start">
         <MenuLink icon="collections" to="/new">New collection</MenuLink>
         <MenuItem icon="add" onClick={() => setAdding(true)}>Add something</MenuItem>
@@ -173,9 +185,11 @@ function RailCollection({ c, me, current }: { c: NavCollection; me: Person; curr
   const path = navPath(c, me);
   const menu = useContextMenu(() => collectionEntries({ c: { id: c.id, title: c.title, kind: c.kind as CollectionSummary["kind"] }, path, admin: true, signedIn: true, here: pathname }, deps));
   const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : c.kind === "ranked" ? "ranked" : "bookmarks";
+  // The person's own collections take drops (plans/52); held over, one opens.
+  const { ref, over } = useRailTarget({ kind: "collection", collectionId: c.id, canEdit: true, title: c.title, path });
   return (
     <li>
-      <Link to={path} className="rail-row" aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
+      <Link ref={ref} to={path} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
         <Icon name={icon} />
         <span className="min-w-0 truncate">{c.title}</span>
       </Link>
