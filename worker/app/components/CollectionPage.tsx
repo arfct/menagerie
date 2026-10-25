@@ -387,7 +387,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                   <section key={sec.id || "default"} id={anchorOf(sec)} className="section" aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 grow">
-                        <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder={idx === 0 ? "Add a description" : "Add a header"} canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
+                        {idx === 0 ? (
+                          <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder="Add a description" canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
+                        ) : (
+                          <SectionHeading header={sec.header ?? null} canEdit={admin} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header } : x)))} />
+                        )}
                       </div>
                       <SectionMenu
                         anchor={anchorOf(sec)}
@@ -417,9 +421,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                       />
                     </div>
                     {secShared && list.length > 0 && <p className="type-label mt-3">{countOf({ type: secShared }, list.length)}</p>}
-                    {list.length === 0 ? (
-                      <p className="body-medium muted mt-3">Nothing here yet.</p>
-                    ) : secView === "grid" ? (
+                    {list.length === 0 ? null : secView === "grid" ? (
                       <ul className="grid-cards mt-4">
                         {list.map((item) => (
                           <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} /></li>
@@ -578,6 +580,36 @@ function SectionMenu({ anchor, canEdit, admin, collection, collections, section,
   );
 }
 
+/** A section's header as a title (its first line, without a leading #) and a description (the rest), the shape headers are written in (plans/30). */
+function splitHeader(header: string | null): { title: string; description: string } {
+  const [first = "", ...rest] = (header ?? "").trim().split("\n");
+  return { title: first.replace(/^#+\s*/, "").trim(), description: rest.join("\n").trim() };
+}
+
+const joinHeader = (title: string, description: string) => [title.trim(), description.trim()].filter(Boolean).join("\n\n") || null;
+
+/**
+ * A section's title as an h2, with its description under it. While the title
+ * is being edited, "Add a description" sits below it, out of the flow, so the
+ * things under the section don't move.
+ */
+function SectionHeading({ header, canEdit, onSave }: { header: string | null; canEdit: boolean; onSave: (header: string | null) => void }) {
+  const { title, description } = splitHeader(header);
+  const [describing, setDescribing] = useState(false);
+  const addDescription = canEdit && !description ? (
+    // The press leaves the title's field open so the click lands; the click then saves the title and opens the description.
+    <button type="button" className="label-small muted section-add-description" onMouseDown={(e) => e.preventDefault()} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setDescribing(true); }}>Add a description</button>
+  ) : undefined;
+  return (
+    <>
+      <InlineEdit as="h2" className="section-title measure" value={title} placeholder="Add a title" canEdit={canEdit} label="Section title" maxLength={200} aside={addDescription} onSave={(next) => onSave(joinHeader(next, description))} />
+      {(description || describing) && (
+        <InlineEdit as="div" className="section-header section-description measure" value={description} placeholder="Add a description" canEdit={canEdit} multiline label="Section description" maxLength={20000} autoEdit={describing} onClose={() => setDescribing(false)} render={(md) => <Markdown text={md} />} onSave={(next) => onSave(joinHeader(title, next))} />
+      )}
+    </>
+  );
+}
+
 function moveIn<T>(list: T[], from: number, to: number): T[] {
   const next = [...list];
   const [m] = next.splice(from, 1);
@@ -610,7 +642,7 @@ function StackList({ items, itemPath, showType }: { items: Item[]; itemPath: (i:
 function RemoveSectionDialog({ section, sections, count, onClose, onChoose }: { section: Section; sections: Section[]; count: number; onClose: () => void; onChoose: (things: "move" | "remove", to: string | null) => void }) {
   const others = sections.filter((s) => s.id !== section.id);
   const [to, setTo] = useState<string>(others[0]?.id ?? "");
-  const label = (s: Section, i: number) => (s.header ? s.header.split("\n")[0]!.replace(/^#+\s*/, "").slice(0, 60) : i === 0 ? "the first section" : `Section ${i + 1}`);
+  const label = (s: Section, i: number) => splitHeader(s.header ?? null).title.slice(0, 60) || (i === 0 ? "the first section" : `Section ${i + 1}`);
   const n = count > 0 ? plural(count, "thing") : "its things";
   return (
     <Dialog title="Remove this section?" onClose={onClose} actions={
@@ -687,7 +719,7 @@ function ReorderList({ items, collectionId, sections }: { items: Item[]; collect
         return (
           <div key={sec.id || "default"}>
             <h2 className="title-medium muted px-4" onDragOver={(e) => { e.preventDefault(); if (dragging && !rows.some((r) => r.item.id === dragging)) setOrder(place(dragging, end < 0 ? order.length : end, sec.id)); }} onDrop={(e) => { e.preventDefault(); if (dragging) commit(order, dragging); setDragging(null); }}>
-              {sec.header ? sec.header.split("\n")[0]!.replace(/^#+\s*/, "") : idx === 0 ? "First section" : `Section ${idx + 1}`}
+              {splitHeader(sec.header ?? null).title || (idx === 0 ? "First section" : `Section ${idx + 1}`)}
             </h2>
             <ol className="flex min-h-12 flex-col">{rows.map((r, i) => row(r, i + 1))}</ol>
           </div>

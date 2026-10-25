@@ -831,13 +831,27 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 /* Sections (plans/30): a markdown header leads each; the stack draws each thing in full. */
 .section { scroll-margin-top: 72px; }
 .section-header { min-height: 1.5em; }
+/* A section's title is the page's second level: the name's face, a step down from it, as heavy. */
+.section-title { font-family: var(--font-sans); font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; margin: 0; }
+.section-description { margin-top: 6px; }
+/* Hangs under a field being edited without taking room, so nothing below it moves. */
+.inline-edit-aside { position: absolute; left: 0; top: 100%; margin-top: 2px; z-index: 1; }
+/* The label takes the type line's place while the title is edited; hidden, not removed, so the things keep their place. */
+.section:has(.inline-edit-aside) .type-label { visibility: hidden; }
+.section-add-description { padding: 0; border: 0; background: none; cursor: pointer; text-transform: none; }
+.section-add-description:hover { color: var(--md-on-surface); text-decoration: underline; }
 .section-header .prose > :first-child { margin-top: 0; }
 .section-header .prose > :last-child { margin-bottom: 0; }
 .prose h2 { font-family: var(--font-display, inherit); font-weight: 400; font-size: 26px; line-height: 1.15; margin: 0 0 8px; }
 .prose h3 { font-weight: 500; font-size: 19px; line-height: 1.25; margin: 0 0 6px; }
 .prose h4, .prose h5, .prose h6 { font-weight: 500; font-size: 16px; margin: 0 0 4px; }
 .prose p, .prose ul, .prose ol, .prose blockquote { font-size: 17px; line-height: 1.5; margin: 0 0 12px; color: var(--md-on-surface-variant); max-width: 60ch; }
+/* Tailwind's reset takes list markers away; a header's lists keep theirs. */
 .prose ul, .prose ol { padding-left: 1.4em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li + li { margin-top: 2px; }
+.prose li::marker { color: var(--md-on-surface-variant); }
 .prose blockquote { border-left: 2px solid var(--md-outline-variant); padding-left: 12px; font-style: italic; }
 .prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: color-mix(in srgb, var(--md-on-surface) 7%, transparent); padding: 1px 5px; border-radius: 4px; }
 .stack-item { border-radius: var(--radius-md); }
