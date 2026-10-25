@@ -64,7 +64,7 @@ function Settings() {
           </div>
           <fieldset>
             <legend className="field-label">Who sees your marks</legend>
-            <p className="body-small muted mb-2">What you've been to, read, want, own, and like. A thing you keep private stays yours either way.</p>
+            <p className="body-small muted mb-2">What you've been to, read, want, own, and like, on everything.</p>
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="marks_visibility" value="friends" defaultChecked={(me.marks_visibility ?? "friends") === "friends"} /> Your Friends</label>
             <label className="flex items-center gap-2 body-medium"><input type="radio" name="marks_visibility" value="me" defaultChecked={me.marks_visibility === "me"} /> Only you</label>
           </fieldset>

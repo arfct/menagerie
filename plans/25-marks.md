@@ -130,7 +130,7 @@ One migration, run once:
 
 ## How it reads
 
-- **Item dialog.** Under the picture, the type's marks as toggles in one row: [✓ Read] [Want to read] [Own]. The heart and the comment button stay at the end of the tags row. Done a second time asks "Again?" and counts it. A small lock on the row sets "only me" for that thing.
+- **Item dialog.** Under the picture, the type's marks as toggles in one row: [✓ Read] [Want to read] [Own]. The heart and the comment button stay at the end of the tags row. Done a second time asks "Again?" and counts it. A small lock on the row sets "only me" for that thing. (Changed 2026-10-25: who sees marks is set only in Settings; the lock shows only on a thing already kept private, and tapping it returns the thing to the setting. Unlabeled on a phone, the per-thing switch read as noise.)
 - **Lists.** A row or card shows done and want as a word in the type line: "BOOK · READ". Nothing for own or like, to keep the line short.
 - **Saved.** Chips: Want, Done, Own, Liked, each with a count; with a type chosen, the chips take the type's words.
 - **Collections page.** The synthetic Saved cards can include the wish lists, "Want to read", "Want to go", once they hold three things.
