@@ -95,7 +95,7 @@ export interface SaveResult {
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true, bare = false }: { collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true, bare = false, resolveInitial = true }: { /** False puts `initial` in the field without looking it up (plans/52: dropped text). */ resolveInitial?: boolean; collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -387,7 +387,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     if (variant === "composer" && !making) field.current?.focus();
     // Deferred: resolving sets state as it starts, which an effect must not do synchronously.
     // Once per flow: an effect run twice (React's development check, a remount) must not save the same thing twice.
-    if (initial && !resolvedInitial.current) {
+    if (initial && resolveInitial && !resolvedInitial.current) {
       resolvedInitial.current = true;
       queueMicrotask(() => void resolve(initial));
     }

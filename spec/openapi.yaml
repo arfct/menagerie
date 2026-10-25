@@ -1254,6 +1254,7 @@ paths:
                 item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
                 to: { $ref: "#/components/schemas/Id", description: "The target collection. The same collection, with `section`, moves the items between its sections (plans/30)." }
                 section: { type: [string, "null"], description: "The target's section, appended in the order given; null for the default." }
+                after: { type: [string, "null"], description: "Places the items, in the order given, after this item in the target (they join its section), or with null at the start of `section` (plans/52). Omit to append." }
       responses:
         "200":
           description: What moved.
@@ -1265,6 +1266,41 @@ paths:
                 properties:
                   moved: { type: array, items: { $ref: "#/components/schemas/Item" }, description: The new items in the target. }
                   skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Entity ids already in the target; still removed from the source. }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /collections/{id}/items/copy:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: copyItems
+      x-mcp-tool: copy_items
+      x-scope: write:collections
+      tags: [items]
+      summary: Copy items to another collection
+      description: "Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [item_ids, to]
+              properties:
+                item_ids: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Id" } }
+                to: { $ref: "#/components/schemas/Id", description: "The target collection; not this one." }
+                section: { type: [string, "null"], description: "The target's section; null for the default." }
+                after: { type: [string, "null"], description: "Places the copies after this item in the target (joining its section), or with null at the start of `section`. Omit to append." }
+      responses:
+        "200":
+          description: What was copied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [copied, skipped]
+                properties:
+                  copied: { type: array, items: { $ref: "#/components/schemas/Item" }, description: The new items in the target. }
+                  skipped: { type: array, items: { $ref: "#/components/schemas/Id" }, description: Entity ids already in the target. }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /collections/{id}/items/remove:

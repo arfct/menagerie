@@ -1,6 +1,6 @@
 # Drag and drop, and the clipboard
 
-_Plan 52. 2026-10-25. Proposed. Builds on [10](10-urls-layout-structure.md) ("drag in place as the shortcut", decided but not built), [30](30-sections.md) (moving between sections), [40](40-share-sheet-saved.md) (Saved as the place things land first), [37](37-item-attribution.md) (what an item carries), [29](29-image-previews.md) (pictures referenced at their source), and [16](16-web-share-sheet.md) (the Add flow's file pipeline). Platform behavior marked **unverified** has not been tried and is what phase 0 settles._
+_Plan 52. 2026-10-25. Built 2026-10-25 except as "What the build settled" says (steps 1 to 5; step 0 by headless Chrome only, step 6 not started). Builds on [10](10-urls-layout-structure.md) ("drag in place as the shortcut", decided but not built), [30](30-sections.md) (moving between sections), [40](40-share-sheet-saved.md) (Saved as the place things land first), [37](37-item-attribution.md) (what an item carries), [29](29-image-previews.md) (pictures referenced at their source), and [16](16-web-share-sheet.md) (the Add flow's file pipeline). Platform behavior marked **unverified** has not been tried and is what phase 0 settles._
 
 ## Summary
 
@@ -41,7 +41,7 @@ A collection is a place, and arranging things is most of what a person does ther
 ### Collections in the rail
 
 - **Every collection in the rail is a target**, along with Saved and "All N". Hovering "All N" for a moment opens the Collections page, and the drag carries on there.
-- **Spring loading:** holding a drag over a collection for 600 ms opens it under the pointer, so the drop can land in a particular section and position. Moving off before then cancels the open.
+- **Spring loading:** holding a drag over a collection for 800 ms opens it under the pointer, so the drop can land in a particular section and position. Moving off before then cancels the open.
 - **Dropping on the rail's plus** makes a new collection holding what was dropped, titled from the first thing and selected for renaming. Things dragged from Saved move into it.
 
 ### Undo
@@ -150,6 +150,17 @@ Drag is invisible until someone tries it. It fights text selection, links, and t
 6. **Tablets.** Only if step 0 says yes: enable drag in place on coarse pointers above the compact width. Exit: a recorded drag on the Fold8 and an iPad.
 
 Steps 1 and 2 can run in parallel. Step 4 needs step 0's fixtures.
+
+## What the build settled
+
+- **Where it lives.** `app/lib/drop.ts` is the model, pure and tested (`tests/drop.test.ts`): `effectFor` (the table), `anchorFor` and `arrange` (where a drop lands, and the list as it will look), `outgoing` (what's written for a drag and ⌘C), `incoming` (what's read from a drop and ⌘V). `app/lib/dropActions.ts` makes the calls and returns their Undo. `components/ItemDnd.tsx` wires them to Pragmatic: `useItemDnd` (an item as source and target), `DropSection`, `useRailTarget`, `useCollectionDrops` (a page's own drops), and `DndProvider` in the shell (the rail, Saved, the plus, window auto-scroll, the Add flow opened at a drop).
+- **API.** `items/move` takes `after` (null: the start of `section`), within a collection and between them; `items/copy` (`copy_items`) is new. From a collection the person only views, a copy credits whoever added the thing there and leaves their note and tags behind; from one they can edit, it carries note, tags, source, and picture. Tests in `tests/move-copy.test.ts`.
+- **A drop shows at once.** The page lays the arranged list over the loaded one until the server's comes back, so a reorder doesn't wait on a round trip.
+- **Links from outside save the way the Add flow settles them**: one candidate saves even below the auto-add confidence, none keeps it as a link, and several offer "Choose…", which opens the Add flow at the drop. Files and text open the Add flow anchored to the section they were dropped on (files save at once; text waits in the field). Only another tab's items land beside a thing; anything else lands at a section's end, and the section lights instead of a line.
+- **Spring loading waits 800 ms**, not 600: in testing, 600 opened collections the pointer was only passing over.
+- **Several at once** works from Select mode: dragging a selected thing carries the selection. ⌘-click and Shift-click selection in place is not built yet.
+- **Not built yet:** `DownloadURL` (drag a picture or contact out as a file), dragging a whole collection out, a picture thing dragging as its image, a cut's ⌥⌘V, and tablets (step 6). The modifier keys are tested in the model and in headless Chrome on macOS only; Windows, Firefox, and Safari are untried.
+- **Checked** with real native drags in headless Chrome driven over CDP (`Input.setInterceptDrags` and `dispatchDragEvent`): reorder in a list and a grid, between sections, into an empty section, onto the rail (copy, and move with ⌘), spring-loaded into another collection and dropped at a place, onto the plus, three selected things at once, a link, text, and a photo from outside, ⌘C then ⌘V into another collection, and Undo.
 
 ## Reopens when
 

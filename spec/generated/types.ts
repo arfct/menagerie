@@ -966,6 +966,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/items/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy items to another collection
+         * @description Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped.
+         */
+        post: operations["copyItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/items/remove": {
         parameters: {
             query?: never;
@@ -4342,6 +4364,8 @@ export interface operations {
                     to: components["schemas"]["Id"];
                     /** @description The target's section, appended in the order given; null for the default. */
                     section?: string | null;
+                    /** @description Places the items, in the order given, after this item in the target (they join its section), or with null at the start of `section` (plans/52). Omit to append. */
+                    after?: string | null;
                 };
             };
         };
@@ -4360,6 +4384,48 @@ export interface operations {
                     };
                 };
             };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    copyItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item_ids: components["schemas"]["Id"][];
+                    /** @description The target collection; not this one. */
+                    to: components["schemas"]["Id"];
+                    /** @description The target's section; null for the default. */
+                    section?: string | null;
+                    /** @description Places the copies after this item in the target (joining its section), or with null at the start of `section`. Omit to append. */
+                    after?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description What was copied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The new items in the target. */
+                        copied: components["schemas"]["Item"][];
+                        /** @description Entity ids already in the target. */
+                        skipped: components["schemas"]["Id"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };

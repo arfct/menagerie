@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 
 const MARGIN = 12;
 
-export function AddPopover({ collection, collections, section = null, className = "band-action", hint, label = "Add", anchor, open: openProp, onOpenChange }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; /** The section to add to (plans/30). */ section?: string | null; className?: string; hint?: string; label?: string; anchor?: RefObject<HTMLElement | null>; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function AddPopover({ collection, collections, section = null, className = "band-action", hint, label = "Add", anchor, open: openProp, onOpenChange, initial, initialFiles, resolveInitial = true }: { collection?: CollectionSummary | null; collections?: CollectionSummary[]; /** The section to add to (plans/30). */ section?: string | null; className?: string; hint?: string; label?: string; anchor?: RefObject<HTMLElement | null>; open?: boolean; onOpenChange?: (open: boolean) => void; /** What a drop or paste brought (plans/52): text to start from, and files to save. */ initial?: string; initialFiles?: File[]; /** False puts the text in the field without looking it up. */ resolveInitial?: boolean }) {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;
   const setOpen = useCallback((next: boolean) => (openProp === undefined ? setOpenState(next) : onOpenChange?.(next)), [openProp, onOpenChange]);
@@ -135,7 +135,7 @@ export function AddPopover({ collection, collections, section = null, className 
             >
               {lists ? (
                 <>
-                  <AddFlow key={session} collections={lists} inCollection={collection ?? null} section={section} onDone={() => setOpen(false)} startWithMaker />
+                  <AddFlow key={session} collections={lists} inCollection={collection ?? null} section={section} onDone={() => setOpen(false)} startWithMaker={!initial && !initialFiles?.length} initial={initial} initialFiles={initialFiles} resolveInitial={resolveInitial} />
                   <AgentInvite what="add" className="add-popover-invite" />
                 </>
               ) : (
