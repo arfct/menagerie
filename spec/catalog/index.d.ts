@@ -14,6 +14,8 @@ export interface Display {
   caption: "start" | "center";
   /** The shape of a card's picture, as a CSS aspect ratio (plans/24): square, portrait, landscape, wide as an OpenGraph picture, tall as a cover. */
   ratio: "1 / 1" | "4 / 5" | "3 / 2" | "1.91 / 1" | "2 / 3";
+  /** How big a grid's cards are on a desktop-wide screen: three across when large, four when medium, five when small. */
+  size: "small" | "medium" | "large";
 }
 
 export interface Entry {

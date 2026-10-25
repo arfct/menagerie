@@ -277,7 +277,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   ];
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
-    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption });
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size });
     setSavedKey(defaultsKey);
   };
 
@@ -422,7 +422,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                     </div>
                     {secShared && list.length > 0 && <p className="type-label mt-3">{countOf({ type: secShared }, list.length)}</p>}
                     {list.length === 0 ? null : secView === "grid" ? (
-                      <ul className="grid-cards mt-4">
+                      <ul className="grid-cards mt-4" data-size={secDisplay.size}>
                         {list.map((item) => (
                           <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} /></li>
                         ))}
@@ -442,7 +442,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : view === "stack" ? (
             <StackList items={items} itemPath={itemPath} showType={!shared} />
           ) : view === "grid" ? (
-            <ul className="grid-cards">
+            <ul className="grid-cards" data-size={display.size}>
               {items.map((item) => (
                 <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} /></li>
               ))}

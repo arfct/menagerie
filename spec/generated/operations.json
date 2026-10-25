@@ -2364,6 +2364,15 @@
                   "2 / 3"
                 ],
                 "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
+              },
+              "size": {
+                "type": "string",
+                "enum": [
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
               }
             }
           },
@@ -2467,6 +2476,15 @@
                             "2 / 3"
                           ],
                           "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
+                        },
+                        "size": {
+                          "type": "string",
+                          "enum": [
+                            "small",
+                            "medium",
+                            "large"
+                          ],
+                          "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
                         }
                       }
                     },
@@ -2745,6 +2763,15 @@
                             "2 / 3"
                           ],
                           "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
+                        },
+                        "size": {
+                          "type": "string",
+                          "enum": [
+                            "small",
+                            "medium",
+                            "large"
+                          ],
+                          "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
                         }
                       }
                     },
@@ -2951,6 +2978,15 @@
                       "2 / 3"
                     ],
                     "description": "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)."
+                  },
+                  "size": {
+                    "type": "string",
+                    "enum": [
+                      "small",
+                      "medium",
+                      "large"
+                    ],
+                    "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
                   }
                 }
               },
@@ -4051,6 +4087,15 @@
         "in": "query",
         "required": false,
         "description": "",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "v",
+        "in": "query",
+        "required": false,
+        "description": "Ignored. The page's tag carries the cover item's id here, so share sites that cache by address fetch again when the cover changes.",
         "schema": {
           "type": "string"
         }
