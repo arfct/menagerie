@@ -534,7 +534,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         {idx === 0 ? (
                           <InlineEdit as="div" className="section-header measure" value={sec.header ?? ""} placeholder="Add a description" canEdit={admin} multiline label="Section header" maxLength={20000} render={(md) => <Markdown text={md} />} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header: header || null } : x)))} />
                         ) : (
-                          <SectionHeading header={sec.header ?? null} canEdit={admin} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header } : x)))} />
+                          <SectionHeading header={sec.header ?? null} canEdit={admin} room={list.length > 0} onSave={(header) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, header } : x)))} />
                         )}
                       </div>
                       <SectionMenu
@@ -564,7 +564,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         }
                       />
                     </div>
-                    {secShared && list.length > 0 && <p className="type-label mt-3">{countOf({ type: secShared }, list.length)}</p>}
                     {list.length === 0 ? null : secView === "grid" ? (
                       <ul className="grid-cards mt-4" data-size={secDisplay.size}>
                         {list.map((item) => (
@@ -737,7 +736,7 @@ const joinHeader = (title: string, description: string) => [title.trim(), descri
  * is being edited, "Add a description" sits below it, out of the flow, so the
  * things under the section don't move.
  */
-function SectionHeading({ header, canEdit, onSave }: { header: string | null; canEdit: boolean; onSave: (header: string | null) => void }) {
+function SectionHeading({ header, canEdit, room, onSave }: { header: string | null; canEdit: boolean; /** Whether things follow, which keep their distance from the title. */ room: boolean; onSave: (header: string | null) => void }) {
   const { title, description } = splitHeader(header);
   const [describing, setDescribing] = useState(false);
   const addDescription = canEdit && !description ? (
@@ -750,6 +749,8 @@ function SectionHeading({ header, canEdit, onSave }: { header: string | null; ca
       {(description || describing) && (
         <InlineEdit as="div" className="section-header section-description measure" value={description} placeholder="Add a description" canEdit={canEdit} multiline label="Section description" maxLength={20000} autoEdit={describing} onClose={() => setDescribing(false)} render={(md) => <Markdown text={md} />} onSave={(next) => onSave(joinHeader(title, next))} />
       )}
+      {/* Under a title with no description, room for one line of it: "Add a description" hangs here while the title is edited, and the new description's field takes its place, so nothing below moves. */}
+      {room && !description && !describing && <div className="section-gap" aria-hidden />}
     </>
   );
 }

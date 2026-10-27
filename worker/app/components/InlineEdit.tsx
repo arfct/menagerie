@@ -4,6 +4,10 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from "r
 // description. Clicking the text turns it into a field with the same type,
 // the same room, and the same faint border, so nothing changes but the
 // caret. Enter or leaving the field saves; Escape puts the words back.
+//
+// IMPORTANT: opening the field never moves the page. It takes exactly the
+// height the text had, even where the source is longer than what it showed
+// (markdown), scrolling inside, and grows only by the lines typed.
 
 export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit, className = "", multiline = false, maxLength, label, render, aside, autoEdit = false, onClose }: {
   as?: ElementType;
@@ -27,14 +31,26 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
   const [editing, setEditing] = useState(autoEdit);
   const [draft, setDraft] = useState(value);
   const field = useRef<HTMLTextAreaElement>(null);
+  const shownRef = useRef<HTMLElement>(null);
+  // The height the text had when it was clicked, and how tall the source was then.
+  const room = useRef<{ height: number | null; start: number | null }>({ height: null, start: null });
 
-  // The field grows to its words, so the page keeps its shape.
   const fit = () => {
     const el = field.current;
-    // field-sizing: content sizes the field to its words exactly; measuring is the fallback, and a pixel or two taller.
-    if (!el || CSS.supports("field-sizing", "content")) return;
+    if (!el) return;
     el.style.height = "0px";
-    el.style.height = `${el.scrollHeight}px`;
+    const content = el.scrollHeight;
+    const { height } = room.current;
+    room.current.start ??= content;
+    const next = height === null ? content : Math.max(height, height + content - room.current.start);
+    el.style.height = `${next}px`;
+    el.style.overflowY = content > next ? "auto" : "hidden";
+  };
+  const open = () => {
+    const h = shownRef.current?.getBoundingClientRect().height;
+    room.current = { height: h ? h : null, start: null };
+    setDraft(value);
+    setEditing(true);
   };
   useEffect(() => {
     if (!editing) return;
@@ -62,6 +78,7 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
       <textarea
         ref={field}
         className={`inline-edit ${className}`}
+        style={{ fieldSizing: "fixed" } as React.CSSProperties}
         value={draft}
         rows={1}
         maxLength={maxLength}
@@ -95,19 +112,16 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
   if (!canEdit) return value ? <Tag className={className}>{render ? render(value) : value}</Tag> : null;
   return (
     <Tag
+      ref={shownRef}
       className={`inline-editable ${className} ${value ? "" : "inline-empty"}`}
       role="button"
       tabIndex={0}
       title={`Edit ${label.toLowerCase()}`}
-      onClick={() => {
-        setDraft(value);
-        setEditing(true);
-      }}
+      onClick={open}
       onKeyDown={(e: React.KeyboardEvent) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          setDraft(value);
-          setEditing(true);
+          open();
         }
       }}
     >
