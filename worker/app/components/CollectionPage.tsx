@@ -33,6 +33,7 @@ import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type Collectio
 import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
+import { useReveal } from "../lib/reveal";
 import { anchorFor, arrange, dropMessage, incoming, outgoing, type Dragged, type Effect } from "../lib/drop";
 import { moveWithin, spotsOf, transfer } from "../lib/dropActions";
 import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edge, type ItemDndContext } from "./ItemDnd";
@@ -565,11 +566,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                       />
                     </div>
                     {list.length === 0 ? null : secView === "grid" ? (
-                      <ul className="grid-cards mt-4" data-size={secDisplay.size}>
+                      <ItemGrid className="mt-4" size={secDisplay.size}>
                         {list.map((item) => (
                           <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
                         ))}
-                      </ul>
+                      </ItemGrid>
                     ) : secView === "stack" ? (
                       <StackList items={list} itemPath={itemPath} showType={!secShared} />
                     ) : (
@@ -585,11 +586,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : view === "stack" ? (
             <StackList items={items} itemPath={itemPath} showType={!shared} />
           ) : view === "grid" ? (
-            <ul className="grid-cards" data-size={display.size}>
+            <ItemGrid size={display.size}>
               {items.map((item) => (
                 <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
               ))}
-            </ul>
+            </ItemGrid>
           ) : showsMany ? (
             <div className={`many-split side${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
@@ -668,6 +669,12 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 }
 
 const KIND_LABEL: Record<string, string> = { list: "Collection", ranked: "Ranked collection", saved: "Saved" };
+
+/** A grid of things, coming in from its middle outwards when it first shows (lib/reveal.ts). */
+function ItemGrid({ size, className = "", children }: { size: Display["size"]; className?: string; children: ReactNode }) {
+  const ref = useReveal<HTMLUListElement>();
+  return <ul ref={ref} className={`grid-cards ${className}`} data-size={size} data-reveal-on="">{children}</ul>;
+}
 
 function toggle(selected: Set<string>, set: (s: Set<string>) => void, id: string) {
   const next = new Set(selected);

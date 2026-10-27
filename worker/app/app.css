@@ -664,6 +664,13 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
   .sheet-page.sheet-enter { animation: page-in 280ms var(--ease-emphasized); }
   @keyframes page-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 }
+/* A grid's things come in from the middle outwards (lib/reveal.ts). Held back until measured, only where script runs, and shown after 2s whatever happens. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .grid-cards[data-reveal-on]:not([data-reveal]) > li { opacity: 0; animation: reveal-fallback 0s 2s forwards; }
+  .grid-cards[data-reveal="running"] > li { animation: reveal-in 460ms var(--ease-emphasized) var(--reveal-delay, 0ms) both; }
+  @keyframes reveal-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes reveal-fallback { to { opacity: 1; } }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 .swiping { transition: none !important; }
 
