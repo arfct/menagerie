@@ -721,7 +721,7 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .inline-editable { cursor: text; }
 .inline-editable:hover, .inline-editable:focus-visible, .inline-edit:hover, .inline-edit:focus, .inline-edit:focus-visible { outline: 1px solid var(--md-outline-variant); outline-offset: 4px; }
 .inline-empty, .inline-edit::placeholder { color: var(--md-on-surface-variant); opacity: 1; }
-.inline-edit { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: transparent; resize: none; overflow: hidden; color: inherit; field-sizing: content; }
+.inline-edit { display: block; width: 100%; padding: 0; border: 0; background: transparent; resize: none; overflow: hidden; color: inherit; field-sizing: content; }
 
 /* Comments in the margin voice (plans/22). */
 .thread { display: flex; flex-direction: column; gap: 14px; }
@@ -842,8 +842,10 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .section-description { margin-top: 6px; }
 /* Hangs under a field being edited without taking room, so nothing below it moves. */
 .inline-edit-aside { position: absolute; left: 0; top: 100%; margin-top: 2px; z-index: 1; }
-/* The label takes the type line's place while the title is edited; hidden, not removed, so the things keep their place. */
-.section:has(.inline-edit-aside) .type-label { visibility: hidden; }
+/* Exactly one line of a section's description (its 6px margin and a 17px line at 1.5), so the description's field can take its place. */
+.section-gap { height: 31.5px; }
+/* A header's field in the prose's own type, so focusing it changes neither size nor shape of the words. */
+.section-header.inline-edit { font-size: 17px; line-height: 1.5; color: var(--md-on-surface-variant); }
 .section-add-description { padding: 0; border: 0; background: none; cursor: pointer; text-transform: none; }
 .section-add-description:hover { color: var(--md-on-surface); text-decoration: underline; }
 .section-header .prose > :first-child { margin-top: 0; }
