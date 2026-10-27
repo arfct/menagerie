@@ -843,7 +843,7 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 /* Hangs under a field being edited without taking room, so nothing below it moves. */
 .inline-edit-aside { position: absolute; left: 0; top: 100%; margin-top: 2px; z-index: 1; }
 /* Exactly one line of a section's description (its 6px margin and a 17px line at 1.5), so the description's field can take its place. */
-.section-gap { height: 31.5px; }
+.section-gap { height: 32px; }
 /* A header's field in the prose's own type, so focusing it changes neither size nor shape of the words. */
 .section-header.inline-edit { font-size: 17px; line-height: 1.5; color: var(--md-on-surface-variant); }
 .section-add-description { padding: 0; border: 0; background: none; cursor: pointer; text-transform: none; }
