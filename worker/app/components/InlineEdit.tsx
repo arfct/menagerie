@@ -33,7 +33,7 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
   const field = useRef<HTMLTextAreaElement>(null);
   const shownRef = useRef<HTMLElement>(null);
   // The height the text had when it was clicked, and how tall the source was then.
-  const room = useRef<{ height: number | null; start: number | null }>({ height: null, start: null });
+  const room = useRef<{ height: number | null; width: number | null; start: number | null }>({ height: null, width: null, start: null });
 
   const fit = () => {
     const el = field.current;
@@ -47,13 +47,16 @@ export function InlineEdit({ as: Tag = "p", value, placeholder, onSave, canEdit,
     el.style.overflowY = content > next ? "auto" : "hidden";
   };
   const open = () => {
-    const h = shownRef.current?.getBoundingClientRect().height;
-    room.current = { height: h ? h : null, start: null };
+    const box = shownRef.current?.getBoundingClientRect();
+    // The width too: a width in ch (.measure) would change with the field's font, and rewrap the words.
+    room.current = { height: box?.height || null, width: box?.width || null, start: null };
+    if (field.current && room.current.width) field.current.style.width = `${room.current.width}px`;
     setDraft(value);
     setEditing(true);
   };
   useEffect(() => {
     if (!editing) return;
+    if (field.current && room.current.width) field.current.style.width = `${room.current.width}px`;
     fit();
     const el = field.current;
     // The caret lands at the end of the words, as if the text had been a field all along.
