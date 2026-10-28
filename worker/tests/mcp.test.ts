@@ -57,6 +57,7 @@ describe("MCP server", () => {
     const created = await rpc(agent.headers, "tools/call", { name: "create_collection", arguments: { title: "Tokyo" } });
     expect(created.body.result!.isError).toBeUndefined();
     const collection = created.body.result!.structuredContent as Json;
+    expect(collection.url).toBe(`http://localhost:5173/@${p.handle}/tokyo`);
     const resolved = await rpc(agent.headers, "tools/call", { name: "resolve_entity", arguments: { type: LD_JSON, hint: { uri: "google-place:RAMEN" } } });
     const candidates = (resolved.body.result!.structuredContent as Json).candidates as Json[];
     expect(candidates[0]!.confidence).toBe(1);

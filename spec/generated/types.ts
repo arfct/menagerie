@@ -2664,6 +2664,11 @@ export type components = {
             title: string;
             /** @description Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation. */
             slug: components["schemas"]["Slug"];
+            /**
+             * Format: uri
+             * @description The collection's page, the link to give a person: https://menagerie.fyi/@{handle}/{slug} (Saved is /saved). Use it as is rather than composing one; it follows a renamed slug. /c/{id} also always works.
+             */
+            url: string;
             /** @description The view the collection opens in; null follows the kind. The default section's view (plans/30). */
             default_view?: components["schemas"]["View"] | null;
             /** @description The order the items open in; null is hand order. */

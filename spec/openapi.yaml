@@ -3173,13 +3173,14 @@ components:
             count: { type: integer }
     CollectionSummary:
       type: object
-      required: [id, owner, kind, title, slug, previews, item_count, type, type_source, types, shared_with, created_at, updated_at, role]
+      required: [id, owner, kind, title, slug, url, previews, item_count, type, type_source, types, shared_with, created_at, updated_at, role]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         owner: { $ref: "#/components/schemas/Person" }
         kind: { $ref: "#/components/schemas/CollectionKind" }
         title: { type: string }
         slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
+        url: { type: string, format: uri, description: "The collection's page, the link to give a person: https://menagerie.fyi/@{handle}/{slug} (Saved is /saved). Use it as is rather than composing one; it follows a renamed slug. /c/{id} also always works." }
         default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: "The view the collection opens in; null follows the kind. The default section's view (plans/30)." }
         default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }], description: The order the items open in; null is hand order. }
         rank_tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }], description: "The tier every ranking here puts things in without asking, such as liked for a list of favourites; null asks (plans/54)." }

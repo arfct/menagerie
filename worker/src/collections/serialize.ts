@@ -218,6 +218,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       kind: row.subtype,
       title: body.title,
       slug: slugs[i]!,
+      // The link to hand out, so no client composes one: /@{handle}/{slug}; Saved, which only its owner sees, at /saved; a deleted owner's at /c/{id}.
+      url: row.subtype === "saved" ? `${env.PUBLIC_ORIGIN}/saved` : owner ? `${env.PUBLIC_ORIGIN}/@${owner.handle}/${slugs[i]!}` : `${env.PUBLIC_ORIGIN}/c/${row.id}`,
       default_view: body.default_view ?? null,
       default_sort: body.default_sort ?? null,
       rank_tier: body.rank_tier ?? null,
