@@ -42,6 +42,20 @@ describe("slugs", () => {
     expect(clash.status).toBe(409);
   });
 
+  it("gives every collection its canonical link as url, following a renamed slug", async () => {
+    const a = await makePerson("ada");
+    const created = await call("POST", "/collections", { headers: a.headers, body: { title: "Best cinnamon roll in every state" } });
+    const url = `http://localhost:5173/@${a.handle}/best-cinnamon-roll-in-every-state`;
+    expect(created.json.url).toBe(url);
+    expect((await call("GET", `/collections/${created.json.id}`, { headers: a.headers })).json.url).toBe(url);
+    const listed = await call("GET", "/collections", { headers: a.headers });
+    expect((listed.json.items as Json[]).find((x) => x.id === created.json.id)?.url).toBe(url);
+    const renamed = await call("PATCH", `/collections/${created.json.id}`, { headers: a.headers, body: { slug: "rolls" } });
+    expect(renamed.json.url).toBe(`http://localhost:5173/@${a.handle}/rolls`);
+    const saved = await call("GET", "/me/saved", { headers: a.headers });
+    expect(saved.json.url).toBe("http://localhost:5173/saved");
+  });
+
   it("hides a private collection behind its readable address from others", async () => {
     const a = await makePerson("ada");
     const b = await makePerson("bob");

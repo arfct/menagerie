@@ -213,6 +213,14 @@ export const resolveCollectionId = createServerFn()
   .validator((d: { id: string; rest: string; key?: string | null }) => d)
   .handler(async ({ data: { id, rest, key } }) => {
     const { request } = worker();
+    // /c/{slug}, the address people guess from /@{handle}/{slug}: one of the signed-in person's own collections by that slug, or not found.
+    if (!/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(id)) {
+      const me = readCookie(request, "session") ? await apiCall<{ handle: string }>("/me") : null;
+      if (!me?.ok) throw notFound();
+      const own = await apiCall<Collection>(`/people/${encodeURIComponent(me.data.handle)}/collections/${encodeURIComponent(id.toLowerCase())}`);
+      if (!own.ok) throw notFound();
+      throw redirect({ href: `${collectionPath(own.data, true)}${rest ? `/${rest}` : ""}`, statusCode: 302 });
+    }
     const token = key ?? linkKeyFor(request, id);
     const res = await apiCall<Collection>(`/collections/${id}${tokenQuery(token)}`);
     if (res.status === 404) throw notFound();
