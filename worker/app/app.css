@@ -455,6 +455,8 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
    window (a phone held sideways) can't hold them; the account keeps its foot. */
 .rail-group { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding-top: 28px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .rail-group::-webkit-scrollbar { display: none; }
+/* Every row keeps its 48 pixels; the column scrolls rather than squeezing the ones above the collections. */
+.rail-group > * { flex-shrink: 0; }
 /* The column's width, plus the inset a phone held sideways keeps clear of its camera. */
 .shell { --rail-w: 280px; --rail-col: calc(var(--rail-w) + env(safe-area-inset-left)); }
 .rail .rail-account { flex: none; padding-bottom: 16px; }
