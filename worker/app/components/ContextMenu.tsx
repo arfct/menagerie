@@ -1,5 +1,5 @@
 import { Menu as Base } from "@base-ui/react/menu";
-import { createContext, useCallback, useContext, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useGo } from "../lib/nav";
@@ -9,12 +9,11 @@ import type { IconName } from "../lib/types";
 import { useRoot } from "../lib/session";
 import { useAsk } from "./Ask";
 import { useSnackbar } from "./Snackbar";
-import { Icon } from "./Icon";
 import { MenuItem, MenuRadio, MenuSeparator, returnFocus, Submenu } from "./Menu";
 
 // The context menu: one at a time for the whole app, opened by a right
-// click, a long press on touch, the keyboard's menu key or Shift+F10, or a
-// "more" button, at the pointer or under the button, kept on screen.
+// click, a long press on touch, or the keyboard's menu key or Shift+F10, at
+// the pointer or under the focused thing, kept on screen.
 // Things declare their entries; the menu does the rest. On Base UI's Menu
 // (plans/31), with no trigger of its own: the anchor is the point or the
 // button it opened from. Arrow keys move, typing jumps, Enter or Space
@@ -27,19 +26,20 @@ export type MenuEntry =
   | { heading: string }
   | "separator";
 
-type Opened = { entries: MenuEntry[]; anchor: HTMLElement | { getBoundingClientRect: () => DOMRect }; origin: HTMLElement | null; anchored: boolean };
+/** held: opened by a long press whose finger is still down. */
+type Opened = { entries: MenuEntry[]; anchor: HTMLElement | { getBoundingClientRect: () => DOMRect }; origin: HTMLElement | null; anchored: boolean; held: boolean };
 
-const Ctx = createContext<((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement) => void) | null>(null);
+const Ctx = createContext<((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement, held?: boolean) => void) | null>(null);
 
 const LONG_PRESS_MS = 500;
 
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<Opened | null>(null);
-  const open = useCallback((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement) => {
+  const open = useCallback((entries: MenuEntry[], at: { x: number; y: number } | HTMLElement, held = false) => {
     if (entries.length === 0) return;
     const origin = (document.activeElement as HTMLElement | null) ?? null;
-    if (at instanceof HTMLElement) setOpened({ entries, anchor: at, origin: at, anchored: true });
-    else setOpened({ entries, anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }, origin, anchored: false });
+    if (at instanceof HTMLElement) setOpened({ entries, anchor: at, origin: at, anchored: true, held });
+    else setOpened({ entries, anchor: { getBoundingClientRect: () => new DOMRect(at.x, at.y, 0, 0) }, origin, anchored: false, held });
   }, []);
   return (
     <Ctx.Provider value={open}>
@@ -75,12 +75,28 @@ function Entries({ entries }: { entries: MenuEntry[] }) {
   );
 }
 
+/** After the finger that opened a menu lifts, how long its release and click still don't count as a press outside. */
+const RELEASE_GRACE_MS = 400;
+
 function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void }) {
+  // A long press opens the menu under a finger that is still down; lifting it would read as a press outside and close the menu at once.
+  const holdUntil = useRef(opened.held ? Infinity : 0);
+  useEffect(() => {
+    if (!opened.held) return;
+    const release = () => { holdUntil.current = performance.now() + RELEASE_GRACE_MS; };
+    window.addEventListener("pointerup", release, { capture: true, once: true });
+    window.addEventListener("pointercancel", release, { capture: true, once: true });
+    return () => {
+      window.removeEventListener("pointerup", release, { capture: true });
+      window.removeEventListener("pointercancel", release, { capture: true });
+    };
+  }, [opened]);
   return (
     <Base.Root
       open
-      onOpenChange={(o) => {
+      onOpenChange={(o, details) => {
         if (o) return;
+        if (details.reason === "outside-press" && performance.now() < holdUntil.current) return;
         onClose();
         if (returnFocus()) opened.origin?.focus?.();
       }}
@@ -104,7 +120,8 @@ function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void 
 
 /**
  * What a thing spreads on its element to have a context menu: right click,
- * long press, and the menu key. The entries are built when the menu opens,
+ * long press, and the menu key. These are the only ways in; there is no
+ * "more" button (plans/31). The entries are built when the menu opens,
  * so they always reflect the thing's current state.
  */
 export function useContextMenu(entries: () => MenuEntry[]) {
@@ -116,6 +133,8 @@ export function useContextMenu(entries: () => MenuEntry[]) {
     press.current = null;
   };
   return {
+    // Marks the element for the CSS that turns off the phone's own long-press callout, so the press opens this menu instead.
+    "data-context-menu": "",
     onContextMenu(e: ReactMouseEvent) {
       if (!open) return;
       e.preventDefault();
@@ -139,7 +158,7 @@ export function useContextMenu(entries: () => MenuEntry[]) {
           fired.current = true;
           press.current = null;
           navigator.vibrate?.(10);
-          open(entries(), { x, y });
+          open(entries(), { x, y }, true);
         }, LONG_PRESS_MS),
       };
     },
@@ -157,26 +176,6 @@ export function useContextMenu(entries: () => MenuEntry[]) {
       }
     },
   };
-}
-
-/** The same menu from a button, for pointers that hover and for anyone who does not know to right-click. */
-export function MoreButton({ entries, label = "More", className = "" }: { entries: () => MenuEntry[]; label?: string; className?: string }) {
-  const open = useContext(Ctx);
-  return (
-    <button
-      type="button"
-      className={`btn btn-icon more-button ${className}`}
-      aria-label={label}
-      aria-haspopup="menu"
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        open?.(entries(), e.currentTarget);
-      }}
-    >
-      <Icon name="more" />
-    </button>
-  );
 }
 
 /** What the menu builders in lib/menus need, from the app around them. */

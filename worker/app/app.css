@@ -371,12 +371,9 @@ select.field { appearance: auto; }
 /* The context menu (ContextMenu): one at a time, at the pointer, above everything. */
 .context-menu { max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
 .context-menu .menu-head { padding: 8px 16px 4px; }
-/* A "more" button that appears on hover or focus, for the same menu without a right click. */
-.has-more .more-button { position: absolute; opacity: 0; transition: opacity 120ms var(--ease-standard); background: color-mix(in srgb, var(--md-surface-container-lowest) 88%, transparent); box-shadow: var(--md-shadow-1); }
-.has-more:hover .more-button, .has-more:focus-within .more-button, .more-button[aria-expanded="true"] { opacity: 1; }
-.more-on-cover { top: 8px; right: 8px; width: 36px; height: 36px; }
-.more-on-row { top: 50%; right: 4px; transform: translateY(-50%); width: 36px; height: 36px; }
-@media (hover: none) { .has-more .more-button { opacity: 1; } .more-on-row { box-shadow: none; background: transparent; } }
+/* Right click and long press are the only ways into a thing's menu (plans/31). On a touch screen the
+   browser's own long-press callout and text selection would take the press first, so they're off there. */
+@media (hover: none) { [data-context-menu] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 /* The rail's own collections, below the destinations, as rail rows. */
 .rail-collections { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rail-collections .rail-row { min-width: 0; padding-right: 44px; }
