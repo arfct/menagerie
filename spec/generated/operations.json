@@ -2373,6 +2373,14 @@
                   "large"
                 ],
                 "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
+              },
+              "pane": {
+                "type": "string",
+                "enum": [
+                  "side",
+                  "top"
+                ],
+                "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
               }
             }
           },
@@ -2485,6 +2493,14 @@
                             "large"
                           ],
                           "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
+                        },
+                        "pane": {
+                          "type": "string",
+                          "enum": [
+                            "side",
+                            "top"
+                          ],
+                          "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
                         }
                       }
                     },
@@ -2772,6 +2788,14 @@
                             "large"
                           ],
                           "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
+                        },
+                        "pane": {
+                          "type": "string",
+                          "enum": [
+                            "side",
+                            "top"
+                          ],
+                          "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
                         }
                       }
                     },
@@ -2987,6 +3011,14 @@
                       "large"
                     ],
                     "description": "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns."
+                  },
+                  "pane": {
+                    "type": "string",
+                    "enum": [
+                      "side",
+                      "top"
+                    ],
+                    "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
                   }
                 }
               },

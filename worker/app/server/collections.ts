@@ -360,7 +360,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};
-          for (const k of ["preview", "align", "caption", "ratio", "size"]) {
+          for (const k of ["preview", "align", "caption", "ratio", "size", "pane"]) {
             const v = String(form.get(`display_${k}`) ?? "");
             if (v) display[k] = v;
           }

@@ -2906,6 +2906,7 @@ components:
         caption: { type: string, enum: [start, center], description: "How a card's caption aligns." }
         ratio: { type: string, enum: ["1 / 1", "4 / 5", "3 / 2", "1.91 / 1", "2 / 3"], description: "The shape of a card's picture: square, portrait, landscape, wide (an OpenGraph picture), or tall (a cover) (plans/24, plans/41)." }
         size: { type: string, enum: [small, medium, large], description: "How big a grid's cards are on a desktop-wide screen: five across when small, four when medium, three when large. Narrower screens keep their own columns." }
+        pane: { type: string, enum: [side, top], description: "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)." }
     CatalogType:
       type: object
       required: [type, media_type, subtype, key, label, plural, icon, statuses, marks, card, ranked, display, identity, chain, known]

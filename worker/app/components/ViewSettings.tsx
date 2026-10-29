@@ -18,6 +18,7 @@ const ALIGNS: [Display["align"], string][] = [["center", "Centered"], ["top-left
 const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
 const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
 const SIZES: [Display["size"], string][] = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
+const PANES: [Display["pane"], string][] = [["side", "Beside the list"], ["top", "Above the list"]];
 const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"], ["1.91 / 1", "Wide"], ["2 / 3", "Tall"]];
 
 export interface SortChoice<T extends string> { value: T; options: [T, string][]; onSort: (v: T) => void }
@@ -46,12 +47,15 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
   resetLabel?: ReactNode;
 }) {
   const cards = view === "grid";
+  // The many view's own label (Map, Swatches), for where it stands on a wide screen (plans/53).
+  const manyLabel = views?.find((v) => v.value === "many")?.label;
   return (
     <>
       {view && views && onView && <Setting icon={views.find((v) => v.value === view)?.icon ?? "grid"} label="View" value={view} options={views.map((v) => [v.value, v.label, v.icon] as [ViewName, string, IconName?])} onChange={onView} />}
       {sort && <Setting icon="filter" label="Sort" value={sort.value} options={sort.options} onChange={sort.onSort} />}
       {display && onDisplay && (
         <>
+          {view === "many" && manyLabel && <Setting icon="map" label={`${manyLabel} sits`} value={display.pane} options={PANES} onChange={(pane) => onDisplay({ pane })} />}
           <Setting icon="image" label="Cards show" value={display.preview} options={PREVIEWS} onChange={(preview) => onDisplay({ preview })} />
           {cards && <Setting label="Size" value={display.size} options={SIZES} onChange={(size) => onDisplay({ size })} />}
           {cards && display.preview !== "none" && <Setting label="Shape" value={display.ratio} options={RATIOS} onChange={(ratio) => onDisplay({ ratio })} />}

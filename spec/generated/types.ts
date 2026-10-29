@@ -2385,6 +2385,11 @@ export type components = {
              * @enum {string}
              */
             size?: "small" | "medium" | "large";
+            /**
+             * @description Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53).
+             * @enum {string}
+             */
+            pane?: "side" | "top";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */

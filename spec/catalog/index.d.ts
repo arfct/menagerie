@@ -16,6 +16,8 @@ export interface Display {
   ratio: "1 / 1" | "4 / 5" | "3 / 2" | "1.91 / 1" | "2 / 3";
   /** How big a grid's cards are on a desktop-wide screen: three across when large, four when medium, five when small. */
   size: "small" | "medium" | "large";
+  /** Where the many view (a map) stands on a wide screen: beside the list or above it (plans/53). */
+  pane: "side" | "top";
 }
 
 export interface Entry {
