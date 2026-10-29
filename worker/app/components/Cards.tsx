@@ -10,7 +10,7 @@ import { typeLine } from "../lib/listing";
 import { hostOf } from "../lib/format";
 import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
-import { MoreButton, useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
+import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import { useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
 
@@ -32,7 +32,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   const entries = () => collectionEntries({ c, path, admin: c.role === "admin", signedIn: Boolean(viewerId), here: "" }, deps);
   const menu = useContextMenu(entries);
   return (
-    <div className="has-more group relative">
+    <div className="group relative">
       <Link to={path} className="block" viewTransition prefetch="intent" {...menu}>
         <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
         <div className="mt-2.5 flex items-start gap-2">
@@ -43,7 +43,6 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
           {!own && <Avatar person={c.owner} size={24} />}
         </div>
       </Link>
-      <MoreButton entries={entries} label={`More for ${c.title}`} className="more-on-cover" />
     </div>
   );
 }
