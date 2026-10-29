@@ -69,7 +69,7 @@ export type IconName =
   | "link" | "lock" | "group" | "globe" | "download" | "copy" | "filter" | "image" | "place" | "recipe" | "palette" | "text" | "code" | "home"
   | "rss" | "move" | "select" | "reorder" | "import" | "star" | "heart" | "heart-filled" | "bell" | "tag" | "info" | "gallery" | "collections" | "history" | "expand" | "collapse"
   | "agent" | "down" | "gavel" | "policy" | "tune" | "help"
-  | "camera" | "paste" | "note" | "comment" | "move-up" | "move-down" | "takeout" | "attach" | "marble" | "shuffle" | "game" | "refresh";
+  | "camera" | "paste" | "note" | "comment" | "move-up" | "move-down" | "takeout" | "attach" | "marble" | "shuffle" | "game" | "refresh" | "sidebar" | "sidebar-open";
 
 /** Type vocabulary (plans/18): the catalog, with inheritance applied, as the UI reads it. */
 export interface TypeMeta { key: string; label: string; plural: string; icon: IconName; about: string | null; statuses: Status[]; ranked: boolean }

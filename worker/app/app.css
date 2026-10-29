@@ -417,15 +417,18 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 /* Shell (plans/11): an 80-pixel band over a 240-pixel column and the content;
    on a phone, a 64-pixel bar and a menu that pushes the page over. */
 .shell { --band-h: 80px; min-height: 100vh; overflow-x: clip; }
-.band { position: sticky; top: 0; z-index: 40; height: var(--band-h); display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: center; background: var(--md-surface); }
+.band { position: sticky; top: 0; z-index: 40; height: var(--band-h); display: grid; grid-template-columns: var(--rail-col) minmax(0, 1fr); align-items: center; background: var(--md-surface); }
 .band-name { display: flex; align-items: center; height: 100%; }
+.band-name { position: relative; padding-left: env(safe-area-inset-left); }
 .band-wordmark { display: flex; align-items: center; align-self: stretch; width: 100%; padding: 0 24px 0 40px; }
+/* Collapse the column (plans/53): the button sits at the column's end, shown while the band is hovered or it has focus. */
+.rail-close { display: none; }
 .band-mark, .band-mark-plain { display: none; align-items: center; height: 44px; padding: 0 8px; margin-left: -8px; background: none; border: 0; cursor: pointer; }
 .band-view { position: relative; display: flex; align-items: center; gap: 12px; height: 100%; min-width: 0; padding-right: 40px; }
 .view-title { flex: none; padding: 0.12em 0.22em 0.18em; margin-left: -0.22em; font-family: var(--font-name); font-style: italic; font-size: 28px; line-height: 1.2; color: var(--md-primary); white-space: nowrap; }
-.shell.with-rail .shell-columns { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
+.shell.with-rail .shell-columns { display: grid; grid-template-columns: var(--rail-col) minmax(0, 1fr); align-items: start; }
 .shell-main { min-width: 0; }
-.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); overflow: visible; }
+.rail { position: sticky; top: var(--band-h); display: flex; flex-direction: column; height: calc(100vh - var(--band-h)); height: calc(100dvh - var(--band-h)); padding-left: env(safe-area-inset-left); overflow: visible; }
 .rail-row { display: flex; align-items: center; gap: 14px; height: 48px; width: 100%; padding: 0 24px 0 36px; font-size: 16px; font-weight: 500; color: var(--md-on-surface); transition: color 150ms var(--ease-standard); }
 .rail-row .icon { width: 32px; height: 32px; }
 /* Focus in the column: no outline around the full-width row; a ring drawn
@@ -448,9 +451,13 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .rail-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 /* The destinations start 40 pixels below the band, less 12 so Search lines up
    visually with the page's first row, which starts at 40. */
-.rail-group { display: flex; flex-direction: column; padding-top: 28px; }
-.shell { --rail-w: 280px; }
-.rail .rail-account { position: absolute; left: 0; right: 0; bottom: 16px; }
+/* The destinations and collections scroll inside the column when a short
+   window (a phone held sideways) can't hold them; the account keeps its foot. */
+.rail-group { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding-top: 28px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rail-group::-webkit-scrollbar { display: none; }
+/* The column's width, plus the inset a phone held sideways keeps clear of its camera. */
+.shell { --rail-w: 280px; --rail-col: calc(var(--rail-w) + env(safe-area-inset-left)); }
+.rail .rail-account { flex: none; padding-bottom: 16px; }
 .push-menu .rail-account { position: static; margin-top: auto; }
 .rail-account .rail-row { background: none; border: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 500; }
 /* Names that show only on hover: the plus says Add, the avatar says who
@@ -481,8 +488,35 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 }
 .page { padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); }
 @media (min-width: 640px) {
-  .page { padding: 40px 40px 48px 40px; }
+  .page { padding: 40px calc(40px + env(safe-area-inset-right)) 48px 40px; }
   .shell.with-rail .page { padding-left: 0; }
+  .band-view { padding-right: calc(40px + env(safe-area-inset-right)); }
+  .shell.with-rail .band-wordmark { width: auto; flex: 1; min-width: 0; }
+  .shell.with-rail .rail-close { display: inline-flex; flex: none; margin-right: 12px; color: var(--md-on-surface-variant); opacity: 0; transition: opacity 150ms var(--ease-standard); }
+  .band:hover .rail-close, .rail-close:focus-visible { opacity: 1; }
+  @media (hover: none) { .shell.with-rail .rail-close { opacity: 1; } }
+
+  /* The collapsed column (plans/53): 80 pixels of icons, each named by its
+     tooltip; the mark takes the wordmark's place and opens it again. The page
+     keeps a gutter from the icons that the open column's own width gave it. */
+  html[data-rail="collapsed"] .shell.with-rail { --rail-w: 80px; }
+  html[data-rail="collapsed"] .shell.with-rail .band-wordmark, html[data-rail="collapsed"] .shell.with-rail .rail-close { display: none; }
+  html[data-rail="collapsed"] .shell.with-rail .band-mark { display: inline-flex; width: 80px; height: 100%; margin: 0; padding: 0; justify-content: center; }
+  html[data-rail="collapsed"] .shell.with-rail .page { padding-left: 24px; }
+  html[data-rail="collapsed"] .shell.with-rail .band-view { padding-left: 24px; }
+  html[data-rail="collapsed"] .rail .rail-row { padding: 0 0 0 24px; gap: 0; }
+  html[data-rail="collapsed"] .rail .rail-label, html[data-rail="collapsed"] .rail .rail-hint, html[data-rail="collapsed"] .rail .rail-search input { display: none; }
+  html[data-rail="collapsed"] .rail .rail-search label { cursor: pointer; }
+  html[data-rail="collapsed"] .rail .rail-collections .rail-row { padding-right: 0; }
+  html[data-rail="collapsed"] .rail .rail-row:focus-visible::after { inset: 4px 12px; }
+  /* A count rides on its icon's corner instead of the row's end. */
+  html[data-rail="collapsed"] .rail .rail-count { position: absolute; left: 44px; top: 4px; margin: 0; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
+  .shell.with-rail .band, .shell.with-rail .shell-columns { transition: grid-template-columns 200ms var(--ease-standard); }
+}
+/* A short window (a phone or a folding phone held sideways): the band takes a phone's height. */
+@media (min-width: 640px) and (max-height: 520px) {
+  .shell { --band-h: 64px; }
+  :root { --band-top: 64px; }
 }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 8px; }
 

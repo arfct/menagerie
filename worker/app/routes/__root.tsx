@@ -10,6 +10,7 @@ import { Shell } from "../components/Shell";
 import { SnackbarProvider } from "../components/Snackbar";
 import { Link } from "../lib/nav";
 import { sessionQuery } from "../lib/queries";
+import { RAIL_SCRIPT } from "../lib/rail";
 import { THEME_SCRIPT } from "../lib/theme";
 import { isRootPath } from "../lib/urls";
 
@@ -39,7 +40,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preload", href: "/fonts/LibreBaskerville-Regular.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "preload", href: "/fonts/LibreBaskerville-Italic.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
     ],
-    scripts: [{ children: THEME_SCRIPT }],
+    scripts: [{ children: THEME_SCRIPT }, { children: RAIL_SCRIPT }],
   }),
   shellComponent: Document,
   component: App,

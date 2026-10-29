@@ -402,15 +402,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // What was cut stays dimmed until it's pasted elsewhere (and the list reloads without it) or Esc.
   const cutShown = cutIds.filter((id) => items.some((i) => i.id === id));
   const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
-  // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it.
+  // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it;
+  // or, when the collection says so, above the list as on a phone (plans/53).
+  const manySide = showsMany && display.pane !== "top";
   const sidebar = !savedMode && commentsOpen;
   useEffect(() => {
     const h = document.documentElement;
-    h.classList.toggle("has-side-pane", showsMany || sidebar);
-    h.classList.toggle("side-pane-wide", showsMany && mapExpanded && !sidebar);
+    h.classList.toggle("has-side-pane", manySide || sidebar);
+    h.classList.toggle("side-pane-wide", manySide && mapExpanded && !sidebar);
     h.classList.toggle("side-pane-narrow", sidebar);
     return () => h.classList.remove("has-side-pane", "side-pane-wide", "side-pane-narrow");
-  }, [showsMany, mapExpanded, sidebar]);
+  }, [manySide, mapExpanded, sidebar]);
   const viewChoices: ViewChoice[] = [
     { value: "list", label: "List", icon: "list" },
     { value: "grid", label: "Grid", icon: "grid" },
@@ -420,7 +422,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   ];
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
-    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size });
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size, display_pane: display.pane });
     setSavedKey(defaultsKey);
   };
 
@@ -592,7 +594,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               ))}
             </ItemGrid>
           ) : showsMany ? (
-            <div className={`many-split side${mapExpanded ? " expanded" : ""}`}>
+            <div className={`many-split ${manySide ? "side" : "top"}${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
                 <div className="many-pane" ref={pane}>
                   <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />

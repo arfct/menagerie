@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,12 +20,20 @@ import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
 import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
 import { collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
+import { readRail, serverRail, setRail, subscribeRail } from "../lib/rail";
 
 // The shell (plans/11, The shell). Desktop: an 80-pixel band over a
 // 240-pixel column and the content, everything in the band centered
 // vertically. The column holds search, the four destinations, a plus that
 // opens New collection and Add something, then the person's collections. Phone: a top bar with the mark, which opens a menu that
-// pushes the page over, and the view's title centered.
+// pushes the page over, and the view's title centered. From 640 up the
+// column collapses to its icons (plans/53): the button at the column's end
+// closes it, and the mark, which takes the wordmark's place, opens it again.
+
+/** Whether the wide screen's column shows only its icons (lib/rail.ts). */
+function useRailCollapsed(): boolean {
+  return useSyncExternalStore(subscribeRail, readRail, serverRail) === "collapsed";
+}
 
 const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconName }[] = [
   { key: "gallery", to: "/", label: "Gallery", icon: "gallery" },
@@ -48,6 +56,12 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   const withRail = signedIn && !bare && !about;
   const inbox = useRoot()?.inbox ?? 0;
   const refreshing = useRefreshOnRefocus();
+  const collapsed = useRailCollapsed();
+  // The mark opens the push menu on a phone and the collapsed column on a wider screen.
+  const onMark = () => {
+    if (window.matchMedia("(min-width: 640px)").matches) setRail("open");
+    else setMenuOpen((v) => !v);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -71,13 +85,14 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
         <header className="band">
           <div className="band-name">
             {withRail && (
-              <button type="button" className="band-mark" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+              <button type="button" className="band-mark" aria-label="Menu" aria-expanded={menuOpen} onClick={onMark}>
                 <Mark size={28} />
               </button>
             )}
             <Link to="/" className={`band-wordmark ${withRail ? "" : "always"}`} aria-label="Menagerie">
               <Wordmark size={28} />
             </Link>
+            {withRail && <button type="button" className="btn btn-icon rail-close" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={() => setRail("collapsed")}><Icon name="sidebar" /></button>}
             {!withRail && <Link to="/" className="band-mark-plain" aria-label="Menagerie"><Mark size={28} /></Link>}
             {/* While the page loads again after coming back to it: beside the mark on a phone, at the band's end on desktop. */}
             {refreshing && <span className="band-spinner expanded:hidden" role="status" aria-label="Refreshing" />}
@@ -107,9 +122,9 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
         </header>
         <div className="shell-columns">
           {withRail && (
-            <nav className="rail" aria-label="Sections">
+            <nav className="rail" aria-label="Sections" data-collapsed={collapsed || undefined}>
               {/* The destinations sit centered in the column; the account stays at its foot. */}
-              <div className="rail-group"><Rail pathname={pathname} me={me} nav={nav} /></div>
+              <div className="rail-group"><Rail pathname={pathname} me={me} nav={nav} collapsed={collapsed} /></div>
               {me && <RailAccount me={me} />}
             </nav>
           )}
@@ -123,21 +138,21 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
 }
 
 /** Search first, then the destinations, then the plus, then the person's collections, all on the same rhythm. */
-function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav: NavCollection[] }) {
+function Rail({ pathname, me, nav, collapsed = false }: { pathname: string; me: Person | null; nav: NavCollection[]; collapsed?: boolean }) {
   const tab = tabFor(pathname);
   const waiting = useRoot()?.waiting ?? 0;
   return (
     <>
-      <RailSearch />
+      <RailSearch collapsed={collapsed} />
       {DESTINATIONS.map((d) => (
-        <RailDestination key={d.key} d={d} current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me))))} waiting={waiting} />
+        <RailDestination key={d.key} d={d} collapsed={collapsed} current={tab === d.key && !(d.key === "collections" && nav.some((c) => pathname.startsWith(navPath(c, me))))} waiting={waiting} />
       ))}
       <RailPlus />
       {/* The person's own collections, below the plus and the same size as the destinations, newest change first. */}
       {me && nav.length > 0 && (
         <ul className="rail-collections" aria-label="Your collections">
-          {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} current={pathname.startsWith(navPath(c, me))} />)}
-          {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-row muted" prefetch="intent"><Icon name="more" />All {nav.length}</Link></li>}
+          {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} collapsed={collapsed} current={pathname.startsWith(navPath(c, me))} />)}
+          {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-row muted" prefetch="intent"><Icon name="more" /><span className="rail-label">All {nav.length}</span></Link></li>}
         </ul>
       )}
     </>
@@ -145,12 +160,12 @@ function Rail({ pathname, me, nav }: { pathname: string; me: Person | null; nav:
 }
 
 /** A destination in the rail. Saved takes drops (plans/52): things dragged onto it are saved there. */
-function RailDestination({ d, current, waiting }: { d: (typeof DESTINATIONS)[number]; current: boolean; waiting: number }) {
+function RailDestination({ d, current, waiting, collapsed }: { d: (typeof DESTINATIONS)[number]; current: boolean; waiting: number; collapsed: boolean }) {
   const { ref, over } = useRailTarget(d.key === "saved" ? { kind: "collection", collectionId: null, canEdit: true, title: "Saved", path: "/saved", saved: true } : null);
   return (
-    <Link ref={ref} to={d.to} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} viewTransition prefetch="intent">
+    <Link ref={ref} to={d.to} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} viewTransition prefetch="intent" title={collapsed ? d.label : undefined}>
       <Icon name={d.icon} />
-      {d.label}
+      <span className="rail-label">{d.label}</span>
       {d.key === "friends" && waiting > 0 && <span className="rail-count" aria-label={`${waiting} new`}>{waiting}</span>}
     </Link>
   );
@@ -179,7 +194,7 @@ function navPath(c: NavCollection, me: Person | null): string {
   return c.slug && me ? `/@${me.handle}/${c.slug}` : `/c/${c.id}`;
 }
 
-function RailCollection({ c, me, current }: { c: NavCollection; me: Person; current: boolean }) {
+function RailCollection({ c, me, current, collapsed }: { c: NavCollection; me: Person; current: boolean; collapsed: boolean }) {
   const deps = useMenuDeps();
   const { pathname } = useHere();
   const path = navPath(c, me);
@@ -189,9 +204,9 @@ function RailCollection({ c, me, current }: { c: NavCollection; me: Person; curr
   const { ref, over } = useRailTarget({ kind: "collection", collectionId: c.id, canEdit: true, title: c.title, path });
   return (
     <li>
-      <Link ref={ref} to={path} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} prefetch="intent" {...menu}>
+      <Link ref={ref} to={path} className={`rail-row ${over ? "drop-over" : ""}`} aria-current={current ? "page" : undefined} prefetch="intent" title={collapsed ? c.title : undefined} {...menu}>
         <Icon name={icon} />
-        <span className="min-w-0 truncate">{c.title}</span>
+        <span className="rail-label min-w-0 truncate">{c.title}</span>
       </Link>
     </li>
   );
@@ -203,7 +218,7 @@ function RailCollection({ c, me, current }: { c: NavCollection; me: Person; curr
  * band's title becomes the query. In the phone menu it searches on Enter,
  * because opening the page closes the menu.
  */
-function RailSearch() {
+function RailSearch({ collapsed }: { collapsed: boolean }) {
   const navigate = useGo();
   const { pathname, search } = useHere();
   const onSearch = pathname === "/search";
@@ -229,7 +244,13 @@ function RailSearch() {
   return (
     <form role="search" className="rail-row rail-search" onSubmit={(e) => { e.preventDefault(); void navigate(q.trim() ? `/search?q=${encodeURIComponent(q)}` : "/search"); }}>
       {/* The icon is the field's label, so clicking it focuses the field. */}
-      <label htmlFor={id} className="flex cursor-text" aria-hidden><Icon name="search" /></label>
+      {/* In the collapsed column the field is hidden, so the icon opens the column and focuses it. */}
+      <label htmlFor={id} className="flex cursor-text" aria-hidden title={collapsed ? "Search" : undefined} onClick={(e) => {
+        if (!collapsed || !window.matchMedia("(min-width: 640px)").matches) return;
+        e.preventDefault();
+        setRail("open");
+        requestAnimationFrame(() => document.getElementById(id)?.focus());
+      }}><Icon name="search" /></label>
       <input id={id} name="q" type="search" placeholder="Search" aria-label="Search" autoComplete="off" value={q} onChange={(e) => onChange(e.target.value)} />
     </form>
   );

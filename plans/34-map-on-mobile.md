@@ -2,6 +2,8 @@
 
 _Plan 34. 2026-10-09. Built. Takes up issue #100 ("Make maps work well on mobile web") for the map renderer of [13](13-editors-and-renderers.md) and the pane of [11](11-brand-and-shell.md). Siblings: [28](28-renderer-harness.md) (`update`, `resize`), [31](31-base-ui-surfaces.md) (the item overlay that a pin tap opens). The basemap tiles are the owner's upload (owner task 25); nothing here depends on them._
 
+_Amended by [53](53-responsive-shell.md): on a wide screen the map can stand above the list too (`display.pane: top`); beside it stays the default._
+
 ## Summary
 
 The map was built for a desk: a square beside the list that a mouse wheels through. On a phone it is a 240-pixel strip above the list that takes the thumb's swipe for itself, hides a third of its pins under the attribution, and asks a finger to land on a twelve-pixel dot. This plan is the audit at 390 × 844 with touch, and the decisions that came out of it. The rule throughout: the page scrolls with one finger and the map moves with two, a pin is a finger wide, and nothing a renderer draws sits under what its host draws.
