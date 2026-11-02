@@ -23,8 +23,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow,
-} from "./store";
+  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, makeRanked } from "./store";
 import { schedulePage } from "../entities/page";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
@@ -281,9 +280,18 @@ collections.get("/:id", validated("getCollection"), async (c) => {
 collections.patch("/:id", validated("updateCollection"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "admin");
   if (r instanceof Response) return r;
-  const { slug, remove_section, ...patch } = c.var.validated.body as Partial<CollectionBody> & { remove_section?: { id: string; things: "move" | "remove"; to?: string | null } };
+  const { slug, remove_section, kind, ...patch } = c.var.validated.body as Partial<CollectionBody> & { remove_section?: { id: string; things: "move" | "remove"; to?: string | null }; kind?: "ranked" };
   const before = parseBody(r.row);
   let row = r.row;
+  // Becoming ranked (plans/07 step 10): checked before anything is written.
+  const ranking = kind === "ranked" && row.subtype !== "ranked";
+  if (ranking) {
+    if (row.subtype !== "list") return c.json({ error: "invalid", message: "Only a hand-ordered collection can become ranked" }, 400);
+    if (!("item_type" in patch ? patch.item_type : before.item_type)) return c.json({ error: "invalid", message: "Choose what it holds before ranking it" }, 400);
+    if (sectionsOf(before).length > 1 || patch.sections || remove_section) return c.json({ error: "invalid", message: "Remove the sections before ranking it" }, 400);
+    patch.default_view = null;
+    patch.default_sort = null;
+  }
   if (remove_section) {
     // Removing a section that holds things needs to be told where they go (plans/30).
     const list = sectionsOf(before);
@@ -314,6 +322,10 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     }
   }
   row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
+  if (ranking) {
+    await makeRanked(c.env, row);
+    row = (await getCollection(c.env, row.id))!;
+  }
   await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });

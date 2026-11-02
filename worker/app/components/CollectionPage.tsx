@@ -145,6 +145,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // "Edit details" from a context menu arrives as ?edit=1.
   const [editing, setEditing] = useState(() => params.edit === "1");
+  const typeField = useRef<HTMLSelectElement>(null);
   const menuDeps = useMenuDeps();
   // Closing the dialog drops ?edit=1, so a reload does not reopen it.
   useEffect(() => {
@@ -648,11 +649,22 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {c.kind !== "saved" && (
               <div>
                 <label className="field-label" htmlFor="edit-type">Holds</label>
-                <select id="edit-type" className="field" name="type" defaultValue={c.item_type ? typeKey({ media_type: c.item_type, subtype: c.item_subtype ?? null }) : ""}>
+                <select ref={typeField} id="edit-type" className="field" name="type" defaultValue={c.item_type ? typeKey({ media_type: c.item_type, subtype: c.item_subtype ?? null }) : ""}>
                   <option value="">{c.type && c.type_source === "items" ? `Anything (so far, ${typeMeta(c.type).plural.toLowerCase()})` : "Anything"}</option>
                   {TYPE_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.meta.plural}</option>)}
                 </select>
               </div>
+            )}
+            {/* A hand-ordered collection can become ranked (plans/07 step 10); its things are then placed by this or that. */}
+            {c.kind === "list" && sections.length <= 1 && (
+              <label className="flex items-start gap-3">
+                <input type="checkbox" name="kind" value="ranked" className="mt-1" onChange={(e) => {
+                  // Ranking needs a type: take the one the things already share when none is set.
+                  const f = typeField.current;
+                  if (e.target.checked && f && !f.value && c.type && c.type_source === "items") f.value = typeKey(c.type);
+                }} />
+                <span><span className="body-large">Rank by comparison</span><br /><span className="body-small muted">The order by hand is set aside, and you place each thing by choosing between two. This can't be undone.</span></span>
+              </label>
             )}
             <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={act.busy}>Save</button></div>
           </act.Form>

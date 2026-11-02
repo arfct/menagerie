@@ -3027,6 +3027,13 @@
               }
             ],
             "description": "null returns to the type's defaults."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ranked"
+            ],
+            "description": "Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only."
           }
         }
       }

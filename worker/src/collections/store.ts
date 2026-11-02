@@ -296,6 +296,14 @@ export async function updateCollectionBody(env: Env, row: CollectionRow, patch: 
   return (await getCollection(env, row.id))!;
 }
 
+/** A hand-ordered collection becomes ranked: every item loses its place and is placed again by comparison. */
+export async function makeRanked(env: Env, row: CollectionRow): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("UPDATE entity SET subtype = 'ranked', updated_at = ? WHERE id = ?").bind(nowIso(), row.id),
+    env.DB.prepare("UPDATE relation SET position = NULL WHERE kind = 'member' AND from_id = ?").bind(row.id),
+  ]);
+}
+
 export async function touch(env: Env, collectionId: string): Promise<void> {
   await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind(nowIso(), collectionId).run();
 }
