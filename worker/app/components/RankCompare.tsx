@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EntityImage } from "./Cover";
 import { useDnd } from "./ItemDnd";
 import { describeEntity, typeLabel, type Item } from "../lib/types";
+import { RERANK_EVENT } from "../lib/menus";
 import { stepFor, TIERS, type Comparison, type Tier } from "../../src/ranking/core";
 
 // This or that (plans/54). The card loads the viewer's whole ranking in one
@@ -76,6 +77,19 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
   const [error, setError] = useState<string | null>(null);
   // How many steps Undo can take back, mirrored from `history` for drawing.
   const [depth, setDepth] = useState(0);
+  // A Rerank from an item's menu reloads the ranking, and the card asks about that thing first.
+  const [reload, setReload] = useState<{ n: number; first: string | null }>({ n: 0, first: null });
+  useEffect(() => {
+    const on = (ev: Event) => {
+      const d = (ev as CustomEvent<{ collectionId: string; entityId: string }>).detail;
+      if (d?.collectionId !== collectionId) return;
+      skipped.current.delete(d.entityId);
+      // Answers queued behind the taps land before the reload reads the ranking.
+      void chain.current.then(() => setReload((r) => ({ n: r.n + 1, first: d.entityId })));
+    };
+    window.addEventListener(RERANK_EVENT, on);
+    return () => window.removeEventListener(RERANK_EVENT, on);
+  }, [collectionId]);
   const skipped = useRef(new Set<string>());
   const history = useRef<Done[]>([]);
   // Answers go to the server one after another, behind the taps.
@@ -134,6 +148,15 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
         const loaded: Loaded = { implied: d.implied_tier, tiers: { liked: d.tiers.liked ?? [], fine: d.tiers.fine ?? [], disliked: d.tiers.disliked ?? [] }, unplaced: new Map(d.unplaced.map((u) => [u.entity_id, u.tier])), answers: d.answers, entities: d.entities };
         // Small rankings load every picture now, so no tap waits on one.
         Object.values(d.entities).slice(0, 120).forEach(preload);
+        history.current = [];
+        setDepth(0);
+        const first = reload.first && loaded.unplaced.has(reload.first) ? questionFor(loaded, reload.first) : null;
+        if (first && "q" in first) {
+          if (first.q.kind === "pair") preload(loaded.entities[first.q.against]);
+          setS(loaded);
+          setQ(first.q);
+          return;
+        }
         const [st, next] = moveOn(loaded, null);
         setS(st);
         setQ(next);
@@ -143,7 +166,7 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
     return () => {
       live = false;
     };
-  }, [collectionId, moveOn]);
+  }, [collectionId, moveOn, reload]);
 
   if (error) return <section className="rank-compare mb-6"><p className="body-medium text-error">{error}</p></section>;
   if (!s || !q) return null;

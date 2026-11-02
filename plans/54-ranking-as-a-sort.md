@@ -58,6 +58,7 @@ The card loads the viewer's whole ranking once (`GET /collections/{id}/ranking`:
 | `POST /collections/{id}/ranking/tier` `{ entity_id, tier }` | Sets the viewer's tier for a thing; moving tiers drops its old position |
 | `POST /collections/{id}/ranking/compare` `{ winner, loser, tie? }` | Records the viewer's answer |
 | `DELETE /collections/{id}/ranking/last` | Undoes the viewer's latest answer |
+| `DELETE /collections/{id}/ranking/items/{entity_id}` | Rerank: takes the thing out of the viewer's ranking and forgets their answers about it, so it is asked again (the item menu's **Rerank**) |
 | `GET /collections/{id}/ranking` | The viewer's whole ranking, for a client that runs the search itself |
 | `default_sort` `rank_mine \| rank_owner \| rank_everyone` | The source the collection opens with (folded into the sort, in place of a `default_rank` field) |
 | `rank_tier` on the collection | The tier rankings here take without asking |

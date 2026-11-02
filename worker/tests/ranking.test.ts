@@ -120,6 +120,31 @@ describe("ranking", () => {
     expect((await titles(a.headers, c.id, "rank_mine")).map(([, s]) => s)).toContain(null);
   });
 
+  it("rerank takes a thing out of the viewer's ranking and forgets their answers about it", async () => {
+    const a = await makePerson("rerank");
+    const b = await makePerson("other");
+    const c = await collection(a.headers, ["A", "B", "C"], { rank_tier: "liked" });
+    await call("POST", `/collections/${c.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.id, role: "comment" } });
+    for (const id of c.ids) await insert(a.headers, c.id, id, (x) => c.ids.indexOf(x));
+    for (const id of c.ids) await insert(b.headers, c.id, id, (x) => c.ids.indexOf(x));
+    expect((await call("DELETE", `/collections/${c.id}/ranking/items/${c.ids[1]}`, { headers: a.headers })).status).toBe(204);
+    const mine = await rankingOf(env, c.id, a.id);
+    expect(mine.tiers.liked.map((x) => x.entity)).toEqual([c.ids[0], c.ids[2]]);
+    expect(mine.answers.some((x) => x.winner === c.ids[1] || x.loser === c.ids[1])).toBe(false);
+    // Asked again, not placed from the old answers; the other person's ranking is untouched.
+    expect((await call("GET", `/collections/${c.id}/ranking/next?entity_id=${c.ids[1]}`, { headers: a.headers })).json.done).toBe(false);
+    expect((await rankingOf(env, c.id, b.id)).tiers.liked).toHaveLength(3);
+  });
+
+  it("an admin sets an item as the thumbnail", async () => {
+    const a = await makePerson("thumb");
+    const c = await collection(a.headers, ["A", "B"]);
+    const items = (await call("GET", `/collections/${c.id}`, { headers: a.headers })).json.items as Json[];
+    const set = await call("PATCH", `/collections/${c.id}/items/${items[1]!.id}`, { headers: a.headers, body: { cover: true } });
+    expect(set.status).toBe(200);
+    expect((await call("GET", `/collections/${c.id}`, { headers: a.headers })).json.cover_item_id).toBe(items[1]!.id);
+  });
+
   it("re-comparing two placed things moves the winner above the loser", async () => {
     const a = await makePerson("recompare");
     const c = await collection(a.headers, ["A", "B", "C"], { rank_tier: "liked" });

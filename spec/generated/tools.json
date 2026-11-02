@@ -3257,6 +3257,47 @@
     ]
   },
   {
+    "name": "rerank",
+    "operationId": "rerank",
+    "description": "Rank a thing again\n\nTakes the thing out of the viewer's ranking and deletes the viewer's answers about it in this collection, so the next question places it afresh, tier first unless the collection implies one. Other people's rankings are untouched.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id",
+        "entity_id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
     "name": "undo_comparison",
     "operationId": "undoComparison",
     "description": "Undo the viewer's latest answer\n\nA thing that answer placed loses its place again, so the next question is the one undone.",

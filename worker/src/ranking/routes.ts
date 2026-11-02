@@ -8,7 +8,7 @@ import { serializeEntity } from "../entities/routes";
 import { getEntity } from "../entities/store";
 import { entitiesById } from "../collections/serialize";
 import { collectionRole, getCollection, memberOf, type CollectionRow } from "../collections/store";
-import { advance, applyRecompare, impliedTier, isTier, placedInOrder, rankingOf, recordComparison, setTier, TIERS, undoLast, type Advance, type Tier } from "./index";
+import { advance, applyRecompare, forget, impliedTier, isTier, placedInOrder, rankingOf, recordComparison, setTier, TIERS, undoLast, type Advance, type Tier } from "./index";
 
 // The ranking calls (plans/54). Anyone who can comment on a collection ranks
 // it for themselves; nobody's ranking changes anyone else's. GET /ranking
@@ -97,6 +97,15 @@ ranking.post("/:id/ranking/compare", validated("compare"), requireScope("write:c
     return c.json({ done: true });
   }
   return c.json(await serializeStep(c.env, await advance(c.env, r.row, viewer.personId, inserting)));
+});
+
+ranking.delete("/:id/ranking/items/:entity_id", validated("rerank"), requireScope("write:collections"), async (c) => {
+  const r = await loadRanker(c);
+  if (r instanceof Response) return r;
+  const entityId = c.var.validated.params.entity_id!;
+  if (!(await memberOf(c.env, r.row.id, entityId))) return c.json({ error: "not_found", message: "That entity is not in this collection" }, 404);
+  await forget(c.env, c.var.viewer!.personId, r.row.id, entityId);
+  return c.body(null, 204);
 });
 
 ranking.delete("/:id/ranking/last", validated("undoComparison"), requireScope("write:collections"), async (c) => {

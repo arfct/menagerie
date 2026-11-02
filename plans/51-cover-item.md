@@ -29,7 +29,7 @@ MCP agents get `cover` on `update_item` from the spec.
 
 ## UI (next)
 
-- Item menu: "Use as cover" / "Remove cover", for admins, on web, iOS, and Android together.
+- Item menu: "Use as thumbnail" / "Remove as thumbnail", for admins. Built on the web 2026-11-02; iOS and Android still to do.
 - A small mark on the cover item in the list and grid views, read from `cover_item_id`.
 - Collection settings: the current cover with "Use mosaic" to clear.
 

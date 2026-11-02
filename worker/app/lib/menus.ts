@@ -20,6 +20,9 @@ export interface MenuDeps {
   origin: string;
 }
 
+/** Sent on window when a thing is taken out of the viewer's ranking, so an open compare card reloads. */
+export const RERANK_EVENT = "menagerie:rerank";
+
 async function call(method: string, path: string, json?: unknown): Promise<{ ok: boolean; data: unknown }> {
   const res = await fetch(`/api${path}`, { method, credentials: "same-origin", headers: json === undefined ? undefined : { "content-type": "application/json" }, body: json === undefined ? undefined : JSON.stringify(json) });
   let data: unknown = null;
@@ -50,7 +53,18 @@ function targets(collections: CollectionSummary[], except: string | null) {
 }
 
 /** An item in a collection: open, edit, note, status, move, add elsewhere, copy, remove. */
-export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary, "id" | "title" | "kind">; to: string; canEdit: boolean; signedIn: boolean; collections: CollectionSummary[] }, deps: MenuDeps): MenuEntry[] {
+export function itemEntries(o: {
+  item: Item;
+  collection: Pick<CollectionSummary, "id" | "title" | "kind"> & { cover_item_id?: string | null };
+  to: string;
+  canEdit: boolean;
+  signedIn: boolean;
+  collections: CollectionSummary[];
+  /** Admins choose the collection's thumbnail (plans/51). */
+  admin?: boolean;
+  /** The viewer can rank here and has placed this thing (plans/54). */
+  canRerank?: boolean;
+}, deps: MenuDeps): MenuEntry[] {
   const { item, collection, to, canEdit, signedIn, collections } = o;
   const e = item.entity;
   const where = collection.kind === "saved" ? "Saved" : collection.title;
@@ -128,6 +142,32 @@ export function itemEntries(o: { item: Item; collection: Pick<CollectionSummary,
         deps.snack(`${added ? "Added to" : "Already in"} ${targets(collections, null).find((t) => t.value === dest)?.label ?? "the collection"}`);
       },
     });
+  if (o.admin && collection.kind !== "saved") {
+    const isCover = collection.cover_item_id === item.id;
+    out.push({
+      label: isCover ? "Remove as thumbnail" : "Use as thumbnail",
+      icon: "image",
+      onSelect: async () => {
+        const res = await call("PATCH", `/collections/${collection.id}/items/${item.id}`, { cover: !isCover });
+        if (!res.ok) return failed(deps, isCover ? "remove the thumbnail" : "set the thumbnail", res);
+        deps.revalidate();
+        deps.snack(isCover ? "The thumbnail is the mosaic again" : `${e.title ?? "It"} is the thumbnail`);
+      },
+    });
+  }
+  if (o.canRerank) {
+    out.push({
+      label: "Rerank",
+      icon: "ranked",
+      onSelect: async () => {
+        const res = await call("DELETE", `/collections/${collection.id}/ranking/items/${e.id}`);
+        if (!res.ok) return failed(deps, "rerank it", res);
+        // The compare card reloads and asks about it again.
+        window.dispatchEvent(new CustomEvent(RERANK_EVENT, { detail: { collectionId: collection.id, entityId: e.id } }));
+        deps.revalidate();
+      },
+    });
+  }
   out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${to.split("?")[0]}`, deps) });
   if (canEdit) {
     out.push("separator");
