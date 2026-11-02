@@ -46,7 +46,7 @@ import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edg
 
 export type { View } from "./modes/context";
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
-const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "list" || v === "grid" || v === "many" || v === "ranked" || v === "stack" ? v : null);
+const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "ranked" ? "list" : v === "list" || v === "grid" || v === "many" || v === "stack" ? v : null);
 
 /** The sections as the page draws them (plans/30): the API always gives at least one; the first is the default, where members with a null section are. */
 export function sectionsOf(c: Pick<CollectionSummary, "sections" | "description" | "default_view">): Section[] {
@@ -81,13 +81,15 @@ function manyEntryFor(items: Item[]): Entry | null {
 
 /** The orders a collection's items come in, as View settings names them. */
 const ITEM_SORTS: [ItemSort, string][] = [["position", "By hand"], ["added", "Date added"], ["updated", "Date updated"], ["name", "Name"]];
-type ItemSort = "position" | "added" | "updated" | "name";
-const asItemSort = (s: unknown): ItemSort | null => (s === "position" || s === "added" || s === "updated" || s === "name" ? s : null);
+/** Rank orders (plans/54): the viewer's, the owner's, everyone's, or one person's as `rank@handle`. */
+type RankSort = "rank" | "rank_mine" | "rank_owner" | "rank_everyone" | `rank@${string}`;
+type ItemSort = "position" | "added" | "updated" | "name" | RankSort;
+const isRank = (s: string): s is RankSort => s === "rank" || s.startsWith("rank_") || s.startsWith("rank@");
+const asItemSort = (s: unknown): ItemSort | null => (typeof s === "string" && (s === "position" || s === "added" || s === "updated" || s === "name" || isRank(s)) ? (s as ItemSort) : null);
 
 function defaultView(c: CollectionData["collection"], many: Entry | null, display: Display): View {
   const stored = asView(c.default_view);
   if (stored && (stored !== "many" || many)) return stored;
-  if (c.kind === "ranked") return "ranked";
   // The owner's display, else the type's (plans/20): marbles open as a grid, not their tray.
   const typed = asView(display.view);
   if (typed && (typed !== "many" || many)) return typed;
@@ -145,7 +147,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // "Edit details" from a context menu arrives as ?edit=1.
   const [editing, setEditing] = useState(() => params.edit === "1");
-  const typeField = useRef<HTMLSelectElement>(null);
   const menuDeps = useMenuDeps();
   // Closing the dialog drops ?edit=1, so a reload does not reopen it.
   useEffect(() => {
@@ -266,9 +267,24 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";
-  const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
-  // Sorting by rank asks this or that for whatever has no place yet (plans/07 step 10); only the owner ranks.
-  const unranked = c.kind === "ranked" && view === "ranked" && admin && !savedMode ? items.filter((i) => i.score == null) : [];
+  // Rank (plans/54) needs one type across the collection; anyone who can comment ranks it for themselves, and sorting by rank asks this or that.
+  const rankable = !savedMode && Boolean(c.item_type || (shared && c.type));
+  const ranking = rankable && isRank(sort);
+  const canRank = ranking && signedIn && (c.role === "comment" || canEdit);
+  const owner = c.owner.display_name || `@${c.owner.handle}`;
+  const sortOptions: [ItemSort, string][] = [
+    ...ITEM_SORTS,
+    ...(rankable
+      ? ([
+          ...(signedIn ? [["rank_mine", "Ranked by me"] as [ItemSort, string]] : []),
+          ...(own ? [] : [["rank_owner", `Ranked by ${owner}`] as [ItemSort, string]]),
+          ["rank_everyone", "Ranked by everyone"],
+          ...(c.rankers ?? []).filter((p) => p.id !== c.owner.id && p.id !== me?.id).map((p) => [`rank@${p.handle}`, `Ranked by ${p.display_name || `@${p.handle}`}`] as [ItemSort, string]),
+        ] as [ItemSort, string][])
+      : []),
+  ];
+  // The owner's own ranking is "mine" to them; "rank" alone is the owner's.
+  const shownSort: ItemSort = own && (sort === "rank" || sort === "rank_owner") ? "rank_mine" : sort === "rank" ? "rank_owner" : sort;
 
   // Drag and drop (plans/52). A section as the API names it: null for the first, the default.
   const dnd = useDnd();
@@ -282,7 +298,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return sec ? splitHeader(sec.header ?? null).title || c.title : c.title;
   };
   // Drops beside things reorder only in hand order, in a view that shows hand order.
-  const canReorder = canEdit && sort === "position" && view !== "ranked" && c.kind !== "ranked";
+  const canReorder = canEdit && sort === "position";
   const itemDnd = (axis: ItemDndContext["axis"]): ItemDndContext | null =>
     signedIn
       ? {
@@ -422,11 +438,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     { value: "grid", label: "Grid", icon: "grid" },
     { value: "stack", label: "Stack", icon: "text" },
     ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All", icon: (many.many?.icon ?? "grid") as IconName }] : []),
-    ...(c.kind === "ranked" ? [{ value: "ranked" as const, label: "Ranked", icon: "ranked" as const }] : []),
   ];
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
-    void act.submit({ intent: "edit", default_view: view, default_sort: sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size, display_pane: display.pane });
+    // One person's ranking isn't a default; the owner's is what it stands for.
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort.startsWith("rank@") ? "rank_owner" : sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size, display_pane: display.pane });
     setSavedKey(defaultsKey);
   };
 
@@ -504,7 +520,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {sectioned && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <Menu trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
-                <ViewSettings view={view} views={viewChoices} onView={setView} sort={view === "ranked" ? undefined : { value: sort, options: ITEM_SORTS, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
+                <ViewSettings view={view} views={viewChoices} onView={setView} sort={{ value: shownSort, options: sortOptions, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
               </Menu>
             </div>
           </div>
@@ -515,7 +531,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       {chips}
       {!selecting && !reordering && (c.tags ?? []).length > 0 && <TagChips tags={c.tags ?? []} current={tag} />}
 
-      {!selecting && !reordering && unranked.length > 0 && <div className="mt-6"><RankCompare collectionId={c.id} unranked={unranked} /></div>}
+      {!selecting && !reordering && canRank && <div className="mt-6"><RankCompare key={c.id} collectionId={c.id} /></div>}
 
       <div className="mt-6">
         {/* Without sections, the whole list takes drops at its end (plans/52). */}
@@ -616,8 +632,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             </div>
           ) : (
             <ol className="flex flex-col">
-              {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
+              {items.map((item, i) => (
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={ranking && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
               ))}
             </ol>
           )}
@@ -649,22 +665,23 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             {c.kind !== "saved" && (
               <div>
                 <label className="field-label" htmlFor="edit-type">Holds</label>
-                <select ref={typeField} id="edit-type" className="field" name="type" defaultValue={c.item_type ? typeKey({ media_type: c.item_type, subtype: c.item_subtype ?? null }) : ""}>
+                <select id="edit-type" className="field" name="type" defaultValue={c.item_type ? typeKey({ media_type: c.item_type, subtype: c.item_subtype ?? null }) : ""}>
                   <option value="">{c.type && c.type_source === "items" ? `Anything (so far, ${typeMeta(c.type).plural.toLowerCase()})` : "Anything"}</option>
                   {TYPE_OPTIONS.map((t) => <option key={t.key} value={t.key}>{t.meta.plural}</option>)}
                 </select>
               </div>
             )}
-            {/* A hand-ordered collection can become ranked (plans/07 step 10); its things are then placed by this or that. */}
-            {c.kind === "list" && sections.length <= 1 && (
-              <label className="flex items-start gap-3">
-                <input type="checkbox" name="kind" value="ranked" className="mt-1" onChange={(e) => {
-                  // Ranking needs a type: take the one the things already share when none is set.
-                  const f = typeField.current;
-                  if (e.target.checked && f && !f.value && c.type && c.type_source === "items") f.value = typeKey(c.type);
-                }} />
-                <span><span className="body-large">Rank by comparison</span><br /><span className="body-small muted">The order by hand is set aside, and you place each thing by choosing between two. This can't be undone.</span></span>
-              </label>
+            {/* What ranking starts with (plans/54): a list of favourites implies liked, and the first question is skipped. */}
+            {c.kind !== "saved" && (
+              <div>
+                <label className="field-label" htmlFor="edit-rank-tier">When ranking, everything here was</label>
+                <select id="edit-rank-tier" className="field" name="rank_tier" defaultValue={c.rank_tier ?? ""}>
+                  <option value="">Asked each time</option>
+                  <option value="liked">Liked</option>
+                  <option value="fine">Fine</option>
+                  <option value="disliked">Not liked</option>
+                </select>
+              </div>
             )}
             <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={act.busy}>Save</button></div>
           </act.Form>
@@ -688,6 +705,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 }
 
 const KIND_LABEL: Record<string, string> = { list: "Collection", ranked: "Ranked collection", saved: "Saved" };
+
 
 /** A grid of things, coming in from its middle outwards when it first shows (lib/reveal.ts). */
 function ItemGrid({ size, className = "", children }: { size: Display["size"]; className?: string; children: ReactNode }) {

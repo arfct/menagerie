@@ -199,7 +199,7 @@ function RailCollection({ c, me, current, collapsed }: { c: NavCollection; me: P
   const { pathname } = useHere();
   const path = navPath(c, me);
   const menu = useContextMenu(() => collectionEntries({ c: { id: c.id, title: c.title, kind: c.kind as CollectionSummary["kind"] }, path, admin: true, signedIn: true, here: pathname }, deps));
-  const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : c.kind === "ranked" ? "ranked" : "bookmarks";
+  const icon: IconName = c.item_type ? typeMeta({ media_type: c.item_type, subtype: c.item_subtype }).icon : "bookmarks";
   // The person's own collections take drops (plans/52); held over, one opens.
   const { ref, over } = useRailTarget({ kind: "collection", collectionId: c.id, canEdit: true, title: c.title, path });
   return (

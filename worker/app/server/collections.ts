@@ -37,7 +37,13 @@ function keyedIds(request: Request): string[] {
 
 const tagQuery = (tag: string | null | undefined, first = true) => (tag ? `${first ? "?" : "&"}tag=${encodeURIComponent(tag)}` : "");
 /** The path with the items' order asked for, when one is. */
-const withSort = (path: string, sort: string | null | undefined) => (sort ? `${path}${path.includes("?") ? "&" : "?"}sort=${encodeURIComponent(sort)}` : path);
+/** The order as the API takes it; one person's ranking, `rank@handle` in the page's address, is the rank sort with a ranker (plans/54). */
+const withSort = (path: string, sort: string | null | undefined) => {
+  if (!sort) return path;
+  const join = path.includes("?") ? "&" : "?";
+  const one = /^rank@(.+)$/.exec(sort);
+  return one ? `${path}${join}sort=rank&ranker=${encodeURIComponent(one[1]!)}` : `${path}${join}sort=${encodeURIComponent(sort)}`;
+};
 
 /** The person's own collections, with Saved first: what the add flow and the menus choose from. */
 export const listCollections = createServerFn().handler(async (): Promise<{ signedIn: boolean; collections: CollectionSummary[] }> => {
@@ -362,7 +368,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
           json.item_type = type?.media_type ?? null;
           json.item_subtype = type?.subtype ?? null;
         }
-        if (form.get("kind") === "ranked") json.kind = "ranked";
+        if (form.has("rank_tier")) json.rank_tier = String(form.get("rank_tier") ?? "") || null;
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};

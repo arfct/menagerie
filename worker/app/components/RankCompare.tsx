@@ -1,20 +1,33 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EntityImage } from "./Cover";
 import { useDnd } from "./ItemDnd";
 import { describeEntity, typeLabel, type Item } from "../lib/types";
+import { stepFor, TIERS, type Comparison, type Tier } from "../../src/ranking/core";
 
-// This or that (plans/07 step 10): in the ranked order, each thing not yet
-// placed is slotted by asking which of two the owner likes more. The server
-// keeps every answer and runs the binary search, following answers
-// transitively (worker/src/ranking); this card asks the pair it names and
-// sends the tap back.
+// This or that (plans/54). The card loads the viewer's whole ranking in one
+// call and runs the search here, with the same code the server runs
+// (src/ranking/core), so the next pair is on screen the moment a tap lands
+// and its pictures are already loaded. Each answer is sent behind the tap, in
+// order; the server replays it and slots things where the card did.
+// Questions move between the unplaced things at random, one question each,
+// and which side a thing shows on is random too.
 
 type Entity = Item["entity"];
-interface Step {
-  done: boolean;
-  against?: Entity;
-  remaining?: number;
+
+interface Loaded {
+  implied: Tier | null;
+  tiers: Record<Tier, string[]>;
+  /** Unplaced things and the tier each was given, if any. */
+  unplaced: Map<string, Tier | null>;
+  answers: Comparison[];
+  entities: Record<string, Entity>;
 }
+
+type Question = { id: string; kind: "tier" } | { id: string; kind: "pair"; against: string; flip: boolean };
+/** What Undo takes back. */
+type Done = { kind: "answer"; id: string; placed: Tier | null } | { kind: "tier"; id: string } | { kind: "placed"; id: string; tier: Tier };
+
+const TIER_LABEL: Record<Tier, string> = { liked: "Liked it", fine: "It was fine", disliked: "Didn't like it" };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, { credentials: "same-origin", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
@@ -23,105 +36,234 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-function Choice({ entity, onPick, disabled }: { entity: Entity; onPick: () => void; disabled: boolean }) {
+const preloaded = new Set<string>();
+function preload(e: Entity | undefined) {
+  const url = e?.preview_url;
+  if (!url || preloaded.has(url) || typeof Image === "undefined") return;
+  preloaded.add(url);
+  const img = new Image();
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+}
+
+const tierOf = (s: Loaded, id: string): Tier | null => s.unplaced.get(id) ?? s.implied;
+const blockedFor = (s: Loaded, tier: Tier) => new Set(TIERS.filter((t) => t !== tier).flatMap((t) => s.tiers[t]));
+
+/** The question for one thing, or null when it is placed by what is already known (then `place` says where). */
+function questionFor(s: Loaded, id: string): { q: Question } | { place: number; tier: Tier } {
+  const tier = tierOf(s, id);
+  if (!tier) return { q: { id, kind: "tier" } };
+  const step = stepFor(s.tiers[tier], s.answers, id, blockedFor(s, tier));
+  if (step.done) return { place: step.position!, tier };
+  return { q: { id, kind: "pair", against: step.against!, flip: Math.random() < 0.5 } };
+}
+
+function Choice({ entity, onPick }: { entity: Entity; onPick: () => void }) {
   const words = describeEntity(entity);
   return (
-    <button type="button" className="rank-choice" onClick={onPick} disabled={disabled}>
+    <button type="button" className="rank-choice" onClick={onPick}>
       <span className="cover has-image"><EntityImage entity={entity} /></span>
       <span className="title-medium line-clamp-2">{words.title ?? typeLabel(entity)}</span>
     </button>
   );
 }
 
-/** A random one of `ids` other than `not`, when there is another. */
-function another(ids: string[], not: string | null): string | null {
-  const rest = ids.filter((id) => id !== not);
-  return rest.length ? rest[Math.floor(Math.random() * rest.length)]! : (ids[0] ?? null);
-}
-
-/**
- * Asks which of two things comes first until every unplaced item has a slot.
- * The questions move between the unplaced things at random, one question
- * each, rather than finishing one thing before the next; which side each
- * thing shows on is random too. The server keeps every answer, so taking
- * up a thing again picks up where its search left off.
- */
-export function RankCompare({ collectionId, unranked }: { collectionId: string; unranked: Item[] }) {
+/** Asks which of two things the viewer likes more until everything they can rank here is placed. */
+export function RankCompare({ collectionId }: { collectionId: string }) {
   const dnd = useDnd();
-  // Things passed over for this visit come back on the next one.
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const candidates = unranked.filter((i) => !skipped.has(i.entity.id));
-  const ids = candidates.map((i) => i.entity.id);
-  const [seed] = useState(() => Math.random());
-  const [chosen, setChosen] = useState<string | null>(null);
-  const current = candidates.find((i) => i.entity.id === chosen) ?? candidates[Math.floor(seed * candidates.length)] ?? null;
-  const [step, setStep] = useState<{ for: string; step: Step; flip: boolean } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [s, setS] = useState<Loaded | null>(null);
+  const [q, setQ] = useState<Question | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const entityId = current?.entity.id ?? null;
+  // How many steps Undo can take back, mirrored from `history` for drawing.
+  const [depth, setDepth] = useState(0);
+  const skipped = useRef(new Set<string>());
+  const history = useRef<Done[]>([]);
+  // Answers go to the server one after another, behind the taps.
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const dirty = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const send = useCallback((path: string, init?: RequestInit) => {
+    chain.current = chain.current.then(() => call(`/collections/${collectionId}/ranking${path}`, init)).catch((e: Error) => setError(e.message));
+  }, [collectionId]);
+
+  /** The list below shows the new order once the taps pause and the answers are in. */
+  const refreshSoon = useCallback(() => {
+    dirty.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      void chain.current.then(() => {
+        if (!dirty.current) return;
+        dirty.current = false;
+        dnd?.refresh();
+      });
+    }, 1200);
+  }, [dnd]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  /** Moves on to another thing (not `not`, when there is another), placing any that need no question on the way. */
+  const moveOn = useCallback((state: Loaded, not: string | null): [Loaded, Question | null] => {
+    let st = state;
+    for (;;) {
+      const open = [...st.unplaced.keys()].filter((id) => !skipped.current.has(id));
+      if (open.length === 0) return [st, null];
+      const others = open.filter((id) => id !== not);
+      const pool = others.length ? others : open;
+      const id = pool[Math.floor(Math.random() * pool.length)]!;
+      const r = questionFor(st, id);
+      if ("q" in r) {
+        if (r.q.kind === "pair") preload(st.entities[r.q.against]);
+        preload(st.entities[id]);
+        return [st, r.q];
+      }
+      // The first thing in a tier, or a tie already answered: placed without asking.
+      st = placeAt(st, id, r.tier, r.place);
+      history.current.push({ kind: "placed", id, tier: r.tier });
+      send(`/next?entity_id=${encodeURIComponent(id)}`);
+      refreshSoon();
+    }
+  }, [send, refreshSoon]);
 
   useEffect(() => {
-    if (!entityId) return;
     let live = true;
-    call<Step>(`/collections/${collectionId}/ranking/next?entity_id=${encodeURIComponent(entityId)}`).then(
-      (s) => {
+    call<{ implied_tier: Tier | null; tiers: Record<Tier, string[]>; unplaced: { entity_id: string; tier: Tier | null }[]; answers: Comparison[]; entities: Record<string, Entity> }>(`/collections/${collectionId}/ranking`).then(
+      (d) => {
         if (!live) return;
-        setStep({ for: entityId, step: s, flip: Math.random() < 0.5 });
-        // The first thing in an empty order needs no question.
-        if (s.done) dnd?.refresh();
+        const loaded: Loaded = { implied: d.implied_tier, tiers: { liked: d.tiers.liked ?? [], fine: d.tiers.fine ?? [], disliked: d.tiers.disliked ?? [] }, unplaced: new Map(d.unplaced.map((u) => [u.entity_id, u.tier])), answers: d.answers, entities: d.entities };
+        // Small rankings load every picture now, so no tap waits on one.
+        Object.values(d.entities).slice(0, 120).forEach(preload);
+        const [st, next] = moveOn(loaded, null);
+        setS(st);
+        setQ(next);
       },
       (e: Error) => live && setError(e.message),
     );
     return () => {
       live = false;
     };
-  }, [collectionId, entityId, dnd]);
+  }, [collectionId, moveOn]);
 
+  if (error) return <section className="rank-compare mb-6"><p className="body-medium text-error">{error}</p></section>;
+  if (!s || !q) return null;
+  const current = s.entities[q.id];
   if (!current) return null;
-  const shown = step && step.for === current.entity.id ? step : null;
-  const against = shown && !shown.step.done ? shown.step.against : undefined;
 
-  const pick = (winner: string, loser: string) => {
-    setBusy(true);
-    const was = current.entity.id;
-    call<Step>(`/collections/${collectionId}/ranking/compare`, { method: "POST", body: JSON.stringify({ winner, loser }) }).then(
-      (s) => {
-        setBusy(false);
-        if (s.done) dnd?.refresh();
-        // The next question is about another thing, when there is one; this one waits its turn.
-        const next = another(s.done ? ids.filter((id) => id !== was) : ids, was);
-        if (next && next !== was) setChosen(next);
-        else setStep({ for: was, step: s, flip: Math.random() < 0.5 });
-      },
-      (e: Error) => {
-        setBusy(false);
-        setError(e.message);
-      },
-    );
+  const answer = (winner: string, loser: string, tie = false) => {
+    const tier = tierOf(s, q.id)!;
+    const answers = [...s.answers, { winner, loser, at: new Date().toISOString(), ...(tie ? { tie: true } : {}) }];
+    send("/compare", { method: "POST", body: JSON.stringify({ winner, loser, ...(tie ? { tie: true } : {}) }) });
+    let st: Loaded = { ...s, answers };
+    const step = stepFor(st.tiers[tier], answers, q.id, blockedFor(st, tier));
+    if (step.done) {
+      st = placeAt(st, q.id, tier, step.position!);
+      refreshSoon();
+    }
+    history.current.push({ kind: "answer", id: q.id, placed: step.done ? tier : null });
+    const [after, next] = moveOn(st, q.id);
+    setDepth(history.current.length);
+    setS(after);
+    setQ(next);
   };
 
-  const pair = against ? (shown!.flip ? [against, current.entity] : [current.entity, against]) : null;
+  const chooseTier = (tier: Tier) => {
+    send("/tier", { method: "POST", body: JSON.stringify({ entity_id: q.id, tier }) });
+    history.current.push({ kind: "tier", id: q.id });
+    setDepth(history.current.length);
+    let st: Loaded = { ...s, unplaced: new Map(s.unplaced).set(q.id, tier) };
+    // The thing just given a tier is asked about next.
+    const r = questionFor(st, q.id);
+    if ("q" in r) {
+      if (r.q.kind === "pair") preload(st.entities[r.q.against]);
+      setS(st);
+      setQ(r.q);
+      return;
+    }
+    st = placeAt(st, q.id, r.tier, r.place);
+    refreshSoon();
+    const [after, next] = moveOn(st, q.id);
+    setDepth(history.current.length);
+    setS(after);
+    setQ(next);
+  };
+
+  const undo = () => {
+    let st: Loaded = s;
+    let last = history.current.pop();
+    // Things placed without a question go back with the step before them.
+    while (last?.kind === "placed") {
+      st = unplace(st, last.id, last.tier);
+      send("/tier", { method: "POST", body: JSON.stringify({ entity_id: last.id, tier: st.implied ? null : last.tier }) });
+      last = history.current.pop();
+    }
+    setDepth(history.current.length);
+    if (!last) {
+      const [after, next] = moveOn(st, null);
+      setS(after);
+      setQ(next);
+      return;
+    }
+    if (last.kind === "answer") {
+      send("/last", { method: "DELETE" });
+      st = { ...st, answers: st.answers.slice(0, -1) };
+      if (last.placed) st = unplace(st, last.id, last.placed);
+    } else if (last.kind === "tier") {
+      send("/tier", { method: "POST", body: JSON.stringify({ entity_id: last.id, tier: null }) });
+      const id = last.id;
+      st = { ...st, tiers: { liked: st.tiers.liked.filter((x) => x !== id), fine: st.tiers.fine.filter((x) => x !== id), disliked: st.tiers.disliked.filter((x) => x !== id) }, unplaced: new Map(st.unplaced).set(id, null) };
+    }
+    refreshSoon();
+    const r = questionFor(st, last.id);
+    setS(st);
+    setQ("q" in r ? r.q : null);
+  };
+
+  const skip = () => {
+    skipped.current.add(q.id);
+    const [st, next] = moveOn(s, q.id);
+    setS(st);
+    setQ(next);
+  };
+
+  const against = q.kind === "pair" ? s.entities[q.against] : undefined;
+  const pair = q.kind === "pair" && against ? (q.flip ? [against, current] : [current, against]) : null;
   return (
     <section className="rank-compare mb-6" aria-label="This or that">
-      <div className="mb-3 flex items-baseline gap-3">
-        <h2 className="title-medium grow">Which do you like more?</h2>
-        <button type="button" className="btn btn-text" disabled={busy} onClick={() => {
-          setError(null);
-          setSkipped((s) => new Set(s).add(current.entity.id));
-          setChosen(another(ids.filter((id) => id !== current.entity.id), null));
-        }}>Skip</button>
+      <div className="mb-3 flex items-baseline gap-1">
+        <h2 className="title-medium grow">{q.kind === "tier" ? "How was it?" : "Which do you like more?"}</h2>
+        {depth > 0 && <button type="button" className="btn btn-text" onClick={undo}>Undo</button>}
+        <button type="button" className="btn btn-text" onClick={skip}>Skip</button>
       </div>
-      {error ? (
-        <p className="body-medium text-error">{error}</p>
-      ) : pair ? (
-        <div className="rank-pair">
-          <Choice entity={pair[0]!} disabled={busy} onPick={() => pick(pair[0]!.id, pair[1]!.id)} />
-          <span className="label-large muted self-center">or</span>
-          <Choice entity={pair[1]!} disabled={busy} onPick={() => pick(pair[1]!.id, pair[0]!.id)} />
+      {q.kind === "tier" ? (
+        <div className="rank-tier">
+          <span className="rank-choice static"><span className="cover has-image"><EntityImage entity={current} /></span><span className="title-medium line-clamp-2">{describeEntity(current).title ?? typeLabel(current)}</span></span>
+          <div className="flex flex-col justify-center gap-2">
+            {TIERS.map((t) => <button key={t} type="button" className="btn btn-tonal" onClick={() => chooseTier(t)}>{TIER_LABEL[t]}</button>)}
+          </div>
         </div>
-      ) : (
-        <div className="rank-pair" aria-busy="true" />
-      )}
+      ) : pair ? (
+        <>
+          <div className="rank-pair">
+            <Choice entity={pair[0]!} onPick={() => answer(pair[0]!.id, pair[1]!.id)} />
+            <span className="label-large muted self-center">or</span>
+            <Choice entity={pair[1]!} onPick={() => answer(pair[1]!.id, pair[0]!.id)} />
+          </div>
+          <div className="rank-close"><button type="button" className="btn btn-text" onClick={() => answer(q.id, (q as { against: string }).against, true)}>Too close to call</button></div>
+        </>
+      ) : null}
     </section>
   );
+}
+
+function placeAt(s: Loaded, id: string, tier: Tier, index: number): Loaded {
+  const list = [...s.tiers[tier]];
+  list.splice(index, 0, id);
+  const unplaced = new Map(s.unplaced);
+  unplaced.delete(id);
+  return { ...s, tiers: { ...s.tiers, [tier]: list }, unplaced };
+}
+
+function unplace(s: Loaded, id: string, tier: Tier): Loaded {
+  return { ...s, tiers: { ...s.tiers, [tier]: s.tiers[tier].filter((x) => x !== id) }, unplaced: new Map(s.unplaced).set(id, s.implied ? null : tier) };
 }

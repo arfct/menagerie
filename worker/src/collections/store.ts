@@ -37,6 +37,8 @@ export interface CollectionBody {
   /** The schema.org type for JSON-LD items when declared (plans/15). */
   item_subtype?: string | null;
   category?: string | null;
+  /** The tier rankings here take without asking (plans/54). */
+  rank_tier?: "liked" | "fine" | "disliked" | null;
   display?: DisplayOverride | null;
   /** The sections, in order (plans/30). Absent or empty: one default section whose header is `description` and whose view is `default_view`. */
   sections?: Section[] | null;
@@ -296,14 +298,6 @@ export async function updateCollectionBody(env: Env, row: CollectionRow, patch: 
   return (await getCollection(env, row.id))!;
 }
 
-/** A hand-ordered collection becomes ranked: every item loses its place and is placed again by comparison. */
-export async function makeRanked(env: Env, row: CollectionRow): Promise<void> {
-  await env.DB.batch([
-    env.DB.prepare("UPDATE entity SET subtype = 'ranked', updated_at = ? WHERE id = ?").bind(nowIso(), row.id),
-    env.DB.prepare("UPDATE relation SET position = NULL WHERE kind = 'member' AND from_id = ?").bind(row.id),
-  ]);
-}
-
 export async function touch(env: Env, collectionId: string): Promise<void> {
   await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind(nowIso(), collectionId).run();
 }
@@ -362,7 +356,11 @@ export async function memberCount(env: Env, collectionId: string, section?: stri
  * The order a collection's items come in: by hand (their positions, the
  * default), newest added first, most recently changed first, or by name.
  */
-export type ItemSort = "position" | "added" | "updated" | "name";
+/** Rank orders (plans/54): the viewer's own, the owner's (plain rank too), or everyone's. */
+export type RankSort = "rank" | "rank_mine" | "rank_owner" | "rank_everyone";
+export type KeyedSort = "added" | "updated" | "name";
+export type ItemSort = "position" | KeyedSort | RankSort;
+export const isRankSort = (s: unknown): s is RankSort => s === "rank" || s === "rank_mine" || s === "rank_owner" || s === "rank_everyone";
 
 /**
  * Where a page of members ends (plans/24, 29): for hand order, the last
@@ -370,6 +368,11 @@ export type ItemSort = "position" | "added" | "updated" | "name";
  * the other orders, the last row's sort value and id.
  */
 export type MemberCursor = { section: string | null; position: number | null; id: string } | { sort: Exclude<ItemSort, "position">; value: string; id: string };
+
+/** A rank order's page cursor: the offset into the computed order, since rank isn't a column. */
+export function rankCursor(sort: RankSort, offset: number): string {
+  return `k.${sort}.${btoa(JSON.stringify([String(offset), ""])).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+}
 
 /** A member as `members` reads it: the relation, with the thing's name when the list is ordered by name. */
 export type MemberRow = RelationRow & { sort_title?: string };
@@ -385,7 +388,7 @@ export function encodeCursor(row: MemberRow, sort: ItemSort = "position"): strin
 /** The place back from a cursor. Two parts, as cursors were before plans/30, read as the default section; a bare number, as before plans/24, as that position with no id. */
 export function decodeCursor(cursor: string | undefined): MemberCursor | undefined {
   if (cursor === undefined || cursor === "") return undefined;
-  const keyed = /^k\.(added|updated|name)\.([A-Za-z0-9_-]+)$/.exec(cursor);
+  const keyed = /^k\.(added|updated|name|rank|rank_mine|rank_owner|rank_everyone)\.([A-Za-z0-9_-]+)$/.exec(cursor);
   if (keyed) {
     try {
       const bin = atob(keyed[2]!.replace(/-/g, "+").replace(/_/g, "/"));
@@ -409,14 +412,15 @@ export function decodeCursor(cursor: string | undefined): MemberCursor | undefin
 }
 
 /** Each order's SQL: what it sorts by, and the rows after a cursor's value and id. */
-const ITEM_ORDERS: Record<Exclude<ItemSort, "position">, { order: string; after: string; binds: (value: string, id: string) => unknown[] }> = {
+const ITEM_ORDERS: Record<KeyedSort, { order: string; after: string; binds: (value: string, id: string) => unknown[] }> = {
   added: { order: "r.id DESC", after: "r.id < ?", binds: (_v, id) => [id] },
   updated: { order: "r.updated_at DESC, r.id DESC", after: "(r.updated_at < ? OR (r.updated_at = ? AND r.id < ?))", binds: (v, id) => [v, v, id] },
   name: { order: "sort_title COLLATE NOCASE, r.id", after: "(coalesce(e.title, '') COLLATE NOCASE > ? OR (coalesce(e.title, '') COLLATE NOCASE = ? AND r.id > ?))", binds: (v, id) => [v, v, id] },
 };
 
 export async function members(env: Env, row: CollectionRow, opts: { after?: MemberCursor; limit: number; tag?: string | null; sort?: ItemSort; section?: string | null }): Promise<MemberRow[]> {
-  const sort = opts.sort ?? "position";
+  // A rank order is computed by the caller (plans/54); asked of this, it's hand order.
+  const sort: "position" | KeyedSort = opts.sort && !isRankSort(opts.sort) ? opts.sort : "position";
   const body = parseBody(row);
   const idx = sectionIndexSql(body, "r.");
   // Ranked collections hold unslotted items with a null position; they list last within their section.
@@ -430,7 +434,7 @@ export async function members(env: Env, row: CollectionRow, opts: { after?: Memb
   if (opts.after) {
     if ("sort" in opts.after) {
       // A cursor from one order doesn't resume another; such a page starts over.
-      if (opts.after.sort === sort) {
+      if (opts.after.sort === sort && !isRankSort(opts.after.sort)) {
         conds.push(ITEM_ORDERS[opts.after.sort].after);
         binds.push(...ITEM_ORDERS[opts.after.sort].binds(opts.after.value, opts.after.id));
       }

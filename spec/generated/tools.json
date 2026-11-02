@@ -228,8 +228,16 @@
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
+        },
+        "ranker": {
+          "type": "string",
+          "description": "With a rank sort, rank by this person (a handle or id) instead (plans/54)."
         }
       },
       "additionalProperties": false
@@ -1093,6 +1101,7 @@
         },
         "kind": {
           "type": "string",
+          "description": "ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it.",
           "enum": [
             "list",
             "ranked",
@@ -1173,16 +1182,21 @@
         },
         "default_sort": {
           "type": "string",
-          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
           "enum": [
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
         },
         "kind": {
           "type": "string",
+          "description": "ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it.",
           "enum": [
             "list",
             "ranked",
@@ -1207,7 +1221,7 @@
         "item_type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-          "description": "Declares what the collection holds (plans/15). Required for ranked collections."
+          "description": "Declares what the collection holds (plans/15)."
         },
         "item_subtype": {
           "type": "string",
@@ -1218,6 +1232,15 @@
           "type": "string",
           "maxLength": 100,
           "description": "Ranking category, such as coffee."
+        },
+        "rank_tier": {
+          "type": "string",
+          "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+          "enum": [
+            "liked",
+            "fine",
+            "disliked"
+          ]
         },
         "display": {
           "type": "object",
@@ -1506,8 +1529,16 @@
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
+        },
+        "ranker": {
+          "type": "string",
+          "description": "With a rank sort, rank by this person (a handle or id) instead (plans/54)."
         },
         "tag": {
           "type": "string",
@@ -1767,12 +1798,16 @@
           "oneOf": [
             {
               "type": "string",
-              "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+              "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
               "enum": [
                 "position",
                 "added",
                 "updated",
-                "name"
+                "name",
+                "rank",
+                "rank_mine",
+                "rank_owner",
+                "rank_everyone"
               ]
             },
             {
@@ -1918,7 +1953,24 @@
           "enum": [
             "ranked"
           ],
-          "description": "Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only."
+          "description": "For older clients: the same as default_sort rank_owner (plans/54)."
+        },
+        "rank_tier": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+              "enum": [
+                "liked",
+                "fine",
+                "disliked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The tier rankings here take without asking; null asks."
         }
       },
       "required": [
@@ -3058,7 +3110,7 @@
   {
     "name": "next_comparison",
     "operationId": "nextComparison",
-    "description": "The next pair to compare while slotting an entity",
+    "description": "The next question while placing a thing in the viewer's ranking\n\nAsks for the tier first (`ask: tier`) when the thing has none and the collection implies none; then a pair, until done. Needs the comment role.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3097,9 +3149,67 @@
     ]
   },
   {
+    "name": "rank_tier",
+    "operationId": "rankTier",
+    "description": "Put a thing in a tier of the viewer's ranking\n\nliked, fine, or disliked; a change of tier drops its place, to be found again within the new tier. null removes the thing from the viewer's ranking.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        },
+        "tier": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+              "enum": [
+                "liked",
+                "fine",
+                "disliked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "entity_id",
+        "tier"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
     "name": "compare",
     "operationId": "compare",
-    "description": "Record that one entity beats another\n\nThe raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).",
+    "description": "Record that one thing beats another in the viewer's ranking\n\nThe raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3117,6 +3227,9 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        },
+        "tie": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3132,6 +3245,41 @@
       "readOnlyHint": false,
       "destructiveHint": false,
       "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "undo_comparison",
+    "operationId": "undoComparison",
+    "description": "Undo the viewer's latest answer\n\nA thing that answer placed loses its place again, so the next question is the one undone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
       "openWorldHint": false
     },
     "securitySchemes": [

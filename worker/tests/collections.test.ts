@@ -213,14 +213,16 @@ describe("collections", () => {
     expect((await call("POST", `/collections/${c.id}/grants`, { headers: f.headers, body: { principal_kind: "public", role: "view" } })).status).toBe(403);
   });
 
-  it("requires item_type for ranked and refuses reorder on ranked", async () => {
+  it("makes a ranked collection a list that opens sorted by rank, still ordered by hand too (plans/54)", async () => {
     const a = await makePerson("ada");
-    expect((await call("POST", "/collections", { headers: a.headers, body: { title: "Top", kind: "ranked" } })).status).toBe(400);
+    const made = await call("POST", "/collections", { headers: a.headers, body: { title: "Top", kind: "ranked" } });
+    expect(made.status).toBe(201);
+    expect(made.json).toMatchObject({ kind: "list", default_sort: "rank_owner" });
     const r = await list(a.headers, "Top coffee", { kind: "ranked", item_type: LD_JSON, category: "coffee" });
     const p = await place(a.headers, "Ranked place");
     const added = await call("POST", `/collections/${r.id}/items`, { headers: a.headers, body: { items: [{ entity_id: p }] } });
     const itemId = (added.json.added as Json[])[0]!.id;
-    expect((await call("POST", `/collections/${r.id}/reorder`, { headers: a.headers, body: { item_id: itemId, after: null } })).status).toBe(400);
+    expect((await call("POST", `/collections/${r.id}/reorder`, { headers: a.headers, body: { item_id: itemId, after: null } })).status).toBe(200);
   });
 
   it("counts the things a person keeps by kind, once each, only in collections they own", async () => {
@@ -395,7 +397,7 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     expect(((await call("GET", "/me/saved", { headers: a.headers })).json.items as unknown[]).length).toBe(1);
   });
 
-  it("pages a long collection by a cursor that reaches unslotted ranked items too", async () => {
+  it("pages a long collection by a cursor, in hand order and in rank order", async () => {
     const a = await makePerson("pager");
     const plain = await list(a.headers, "Cast");
     // One add_items call makes and adds all 120: a request each took long enough to time out under a full parallel run.
@@ -417,12 +419,12 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     const pair = await call("GET", `/collections/${plain.id}?cursor=${encodeURIComponent((one.json.next as string).slice(1))}`, { headers: a.headers });
     expect((pair.json.items as Json[]).length).toBe(20);
 
-    // Ranked: every item unslotted, so every position is null; the pair cursor still walks them all.
+    // Sorted by rank with nothing ranked yet: everything in hand order, paged by an offset into the computed order (plans/54).
     const ranked = await list(a.headers, "Hot", { kind: "ranked", item_type: LD_JSON, item_subtype: "Person" });
     await call("POST", `/collections/${ranked.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
     const r1 = await call("GET", `/collections/${ranked.id}`, { headers: a.headers });
     expect((r1.json.items as Json[]).length).toBe(100);
-    expect(r1.json.next).toMatch(/^::[0-9A-Z]{26}$/);
+    expect(r1.json.next).toMatch(/^k\.rank_owner\./);
     const r2 = await call("GET", `/collections/${ranked.id}?cursor=${encodeURIComponent(r1.json.next as string)}`, { headers: a.headers });
     expect((r2.json.items as Json[]).length).toBe(20);
     expect(r2.json.next).toBeNull();

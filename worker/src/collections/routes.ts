@@ -15,15 +15,15 @@ import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
 import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
-import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize } from "./serialize";
+import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize, type ItemRank } from "./serialize";
 import { threadsFor } from "../comments/routes";
-import { rankedMembers, scoreFor } from "../ranking";
+import { allScores, everyone } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, makeRanked } from "./store";
+  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
@@ -36,10 +36,51 @@ export const collections = new Hono<ApiEnv>();
 
 const PAGE = 100;
 
-/** Entity id to derived score for a ranked collection's slotted items. */
-async function rankScores(env: ApiEnv["Bindings"], collectionId: string): Promise<Map<string, number>> {
-  const { ranked } = await rankedMembers(env, collectionId);
-  return new Map(ranked.map((r, i) => [r.to_id!, scoreFor(i, ranked.length)]));
+/**
+ * A page of a collection in a rank order (plans/54). Rank isn't a column, so
+ * the order is computed over every member: things the ranking placed first,
+ * by its order (a person's) or by score (everyone's, then by how many ranked
+ * it, then the owner's order), then the rest in hand order. The cursor is the
+ * offset into that order.
+ */
+async function rankPage(c: Ctx, row: CollectionRow, sort: RankSort, offset: number, tag: string | null) {
+  const viewer = c.var.viewer;
+  const ranker = (c.var.validated.query as { ranker?: string } | undefined)?.ranker ?? c.req.query("ranker");
+  const [all, rows] = await Promise.all([allScores(c.env, row.id), members(c.env, row, { limit: 5000, tag, sort: "position" })]);
+  let who: string | "everyone";
+  if (ranker) who = ((await getPerson(c.env, ranker)) ?? (await getPersonByHandle(c.env, ranker.replace(/^@/, "").toLowerCase())))?.id ?? "";
+  else if (sort === "rank_everyone") who = "everyone";
+  else if (sort === "rank_mine") who = viewer?.personId ?? "";
+  else who = row.owner_id;
+  const together = everyone(all);
+  const owner = all.get(row.owner_id);
+  const mine = viewer ? all.get(viewer.personId) : undefined;
+  const hand = new Map(rows.map((r, i) => [r.id, i]));
+  const one = who === "everyone" ? null : all.get(who);
+  const placed = rows.filter((r) => (one ? one.has(r.to_id!) : who === "everyone" && together.has(r.to_id!)));
+  const rest = rows.filter((r) => !placed.includes(r));
+  if (one) placed.sort((a, b) => one.get(a.to_id!)!.index - one.get(b.to_id!)!.index);
+  else {
+    const at = (r: MemberRow) => together.get(r.to_id!)!;
+    placed.sort((a, b) => at(b).score - at(a).score || at(b).count - at(a).count || (owner?.get(a.to_id!)?.index ?? 1e9) - (owner?.get(b.to_id!)?.index ?? 1e9) || hand.get(a.id)! - hand.get(b.id)!);
+  }
+  const ordered = [...placed, ...rest];
+  const page = ordered.slice(offset, offset + PAGE);
+  const round = (n: number | undefined) => (n === undefined ? null : Math.round(n * 10) / 10);
+  const scores = new Map<string, ItemRank>(
+    page.map((r) => {
+      const id = r.to_id!;
+      const shared = together.get(id);
+      return [id, { score: round(one ? one.get(id)?.score : who === "everyone" ? shared?.score : undefined), my_score: round(mine?.get(id)?.score), ranked_by: one ? (one.has(id) ? 1 : 0) : (shared?.count ?? 0) }];
+    }),
+  );
+  const people = await peopleById(c.env, [...all.keys()]);
+  return {
+    rows: page,
+    scores,
+    next: offset + PAGE < ordered.length ? rankCursor(sort, offset + PAGE) : null,
+    rankers: [...all.keys()].map((id) => people.get(id)).filter(Boolean).map((p) => serializePerson(p!)),
+  };
 }
 
 type Ctx = Context<ApiEnv>;
@@ -93,14 +134,19 @@ async function coverageOf(c: Ctx, collectionId: string) {
 async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: MemberCursor) {
   const tag = (c.var.validated.query as { tag?: string } | undefined)?.tag ?? null;
   const sort = itemSortFor(c, row);
+  if (isRankSort(sort)) {
+    const offset = after && "sort" in after && after.sort === sort ? Number(after.value) || 0 : 0;
+    const [summary, ranked, coverage] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, sort, offset, tag), after ? undefined : coverageOf(c, row.id)]);
+    const items = await serializeItems(c.env, c.var.viewer, ranked.rows, ranked.scores);
+    return { ...summary, items, next: ranked.next, sort, rankers: ranked.rankers, ...(coverage ? { coverage } : {}) };
+  }
   // The summary's batch runs alongside the items' two rounds, and the coverage with them on a first page.
-  const [summary, rows, scores, coverage] = await Promise.all([
+  const [summary, rows, coverage] = await Promise.all([
     serializeSummary(c.env, row, role),
     members(c.env, row, { after, limit: PAGE, tag, sort }),
-    row.subtype === "ranked" ? rankScores(c.env, row.id) : undefined,
     after ? undefined : coverageOf(c, row.id),
   ]);
-  const items = await serializeItems(c.env, c.var.viewer, rows, scores);
+  const items = await serializeItems(c.env, c.var.viewer, rows);
   const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
   return { ...summary, items, next, sort, ...(coverage ? { coverage } : {}) };
 }
@@ -254,10 +300,11 @@ interface CreateInput extends CollectionBody {
 collections.post("/", validated("createCollection"), requireScope("write:collections"), async (c) => {
   const input = c.var.validated.body as CreateInput;
   const viewer = c.var.viewer!;
-  const kind = input.kind ?? "list";
+  // A ranked collection is a list that opens sorted by rank (plans/54).
+  const kind = input.kind === "ranked" ? "list" : (input.kind ?? "list");
   if (kind === "saved") return c.json({ error: "invalid", message: "Saved is implicit; use /me/saved" }, 400);
-  if (kind === "ranked" && !input.item_type) return c.json({ error: "invalid", message: "A ranked collection needs item_type" }, 400);
   const { kind: _k, visibility: asked, ...body } = input;
+  if (input.kind === "ranked" && !body.default_sort) body.default_sort = "rank_owner";
   // Unsaid, a new collection is seen by whom its maker chose in Settings (plans/48): only them, or their Friends.
   const visibility = asked ?? (await c.env.DB.prepare("SELECT default_visibility FROM person WHERE id = ?").bind(viewer.personId).first<{ default_visibility: "private" | "friends" }>())?.default_visibility ?? "private";
   const row = await createCollection(c.env, viewer, kind, body);
@@ -283,15 +330,9 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
   const { slug, remove_section, kind, ...patch } = c.var.validated.body as Partial<CollectionBody> & { remove_section?: { id: string; things: "move" | "remove"; to?: string | null }; kind?: "ranked" };
   const before = parseBody(r.row);
   let row = r.row;
-  // Becoming ranked (plans/07 step 10): checked before anything is written.
-  const ranking = kind === "ranked" && row.subtype !== "ranked";
-  if (ranking) {
-    if (row.subtype !== "list") return c.json({ error: "invalid", message: "Only a hand-ordered collection can become ranked" }, 400);
-    if (!("item_type" in patch ? patch.item_type : before.item_type)) return c.json({ error: "invalid", message: "Choose what it holds before ranking it" }, 400);
-    if (sectionsOf(before).length > 1 || patch.sections || remove_section) return c.json({ error: "invalid", message: "Remove the sections before ranking it" }, 400);
-    patch.default_view = null;
-    patch.default_sort = null;
-  }
+  // Older clients' "make ranked" (plans/54): the same as opening sorted by the owner's rank.
+  if (kind === "ranked" && !patch.default_sort) patch.default_sort = "rank_owner";
+
   if (remove_section) {
     // Removing a section that holds things needs to be told where they go (plans/30).
     const list = sectionsOf(before);
@@ -322,10 +363,6 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     }
   }
   row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
-  if (ranking) {
-    await makeRanked(c.env, row);
-    row = (await getCollection(c.env, row.id))!;
-  }
   await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });
@@ -439,7 +476,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
     } else unresolved.push({ index, candidates: s.candidates });
   }
   if (after && !(await memberById(c.env, r.row.id, after))) return c.json({ error: "invalid", message: "after is not an item of this collection" }, 400);
-  const { added, skipped, existing } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { unranked: r.row.subtype === "ranked", section: sectionColumn(parseBody(r.row), section) });
+  const { added, skipped, existing } = await addMembers(c.env, viewer, r.row.id, settled, after === undefined ? undefined : after, { section: sectionColumn(parseBody(r.row), section) });
   if (r.row.subtype === "saved") {
     // A status given with the add is the mark it stands for (plans/25).
     const { applyMarks } = await import("../marks/apply");
@@ -582,7 +619,7 @@ collections.post("/:id/items/move", validated("moveItems"), requireScope("write:
   if (section && !sectionsOf(parseBody(target)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section in the target" }, 400);
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, rows.map(carried), after, { unranked: target.subtype === "ranked", section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, rows.map(carried), after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -618,7 +655,7 @@ collections.post("/:id/items/copy", validated("copyItems"), requireScope("write:
   const inputs = curator ? rows.map(carried) : await Promise.all(rows.map(async (m) => ({ entityId: m.to_id!, source: carried(m).source ?? (await creditFrom(c.env, viewer, m.id, m.to_id!)) })));
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, inputs, after, { unranked: target.subtype === "ranked", section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, inputs, after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -672,7 +709,6 @@ collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope(
 collections.post("/:id/reorder", validated("reorder"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  if (r.row.subtype === "ranked") return c.json({ error: "invalid", message: "Ranked collections order by comparison" }, 400);
   const { item_id, after, section } = c.var.validated.body as { item_id: string; after: string | null; section?: string | null };
   try {
     // First in a section when `after` is null and `section` names one; otherwise the anchor's section (plans/30).
@@ -691,7 +727,6 @@ collections.post("/:id/reorder", validated("reorder"), requireScope("write:colle
 collections.post("/:id/order", validated("setOrder"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  if (r.row.subtype === "ranked") return c.json({ error: "invalid", message: "Ranked collections order by comparison" }, 400);
   const { item_ids, section } = c.var.validated.body as { item_ids: string[]; section?: string | null };
   const body = parseBody(r.row);
   if (section && !sectionsOf(body).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);

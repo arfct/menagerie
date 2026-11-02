@@ -26,7 +26,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   // "shared" for named grants, the preset's word for the rest.
   const count = countOf(c, c.item_count);
   const audience = c.visibility === "private" || c.kind === "saved" ? null : c.visibility === "custom" ? "shared" : c.visibility;
-  const label = [c.kind === "ranked" ? "Ranked" : null, count, audience].filter(Boolean).join(" · ");
+  const label = [c.default_sort?.startsWith("rank") ? "Ranked" : null, count, audience].filter(Boolean).join(" · ");
   const deps = useMenuDeps();
   const path = collectionPath(c, own);
   const entries = () => collectionEntries({ c, path, admin: c.role === "admin", signedIn: Boolean(viewerId), here: "" }, deps);

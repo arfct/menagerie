@@ -18,5 +18,5 @@ export function sharedType(things: readonly Pick<Entity, "media_type" | "subtype
 /** The label line above an item's title, set as type: type (unless the list says it once), status, score, and how many comments it has (plans/22). */
 export function typeLine(item: Item, showType = true): string {
   const n = item.comment_count ?? 0;
-  return [showType ? typeLabel(item.entity) : null, markWord(item.entity, item.marks), typeof item.score === "number" ? item.score.toFixed(1) : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
+  return [showType ? typeLabel(item.entity) : null, markWord(item.entity, item.marks), typeof item.score === "number" ? `${item.score.toFixed(1)}${(item.ranked_by ?? 0) > 1 ? ` from ${item.ranked_by} people` : ""}` : null, n > 0 ? `${n} ${n === 1 ? "comment" : "comments"}` : null].filter(Boolean).join(" · ");
 }
