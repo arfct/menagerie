@@ -265,6 +265,11 @@ export const collectionWrite = createServerFn({ method: "POST" })
         return fail(await apiCall(`/collections/${id}/link`, { method: "DELETE" }));
       case "grant":
         return fail(await apiCall(`/collections/${id}/grants`, { method: "POST", json: { principal_kind: form.get("principal_kind"), principal_id: form.get("principal_id") || undefined, role: form.get("role") ?? "view" } }));
+      case "transfer": {
+        // The address follows the new owner's handle; the old one redirects.
+        const res = await apiCall<CollectionSummary>(`/collections/${id}/owner`, { method: "POST", json: { person_id: String(form.get("person_id") ?? "") } });
+        return res.ok ? { redirect: collectionPath(res.data, false) } : fail(res);
+      }
       case "revoke":
         return fail(await apiCall(`/collections/${id}/grants`, { method: "DELETE", json: { principal_kind: form.get("principal_kind"), principal_id: form.get("principal_id") || undefined } }));
       case "preset": {

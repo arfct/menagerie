@@ -8,7 +8,7 @@ import { requireScope } from "../auth/viewer";
 import { peopleById, serializeSummary } from "../collections/serialize";
 import { relationship } from "../people/routes";
 import { isBlocked } from "../access/roleFor";
-import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, type CollectionRow, type GrantRow } from "../collections/store";
+import { collectionRole, dropAllGrants, dropGrant, ensureLink, getCollection, grantsFor, linkTokenFor, linkUrl, parseBody, putGrant, transferOwnership, type CollectionRow, type GrantRow } from "../collections/store";
 import { nowIso, secret } from "../db/ids";
 import { acceptEmailInvite, describeEmailInvite, findEmailInvite, inviteFootnote, newInviteToken, personWithEmail } from "./emailInvites";
 
@@ -94,6 +94,26 @@ sharing.post("/:id/grants", validated("grant"), requireScope("share"), async (c)
   }
   const g = (await grantsFor(c.env, r.row.id)).find((x) => x.principal_kind === principal_kind && x.principal_id === principalId)!;
   return c.json(await serializeGrant(c.env, g));
+});
+
+// Ownership moves only by the owner's hand, and only to someone already on
+// the collection, so nobody is handed a collection out of the blue.
+sharing.post("/:id/owner", validated("transferOwnership"), requireScope("share"), async (c) => {
+  const r = await loadAdmin(c);
+  if (r instanceof Response) return r;
+  const viewer = c.var.viewer!;
+  if (r.row.owner_id !== viewer.personId) return c.json({ error: "forbidden", message: "Only the owner can hand a collection on" }, 403);
+  const { person_id } = c.var.validated.body as { person_id: string };
+  const p = (await getPerson(c.env, person_id)) ?? (await getPersonByHandle(c.env, person_id.replace(/^@/, "")));
+  if (!p) return c.json({ error: "not_found", message: "No such person" }, 404);
+  if (p.id === r.row.owner_id) return c.json({ error: "invalid", message: "That is you" }, 400);
+  const held = (await grantsFor(c.env, r.row.id)).some((g) => g.principal_kind === "person" && g.principal_id === p.id);
+  if (!held) return c.json({ error: "invalid", message: "Add them to the collection first" }, 400);
+  const row = await transferOwnership(c.env, viewer, r.row, p.id);
+  const seq = await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer, verb: "transferred", targetKind: "person", targetId: p.id, attrs: { from: viewer.personId } });
+  const { notify } = await import("../social/notify");
+  await notify(c.env, seq, [p.id], viewer.personId);
+  return c.json(await serializeSummary(c.env, row, "admin"));
 });
 
 sharing.delete("/:id/grants", validated("revoke"), requireScope("share"), async (c) => {

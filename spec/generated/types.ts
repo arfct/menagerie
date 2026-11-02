@@ -1440,6 +1440,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the collection to another person
+         * @description Only the owner, and only to a person who already holds a grant on it. The slug moves with the collection (suffixed when the new owner already uses it) and the old address keeps redirecting; the old owner stays on as admin. Not an MCP tool: a person does this by hand.
+         */
+        post: operations["transferOwnership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/link": {
         parameters: {
             query?: never;
@@ -2718,7 +2740,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */
@@ -5187,6 +5209,38 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    transferOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Person id or handle. */
+                    person_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The collection under its new owner. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     createLink: {

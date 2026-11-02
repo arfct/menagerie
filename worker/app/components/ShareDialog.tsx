@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useAction } from "../lib/action";
+import { useRoot } from "../lib/session";
 import type { Collection } from "../lib/types";
 import { collectionWrite, type Acl } from "../server/collections";
 import { Avatar } from "./Avatar";
@@ -58,6 +59,9 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
   // The role beside the add line is what a person added by handle gets, and what an invite link grants; a link never grants admin.
   const [addRole, setAddRole] = useState<Role>("view");
   const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
+  // Only the owner hands the collection on (plans/09, Share), from the role of someone already listed.
+  const isOwner = useRoot()?.me?.id === collection.owner.id;
+  const [handOn, setHandOn] = useState<{ id: string; who: string } | null>(null);
   const busy = act.busy;
   const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
   // The choice shows at once; the collection's own state replaces it when the write lands.
@@ -160,7 +164,7 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
           return [
             <span key={`${who}-a`} className={p?.handle ? "col-who" : "col-who general-access-icon"}>{p?.handle ? <Avatar person={{ handle: p.handle, display_name: p.display_name ?? p.handle, avatar: p.avatar ?? null }} size={28} /> : <Icon name="group" />}</span>,
             <span key={`${who}-n`} className="body-medium min-w-0 truncate">{p?.display_name ? <>{p.display_name} <span className="muted">{who}</span></> : who}</span>,
-            <span key={`${who}-r`} className="col-role"><PlainSelect value={g.role as Role} options={roleOptions(ROLES)} label={`Role for ${who}`} disabled={busy} onChange={(role) => void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role })} /></span>,
+            <span key={`${who}-r`} className="col-role"><PlainSelect<Role | "owner"> value={g.role as Role} options={isOwner && g.principal_kind === "person" && p?.id ? [...roleOptions(ROLES), ["owner", "Owner"]] : roleOptions(ROLES)} label={`Role for ${who}`} disabled={busy} onChange={(role) => (role === "owner" ? setHandOn({ id: p!.id!, who: p?.display_name || who }) : void act.submit({ intent: "grant", principal_kind: g.principal_kind, principal_id: p?.id ?? "", role }))} /></span>,
             <span key={`${who}-x`} className="col-action"><button className="btn btn-icon" type="button" aria-label={`Remove ${who}`} disabled={busy} onClick={() => void act.submit({ intent: "revoke", principal_kind: g.principal_kind, principal_id: p?.id ?? "" })}><Icon name="close" /></button></span>,
           ];
         })}
@@ -197,6 +201,16 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
           </>
         }>
           <p className="body-large">{confirm.text}</p>
+        </Dialog>
+      )}
+      {handOn && (
+        <Dialog title={`Make ${handOn.who} the owner?`} onClose={() => setHandOn(null)} actions={
+          <>
+            <button type="button" className="btn btn-text" onClick={() => setHandOn(null)}>Cancel</button>
+            <button type="button" className="btn btn-filled" disabled={busy} onClick={() => { void act.submit({ intent: "transfer", person_id: handOn.id }); setHandOn(null); }}>Make owner</button>
+          </>
+        }>
+          <p className="body-large">The collection moves to their profile and its address changes; the old address keeps working. You stay on as admin.</p>
         </Dialog>
       )}
     </Dialog>

@@ -12,7 +12,7 @@ export type Verb =
   | "created" | "renamed" | "deleted" | "duplicated"
   | "added" | "removed" | "reordered" | "noted" | "tagged" | "changed"
   | "status" | "marked" | "compared" | "commented" | "edited_comment" | "liked" | "reacted"
-  | "granted" | "revoked" | "linked" | "unlinked" | "invited"
+  | "granted" | "revoked" | "transferred" | "linked" | "unlinked" | "invited"
   | "followed" | "unfollowed" | "friend_requested" | "friend_added" | "befriended" | "requested_access" | "reported";
 
 export interface RecordInput {
