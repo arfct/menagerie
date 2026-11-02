@@ -49,7 +49,7 @@ Working assumption for the owner to confirm. The owner's description, "how I set
 
 ## Collection kinds
 
-Hand-ordered list (the unit of sharing). Saved: one implicit list per person with a per-type status. Ranked: order derived from stored pairwise answers within one type and category. Setup: a hand-ordered list of mixed-type items. Each is an entity of the list media type with the kind in `subtype`; a second-wave type (film, music, book) needs an alias scheme and a renderer, not a table. Collaborative and followed lists are a grant and an edge, not kinds. Build order: list and Saved first; setup is a flag and ships with `product`; ranked ships with the first wedge.
+Hand-ordered list (the unit of sharing). Saved: one implicit list per person with a per-type status. Ranked: order derived from stored pairwise answers within one type and category ([54](54-ranking-as-a-sort.md) proposes folding this kind into list, with Rank as a sort). Setup: a hand-ordered list of mixed-type items. Each is an entity of the list media type with the kind in `subtype`; a second-wave type (film, music, book) needs an alias scheme and a renderer, not a table. Collaborative and followed lists are a grant and an edge, not kinds. Build order: list and Saved first; setup is a flag and ships with `product`; ranked ships with the first wedge.
 
 ## Rubric
 

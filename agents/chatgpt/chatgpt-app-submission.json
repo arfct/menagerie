@@ -519,7 +519,19 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Reads the next pair to compare while slotting an entity; it writes nothing.",
+        "read_only_justification": "Reads the next question while placing a thing in the viewer's ranking; it writes nothing.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "rank_tier": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
@@ -534,6 +546,18 @@
         "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "undo_comparison": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
       }
     },
     "comment": {

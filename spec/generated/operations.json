@@ -368,13 +368,26 @@
         "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
         "schema": {
           "type": "string",
-          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
           "enum": [
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
+        }
+      },
+      {
+        "name": "ranker",
+        "in": "query",
+        "required": false,
+        "description": "With a rank sort, rank by this person (a handle or id) instead (plans/54).",
+        "schema": {
+          "type": "string"
         }
       }
     ],
@@ -2156,6 +2169,7 @@
         "description": "",
         "schema": {
           "type": "string",
+          "description": "ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it.",
           "enum": [
             "list",
             "ranked",
@@ -2261,16 +2275,21 @@
           },
           "default_sort": {
             "type": "string",
-            "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+            "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
             "enum": [
               "position",
               "added",
               "updated",
-              "name"
+              "name",
+              "rank",
+              "rank_mine",
+              "rank_owner",
+              "rank_everyone"
             ]
           },
           "kind": {
             "type": "string",
+            "description": "ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it.",
             "enum": [
               "list",
               "ranked",
@@ -2295,7 +2314,7 @@
           "item_type": {
             "type": "string",
             "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
-            "description": "Declares what the collection holds (plans/15). Required for ranked collections."
+            "description": "Declares what the collection holds (plans/15)."
           },
           "item_subtype": {
             "type": "string",
@@ -2306,6 +2325,15 @@
             "type": "string",
             "maxLength": 100,
             "description": "Ranking category, such as coffee."
+          },
+          "rank_tier": {
+            "type": "string",
+            "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+            "enum": [
+              "liked",
+              "fine",
+              "disliked"
+            ]
           },
           "display": {
             "type": "object",
@@ -2599,13 +2627,26 @@
         "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
         "schema": {
           "type": "string",
-          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
           "enum": [
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
+        }
+      },
+      {
+        "name": "ranker",
+        "in": "query",
+        "required": false,
+        "description": "With a rank sort, rank by this person (a handle or id) instead (plans/54).",
+        "schema": {
+          "type": "string"
         }
       },
       {
@@ -2882,12 +2923,16 @@
             "oneOf": [
               {
                 "type": "string",
-                "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+                "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
                 "enum": [
                   "position",
                   "added",
                   "updated",
-                  "name"
+                  "name",
+                  "rank",
+                  "rank_mine",
+                  "rank_owner",
+                  "rank_everyone"
                 ]
               },
               {
@@ -3033,7 +3078,24 @@
             "enum": [
               "ranked"
             ],
-            "description": "Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only."
+            "description": "For older clients: the same as default_sort rank_owner (plans/54)."
+          },
+          "rank_tier": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+                "enum": [
+                  "liked",
+                  "fine",
+                  "disliked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tier rankings here take without asking; null asks."
           }
         }
       }
@@ -4282,12 +4344,46 @@
     ]
   },
   {
+    "operationId": "getRanking",
+    "method": "GET",
+    "path": "/collections/{id}/ranking",
+    "mount": "api",
+    "summary": "The viewer's ranking of the collection, whole",
+    "description": "Everything a client needs to run the search itself (plans/54): the tier the collection implies, the viewer's placed things by tier, what they haven't placed (with a tier when they gave one), their answers, and the things. Needs the comment role.",
+    "tags": [
+      "ranking"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "403"
+    ]
+  },
+  {
     "operationId": "nextComparison",
     "method": "GET",
     "path": "/collections/{id}/ranking/next",
     "mount": "api",
-    "summary": "The next pair to compare while slotting an entity",
-    "description": "",
+    "summary": "The next question while placing a thing in the viewer's ranking",
+    "description": "Asks for the tier first (`ask: tier`) when the thing has none and the collection implies none; then a pair, until done. Needs the comment role.",
     "tags": [
       "ranking"
     ],
@@ -4326,12 +4422,77 @@
     ]
   },
   {
+    "operationId": "rankTier",
+    "method": "POST",
+    "path": "/collections/{id}/ranking/tier",
+    "mount": "api",
+    "summary": "Put a thing in a tier of the viewer's ranking",
+    "description": "liked, fine, or disliked; a change of tier drops its place, to be found again within the new tier. null removes the thing from the viewer's ranking.",
+    "tags": [
+      "ranking"
+    ],
+    "tool": "rank_tier",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "entity_id",
+          "tier"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "ULID."
+          },
+          "tier": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).",
+                "enum": [
+                  "liked",
+                  "fine",
+                  "disliked"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "responses": [
+      "200"
+    ]
+  },
+  {
     "operationId": "compare",
     "method": "POST",
     "path": "/collections/{id}/ranking/compare",
     "mount": "api",
-    "summary": "Record that one entity beats another",
-    "description": "The raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).",
+    "summary": "Record that one thing beats another in the viewer's ranking",
+    "description": "The raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other.",
     "tags": [
       "ranking"
     ],
@@ -4371,12 +4532,49 @@
             "type": "string",
             "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
             "description": "ULID."
+          },
+          "tie": {
+            "type": "boolean"
           }
         }
       }
     },
     "responses": [
       "200"
+    ]
+  },
+  {
+    "operationId": "undoComparison",
+    "method": "DELETE",
+    "path": "/collections/{id}/ranking/last",
+    "mount": "api",
+    "summary": "Undo the viewer's latest answer",
+    "description": "A thing that answer placed loses its place again, so the next question is the one undone.",
+    "tags": [
+      "ranking"
+    ],
+    "tool": "undo_comparison",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
     ]
   },
   {
@@ -5595,13 +5793,26 @@
         "description": "The order the items come in. Without it, the collection's default_sort, else hand order.",
         "schema": {
           "type": "string",
-          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.",
+          "description": "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.",
           "enum": [
             "position",
             "added",
             "updated",
-            "name"
+            "name",
+            "rank",
+            "rank_mine",
+            "rank_owner",
+            "rank_everyone"
           ]
+        }
+      },
+      {
+        "name": "ranker",
+        "in": "query",
+        "required": false,
+        "description": "With a rank sort, rank by this person (a handle or id) instead (plans/54).",
+        "schema": {
+          "type": "string"
         }
       },
       {

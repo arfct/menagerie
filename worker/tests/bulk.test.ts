@@ -98,7 +98,7 @@ describe("set_order", () => {
     expect(titles((await call("GET", `/collections/${id}`, { headers: ada.headers })).json.items as Json[])).toEqual(["c", "a", "b", "d"]);
   });
 
-  it("starts a named section with them, and refuses a ranked collection", async () => {
+  it("starts a named section with them", async () => {
     const { ada, id, byName } = await listWith(["a", "b", "c"]);
     const c = (await call("GET", `/collections/${id}`, { headers: ada.headers })).json;
     const sections = (await call("PATCH", `/collections/${id}`, { headers: ada.headers, body: { sections: [...(c.sections as Json[]), { header: "## Later" }] } })).json.sections as Json[];
@@ -107,8 +107,6 @@ describe("set_order", () => {
     const items = (await call("GET", `/collections/${id}`, { headers: ada.headers })).json.items as Json[];
     expect(items.filter((i) => i.section === later).map((i) => (i.entity as Json).title)).toEqual(["c", "a"]);
     expect((await call("POST", `/collections/${id}/order`, { headers: ada.headers, body: { item_ids: [byName.b!.id], section: "s-nope" } })).status).toBe(400);
-    const ranked = (await call("POST", "/collections", { headers: ada.headers, body: { title: "Best", kind: "ranked", item_type: LD_JSON, item_subtype: "Product" } })).json;
-    expect((await call("POST", `/collections/${ranked.id}/order`, { headers: ada.headers, body: { item_ids: [byName.b!.id] } })).status).toBe(400);
   });
 });
 

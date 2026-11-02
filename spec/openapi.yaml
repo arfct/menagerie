@@ -260,6 +260,7 @@ paths:
         - $ref: "#/components/parameters/tag"
         - $ref: "#/components/parameters/cursor"
         - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
+        - { name: ranker, in: query, schema: { type: string }, description: "With a rank sort, rank by this person (a handle or id) instead (plans/54)." }
       responses:
         "200": { $ref: "#/components/responses/Collection" }
   /me/feed:
@@ -1148,6 +1149,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/cursor"
         - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
+        - { name: ranker, in: query, schema: { type: string }, description: "With a rank sort, rank by this person (a handle or id) instead (plans/54)." }
         - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
@@ -1590,6 +1592,50 @@ paths:
         "200": { $ref: "#/components/responses/ActivityPage" }
 
   # ---------------------------------------------------------------- ranking
+  /collections/{id}/ranking:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getRanking
+      x-scope: read
+      tags: [ranking]
+      summary: The viewer's ranking of the collection, whole
+      description: "Everything a client needs to run the search itself (plans/54): the tier the collection implies, the viewer's placed things by tier, what they haven't placed (with a tier when they gave one), their answers, and the things. Needs the comment role."
+      responses:
+        "200":
+          description: The viewer's ranking.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [implied_tier, tiers, unplaced, answers, entities]
+                properties:
+                  implied_tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }] }
+                  tiers:
+                    type: object
+                    properties:
+                      liked: { type: array, items: { $ref: "#/components/schemas/Id" } }
+                      fine: { type: array, items: { $ref: "#/components/schemas/Id" } }
+                      disliked: { type: array, items: { $ref: "#/components/schemas/Id" } }
+                  unplaced:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, tier]
+                      properties:
+                        entity_id: { $ref: "#/components/schemas/Id" }
+                        tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }] }
+                  answers:
+                    type: array
+                    items:
+                      type: object
+                      required: [winner, loser, at]
+                      properties:
+                        winner: { $ref: "#/components/schemas/Id" }
+                        loser: { $ref: "#/components/schemas/Id" }
+                        at: { type: string }
+                        tie: { type: boolean }
+                  entities: { type: object, additionalProperties: { $ref: "#/components/schemas/Entity" } }
+        "403": { $ref: "#/components/responses/Error" }
   /collections/{id}/ranking/next:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
@@ -1597,22 +1643,41 @@ paths:
       x-mcp-tool: next_comparison
       x-scope: read
       tags: [ranking]
-      summary: The next pair to compare while slotting an entity
+      summary: The next question while placing a thing in the viewer's ranking
+      description: "Asks for the tier first (`ask: tier`) when the thing has none and the collection implies none; then a pair, until done. Needs the comment role."
       parameters:
         - { name: entity_id, in: query, required: true, schema: { $ref: "#/components/schemas/Id" } }
       responses:
         "200":
-          description: A pair, or done with the final position.
+          description: The tier question, a pair, or done with the final position.
           content:
             application/json:
-              schema:
-                type: object
-                required: [done]
-                properties:
-                  done: { type: boolean }
-                  against: { $ref: "#/components/schemas/Entity" }
-                  remaining: { type: integer, description: Upper bound on comparisons left. }
-                  position: { type: integer, description: Final zero-based position when done. }
+              schema: { $ref: "#/components/schemas/RankStep" }
+  /collections/{id}/ranking/tier:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: rankTier
+      x-mcp-tool: rank_tier
+      x-scope: write:collections
+      tags: [ranking]
+      summary: Put a thing in a tier of the viewer's ranking
+      description: "liked, fine, or disliked; a change of tier drops its place, to be found again within the new tier. null removes the thing from the viewer's ranking."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_id, tier]
+              properties:
+                entity_id: { $ref: "#/components/schemas/Id" }
+                tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }] }
+      responses:
+        "200":
+          description: The next step for the thing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RankStep" }
   /collections/{id}/ranking/compare:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -1620,8 +1685,8 @@ paths:
       x-mcp-tool: compare
       x-scope: write:collections
       tags: [ranking]
-      summary: Record that one entity beats another
-      description: The raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).
+      summary: Record that one thing beats another in the viewer's ranking
+      description: "The raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other."
       requestBody:
         required: true
         content:
@@ -1632,19 +1697,32 @@ paths:
               properties:
                 winner: { $ref: "#/components/schemas/Id" }
                 loser: { $ref: "#/components/schemas/Id" }
+                tie: { type: boolean }
       responses:
         "200":
-          description: The next pair, as nextComparison returns it.
+          description: The next step, as nextComparison returns it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RankStep" }
+  /collections/{id}/ranking/last:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      operationId: undoComparison
+      x-mcp-tool: undo_comparison
+      x-scope: write:collections
+      tags: [ranking]
+      summary: Undo the viewer's latest answer
+      description: A thing that answer placed loses its place again, so the next question is the one undone.
+      responses:
+        "200":
+          description: The answer undone.
           content:
             application/json:
               schema:
                 type: object
-                required: [done]
                 properties:
-                  done: { type: boolean }
-                  against: { $ref: "#/components/schemas/Entity" }
-                  remaining: { type: integer }
-                  position: { type: integer }
+                  undone: { type: object, properties: { winner: { type: string }, loser: { type: string } } }
+        "404": { $ref: "#/components/responses/Error" }
 
   # ---------------------------------------------------------------- annotations
   /comments:
@@ -2166,6 +2244,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/cursor"
         - { name: sort, in: query, schema: { $ref: "#/components/schemas/ItemSort" }, description: "The order the items come in. Without it, the collection's default_sort, else hand order." }
+        - { name: ranker, in: query, schema: { type: string }, description: "With a rank sort, rank by this person (a handle or id) instead (plans/54)." }
         - $ref: "#/components/parameters/tag"
         - { name: token, in: query, schema: { type: string }, description: Link token, for link grants. }
       responses:
@@ -2608,8 +2687,8 @@ components:
       pattern: "^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$"
     ItemSort:
       type: string
-      description: "A collection's items by hand (position, the default), newest added first, most recently changed first, or by name."
-      enum: [position, added, updated, name]
+      description: "A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type."
+      enum: [position, added, updated, name, rank, rank_mine, rank_owner, rank_everyone]
     CollectionSort:
       type: string
       description: Collections newest first, most recently changed first, or by name.
@@ -2659,7 +2738,21 @@ components:
       enum: [been, want, recommend, own]
     CollectionKind:
       type: string
+      description: "ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it."
       enum: [list, ranked, saved, setup]
+    RankStep:
+      type: object
+      required: [done]
+      properties:
+        done: { type: boolean }
+        ask: { type: string, enum: [tier], description: The thing needs a tier first. }
+        against: { $ref: "#/components/schemas/Entity" }
+        remaining: { type: integer, description: Upper bound on comparisons left. }
+        position: { type: integer, description: Final zero-based position across tiers when done. }
+    RankTier:
+      type: string
+      description: "The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3)."
+      enum: [liked, fine, disliked]
     Scopes:
       type: array
       minItems: 1
@@ -2881,9 +2974,10 @@ components:
         description: { type: string, maxLength: 5000 }
         cover_entity_id: { $ref: "#/components/schemas/Id" }
         region: { type: string, maxLength: 200 }
-        item_type: { $ref: "#/components/schemas/MediaType", description: "Declares what the collection holds (plans/15). Required for ranked collections." }
+        item_type: { $ref: "#/components/schemas/MediaType", description: "Declares what the collection holds (plans/15)." }
         item_subtype: { type: string, maxLength: 100, description: "The schema.org type for JSON-LD items, such as Place or Recipe." }
         category: { type: string, maxLength: 100, description: "Ranking category, such as coffee." }
+        rank_tier: { $ref: "#/components/schemas/RankTier" }
         display: { $ref: "#/components/schemas/Display" }
         sections: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Section" }, description: "The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty." }
         visibility: { type: string, enum: [private, link, friends, public], description: "Preset written as grants. Left out, it's the maker's `default_visibility`: private unless they chose Friends (plans/48)." }
@@ -2910,7 +3004,8 @@ components:
         item_subtype: { type: [string, "null"], maxLength: 100 }
         category: { type: [string, "null"], maxLength: 100 }
         display: { oneOf: [{ $ref: "#/components/schemas/Display" }, { type: "null" }], description: "null returns to the type's defaults." }
-        kind: { type: string, enum: [ranked], description: "Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only." }
+        kind: { type: string, enum: [ranked], description: "For older clients: the same as default_sort rank_owner (plans/54)." }
+        rank_tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }], description: "The tier rankings here take without asking; null asks." }
     Tag:
       type: string
       minLength: 1
@@ -3054,6 +3149,7 @@ components:
         slug: { $ref: "#/components/schemas/Slug", description: "Readable address under the owner's handle: /@{handle}/{slug}. Set from the title at creation." }
         default_view: { oneOf: [{ $ref: "#/components/schemas/View" }, { type: "null" }], description: "The view the collection opens in; null follows the kind. The default section's view (plans/30)." }
         default_sort: { oneOf: [{ $ref: "#/components/schemas/ItemSort" }, { type: "null" }], description: The order the items open in; null is hand order. }
+        rank_tier: { oneOf: [{ $ref: "#/components/schemas/RankTier" }, { type: "null" }], description: "The tier every ranking here puts things in without asking, such as liked for a list of favourites; null asks (plans/54)." }
         description: { type: [string, "null"], description: "The first section's header as one line: its first paragraph as plain text, cut at 280 (plans/30)." }
         sections: { type: array, items: { $ref: "#/components/schemas/Section" }, description: "In order; always at least one. A collection that never had sections reports one, with an empty id, made from its description and default view." }
         cover_item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: "The item chosen as the collection's picture (plans/51); null when none is, or when it has left the collection." }
@@ -3097,6 +3193,7 @@ components:
             items: { type: array, items: { $ref: "#/components/schemas/Item" } }
             next: { type: [string, "null"] }
             sort: { $ref: "#/components/schemas/ItemSort", description: The order these items came in. }
+            rankers: { type: array, items: { $ref: "#/components/schemas/Person" }, description: "With a rank sort, everyone who has ranked something here (plans/54)." }
             coverage:
               type: object
               description: "On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done."
@@ -3156,7 +3253,9 @@ components:
         tags: { type: array, items: { $ref: "#/components/schemas/Tag" }, description: "Free-form labels on this item in this collection, lowercased (plans/20)." }
         status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }], description: "Deprecated: the status the viewer's marks stand for (plans/25)." }
         marks: { oneOf: [{ $ref: "#/components/schemas/Marks" }, { type: "null" }], description: "The viewer's marks on the thing; null signed out (plans/25)." }
-        score: { type: [number, "null"], description: "0 to 10, one decimal, derived from rank." }
+        score: { type: [number, "null"], description: "With a rank sort, 0 to 10 with one decimal from the rank asked for; null when that ranking hasn't placed it (plans/54)." }
+        my_score: { type: [number, "null"], description: "With a rank sort, the viewer's own score for it." }
+        ranked_by: { type: integer, description: "With a rank sort, how many people's rankings the score is from." }
         added_by: { $ref: "#/components/schemas/Person", description: Who added the thing to this collection. }
         agent:
           oneOf:

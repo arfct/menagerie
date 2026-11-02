@@ -104,6 +104,8 @@ Exit per type: messy input returns candidates with confidence; two people adding
 
 ### 10. Ranking
 
+_Amended by [54](54-ranking-as-a-sort.md) (proposed): rank becomes a sort with per-person rows, and the ranked kind folds into list._
+
 Order derived from stored `beats` relations; `next_comparison` and `compare`; the 0 to 10 score is a display artifact of position; a re-compare of two ranked items moves the winner above the loser when the answer disagrees with the order.
 
 Built 2026-09-22 without the `RankingSession` Durable Object plan 02 lists. The binary-search bounds for an item derive from the answers already stored about it (beat the item at index i: slot at or above i; lost: below), so there is no pending state to hold and nothing a second writer could corrupt. Plan 02's object count falls to two. Plan 02 is amended.

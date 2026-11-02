@@ -1228,6 +1228,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The viewer's ranking of the collection, whole
+         * @description Everything a client needs to run the search itself (plans/54): the tier the collection implies, the viewer's placed things by tier, what they haven't placed (with a tier when they gave one), their answers, and the things. Needs the comment role.
+         */
+        get: operations["getRanking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/ranking/next": {
         parameters: {
             query?: never;
@@ -1237,10 +1259,35 @@ export type paths = {
             };
             cookie?: never;
         };
-        /** The next pair to compare while slotting an entity */
+        /**
+         * The next question while placing a thing in the viewer's ranking
+         * @description Asks for the tier first (`ask: tier`) when the thing has none and the collection implies none; then a pair, until done. Needs the comment role.
+         */
         get: operations["nextComparison"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/ranking/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a thing in a tier of the viewer's ranking
+         * @description liked, fine, or disliked; a change of tier drops its place, to be found again within the new tier. null removes the thing from the viewer's ranking.
+         */
+        post: operations["rankTier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1259,11 +1306,33 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Record that one entity beats another
-         * @description The raw answer is stored as a `beats` relation; order and score are derived from all stored answers (distillation, Stack ranking).
+         * Record that one thing beats another in the viewer's ranking
+         * @description The raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other.
          */
         post: operations["compare"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collections/{id}/ranking/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo the viewer's latest answer
+         * @description A thing that answer placed loses its place again, so the next question is the one undone.
+         */
+        delete: operations["undoComparison"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2015,10 +2084,10 @@ export type components = {
         Handle: string;
         Slug: string;
         /**
-         * @description A collection's items by hand (position, the default), newest added first, most recently changed first, or by name.
+         * @description A collection's items by hand (position, the default), newest added first, most recently changed first, by name, or by rank (plans/54): the viewer's own (rank_mine), the owner's (rank_owner, also plain rank), or everyone's (rank_everyone). Rank needs the items to share one type.
          * @enum {string}
          */
-        ItemSort: "position" | "added" | "updated" | "name";
+        ItemSort: "position" | "added" | "updated" | "name" | "rank" | "rank_mine" | "rank_owner" | "rank_everyone";
         /**
          * @description Collections newest first, most recently changed first, or by name.
          * @enum {string}
@@ -2071,8 +2140,29 @@ export type components = {
         PrincipalKind: "person" | "group" | "friends" | "link" | "public";
         /** @enum {string} */
         Status: "been" | "want" | "recommend" | "own";
-        /** @enum {string} */
+        /**
+         * @description ranked is accepted on create for older clients and makes a list sorted by rank (plans/54); no collection reports it.
+         * @enum {string}
+         */
         CollectionKind: "list" | "ranked" | "saved" | "setup";
+        RankStep: {
+            done: boolean;
+            /**
+             * @description The thing needs a tier first.
+             * @enum {string}
+             */
+            ask?: "tier";
+            against?: components["schemas"]["Entity"];
+            /** @description Upper bound on comparisons left. */
+            remaining?: number;
+            /** @description Final zero-based position across tiers when done. */
+            position?: number;
+        };
+        /**
+         * @description The first answer when ranking a thing, as Beli asks it: liked (scores 6.7 to 10), fine (3.4 to 6.6), disliked (0 to 3.3).
+         * @enum {string}
+         */
+        RankTier: "liked" | "fine" | "disliked";
         Scopes: ("read" | "write:collections" | "write:social" | "share")[];
         Error: {
             /** @description A stable code such as not_found, forbidden, invalid, rate_limited. */
@@ -2332,12 +2422,13 @@ export type components = {
             description?: string;
             cover_entity_id?: components["schemas"]["Id"];
             region?: string;
-            /** @description Declares what the collection holds (plans/15). Required for ranked collections. */
+            /** @description Declares what the collection holds (plans/15). */
             item_type?: components["schemas"]["MediaType"];
             /** @description The schema.org type for JSON-LD items, such as Place or Recipe. */
             item_subtype?: string;
             /** @description Ranking category, such as coffee. */
             category?: string;
+            rank_tier?: components["schemas"]["RankTier"];
             display?: components["schemas"]["Display"];
             /** @description The sections in order (plans/30); ids are made when absent. A description given alongside becomes the first header when that is empty. */
             sections?: components["schemas"]["Section"][];
@@ -2373,10 +2464,12 @@ export type components = {
             /** @description null returns to the type's defaults. */
             display?: components["schemas"]["Display"] | null;
             /**
-             * @description Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only.
+             * @description For older clients: the same as default_sort rank_owner (plans/54).
              * @enum {string}
              */
             kind?: "ranked";
+            /** @description The tier rankings here take without asking; null asks. */
+            rank_tier?: components["schemas"]["RankTier"] | null;
         };
         /** @description A free-form label, lowercased, with spaces as hyphens and no leading #. */
         Tag: string;
@@ -2548,6 +2641,8 @@ export type components = {
             default_view?: components["schemas"]["View"] | null;
             /** @description The order the items open in; null is hand order. */
             default_sort?: components["schemas"]["ItemSort"] | null;
+            /** @description The tier every ranking here puts things in without asking, such as liked for a list of favourites; null asks (plans/54). */
+            rank_tier?: components["schemas"]["RankTier"] | null;
             /** @description The first section's header as one line: its first paragraph as plain text, cut at 280 (plans/30). */
             description?: string | null;
             /** @description In order; always at least one. A collection that never had sections reports one, with an empty id, made from its description and default view. */
@@ -2594,6 +2689,8 @@ export type components = {
             next?: string | null;
             /** @description The order these items came in. */
             sort?: components["schemas"]["ItemSort"];
+            /** @description With a rank sort, everyone who has ranked something here (plans/54). */
+            rankers?: components["schemas"]["Person"][];
             /** @description On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done. */
             coverage?: {
                 without_picture?: components["schemas"]["Coverage"];
@@ -2653,8 +2750,12 @@ export type components = {
             status?: components["schemas"]["Status"] | null;
             /** @description The viewer's marks on the thing; null signed out (plans/25). */
             marks?: components["schemas"]["Marks"] | null;
-            /** @description 0 to 10, one decimal, derived from rank. */
+            /** @description With a rank sort, 0 to 10 with one decimal from the rank asked for; null when that ranking hasn't placed it (plans/54). */
             score?: number | null;
+            /** @description With a rank sort, the viewer's own score for it. */
+            my_score?: number | null;
+            /** @description With a rank sort, how many people's rankings the score is from. */
+            ranked_by?: number;
             /** @description Who added the thing to this collection. */
             added_by: components["schemas"]["Person"];
             /** @description The agent the person added it through (plans/37); null when they added it themselves, including through the Menagerie apps and extension. */
@@ -3122,6 +3223,8 @@ export interface operations {
                 cursor?: components["parameters"]["cursor"];
                 /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
                 sort?: components["schemas"]["ItemSort"];
+                /** @description With a rank sort, rank by this person (a handle or id) instead (plans/54). */
+                ranker?: string;
             };
             header?: never;
             path?: never;
@@ -4273,6 +4376,8 @@ export interface operations {
                 cursor?: components["parameters"]["cursor"];
                 /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
                 sort?: components["schemas"]["ItemSort"];
+                /** @description With a rank sort, rank by this person (a handle or id) instead (plans/54). */
+                ranker?: string;
                 /** @description Only the items carrying this tag (plans/20). */
                 tag?: components["parameters"]["tag"];
                 /** @description Link token */
@@ -4838,6 +4943,49 @@ export interface operations {
             200: components["responses"]["ActivityPage"];
         };
     };
+    getRanking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer's ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        implied_tier: components["schemas"]["RankTier"] | null;
+                        tiers: {
+                            liked?: components["schemas"]["Id"][];
+                            fine?: components["schemas"]["Id"][];
+                            disliked?: components["schemas"]["Id"][];
+                        };
+                        unplaced: {
+                            entity_id: components["schemas"]["Id"];
+                            tier: components["schemas"]["RankTier"] | null;
+                        }[];
+                        answers: {
+                            winner: components["schemas"]["Id"];
+                            loser: components["schemas"]["Id"];
+                            at: string;
+                            tie?: boolean;
+                        }[];
+                        entities: {
+                            [key: string]: components["schemas"]["Entity"];
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+        };
+    };
     nextComparison: {
         parameters: {
             query: {
@@ -4851,20 +4999,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A pair, or done with the final position. */
+            /** @description The tier question, a pair, or done with the final position. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        done: boolean;
-                        against?: components["schemas"]["Entity"];
-                        /** @description Upper bound on comparisons left. */
-                        remaining?: number;
-                        /** @description Final zero-based position when done. */
-                        position?: number;
-                    };
+                    "application/json": components["schemas"]["RankStep"];
+                };
+            };
+        };
+    };
+    rankTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_id: components["schemas"]["Id"];
+                    tier: components["schemas"]["RankTier"] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The next step for the thing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankStep"];
                 };
             };
         };
@@ -4883,24 +5053,48 @@ export interface operations {
                 "application/json": {
                     winner: components["schemas"]["Id"];
                     loser: components["schemas"]["Id"];
+                    tie?: boolean;
                 };
             };
         };
         responses: {
-            /** @description The next pair, as nextComparison returns it. */
+            /** @description The next step, as nextComparison returns it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankStep"];
+                };
+            };
+        };
+    };
+    undoComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer undone. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        done: boolean;
-                        against?: components["schemas"]["Entity"];
-                        remaining?: number;
-                        position?: number;
+                        undone?: {
+                            winner?: string;
+                            loser?: string;
+                        };
                     };
                 };
             };
+            404: components["responses"]["Error"];
         };
     };
     comment: {
@@ -5636,6 +5830,8 @@ export interface operations {
                 cursor?: components["parameters"]["cursor"];
                 /** @description The order the items come in. Without it, the collection's default_sort, else hand order. */
                 sort?: components["schemas"]["ItemSort"];
+                /** @description With a rank sort, rank by this person (a handle or id) instead (plans/54). */
+                ranker?: string;
                 /** @description Only the items carrying this tag (plans/20). */
                 tag?: components["parameters"]["tag"];
                 /** @description Link token */

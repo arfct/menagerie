@@ -38,8 +38,8 @@ export function promptMessages(name: string, args: Record<string, string>): { ro
     case "rank_my":
       return [{ role: "user", content: { type: "text", text:
         `Help me rank my ${args.category ?? "(missing category)"}. Read my Saved with get_saved and find the things marked done in that category (get_saved with mark "done"). ` +
-        `Create or find a ranked collection for it (kind "ranked", with item_type and category). For each entity not yet ranked, add it with add_items, then ` +
-        `call next_comparison and ask me which is better, recording each answer with compare, until it reports done. Keep questions short: two names, one question.` } }];
+        `Create or find a collection for it (with item_type and category, and default_sort "rank_mine"). For each entity not yet ranked, add it with add_items, then ` +
+        `call next_comparison: when it asks for a tier, ask me whether I liked it, it was fine, or I did not, and record it with rank_tier; then ask me which is better, recording each answer with compare, until it reports done. Keep questions short: two names, one question.` } }];
     case "plan_trip":
       return [{ role: "user", content: { type: "text", text:
         `Plan a list for ${args.city ?? "(missing city)"}. Use friends_map with a bounding box or a point near the city` +

@@ -220,6 +220,7 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       slug: slugs[i]!,
       default_view: body.default_view ?? null,
       default_sort: body.default_sort ?? null,
+      rank_tier: body.rank_tier ?? null,
       // The first section's header, as a line (plans/30).
       description: descriptionOf(body),
       sections: withCounts(sectionsOf(body), sectionCounts.get(row.id)).map(({ sec, n }) => ({ id: sec.id, header: sec.header ?? null, view: sec.view ?? null, display: sec.display ?? null, item_type: sec.item_type ?? null, item_subtype: sec.item_subtype ?? null, item_count: n })),
@@ -281,7 +282,10 @@ function sourceOf(r: RelationRow, people: Map<string, PersonRow>) {
 }
 
 /** Items for a page of member rows: one statement for the rows, then everything else in parallel. */
-export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, number>) {
+/** An item's rank under a rank sort (plans/54): the score asked for, the viewer's own, and how many rankings the score is from. */
+export interface ItemRank { score: number | null; my_score: number | null; ranked_by: number }
+
+export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, ItemRank>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
   // The viewer's marks (plans/25) take the round statuses took, and like counts the round the viewer's likes took.
@@ -311,7 +315,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       tags: attrsOf<{ tags?: string[] }>(r).tags ?? [],
       status: statusOf(marks.get(e.id)),
       marks: viewer ? marks.get(e.id) ?? NO_MARKS : null,
-      score: scores?.get(e.id) ?? null,
+      score: scores?.get(e.id)?.score ?? null,
+      ...(scores ? { my_score: scores.get(e.id)?.my_score ?? null, ranked_by: scores.get(e.id)?.ranked_by ?? 0 } : {}),
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
       agent: agentOf(env, r, vias[i] ?? null),
       source: sourceOf(r, adders),

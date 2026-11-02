@@ -1,221 +1,185 @@
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { nowIso, ulid } from "../db/ids";
-import type { RelationRow } from "../collections/store";
+import type { CollectionRow } from "../collections/store";
+import { aggregate, isTier, positionForSlot, scoreIn, stepFor, TIERS, type Comparison, type Step, type Tier } from "./core";
 
-// Stack ranking (distillation, Stack ranking; plans/07 step 10). A ranked
-// collection's order is derived from stored pairwise answers: `beats`
-// relations from winner to loser, scoped to the collection. Inserting an
-// entity is a binary search over the ranked items; the search bounds are
-// derived from the answers already stored, so no session object is needed.
-// Scores are a display artifact of position.
+export { aggregate, boundsFor, isTier, nextStep, positionForSlot, scoreIn, stepFor, TIERS, type Comparison, type Step, type Tier } from "./core";
 
-export interface Comparison {
-  winner: string;
-  loser: string;
-  at: string;
+// Ranking (plans/54; plans/07 step 10). Rank is a sort any one-type
+// collection can carry. Each person's placement of a thing is their own
+// `rank` relation (from the collection to the thing, `attrs.tier`, a
+// position within the tier), so hand order on the member rows is never
+// touched. Answers are `beats` relations from winner to loser with the
+// collection in attrs, authored by the person; a person's search reads only
+// their own answers, and the bounds come from the answers already stored, so
+// there is no session to hold. The search itself is ./core, which the
+// compare card runs too.
+
+export interface RankRow {
+  id: string;
+  entity: string;
+  tier: Tier | null;
+  position: number | null;
+  updated_at: string;
 }
 
-export interface RankedList {
-  /** Members with a position, best first. */
-  ranked: RelationRow[];
-  /** Members not yet slotted. */
-  unranked: RelationRow[];
+export interface Ranking {
+  /** Each tier's placed things, best first. */
+  tiers: Record<Tier, RankRow[]>;
+  /** Rank rows with a tier and no place yet. */
+  pending: Map<string, RankRow>;
+  /** The collection's things, in hand order. */
+  members: string[];
+  answers: Comparison[];
 }
 
-export async function rankedMembers(env: Env, collectionId: string): Promise<RankedList> {
-  const rows = await env.DB.prepare("SELECT * FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY position IS NULL, position, id").bind(collectionId).all<RelationRow>();
-  const ranked = rows.results.filter((r) => r.position !== null);
-  const unranked = rows.results.filter((r) => r.position === null);
-  return { ranked, unranked };
+/** The tier every placement in a collection takes without asking, when it has one (plans/54: a list of things liked). */
+export function impliedTier(row: CollectionRow): Tier | null {
+  const t = (JSON.parse(row.body ?? "{}") as { rank_tier?: unknown }).rank_tier;
+  return isTier(t) ? t : null;
 }
 
-export async function comparisonsFor(env: Env, collectionId: string, entityId?: string): Promise<Comparison[]> {
-  const rows = entityId
-    ? await env.DB.prepare("SELECT * FROM relation WHERE kind = 'beats' AND (from_id = ? OR to_id = ?) AND json_extract(attrs, '$.collection_id') = ?").bind(entityId, entityId, collectionId).all<RelationRow>()
-    : await env.DB.prepare("SELECT * FROM relation WHERE kind = 'beats' AND json_extract(attrs, '$.collection_id') = ?").bind(collectionId).all<RelationRow>();
-  return rows.results.map((r) => ({ winner: r.from_id, loser: r.to_id!, at: r.created_at }));
-}
-
-/** Latest answer per pair: a later answer about the same two things replaces an earlier one. */
-function latestByPair(comparisons: Comparison[]): Comparison[] {
-  const byPair = new Map<string, Comparison>();
-  for (const c of [...comparisons].sort((a, b) => a.at.localeCompare(b.at))) {
-    byPair.set(c.winner < c.loser ? `${c.winner}|${c.loser}` : `${c.loser}|${c.winner}`, c);
+/** One person's ranking of one collection: placements by tier, pending tiers, members, and their answers. */
+export async function rankingOf(env: Env, collectionId: string, personId: string): Promise<Ranking> {
+  const [members, ranks, beats] = await env.DB.batch([
+    env.DB.prepare("SELECT to_id FROM relation WHERE kind = 'member' AND from_id = ? ORDER BY section IS NOT NULL, position, id").bind(collectionId),
+    env.DB.prepare("SELECT id, to_id, position, attrs, updated_at FROM relation WHERE kind = 'rank' AND from_id = ? AND author_id = ? ORDER BY position").bind(collectionId, personId),
+    env.DB.prepare("SELECT from_id, to_id, attrs, created_at FROM relation WHERE kind = 'beats' AND author_id = ? AND json_extract(attrs, '$.collection_id') = ?").bind(personId, collectionId),
+  ]);
+  const memberIds = (members!.results as { to_id: string }[]).map((m) => m.to_id);
+  const inside = new Set(memberIds);
+  const tiers: Record<Tier, RankRow[]> = { liked: [], fine: [], disliked: [] };
+  const pending = new Map<string, RankRow>();
+  for (const r of ranks!.results as { id: string; to_id: string; position: number | null; attrs: string | null; updated_at: string }[]) {
+    if (!inside.has(r.to_id)) continue;
+    const tier = (JSON.parse(r.attrs ?? "{}") as { tier?: unknown }).tier;
+    const row: RankRow = { id: r.id, entity: r.to_id, tier: isTier(tier) ? tier : null, position: r.position, updated_at: r.updated_at };
+    if (row.position !== null) tiers[row.tier ?? "liked"].push(row);
+    else pending.set(row.entity, row);
   }
-  return [...byPair.values()];
+  const answers = (beats!.results as { from_id: string; to_id: string; attrs: string | null; created_at: string }[]).map((b) => {
+    const a = JSON.parse(b.attrs ?? "{}") as { at?: string; tie?: boolean };
+    return { winner: b.from_id, loser: b.to_id, at: a.at ?? b.created_at, ...(a.tie ? { tie: true } : {}) };
+  });
+  return { tiers, pending, members: memberIds, answers };
 }
 
-/** Bounds from the answers about entityId alone; contradictions trust the nearest item. */
-function directBounds(ranked: RelationRow[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
-  let lo = 0;
-  let hi = ranked.length;
-  const index = new Map(ranked.map((r, i) => [r.to_id!, i]));
-  for (const c of latestByPair(comparisons)) {
-    if (c.winner !== entityId && c.loser !== entityId) continue;
-    const i = index.get(c.winner === entityId ? c.loser : c.winner);
-    if (i === undefined) continue;
-    // Best first: beating the item at i means a slot at or above i; losing means below it.
-    if (c.winner === entityId) hi = Math.min(hi, i);
-    else lo = Math.max(lo, i + 1);
-  }
-  if (lo > hi) hi = lo;
-  return { lo, hi };
+/** The placed rows best first across tiers. */
+export const placedInOrder = (r: Ranking): RankRow[] => TIERS.flatMap((t) => r.tiers[t]);
+
+/** The tier a thing's placement is in, or waits in: its own, else the collection's implied one. */
+export function tierOf(r: Ranking, collection: CollectionRow, entityId: string): Tier | null {
+  for (const t of TIERS) if (r.tiers[t].some((x) => x.entity === entityId)) return t;
+  return r.pending.get(entityId)?.tier ?? impliedTier(collection);
 }
 
-/**
- * Slot bounds [lo, hi] for entityId among the ranked items, from every stored
- * answer in the collection, followed transitively: beating something that
- * beat a ranked item places entityId above that item without asking. Paths
- * run through unplaced things only; a placed thing's order is its position.
- * When the answers contradict one another, only the direct ones count.
- */
-export function boundsFor(ranked: RelationRow[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
-  const index = new Map(ranked.map((r, i) => [r.to_id!, i]));
-  const beats = new Map<string, string[]>();
-  const beatenBy = new Map<string, string[]>();
-  for (const c of latestByPair(comparisons)) {
-    beats.set(c.winner, [...(beats.get(c.winner) ?? []), c.loser]);
-    beatenBy.set(c.loser, [...(beatenBy.get(c.loser) ?? []), c.winner]);
-  }
-  /** The ranked indexes reachable from entityId along `edges`. */
-  const reach = (edges: Map<string, string[]>): number[] => {
-    const seen = new Set([entityId]);
-    const out: number[] = [];
-    const queue = [entityId];
-    while (queue.length) {
-      for (const next of edges.get(queue.shift()!) ?? []) {
-        if (seen.has(next)) continue;
-        seen.add(next);
-        const i = index.get(next);
-        if (i !== undefined) out.push(i);
-        else queue.push(next);
-      }
-    }
-    return out;
-  };
-  const below = reach(beats);
-  const above = reach(beatenBy);
-  const lo = above.length ? Math.max(...above) + 1 : 0;
-  const hi = below.length ? Math.min(...below, ranked.length) : ranked.length;
-  return lo <= hi ? { lo, hi } : directBounds(ranked, comparisons, entityId);
-}
+export type Advance = Step | { done: false; ask: "tier" };
 
-export interface NextStep {
-  done: boolean;
-  against?: RelationRow;
-  remaining?: number;
-  position?: number;
-}
-
-/**
- * The next item to compare against, or done with the slot index. The item is
- * picked at random among those that still finish in ceil(log2(slots))
- * questions, so the same middle item doesn't open every insertion.
- */
-export function nextStep(ranked: RelationRow[], bounds: { lo: number; hi: number }, random: () => number = Math.random): NextStep {
-  const { lo, hi } = bounds;
-  if (lo >= hi) return { done: true, position: lo };
-  const remaining = Math.ceil(Math.log2(hi - lo + 1));
-  const half = 2 ** (remaining - 1);
-  // Winning leaves slots lo..p, losing p+1..hi; each side must fit in half.
-  const from = Math.max(lo, hi - half);
-  const to = Math.min(hi - 1, lo + half - 1);
-  const p = from + Math.floor(random() * (to - from + 1));
-  return { done: false, against: ranked[p]!, remaining };
-}
-
-/** A fractional position for slot `index` among `ranked`. */
-export function positionForSlot(ranked: RelationRow[], index: number): number {
-  const before = index > 0 ? ranked[index - 1]!.position! : null;
-  const after = index < ranked.length ? ranked[index]!.position! : null;
-  if (before === null && after === null) return 1;
-  if (before === null) return after! - 1;
-  if (after === null) return before + 1;
-  return (before + after) / 2;
-}
-
-export async function slot(env: Env, item: RelationRow, position: number): Promise<void> {
-  await env.DB.prepare("UPDATE relation SET position = ?, updated_at = ? WHERE id = ?").bind(position, nowIso(), item.id).run();
-  await env.DB.prepare("UPDATE entity SET updated_at = ? WHERE id = ?").bind(nowIso(), item.from_id).run();
-}
-
-export async function recordComparison(env: Env, viewer: Viewer, collectionId: string, winner: string, loser: string): Promise<void> {
+async function writeRank(env: Env, personId: string, collectionId: string, entityId: string, tier: Tier | null, position: number | null): Promise<void> {
   const now = nowIso();
   await env.DB.prepare(
-    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'beats', ?, ?, 'entity', ?, ?, ?, 'me', ?, ?)",
+    `INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, position, attrs, visibility, created_at, updated_at) VALUES (?, 'rank', ?, ?, 'entity', ?, ?, ?, 'inherit', ?, ?)
+     ON CONFLICT (from_id, to_id, author_id) WHERE kind = 'rank' DO UPDATE SET position = excluded.position, attrs = excluded.attrs, updated_at = excluded.updated_at`,
   )
-    .bind(ulid(), winner, loser, viewer.personId, viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId, JSON.stringify({ collection_id: collectionId, at: now }), now, now)
+    .bind(ulid(), collectionId, entityId, personId, position, JSON.stringify(tier ? { tier } : {}), now, now)
     .run();
 }
 
 /**
- * Advances the insertion of entityId: derives bounds from stored answers and
- * either returns the next pair or slots the item.
+ * Advances one person's placement of entityId: asks the tier when there is
+ * none, else derives bounds from their answers and returns the next pair or
+ * slots the thing. Returns the slot as an index across all tiers.
  */
-export async function advance(env: Env, collectionId: string, entityId: string): Promise<NextStep> {
-  const { ranked, unranked } = await rankedMembers(env, collectionId);
-  const item = unranked.find((r) => r.to_id === entityId) ?? ranked.find((r) => r.to_id === entityId);
-  if (!item) throw new Error("not_a_member");
-  if (item.position !== null) return { done: true, position: ranked.findIndex((r) => r.id === item.id) };
-  const bounds = boundsFor(ranked, await comparisonsFor(env, collectionId), entityId);
-  const step = nextStep(ranked, bounds);
-  if (step.done) await slot(env, item, positionForSlot(ranked, step.position!));
-  return step;
+export async function advance(env: Env, collection: CollectionRow, personId: string, entityId: string, random?: () => number): Promise<Advance> {
+  const r = await rankingOf(env, collection.id, personId);
+  if (!r.members.includes(entityId)) throw new Error("not_a_member");
+  const placed = placedInOrder(r);
+  const at = placed.findIndex((x) => x.entity === entityId);
+  if (at >= 0) return { done: true, position: at };
+  const tier = tierOf(r, collection, entityId);
+  if (!tier) return { done: false, ask: "tier" };
+  const list = r.tiers[tier];
+  const blocked = new Set(placed.filter((x) => !list.includes(x)).map((x) => x.entity));
+  const step = stepFor(list.map((x) => x.entity), r.answers, entityId, blocked, random);
+  if (!step.done) return step;
+  await writeRank(env, personId, collection.id, entityId, tier, positionForSlot(list.map((x) => x.position!), step.position!));
+  const before = TIERS.slice(0, TIERS.indexOf(tier)).reduce((n, t) => n + r.tiers[t].length, 0);
+  return { done: true, position: before + step.position! };
 }
 
-/** Re-compare two ranked items: when the answer contradicts the order, move the winner just above the loser. */
-export async function applyRecompare(env: Env, collectionId: string, winner: string, loser: string): Promise<void> {
-  const { ranked } = await rankedMembers(env, collectionId);
-  const wi = ranked.findIndex((r) => r.to_id === winner);
-  const li = ranked.findIndex((r) => r.to_id === loser);
-  if (wi < 0 || li < 0 || wi < li) return;
-  const without = ranked.filter((_, i) => i !== wi);
-  const target = without.findIndex((r) => r.to_id === loser);
-  await slot(env, ranked[wi]!, positionForSlot(without, target));
+/** Sets the tier a person puts a thing in; a change of tier drops its place, to be found again. Null clears it. */
+export async function setTier(env: Env, personId: string, collectionId: string, entityId: string, tier: Tier | null): Promise<void> {
+  if (tier === null) {
+    await env.DB.prepare("DELETE FROM relation WHERE kind = 'rank' AND from_id = ? AND to_id = ? AND author_id = ?").bind(collectionId, entityId, personId).run();
+    return;
+  }
+  await writeRank(env, personId, collectionId, entityId, tier, null);
 }
 
-/** Score 0 to 10, one decimal, from position: top is 10.0. */
-export function scoreFor(index: number, count: number): number {
-  if (count <= 0) return 0;
-  return Math.round((10 * (count - index)) / count * 10) / 10;
+export async function recordComparison(env: Env, viewer: Viewer, collectionId: string, winner: string, loser: string, tie = false): Promise<void> {
+  const now = nowIso();
+  await env.DB.prepare(
+    "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'beats', ?, ?, 'entity', ?, ?, ?, 'me', ?, ?)",
+  )
+    .bind(ulid(), winner, loser, viewer.personId, viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId, JSON.stringify({ collection_id: collectionId, at: now, ...(tie ? { tie: true } : {}) }), now, now)
+    .run();
+}
+
+/** Re-compare two placed things in one tier: when the answer contradicts the order, move the winner just above the loser. */
+export async function applyRecompare(env: Env, collection: CollectionRow, personId: string, winner: string, loser: string): Promise<void> {
+  const r = await rankingOf(env, collection.id, personId);
+  for (const t of TIERS) {
+    const list = r.tiers[t];
+    const wi = list.findIndex((x) => x.entity === winner);
+    const li = list.findIndex((x) => x.entity === loser);
+    if (wi < 0 || li < 0 || wi < li) continue;
+    const without = list.filter((_, i) => i !== wi);
+    const target = without.findIndex((x) => x.entity === loser);
+    await writeRank(env, personId, collection.id, winner, t, positionForSlot(without.map((x) => x.position!), target));
+  }
 }
 
 /**
- * The order the stored answers imply, for checking the stored order:
- * a topological sort of the beats graph over ranked members, ties broken by
- * the stored position. Returns entity ids best first.
+ * Undoes a person's latest answer in a collection: the answer is deleted,
+ * and a thing that answer placed loses its place again (keeping its tier),
+ * so the next question is the one undone.
  */
-export async function recomputeOrder(env: Env, collectionId: string): Promise<string[]> {
-  const { ranked } = await rankedMembers(env, collectionId);
-  const ids = ranked.map((r) => r.to_id!);
-  const pos = new Map(ids.map((id, i) => [id, i]));
-  const comparisons = await comparisonsFor(env, collectionId);
-  const latest = new Map<string, Comparison>();
-  for (const c of [...comparisons].sort((a, b) => a.at.localeCompare(b.at))) {
-    if (!pos.has(c.winner) || !pos.has(c.loser)) continue;
-    latest.set([c.winner, c.loser].sort().join("|"), c);
-  }
-  const beats = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
-  const indegree = new Map(ids.map((id) => [id, 0]));
-  for (const c of latest.values()) {
-    beats.get(c.winner)!.add(c.loser);
-    indegree.set(c.loser, indegree.get(c.loser)! + 1);
-  }
-  const out: string[] = [];
-  const ready = ids.filter((id) => indegree.get(id) === 0).sort((a, b) => pos.get(a)! - pos.get(b)!);
-  while (ready.length) {
-    const id = ready.shift()!;
-    out.push(id);
-    for (const l of beats.get(id)!) {
-      indegree.set(l, indegree.get(l)! - 1);
-      if (indegree.get(l) === 0) {
-        ready.push(l);
-        ready.sort((a, b) => pos.get(a)! - pos.get(b)!);
-      }
-    }
-  }
-  // A cycle (contradictory answers) leaves items out; append them in stored order.
-  for (const id of ids) if (!out.includes(id)) out.push(id);
+export async function undoLast(env: Env, personId: string, collectionId: string): Promise<{ winner: string; loser: string } | null> {
+  const last = await env.DB.prepare("SELECT id, from_id, to_id, created_at FROM relation WHERE kind = 'beats' AND author_id = ? AND json_extract(attrs, '$.collection_id') = ? ORDER BY created_at DESC, id DESC LIMIT 1")
+    .bind(personId, collectionId)
+    .first<{ id: string; from_id: string; to_id: string; created_at: string }>();
+  if (!last) return null;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(last.id),
+    env.DB.prepare("UPDATE relation SET position = NULL WHERE kind = 'rank' AND from_id = ? AND author_id = ? AND to_id IN (?, ?) AND updated_at >= ?").bind(collectionId, personId, last.from_id, last.to_id, last.created_at),
+  ]);
+  return { winner: last.from_id, loser: last.to_id };
+}
+
+export interface Placed {
+  score: number;
+  /** Index across tiers, best first. */
+  index: number;
+}
+
+/** Each placed thing's score in one person's ranking, and its index across tiers. */
+export function scoresOf(r: Ranking): Map<string, Placed> {
+  const out = new Map<string, Placed>();
+  let index = 0;
+  for (const t of TIERS) r.tiers[t].forEach((x, i, list) => out.set(x.entity, { score: scoreIn(t, i, list.length), index: index++ }));
   return out;
+}
+
+/** Everyone who has placed something in the collection, and each one's scores. */
+export async function allScores(env: Env, collectionId: string): Promise<Map<string, Map<string, Placed>>> {
+  const people = await env.DB.prepare("SELECT DISTINCT author_id FROM relation WHERE kind = 'rank' AND from_id = ? AND position IS NOT NULL").bind(collectionId).all<{ author_id: string }>();
+  const out = new Map<string, Map<string, Placed>>();
+  await Promise.all(people.results.map(async (p) => out.set(p.author_id, scoresOf(await rankingOf(env, collectionId, p.author_id)))));
+  return out;
+}
+
+/** Everyone's scores (plans/54, decision 8): the shrunk mean over the people who placed each thing. */
+export function everyone(all: Map<string, Map<string, Placed>>): Map<string, { score: number; count: number }> {
+  return aggregate([...all.values()].map((m) => new Map([...m].map(([id, s]) => [id, s.score]))));
 }
