@@ -1316,6 +1316,29 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/collections/{id}/ranking/items/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                entity_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Rank a thing again
+         * @description Takes the thing out of the viewer's ranking and deletes the viewer's answers about it in this collection, so the next question places it afresh, tier first unless the collection implies one. Other people's rankings are untouched.
+         */
+        delete: operations["rerank"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}/ranking/last": {
         parameters: {
             query?: never;
@@ -5067,6 +5090,28 @@ export interface operations {
                     "application/json": components["schemas"]["RankStep"];
                 };
             };
+        };
+    };
+    rerank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                entity_id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
         };
     };
     undoComparison: {

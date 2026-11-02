@@ -4544,6 +4544,51 @@
     ]
   },
   {
+    "operationId": "rerank",
+    "method": "DELETE",
+    "path": "/collections/{id}/ranking/items/{entity_id}",
+    "mount": "api",
+    "summary": "Rank a thing again",
+    "description": "Takes the thing out of the viewer's ranking and deletes the viewer's answers about it in this collection, so the next question places it afresh, tier first unless the collection implies one. Other people's rankings are untouched.",
+    "tags": [
+      "ranking"
+    ],
+    "tool": "rerank",
+    "scope": "write:collections",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      {
+        "name": "entity_id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "404"
+    ]
+  },
+  {
     "operationId": "undoComparison",
     "method": "DELETE",
     "path": "/collections/{id}/ranking/last",

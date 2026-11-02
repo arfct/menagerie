@@ -117,6 +117,14 @@ export async function setTier(env: Env, personId: string, collectionId: string, 
   await writeRank(env, personId, collectionId, entityId, tier, null);
 }
 
+/** Rerank: takes a thing out of one person's ranking and forgets their answers about it, so it's placed afresh. */
+export async function forget(env: Env, personId: string, collectionId: string, entityId: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM relation WHERE kind = 'rank' AND from_id = ? AND to_id = ? AND author_id = ?").bind(collectionId, entityId, personId),
+    env.DB.prepare("DELETE FROM relation WHERE kind = 'beats' AND author_id = ? AND (from_id = ? OR to_id = ?) AND json_extract(attrs, '$.collection_id') = ?").bind(personId, entityId, entityId, collectionId),
+  ]);
+}
+
 export async function recordComparison(env: Env, viewer: Viewer, collectionId: string, winner: string, loser: string, tie = false): Promise<void> {
   const now = nowIso();
   await env.DB.prepare(

@@ -1704,6 +1704,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RankStep" }
+  /collections/{id}/ranking/items/{entity_id}:
+    parameters:
+      - { $ref: "#/components/parameters/id" }
+      - { name: entity_id, in: path, required: true, schema: { $ref: "#/components/schemas/Id" } }
+    delete:
+      operationId: rerank
+      x-mcp-tool: rerank
+      x-scope: write:collections
+      tags: [ranking]
+      summary: Rank a thing again
+      description: "Takes the thing out of the viewer's ranking and deletes the viewer's answers about it in this collection, so the next question places it afresh, tier first unless the collection implies one. Other people's rankings are untouched."
+      responses:
+        "204": { description: Taken out, to be placed again. }
+        "404": { $ref: "#/components/responses/Error" }
   /collections/{id}/ranking/last:
     parameters: [{ $ref: "#/components/parameters/id" }]
     delete:
