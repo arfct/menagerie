@@ -1,7 +1,8 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { Viewer } from "../src/auth/viewer";
-import { advance, rankedMembers, recomputeOrder, recordComparison, scoreFor } from "../src/ranking";
+import { advance, boundsFor, nextStep, rankedMembers, recomputeOrder, recordComparison, scoreFor, type Comparison } from "../src/ranking";
+import type { RelationRow } from "../src/collections/store";
 import { LD_JSON } from "../src/entities/types";
 import { call, makePerson, type Json } from "./helpers";
 
@@ -131,5 +132,30 @@ describe("ranking", () => {
     expect(scoreFor(9, 10)).toBe(1);
     expect(scoreFor(4, 10)).toBe(6);
     expect(scoreFor(0, 0)).toBe(0);
+  });
+  it("follows answers transitively through unplaced things", () => {
+    const ranked = ["r0", "r1", "r2", "r3"].map((id) => ({ to_id: id }) as RelationRow);
+    const at = (n: number) => `2026-11-01T00:00:0${n}Z`;
+    // x beat y, and y beat r1: x belongs above r1 without being asked about it.
+    const answers: Comparison[] = [{ winner: "x", loser: "y", at: at(1) }, { winner: "y", loser: "r1", at: at(2) }, { winner: "r2", loser: "y", at: at(3) }];
+    expect(boundsFor(ranked, answers, "x")).toEqual({ lo: 0, hi: 1 });
+    // y's own answers contradict the order (above r1, below r2): only the direct ones count, nearest trusted.
+    expect(boundsFor(ranked, answers, "y")).toEqual({ lo: 3, hi: 3 });
+    // z lost to w, who lost to r2: z goes below r2.
+    expect(boundsFor(ranked, [{ winner: "w", loser: "z", at: at(1) }, { winner: "r2", loser: "w", at: at(2) }], "z")).toEqual({ lo: 3, hi: 4 });
+    // A later answer about the same pair replaces the earlier one.
+    expect(boundsFor(ranked, [{ winner: "x", loser: "r2", at: at(1) }, { winner: "r2", loser: "x", at: at(2) }], "x")).toEqual({ lo: 3, hi: 4 });
+  });
+
+  it("varies the item an insertion opens with, within the binary-search bound", () => {
+    const ranked = Array.from({ length: 5 }, (_, i) => ({ to_id: `r${i}` }) as RelationRow);
+    const seen = new Set<string>();
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      const step = nextStep(ranked, { lo: 0, hi: 5 }, () => r);
+      expect(step.remaining).toBe(3);
+      seen.add(step.against!.to_id!);
+    }
+    // Six slots in three questions: any of r1 to r3 leaves at most four slots on either side.
+    expect([...seen].sort()).toEqual(["r1", "r2", "r3"]);
   });
 });

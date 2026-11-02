@@ -37,29 +37,68 @@ export async function comparisonsFor(env: Env, collectionId: string, entityId?: 
   return rows.results.map((r) => ({ winner: r.from_id, loser: r.to_id!, at: r.created_at }));
 }
 
-/** Slot bounds [lo, hi] for entityId among the ranked items, from the stored answers. */
-export function boundsFor(ranked: RelationRow[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
+/** Latest answer per pair: a later answer about the same two things replaces an earlier one. */
+function latestByPair(comparisons: Comparison[]): Comparison[] {
+  const byPair = new Map<string, Comparison>();
+  for (const c of [...comparisons].sort((a, b) => a.at.localeCompare(b.at))) {
+    byPair.set(c.winner < c.loser ? `${c.winner}|${c.loser}` : `${c.loser}|${c.winner}`, c);
+  }
+  return [...byPair.values()];
+}
+
+/** Bounds from the answers about entityId alone; contradictions trust the nearest item. */
+function directBounds(ranked: RelationRow[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
   let lo = 0;
   let hi = ranked.length;
   const index = new Map(ranked.map((r, i) => [r.to_id!, i]));
-  // Later answers win over earlier ones about the same pair.
-  const byPair = new Map<string, Comparison>();
-  for (const c of [...comparisons].sort((a, b) => a.at.localeCompare(b.at))) {
-    const other = c.winner === entityId ? c.loser : c.winner;
-    byPair.set(other, c);
-  }
-  for (const [other, c] of byPair) {
-    const i = index.get(other);
+  for (const c of latestByPair(comparisons)) {
+    if (c.winner !== entityId && c.loser !== entityId) continue;
+    const i = index.get(c.winner === entityId ? c.loser : c.winner);
     if (i === undefined) continue;
     // Best first: beating the item at i means a slot at or above i; losing means below it.
     if (c.winner === entityId) hi = Math.min(hi, i);
     else lo = Math.max(lo, i + 1);
   }
-  if (lo > hi) {
-    // Contradictory answers: trust the most recent one about the nearest item.
-    hi = lo;
-  }
+  if (lo > hi) hi = lo;
   return { lo, hi };
+}
+
+/**
+ * Slot bounds [lo, hi] for entityId among the ranked items, from every stored
+ * answer in the collection, followed transitively: beating something that
+ * beat a ranked item places entityId above that item without asking. Paths
+ * run through unplaced things only; a placed thing's order is its position.
+ * When the answers contradict one another, only the direct ones count.
+ */
+export function boundsFor(ranked: RelationRow[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
+  const index = new Map(ranked.map((r, i) => [r.to_id!, i]));
+  const beats = new Map<string, string[]>();
+  const beatenBy = new Map<string, string[]>();
+  for (const c of latestByPair(comparisons)) {
+    beats.set(c.winner, [...(beats.get(c.winner) ?? []), c.loser]);
+    beatenBy.set(c.loser, [...(beatenBy.get(c.loser) ?? []), c.winner]);
+  }
+  /** The ranked indexes reachable from entityId along `edges`. */
+  const reach = (edges: Map<string, string[]>): number[] => {
+    const seen = new Set([entityId]);
+    const out: number[] = [];
+    const queue = [entityId];
+    while (queue.length) {
+      for (const next of edges.get(queue.shift()!) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        const i = index.get(next);
+        if (i !== undefined) out.push(i);
+        else queue.push(next);
+      }
+    }
+    return out;
+  };
+  const below = reach(beats);
+  const above = reach(beatenBy);
+  const lo = above.length ? Math.max(...above) + 1 : 0;
+  const hi = below.length ? Math.min(...below, ranked.length) : ranked.length;
+  return lo <= hi ? { lo, hi } : directBounds(ranked, comparisons, entityId);
 }
 
 export interface NextStep {
@@ -69,11 +108,21 @@ export interface NextStep {
   position?: number;
 }
 
-/** The next item to compare against, or done with the slot index. */
-export function nextStep(ranked: RelationRow[], bounds: { lo: number; hi: number }): NextStep {
-  if (bounds.lo >= bounds.hi) return { done: true, position: bounds.lo };
-  const mid = Math.floor((bounds.lo + bounds.hi) / 2);
-  return { done: false, against: ranked[mid]!, remaining: Math.ceil(Math.log2(bounds.hi - bounds.lo + 1)) };
+/**
+ * The next item to compare against, or done with the slot index. The item is
+ * picked at random among those that still finish in ceil(log2(slots))
+ * questions, so the same middle item doesn't open every insertion.
+ */
+export function nextStep(ranked: RelationRow[], bounds: { lo: number; hi: number }, random: () => number = Math.random): NextStep {
+  const { lo, hi } = bounds;
+  if (lo >= hi) return { done: true, position: lo };
+  const remaining = Math.ceil(Math.log2(hi - lo + 1));
+  const half = 2 ** (remaining - 1);
+  // Winning leaves slots lo..p, losing p+1..hi; each side must fit in half.
+  const from = Math.max(lo, hi - half);
+  const to = Math.min(hi - 1, lo + half - 1);
+  const p = from + Math.floor(random() * (to - from + 1));
+  return { done: false, against: ranked[p]!, remaining };
 }
 
 /** A fractional position for slot `index` among `ranked`. */
@@ -109,7 +158,7 @@ export async function advance(env: Env, collectionId: string, entityId: string):
   const item = unranked.find((r) => r.to_id === entityId) ?? ranked.find((r) => r.to_id === entityId);
   if (!item) throw new Error("not_a_member");
   if (item.position !== null) return { done: true, position: ranked.findIndex((r) => r.id === item.id) };
-  const bounds = boundsFor(ranked, await comparisonsFor(env, collectionId, entityId), entityId);
+  const bounds = boundsFor(ranked, await comparisonsFor(env, collectionId), entityId);
   const step = nextStep(ranked, bounds);
   if (step.done) await slot(env, item, positionForSlot(ranked, step.position!));
   return step;
