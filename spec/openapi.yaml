@@ -1856,6 +1856,32 @@ paths:
                 all: { type: boolean, description: "Remove every grant and the link." }
       responses:
         "204": { description: Revoked. }
+  /collections/{id}/owner:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      operationId: transferOwnership
+      x-scope: share
+      tags: [sharing]
+      summary: Hand the collection to another person
+      description: "Only the owner, and only to a person who already holds a grant on it. The slug moves with the collection (suffixed when the new owner already uses it) and the old address keeps redirecting; the old owner stays on as admin. Not an MCP tool: a person does this by hand."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [person_id]
+              properties:
+                person_id: { type: string, description: "Person id or handle." }
+      responses:
+        "200":
+          description: The collection under its new owner.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollectionSummary" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /collections/{id}/link:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -3222,7 +3248,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, renamed, created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         targets: { type: array, items: { $ref: "#/components/schemas/Entity" }, description: "For a change to many things at once, the first few of them (plans/24)." }
         attrs: { type: object }

@@ -225,6 +225,31 @@ export async function setSlug(env: Env, row: CollectionRow, slug: string): Promi
   return (await getCollection(env, row.id))!;
 }
 
+/**
+ * Hands a collection to another person. The slug moves with it (suffixed when
+ * the new owner already uses it), the old address keeps redirecting, the new
+ * owner's grant is dropped (the owner needs none), and the old owner stays on
+ * as admin, which they can remove themselves.
+ */
+export async function transferOwnership(env: Env, viewer: Viewer, row: CollectionRow, newOwnerId: string): Promise<CollectionRow> {
+  const oldOwnerId = row.owner_id;
+  const body = parseBody(row);
+  const oldSlug = body.slug ?? (await ensureSlug(env, row));
+  const slug = (await slugTaken(env, newOwnerId, oldSlug, row.id)) ? await uniqueSlug(env, newOwnerId, oldSlug, row.id) : oldSlug;
+  const text = JSON.stringify({ ...parseBody(row), slug });
+  const now = nowIso();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE entity SET owner_id = ?, body = ?, size = ?, updated_at = ? WHERE id = ?").bind(newOwnerId, text, text.length, now, row.id),
+    env.DB.prepare("INSERT OR REPLACE INTO slug_redirect (owner_id, old_slug, entity_id, created_at) VALUES (?, ?, ?, ?)").bind(oldOwnerId, oldSlug, row.id, now),
+    env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ? AND principal_kind = 'person' AND principal_id = ?").bind(row.id, newOwnerId),
+    env.DB.prepare(
+      `INSERT INTO access_grant (resource_kind, resource_id, principal_kind, principal_id, role, granted_by, created_at) VALUES ('entity', ?, 'person', ?, 'admin', ?, ?)
+       ON CONFLICT (resource_kind, resource_id, principal_kind, principal_id) DO UPDATE SET role = excluded.role, granted_by = excluded.granted_by`,
+    ).bind(row.id, oldOwnerId, viewer.personId, now),
+  ]);
+  return (await getCollection(env, row.id))!;
+}
+
 /** A collection by owner and slug, following slug redirects. */
 export async function collectionBySlug(env: Env, ownerId: string, slug: string): Promise<CollectionRow | null> {
   const row = await env.DB.prepare(

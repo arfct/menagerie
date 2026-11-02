@@ -30,6 +30,7 @@ export function toldOf(a: Activity): { text: string; to: string } | null {
     if (attrs.role === "edit" || attrs.role === "admin") return { text: `invited you to edit ${title}`, to: collectionPath(c, false) };
     return { text: `shared ${title} with you`, to: collectionPath(c, false) };
   }
+  if (a.verb === "transferred") return { text: `made you the owner of ${title}`, to: collectionPath(c, false) };
   // Answered in the collection's Share dialog, which its address opens.
   if (a.verb === "requested_access") return { text: `${attrs.role === "edit" ? "asked to edit" : "asked to see"} ${title}`, to: `${collectionPath(c)}/share` };
   return null;

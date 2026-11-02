@@ -4925,6 +4925,56 @@
     ]
   },
   {
+    "operationId": "transferOwnership",
+    "method": "POST",
+    "path": "/collections/{id}/owner",
+    "mount": "api",
+    "summary": "Hand the collection to another person",
+    "description": "Only the owner, and only to a person who already holds a grant on it. The slug moves with the collection (suffixed when the new owner already uses it) and the old address keeps redirecting; the old owner stays on as admin. Not an MCP tool: a person does this by hand.",
+    "tags": [
+      "sharing"
+    ],
+    "tool": null,
+    "scope": "share",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "person_id"
+        ],
+        "properties": {
+          "person_id": {
+            "type": "string",
+            "description": "Person id or handle."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "403",
+      "404"
+    ]
+  },
+  {
     "operationId": "createLink",
     "method": "POST",
     "path": "/collections/{id}/link",
