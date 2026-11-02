@@ -2372,6 +2372,11 @@ export type components = {
             category?: string | null;
             /** @description null returns to the type's defaults. */
             display?: components["schemas"]["Display"] | null;
+            /**
+             * @description Turns a hand-ordered collection into a ranked one. Needs item_type (here or already set) and no sections beyond the first; every item becomes unplaced, to be placed by comparison, and the saved view and order are cleared. One way only.
+             * @enum {string}
+             */
+            kind?: "ranked";
         };
         /** @description A free-form label, lowercased, with spaces as hyphens and no leading #. */
         Tag: string;

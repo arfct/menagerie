@@ -362,6 +362,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
           json.item_type = type?.media_type ?? null;
           json.item_subtype = type?.subtype ?? null;
         }
+        if (form.get("kind") === "ranked") json.kind = "ranked";
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};
