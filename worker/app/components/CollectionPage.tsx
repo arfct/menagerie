@@ -20,6 +20,7 @@ import { Thread } from "./Comments";
 import { InlineEdit } from "./InlineEdit";
 import { Popover } from "./Popover";
 import { ViewSettings, type ViewChoice } from "./ViewSettings";
+import { RankCompare } from "./RankCompare";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink, MenuRadio, MenuSeparator, Submenu } from "./Menu";
@@ -265,6 +266,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   const sortedByView = view === "ranked" ? [...items].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : items;
+  // Sorting by rank asks this or that for whatever has no place yet (plans/07 step 10); only the owner ranks.
+  const unranked = c.kind === "ranked" && view === "ranked" && admin && !savedMode ? items.filter((i) => i.score == null) : [];
 
   // Drag and drop (plans/52). A section as the API names it: null for the first, the default.
   const dnd = useDnd();
@@ -511,6 +514,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       {chips}
       {!selecting && !reordering && (c.tags ?? []).length > 0 && <TagChips tags={c.tags ?? []} current={tag} />}
 
+      {!selecting && !reordering && unranked.length > 0 && <div className="mt-6"><RankCompare collectionId={c.id} unranked={unranked} /></div>}
+
       <div className="mt-6">
         {/* Without sections, the whole list takes drops at its end (plans/52). */}
         <DropSection as="div" className="min-w-0 grow" data={!sectioned && !reordering ? listDrop(sections.length > 1 ? undefined : null) : null}>
@@ -611,7 +616,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : (
             <ol className="flex flex-col">
               {sortedByView.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={view === "ranked" && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
               ))}
             </ol>
           )}
