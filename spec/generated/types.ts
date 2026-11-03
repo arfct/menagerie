@@ -686,7 +686,11 @@ export type paths = {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The links that define a thing, with what each one's preview says
+         * @description Plans/55. Links the thing's data names (its Maps page, its own website, sameAs links) that aren't kept or read yet are read first, within a short budget; `syncing` is true when some are still being read, and a second read a few seconds later has them.
+         */
+        get: operations["listAnchors"];
         put?: never;
         /**
          * Anchor a thing to a link that defines it
@@ -3984,6 +3988,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Entity"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAnchors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anchors, primary first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        anchors: components["schemas"]["Anchor"][];
+                        syncing: boolean;
+                    };
+                };
+            };
             404: components["responses"]["Error"];
         };
     };

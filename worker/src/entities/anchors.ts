@@ -103,8 +103,43 @@ export function anchorsFromData(row: Pick<EntityRow, "media_type" | "subtype" | 
   };
   const page = canonicalPage(row, aliases);
   if (page) add(page.cid ? { kind: "google-maps", url: page.url, site: "Google Maps" } : (anchorSource(page.url) ?? { kind: "web", url: page.url, site: page.site ?? new URL(page.url).hostname.replace(/^www\./, "") }));
-  for (const a of aliases) if (/^https:\/\//i.test(a)) add(anchorSource(a));
+  const body = bodyOf(row);
+  // Links the thing's own data names (schema.org sameAs), as known sources.
+  for (const s of [body?.sameAs].flat()) if (typeof s === "string") add(anchorSource(s));
+  for (const a of aliases) if (/^https?:\/\//i.test(a)) add(anchorSource(a));
+  // The thing's own website, last: a place's or a product's page, with its own picture and words (plans/55).
+  if (row.subtype !== "WebPage" && typeof body?.url === "string") add(ownSite(body.url));
   return out;
+}
+
+function bodyOf(row: Pick<EntityRow, "media_type" | "body">): Record<string, unknown> | null {
+  if (!row.body || !/json/.test(row.media_type)) return null;
+  try {
+    const b = JSON.parse(row.body) as unknown;
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A thing's own website as a web anchor, asked for over https (the table keeps https links only); a known source keeps its own kind. */
+export function ownSite(raw: string): AnchorSource | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const known = anchorSource(u.toString());
+  if (known) return known;
+  u.protocol = "https:";
+  u.hash = "";
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  // Social and link-in-bio pages say little about the thing; Maps and search pages are covered above.
+  if (/(^|\.)(facebook|instagram|google|goo|linktr|x|twitter|tiktok)\.(com|gl|ee)$/.test(host)) return null;
+  const url = u.toString();
+  return url.length <= 2048 ? { kind: "web", url, site: host } : null;
 }
 
 /** Whether a save with these aliases has anchors to keep, so a thing with none costs nothing behind the response. */
@@ -188,6 +223,29 @@ const clip = (s: string | null | undefined, n: number) => {
   return t ? t.slice(0, n) : null;
 };
 
+/** IMDb puts its rating in the title it gives link previews: "The Shawshank Redemption (1994) ⭐ 9.3 | Drama". */
+export function imdbTitle(title: string | null): { title: string | null; rating: number | null } {
+  if (!title) return { title, rating: null };
+  const m = /^(.*?)\s*⭐\s*(\d+(?:\.\d)?)\s*(?:\|.*)?$/.exec(title);
+  if (!m) return { title, rating: null };
+  const rating = Number(m[2]);
+  return { title: m[1]!.trim() || title, rating: rating >= 0 && rating <= 10 ? rating : null };
+}
+
+/** Wikipedia's REST summary for an article: the lead's first lines, a picture, and the title without " - Wikipedia". */
+export function wikipediaSummaryUrl(url: string): string | null {
+  const m = /^https:\/\/([a-z-]+)\.wikipedia\.org\/wiki\/([^?#]+)$/.exec(url);
+  return m ? `https://${m[1]}.wikipedia.org/api/rest_v1/page/summary/${m[2]}` : null;
+}
+
+export function previewFromWikipedia(j: unknown): { title: string | null; description: string | null; image_src: string | null; image_width: number | null; image_height: number | null } | null {
+  if (!j || typeof j !== "object") return null;
+  const o = j as { title?: string; extract?: string; description?: string; originalimage?: { source?: string; width?: number; height?: number }; thumbnail?: { source?: string; width?: number; height?: number } };
+  if (!o.title && !o.extract) return null;
+  const img = o.thumbnail?.source && /^https:\/\//.test(o.thumbnail.source) ? o.thumbnail : o.originalimage?.source && /^https:\/\//.test(o.originalimage.source) ? o.originalimage : null;
+  return { title: clip(o.title, 300), description: clip(o.extract ?? o.description, 1000), image_src: img?.source ?? null, image_width: img?.width ?? null, image_height: img?.height ?? null };
+}
+
 /** What a page's link preview says, for an anchor: a Knowledge Graph page's poster-shaped twitter:image first, as iOS would pick it. */
 export function previewFromSnapshot(src: Pick<AnchorSource, "kind" | "site">, snap: PageSnapshot): { site_name: string | null; title: string | null; description: string | null; image_src: string | null; image_width: number | null; image_height: number | null; rating: number | null; rating_count: number | null } {
   const poster = src.kind === "google-kg" ? (snap.meta["twitter:image"] ?? null) : null;
@@ -255,10 +313,19 @@ export async function readAnchor(env: Env, entityId: string, src: AnchorSource, 
         read_at: kept.read_at,
       };
     }
+  } else if (src.kind === "wikipedia" && wikipediaSummaryUrl(src.url)) {
+    // Wikipedia gives link previews no description; its REST summary has the lead's first lines and answers the Worker.
+    const res = await fetcher(wikipediaSummaryUrl(src.url)!, { headers: { accept: "application/json", "user-agent": "Menagerie/1.0 (https://menagerie.fyi; link previews)" }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const p = res?.ok ? previewFromWikipedia(await res.json().catch(() => null)) : null;
+    if (p) preview = { site_name: src.site, ...p, read_at: nowIso() };
   } else {
     const snap = await fetchSnapshot(env, src.url, fetcher, { refresh: opts.refresh });
     const generic = src.kind === "google-kg" && isGoogleSearchTitle(snap?.title);
-    if (snap && !generic && (snap.status ?? 200) < 400 && (snap.title || snap.description || snap.images.length)) preview = { ...previewFromSnapshot(src, snap), read_at: snap.fetched_at ?? nowIso() };
+    if (snap && !generic && (snap.status ?? 200) < 400 && (snap.title || snap.description || snap.images.length)) {
+      const p = previewFromSnapshot(src, snap);
+      if (src.kind === "imdb") Object.assign(p, imdbTitle(p.title));
+      preview = { ...p, read_at: snap.fetched_at ?? nowIso() };
+    }
   }
   if (!preview) return false;
   await env.DB.prepare(
@@ -295,6 +362,12 @@ export async function syncAnchors(env: Env, row: EntityRow, aliases: string[], f
     const { offerPicture } = await import("./preview");
     await offerPicture(env, row, first.image_src, "page", fetcher);
   }
+}
+
+/** Whether a thing's anchors lag its data: a link its data names isn't kept, or a kept one was never read or is a week old. */
+export function anchorsBehind(row: Pick<EntityRow, "media_type" | "subtype" | "body" | "title">, aliases: string[], kept: Pick<AnchorRow, "url" | "fetched_at">[]): boolean {
+  const have = new Set(kept.map((k) => k.url));
+  return anchorsFromData(row, aliases).some((s) => !have.has(s.url)) || kept.some(stale);
 }
 
 /** Whether the person holds the thing: it's in a collection of theirs, Saved included. */

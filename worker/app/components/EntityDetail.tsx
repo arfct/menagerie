@@ -14,7 +14,7 @@ import { canRender, DraftDrawing, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
-import { Anchors } from "./Anchors";
+import { Links, useAnchors } from "./Anchors";
 import { useRoot } from "../lib/session";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
@@ -97,8 +97,28 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
     requestAnimationFrame(() => document.getElementById(`thread-${item?.id}`)?.querySelector("textarea")?.focus());
   };
 
+  // Details and Links (plans/55): the thing and what you can do with it, and the pages it comes from, as their link previews.
+  const links = useAnchors(e);
+  const linkCount = links.data?.anchors.length ?? 0;
+  const [tab, setTab] = useState<"details" | "links">("details");
+  const showTabs = !editing && (signedIn || linkCount > 0);
+
   return (
     <div className="flex flex-col gap-5">
+      {showTabs && (
+        <div className="detail-tabs" role="tablist" aria-label="Item">
+          <button type="button" role="tab" id={`tab-details-${e.id}`} aria-selected={tab === "details"} aria-controls={`panel-${e.id}`} onClick={() => setTab("details")}>Details</button>
+          <button type="button" role="tab" id={`tab-links-${e.id}`} aria-selected={tab === "links"} aria-controls={`panel-${e.id}`} onClick={() => setTab("links")}>
+            Links{linkCount > 0 && <span className="tab-count">{linkCount}</span>}
+          </button>
+        </div>
+      )}
+      {showTabs && tab === "links" ? (
+        <div id={`panel-${e.id}`} role="tabpanel" aria-labelledby={`tab-links-${e.id}`}>
+          <Links entity={e} signedIn={Boolean(signedIn)} />
+        </div>
+      ) : (
+      <>
       {editing ? (
         <section className="flex flex-col gap-3">
           <Renderer entity={e} body={e.body} mode="edit" className="bare" onMessage={(m) => { if (m.draft) setDraft(m.draft); }} />
@@ -123,7 +143,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
       {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38); its sources show in full below. */}
-      {!e.anchors?.length && <PageLine page={e.page} link className="body-small muted" />}
+      {linkCount === 0 && <PageLine page={e.page} link className="body-small muted" />}
       {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
 
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
@@ -197,9 +217,6 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </collectionAct.Form>
       )}
 
-      {/* The links that define the thing and supply its picture and words, as their sources' link previews (plans/50). */}
-      <Anchors entity={e} signedIn={Boolean(signedIn)} />
-
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (
         <section id={`thread-${item.id}`} aria-label="Comments">
@@ -208,6 +225,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       )}
 
       {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
+      </>
+      )}
     </div>
   );
 }

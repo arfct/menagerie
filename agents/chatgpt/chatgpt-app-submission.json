@@ -176,6 +176,18 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "list_anchors": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads the links that define a thing, with what each one's preview says; it writes nothing.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "add_anchor": {
       "annotations": {
         "readOnlyHint": false,

@@ -717,6 +717,41 @@
     ]
   },
   {
+    "name": "list_anchors",
+    "operationId": "listAnchors",
+    "description": "The links that define a thing, with what each one's preview says\n\nPlans/55. Links the thing's data names (its Maps page, its own website, sameAs links) that aren't kept or read yet are read first, within a short budget; `syncing` is true when some are still being read, and a second read a few seconds later has them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
+  },
+  {
     "name": "add_anchor",
     "operationId": "addAnchor",
     "description": "Anchor a thing to a link that defines it\n\nPlans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.",

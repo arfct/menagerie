@@ -1,40 +1,69 @@
 import { useState } from "react";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useAction } from "../lib/action";
+import { aggregateSources, siteOf, type Anchor } from "../lib/sources";
 import { entityWrite } from "../server/entities";
 import type { Entity } from "../lib/types";
 import { Icon } from "./Icon";
 
-// Links (plans/50): the links that define a thing and supply its data,
-// each drawn the way iOS draws a link preview (the share sheet's card): the
-// picture, the title, the description, and the site, linked to the source.
-// They show where the thing's picture and words came from, as the source's.
+// Links (plans/50, plans/55): the pages that define a thing and supply its
+// data, each drawn the way Messages draws a link: the picture across the top,
+// then a band with the title and the site. Above them, one view gathered from
+// all of them: the best description, every rating on its own scale, and the
+// facts, each saying which source it came from.
 
-type Anchor = NonNullable<Entity["anchors"]>[number];
+interface Read {
+  anchors: Anchor[];
+  syncing: boolean;
+}
 
-const ratingOf = (a: Anchor) => (a.rating != null ? `${a.rating.toFixed(1)}★${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null);
+/** The thing's links, read on their own: the list's copy of a thing doesn't carry them. Links read for the first time come back a few seconds later. */
+export const anchorsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["entity", id, "anchors"],
+    queryFn: async (): Promise<Read> => {
+      const res = await fetch(`/api/entities/${id}/anchors`, { credentials: "same-origin" });
+      if (!res.ok) return { anchors: [], syncing: false };
+      return (await res.json()) as Read;
+    },
+    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data?.syncing && q.state.dataUpdateCount < 4 ? 4000 : false),
+  });
 
-function AnchorCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: () => void; busy: boolean }) {
+export function useAnchors(e: Entity) {
+  return useQuery({ ...anchorsQuery(e.id), placeholderData: e.anchors?.length ? { anchors: e.anchors, syncing: false } : undefined });
+}
+
+const stars = (r: number, scale: number) => (scale === 10 ? `${r.toFixed(1)}/10` : `${r.toFixed(1)}★`);
+
+/** The picture's shape in the card: Messages crops a wide picture to its link shape and keeps a tall one tall but bounded. */
+function shapeOf(a: Anchor): { className: string; ratio: string } {
+  if (a.image_grid) return { className: "lp-media whole", ratio: a.image_width && a.image_height ? `${a.image_width} / ${a.image_height}` : "1 / 1" };
+  const r = a.image_width && a.image_height ? a.image_width / a.image_height : null;
+  if (r === null || r >= 1.2) return { className: "lp-media", ratio: "1.91 / 1" };
+  return { className: "lp-media tall", ratio: r >= 0.95 ? "1 / 1" : "4 / 5" };
+}
+
+/** One link as Messages shows it. */
+export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: () => void; busy?: boolean }) {
   const [broken, setBroken] = useState(false);
-  const site = a.site_name && a.site_name.toLowerCase() !== a.domain ? a.site_name : a.domain;
+  const site = siteOf(a);
+  const picture = a.image_url && !broken;
+  const shape = shapeOf(a);
   return (
     <li className="anchor-card">
-      <a className="link-preview link-preview-button" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
-        {/* The whole picture at its own shape, not cropped to a link preview's 1.91:1; a 2x2 matrix (Google's composite) keeps its four tiles intact. */}
-        {a.image_url && !broken && (
-          <img
-            src={a.image_url}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className={a.image_grid ? "anchor-matrix" : undefined}
-            style={a.image_width && a.image_height ? { aspectRatio: `${a.image_width} / ${a.image_height}` } : undefined}
-            onError={() => setBroken(true)}
-          />
+      <a className="link-preview imsg" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
+        {picture && (
+          <span className={shape.className} style={{ aspectRatio: shape.ratio }}>
+            <img src={a.image_url!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+          </span>
         )}
-        <span className="lp-text">
-          <span className="lp-title">{a.title ?? site}</span>
-          {a.description && <span className="lp-desc">{a.description}</span>}
-          <span className="lp-domain"><span className="lp-domain-text">{[site, ratingOf(a)].filter(Boolean).join(" · ")}</span></span>
+        <span className="lp-band">
+          <span className="lp-text">
+            <span className="lp-title">{a.title ?? site}</span>
+            <span className="lp-domain"><span className="lp-domain-text">{[site, a.rating != null ? `${stars(a.rating, a.kind === "imdb" ? 10 : 5)}${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null].filter(Boolean).join(" · ")}</span></span>
+          </span>
+          {!picture && <span className="lp-icon" aria-hidden="true"><Icon name="link" /></span>}
         </span>
       </a>
       {onRemove && (
@@ -46,23 +75,67 @@ function AnchorCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: 
   );
 }
 
-/** The thing's links, and for someone signed in, a way to add one. */
-export function Anchors({ entity: e, signedIn }: { entity: Entity; signedIn: boolean }) {
-  const anchors = e.anchors ?? [];
-  const [adding, setAdding] = useState(false);
-  // A link added closes the field; the page's data comes back with its card.
-  const act = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "items", onDone: (r) => r?.message === "Added" && setAdding(false) });
-  if (anchors.length === 0 && !signedIn) return null;
+/** The view gathered from every source, each part with where it came from. Nothing when the sources say nothing past their titles. */
+function Gathered({ entity, anchors }: { entity: Entity; anchors: Anchor[] }) {
+  const s = aggregateSources(entity, anchors);
+  const [open, setOpen] = useState(false);
+  if (!s.about && s.ratings.length === 0 && s.facts.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3" aria-label="Links">
-      {anchors.length > 0 && <h2 className="type-label">Links</h2>}
-      {anchors.length > 0 && (
-        <ul className="anchor-grid">
-          {anchors.map((a) => (
-            <AnchorCard key={a.url} anchor={a} busy={act.busy} onRemove={a.removable ? () => void act.submit({ intent: "remove_anchor", url: a.url }) : undefined} />
+    <section className="sources flex max-w-[720px] flex-col gap-3" aria-label="From its sources">
+      {s.about && (
+        <p className={`about body-large measure${open ? " open" : ""}`} onClick={() => setOpen(true)}>
+          {s.about.text}{" "}
+          <a className="source-credit" href={s.about.url} target="_blank" rel="noopener noreferrer">{s.about.site}</a>
+        </p>
+      )}
+      {s.ratings.length > 0 && (
+        <ul className="source-ratings" aria-label="Ratings">
+          {s.ratings.map((r) => (
+            <li key={r.url}>
+              <a href={r.url} target="_blank" rel="noopener noreferrer">
+                <span className="title-medium tabular">{stars(r.rating, r.scale)}</span>
+                <span className="label-medium muted">{r.site}{r.count ? ` · ${r.count.toLocaleString()}` : ""}</span>
+              </a>
+            </li>
           ))}
         </ul>
       )}
+      {s.facts.length > 0 && (
+        <dl className="source-facts">
+          {s.facts.map((f) => (
+            <div key={f.label}>
+              <dt className="label-medium muted">{f.label}</dt>
+              <dd className="body-medium">
+                {f.href ? <a href={f.href} target={f.href.startsWith("tel:") ? undefined : "_blank"} rel="noopener noreferrer">{f.value}</a> : f.value}
+                {f.site && <span className="label-small muted"> · {f.site}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** The Links tab: the gathered view, each link as a card, and for someone signed in, a way to add one. */
+export function Links({ entity: e, signedIn }: { entity: Entity; signedIn: boolean }) {
+  const read = useAnchors(e);
+  const anchors = read.data?.anchors ?? [];
+  const [adding, setAdding] = useState(false);
+  // A link added closes the field; the anchors come back with its card.
+  const act = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "items", onDone: (r) => r?.message === "Added" && setAdding(false) });
+  const waiting = Boolean(read.data?.syncing);
+  return (
+    <div className="flex flex-col gap-5">
+      <Gathered entity={e} anchors={anchors} />
+      {anchors.length > 0 && (
+        <ul className="anchor-grid" aria-label="Links">
+          {anchors.map((a) => (
+            <LinkCard key={a.url} anchor={a} busy={act.busy} onRemove={a.removable ? () => void act.submit({ intent: "remove_anchor", url: a.url }) : undefined} />
+          ))}
+        </ul>
+      )}
+      {waiting && <p className="body-small muted" aria-live="polite">Reading its links…</p>}
       {signedIn &&
         (adding ? (
           <act.Form className="flex max-w-xl items-start gap-2">
@@ -75,6 +148,6 @@ export function Anchors({ entity: e, signedIn }: { entity: Entity; signedIn: boo
           <div><button type="button" className="btn btn-text btn-sm" onClick={() => setAdding(true)}><Icon name="link" />Add a link</button></div>
         ))}
       {act.error && <p className="body-small text-error">{act.error}</p>}
-    </section>
+    </div>
   );
 }
