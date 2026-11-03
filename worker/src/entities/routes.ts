@@ -5,7 +5,7 @@ import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, addAliases, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
-import { anchorsOf, canonicalAnchor, holdsEntity, putAnchor, readAnchor, serializeAnchor, type AnchorRow } from "./anchors";
+import { anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, putAnchor, readAnchor, serializeAnchor, syncAnchors, type AnchorRow } from "./anchors";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
@@ -167,6 +167,35 @@ entities.get("/:id", validated("getEntity"), async (c) => {
     anchors: (anchors!.results as AnchorRow[]).map((a) => serializeAnchor(a, viewerId)),
   });
 });
+
+/**
+ * GET /entities/{id}/anchors: the thing's links and what each one's preview
+ * says (plans/55), for the item dialog's Links tab, which the list's copy of
+ * a thing doesn't carry. Links the thing's data names but that aren't kept or
+ * read yet are read here, inside a short budget so the tab fills on its first
+ * open; whatever is left goes on behind the answer, and `syncing` says so.
+ */
+entities.get("/:id/anchors", validated("listAnchors"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  const aliases = await getAliases(c.env, row.id);
+  let kept = await anchorsOf(c.env, row.id);
+  let syncing = false;
+  if (anchorsBehind(row, aliases, kept)) {
+    const run = syncAnchors(c.env, row, aliases).catch((err) => console.warn("anchors", row.id, (err as Error).message));
+    const done = await Promise.race([run.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), ANCHOR_BUDGET_MS))]);
+    if (!done) {
+      syncing = true;
+      c.executionCtx.waitUntil(run);
+    }
+    kept = await anchorsOf(c.env, row.id);
+  }
+  const viewerId = c.var.viewer?.personId ?? null;
+  return c.json({ anchors: kept.map((a) => serializeAnchor(a, viewerId)), syncing });
+});
+
+/** How long the Links tab's first read waits on links being read for the first time. */
+const ANCHOR_BUDGET_MS = 3000;
 
 /**
  * POST /entities/{id}/anchors: anchors the thing to a link (plans/50), by

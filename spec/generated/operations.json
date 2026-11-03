@@ -1536,6 +1536,40 @@
     ]
   },
   {
+    "operationId": "listAnchors",
+    "method": "GET",
+    "path": "/entities/{id}/anchors",
+    "mount": "api",
+    "summary": "The links that define a thing, with what each one's preview says",
+    "description": "Plans/55. Links the thing's data names (its Maps page, its own website, sameAs links) that aren't kept or read yet are read first, within a short budget; `syncing` is true when some are still being read, and a second read a few seconds later has them.",
+    "tags": [
+      "entities"
+    ],
+    "tool": "list_anchors",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "addAnchor",
     "method": "POST",
     "path": "/entities/{id}/anchors",

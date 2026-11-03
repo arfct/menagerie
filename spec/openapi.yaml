@@ -826,6 +826,25 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/anchors:
     parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: listAnchors
+      x-mcp-tool: list_anchors
+      x-scope: read
+      tags: [entities]
+      summary: The links that define a thing, with what each one's preview says
+      description: "Plans/55. Links the thing's data names (its Maps page, its own website, sameAs links) that aren't kept or read yet are read first, within a short budget; `syncing` is true when some are still being read, and a second read a few seconds later has them."
+      responses:
+        "200":
+          description: The anchors, primary first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [anchors, syncing]
+                properties:
+                  anchors: { type: array, items: { $ref: "#/components/schemas/Anchor" } }
+                  syncing: { type: boolean }
+        "404": { $ref: "#/components/responses/Error" }
     post:
       operationId: addAnchor
       x-mcp-tool: add_anchor

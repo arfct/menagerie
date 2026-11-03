@@ -970,7 +970,37 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .anchor-card { position: relative; min-width: 0; }
 .anchor-card .link-preview-button { height: 100%; color: inherit; text-decoration: none; }
 /* The picture whole: its own aspect ratio when known (set inline), its natural height otherwise, never cropped; capped so a tall poster doesn't run on. */
-.anchor-card .link-preview img { aspect-ratio: auto; height: auto; max-height: 420px; object-fit: contain; }
+/* Messages' link preview (plans/55): the picture across the top at the link's shape, then a band with the title and the site. */
+.anchor-grid { align-items: start; }
+.link-preview.imsg { display: flex; flex-direction: column; color: inherit; text-decoration: none; border-radius: 18px; box-shadow: none; }
+.link-preview.imsg .lp-media { display: block; width: 100%; overflow: hidden; background: var(--lp-image-bg); }
+.link-preview.imsg .lp-media img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.link-preview.imsg .lp-media.tall img { object-position: center top; }
+.link-preview.imsg .lp-media.whole img { object-fit: contain; }
+.link-preview.imsg .lp-band { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.link-preview.imsg .lp-text { flex: 1; min-width: 0; padding: 9px 12px 10px; }
+.link-preview.imsg .lp-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-right: 10px; border-radius: 8px; background: var(--lp-image-bg); color: var(--lp-secondary); }
+.link-preview.imsg .lp-icon svg { width: 18px; height: 18px; }
+.link-preview.imsg:hover { filter: brightness(0.97); }
+:root[data-theme="dark"] .link-preview.imsg:hover { filter: brightness(1.12); }
+/* The Details and Links tabs over a thing. */
+.detail-tabs { display: flex; gap: 4px; padding: 3px; align-self: flex-start; border-radius: 10px; background: var(--md-surface-container); }
+.detail-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--md-on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.detail-tabs button[aria-selected="true"] { background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.detail-tabs .tab-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--md-surface-container-high); font-size: 12px; line-height: 18px; text-align: center; }
+/* The view gathered from a thing's sources. */
+.sources .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; cursor: pointer; }
+.sources .about.open { display: block; cursor: auto; }
+.source-credit { white-space: nowrap; font-size: 13px; color: var(--md-on-surface-variant); text-decoration: none; }
+.source-credit::before { content: "— "; }
+.source-credit:hover { text-decoration: underline; }
+.source-ratings { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.source-ratings a { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px; background: var(--md-surface-container); color: inherit; text-decoration: none; }
+.source-ratings a:hover { background: var(--md-surface-container-high); }
+.source-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.source-facts > div { display: contents; }
+.source-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.source-facts a { color: inherit; }
 .anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }

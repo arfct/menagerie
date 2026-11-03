@@ -122,7 +122,8 @@ describe("a thing's anchors", () => {
     await call("POST", `/collections/${list.id}/items`, { headers: owner.headers, body: { items: [{ entity_id: entity.id }] } });
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       const u = String(input);
-      if (u === "https://en.wikipedia.org/wiki/Coyote_vs._Acme") return new Response(`<title>Coyote vs. Acme - Wikipedia</title><meta property="og:title" content="Coyote vs. Acme - Wikipedia"><meta property="og:image" content="https://upload.wikimedia.org/coyote.jpg">`, { headers: { "content-type": "text/html" } });
+      // Wikipedia is read from its REST summary (plans/55), which gives the lead's first lines too.
+      if (u === "https://en.wikipedia.org/api/rest_v1/page/summary/Coyote_vs._Acme") return Response.json({ title: "Coyote vs. Acme", extract: "Coyote vs. Acme is an American live-action animated comedy film.", thumbnail: { source: "https://upload.wikimedia.org/coyote.jpg", width: 320, height: 474 } });
       throw new TypeError("fetch failed");
     });
     const wiki = "https://en.m.wikipedia.org/wiki/Coyote_vs._Acme?useskin=x";
@@ -130,7 +131,7 @@ describe("a thing's anchors", () => {
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "https://example.com/coyote" } })).status).toBe(400);
     const added = await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: wiki } });
     expect(added.status).toBe(201);
-    expect(added.json).toMatchObject({ url: "https://en.wikipedia.org/wiki/Coyote_vs._Acme", kind: "wikipedia", site_name: "Wikipedia", title: "Coyote vs. Acme - Wikipedia", image_url: expect.stringContaining("upload.wikimedia.org"), removable: true });
+    expect(added.json).toMatchObject({ url: "https://en.wikipedia.org/wiki/Coyote_vs._Acme", kind: "wikipedia", site_name: "Wikipedia", title: "Coyote vs. Acme", description: "Coyote vs. Acme is an American live-action animated comedy film.", image_url: expect.stringContaining("upload.wikimedia.org"), removable: true });
     // The same link can't anchor a second thing.
     const { entity: second } = await film("Another film", ["https://www.google.com/search?kgmid=/g/11secondfilm"]);
     await call("POST", `/collections/${list.id}/items`, { headers: owner.headers, body: { items: [{ entity_id: second.id }] } });
