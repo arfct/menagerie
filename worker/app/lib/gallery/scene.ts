@@ -986,9 +986,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   const compositeMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, opacity: REFLECTION_ALPHA });
   const compositeQuad = makeFullscreenQuad(compositeMaterial);
 
+  let drawn = { w: -1, h: -1 };
   function resize() {
     const w = container.clientWidth;
     const h = Math.max(1, container.clientHeight);
+    if (w === drawn.w && h === drawn.h) return;
+    drawn = { w, h };
     aspect = w / h;
     // "Contain" fit: whichever dimension is the binding constraint at this
     // aspect ratio sets the frustum size, so the whole rig always fits.
@@ -1008,7 +1011,12 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     blurTargetB.setSize(bw, bh);
     hBlurMaterial.uniforms.h.value = BLUR_TEXELS / bw;
     vBlurMaterial.uniforms.v.value = BLUR_TEXELS / bh;
+    // setSize clears the canvas, and a ResizeObserver runs after this frame's
+    // draw but before its paint: draw again now, or the page paints a blank
+    // canvas for every step of a window resize.
+    if (running) frame();
   }
+  let running = false;
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   resize();
@@ -1018,6 +1026,9 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   let raf = 0;
   function tick() {
     raf = requestAnimationFrame(tick);
+    frame();
+  }
+  function frame() {
     controls.update();
 
     // Ease each model toward its target height; its reflection mirrors it
@@ -1140,6 +1151,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     });
     onFrame(placements);
   }
+  running = true;
   tick();
 
   function dispose() {
