@@ -16,6 +16,85 @@ public struct Entity: Codable, Sendable, Equatable {
     public var subtype: String?
     public var title: String?
     public var previewUrl: String?
+    /// The bytes as text when small and JSON; the gathered view reads the thing's own facts from it.
+    public var body: String?
+    /// On getEntity only: the links that define the thing, primary first (plans/50).
+    public var anchors: [Anchor]?
+
+    public init(id: String, mediaType: String, subtype: String? = nil, title: String? = nil,
+                previewUrl: String? = nil, body: String? = nil, anchors: [Anchor]? = nil) {
+        self.id = id
+        self.mediaType = mediaType
+        self.subtype = subtype
+        self.title = title
+        self.previewUrl = previewUrl
+        self.body = body
+        self.anchors = anchors
+    }
+}
+
+/// A link that defines a thing and supplies its data (plans/50), with what its
+/// link preview said when last read. Shown as the source's, linked to `url`.
+public struct Anchor: Codable, Sendable, Equatable, Identifiable {
+    public var url: String
+    /// google-kg, google-maps, yelp, wikipedia, imdb, openlibrary, or web.
+    public var kind: String
+    public var domain: String
+    public var siteName: String?
+    public var title: String?
+    public var description: String?
+    public var imageUrl: String?
+    public var imageWidth: Int?
+    public var imageHeight: Int?
+    /// When the image is a matrix of other pictures (Google's 2x2 composite).
+    public var imageGrid: ImageGrid?
+    public var rating: Double?
+    public var ratingCount: Int?
+    public var readAt: String?
+    public var removable: Bool
+
+    public var id: String { url }
+
+    public init(url: String, kind: String, domain: String, siteName: String? = nil, title: String? = nil,
+                description: String? = nil, imageUrl: String? = nil, imageWidth: Int? = nil, imageHeight: Int? = nil,
+                imageGrid: ImageGrid? = nil, rating: Double? = nil, ratingCount: Int? = nil,
+                readAt: String? = nil, removable: Bool = false) {
+        self.url = url
+        self.kind = kind
+        self.domain = domain
+        self.siteName = siteName
+        self.title = title
+        self.description = description
+        self.imageUrl = imageUrl
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.imageGrid = imageGrid
+        self.rating = rating
+        self.ratingCount = ratingCount
+        self.readAt = readAt
+        self.removable = removable
+    }
+}
+
+public struct ImageGrid: Codable, Sendable, Equatable {
+    public var rows: Int
+    public var cols: Int
+
+    public init(rows: Int, cols: Int) {
+        self.rows = rows
+        self.cols = cols
+    }
+}
+
+/// listAnchors: the anchors, and whether some are still being read (plans/55).
+public struct AnchorsRead: Codable, Sendable, Equatable {
+    public var anchors: [Anchor]
+    public var syncing: Bool
+
+    public init(anchors: [Anchor], syncing: Bool) {
+        self.anchors = anchors
+        self.syncing = syncing
+    }
 }
 
 /// What createEntity stores: exactly one of `body` or `bytesBase64`.

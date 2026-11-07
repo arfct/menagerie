@@ -64,5 +64,19 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- One thing, with Details and Links tabs (plans/55). Its own scheme
+             only: claiming https://menagerie.fyi/e/ would send every item link
+             on a phone with the app to it. -->
+        <activity
+            android:name=".ItemActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="menagerie" android:host="e" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

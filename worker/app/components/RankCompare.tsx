@@ -3,15 +3,17 @@ import { EntityImage } from "./Cover";
 import { useDnd } from "./ItemDnd";
 import { describeEntity, typeLabel, type Item } from "../lib/types";
 import { RERANK_EVENT } from "../lib/menus";
-import { stepFor, TIERS, type Comparison, type Tier } from "../../src/ranking/core";
+import { pickNext, stepFor, TIERS, type Candidate, type Comparison, type Tier } from "../../src/ranking/core";
 
 // This or that (plans/54). The card loads the viewer's whole ranking in one
 // call and runs the search here, with the same code the server runs
 // (src/ranking/core), so the next pair is on screen the moment a tap lands
 // and its pictures are already loaded. Each answer is sent behind the tap, in
 // order; the server replays it and slots things where the card did.
-// Questions move between the unplaced things at random, one question each,
-// and which side a thing shows on is random too.
+// Tiers are asked first. With eight or more things unplaced in an empty
+// tier, the card pairs them against each other before placing any, so the
+// answers place several at once (plans/54, phase 4); core's pickNext picks
+// which thing to ask about, and which side a thing shows on is random.
 
 type Entity = Item["entity"];
 
@@ -49,14 +51,28 @@ function preload(e: Entity | undefined) {
 
 const tierOf = (s: Loaded, id: string): Tier | null => s.unplaced.get(id) ?? s.implied;
 const blockedFor = (s: Loaded, tier: Tier) => new Set(TIERS.filter((t) => t !== tier).flatMap((t) => s.tiers[t]));
+/** Every unplaced thing given this tier, skipped ones included, as the server counts them. */
+const unplacedIn = (s: Loaded, tier: Tier) => [...s.unplaced.keys()].filter((id) => tierOf(s, id) === tier);
 
 /** The question for one thing, or null when it is placed by what is already known (then `place` says where). */
-function questionFor(s: Loaded, id: string): { q: Question } | { place: number; tier: Tier } {
+function questionFor(s: Loaded, id: string, skip: Set<string>): { q: Question } | { place: number; tier: Tier } {
   const tier = tierOf(s, id);
   if (!tier) return { q: { id, kind: "tier" } };
-  const step = stepFor(s.tiers[tier], s.answers, id, blockedFor(s, tier));
+  const step = stepFor(s.tiers[tier], s.answers, id, { blocked: blockedFor(s, tier), unplaced: unplacedIn(s, tier), skip });
   if (step.done) return { place: step.position!, tier };
   return { q: { id, kind: "pair", against: step.against!, flip: Math.random() < 0.5 } };
+}
+
+/** The next thing to ask about: one still without a tier, else the one core's pickNext orders first. */
+function nextThing(s: Loaded, open: string[], skip: Set<string>): string {
+  const untiered = open.filter((id) => !tierOf(s, id));
+  if (untiered.length) return untiered[Math.floor(Math.random() * untiered.length)]!;
+  const lists = new Map(TIERS.map((t) => [t, unplacedIn(s, t)]));
+  const candidates: Candidate[] = open.map((id) => {
+    const tier = tierOf(s, id)!;
+    return { id, ranked: s.tiers[tier], unplaced: lists.get(tier)!, blocked: blockedFor(s, tier) };
+  });
+  return pickNext(candidates, s.answers, { skip }) ?? open[0]!;
 }
 
 function Choice({ entity, onPick }: { entity: Entity; onPick: () => void }) {
@@ -117,16 +133,14 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  /** Moves on to another thing (not `not`, when there is another), placing any that need no question on the way. */
-  const moveOn = useCallback((state: Loaded, not: string | null): [Loaded, Question | null] => {
+  /** Moves on to the next question, placing any things that need none on the way. */
+  const moveOn = useCallback((state: Loaded): [Loaded, Question | null] => {
     let st = state;
     for (;;) {
       const open = [...st.unplaced.keys()].filter((id) => !skipped.current.has(id));
       if (open.length === 0) return [st, null];
-      const others = open.filter((id) => id !== not);
-      const pool = others.length ? others : open;
-      const id = pool[Math.floor(Math.random() * pool.length)]!;
-      const r = questionFor(st, id);
+      const id = nextThing(st, open, skipped.current);
+      const r = questionFor(st, id, skipped.current);
       if ("q" in r) {
         if (r.q.kind === "pair") preload(st.entities[r.q.against]);
         preload(st.entities[id]);
@@ -150,14 +164,14 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
         Object.values(d.entities).slice(0, 120).forEach(preload);
         history.current = [];
         setDepth(0);
-        const first = reload.first && loaded.unplaced.has(reload.first) ? questionFor(loaded, reload.first) : null;
+        const first = reload.first && loaded.unplaced.has(reload.first) ? questionFor(loaded, reload.first, skipped.current) : null;
         if (first && "q" in first) {
           if (first.q.kind === "pair") preload(loaded.entities[first.q.against]);
           setS(loaded);
           setQ(first.q);
           return;
         }
-        const [st, next] = moveOn(loaded, null);
+        const [st, next] = moveOn(loaded);
         setS(st);
         setQ(next);
       },
@@ -178,13 +192,14 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
     const answers = [...s.answers, { winner, loser, at: new Date().toISOString(), ...(tie ? { tie: true } : {}) }];
     send("/compare", { method: "POST", body: JSON.stringify({ winner, loser, ...(tie ? { tie: true } : {}) }) });
     let st: Loaded = { ...s, answers };
-    const step = stepFor(st.tiers[tier], answers, q.id, blockedFor(st, tier));
-    if (step.done) {
+    // A pair of unplaced things places neither (the server does the same); each is placed when asked about.
+    const step = q.kind === "pair" && s.unplaced.has(q.against) ? null : stepFor(st.tiers[tier], answers, q.id, { blocked: blockedFor(st, tier) });
+    if (step?.done) {
       st = placeAt(st, q.id, tier, step.position!);
       refreshSoon();
     }
-    history.current.push({ kind: "answer", id: q.id, placed: step.done ? tier : null });
-    const [after, next] = moveOn(st, q.id);
+    history.current.push({ kind: "answer", id: q.id, placed: step?.done ? tier : null });
+    const [after, next] = moveOn(st);
     setDepth(history.current.length);
     setS(after);
     setQ(next);
@@ -193,19 +208,15 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
   const chooseTier = (tier: Tier) => {
     send("/tier", { method: "POST", body: JSON.stringify({ entity_id: q.id, tier }) });
     history.current.push({ kind: "tier", id: q.id });
-    setDepth(history.current.length);
     let st: Loaded = { ...s, unplaced: new Map(s.unplaced).set(q.id, tier) };
-    // The thing just given a tier is asked about next.
-    const r = questionFor(st, q.id);
-    if ("q" in r) {
-      if (r.q.kind === "pair") preload(st.entities[r.q.against]);
-      setS(st);
-      setQ(r.q);
-      return;
+    // The server places the thing now if what is known places it (the first in an empty tier); so does the card.
+    const step = stepFor(st.tiers[tier], st.answers, q.id, { blocked: blockedFor(st, tier) });
+    if (step.done) {
+      st = placeAt(st, q.id, tier, step.position!);
+      refreshSoon();
     }
-    st = placeAt(st, q.id, r.tier, r.place);
-    refreshSoon();
-    const [after, next] = moveOn(st, q.id);
+    // Then the other tiers, so a tier's things are known before its pairs; then pickNext's order.
+    const [after, next] = moveOn(st);
     setDepth(history.current.length);
     setS(after);
     setQ(next);
@@ -222,7 +233,7 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
     }
     setDepth(history.current.length);
     if (!last) {
-      const [after, next] = moveOn(st, null);
+      const [after, next] = moveOn(st);
       setS(after);
       setQ(next);
       return;
@@ -237,14 +248,14 @@ export function RankCompare({ collectionId }: { collectionId: string }) {
       st = { ...st, tiers: { liked: st.tiers.liked.filter((x) => x !== id), fine: st.tiers.fine.filter((x) => x !== id), disliked: st.tiers.disliked.filter((x) => x !== id) }, unplaced: new Map(st.unplaced).set(id, null) };
     }
     refreshSoon();
-    const r = questionFor(st, last.id);
+    const r = questionFor(st, last.id, skipped.current);
     setS(st);
     setQ("q" in r ? r.q : null);
   };
 
   const skip = () => {
     skipped.current.add(q.id);
-    const [st, next] = moveOn(s, q.id);
+    const [st, next] = moveOn(s);
     setS(st);
     setQ(next);
   };

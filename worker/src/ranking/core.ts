@@ -26,13 +26,32 @@ export function latestByPair(comparisons: Comparison[]): Comparison[] {
   return [...byPair.values()];
 }
 
+/** The answers prepared once for the searches: latest per pair, and the non-tie edges both ways. */
+interface Graph {
+  latest: Comparison[];
+  beats: Map<string, string[]>;
+  beatenBy: Map<string, string[]>;
+}
+
+function graphOf(comparisons: Comparison[]): Graph {
+  const latest = latestByPair(comparisons);
+  const beats = new Map<string, string[]>();
+  const beatenBy = new Map<string, string[]>();
+  for (const c of latest) {
+    if (c.tie) continue;
+    (beats.get(c.winner) ?? beats.set(c.winner, []).get(c.winner)!).push(c.loser);
+    (beatenBy.get(c.loser) ?? beatenBy.set(c.loser, []).get(c.loser)!).push(c.winner);
+  }
+  return { latest, beats, beatenBy };
+}
+
 /** Bounds from the answers about entityId alone; contradictions trust the nearest item. */
-function directBounds(ranked: string[], comparisons: Comparison[], entityId: string): { lo: number; hi: number } {
+function directBounds(ranked: string[], g: Graph, entityId: string): { lo: number; hi: number } {
   let lo = 0;
   let hi = ranked.length;
   const index = new Map(ranked.map((id, i) => [id, i]));
-  for (const c of latestByPair(comparisons)) {
-    if (c.winner !== entityId && c.loser !== entityId) continue;
+  for (const c of g.latest) {
+    if (c.tie || (c.winner !== entityId && c.loser !== entityId)) continue;
     const i = index.get(c.winner === entityId ? c.loser : c.winner);
     if (i === undefined) continue;
     // Best first: beating the item at i means a slot at or above i; losing means below it.
@@ -43,23 +62,8 @@ function directBounds(ranked: string[], comparisons: Comparison[], entityId: str
   return { lo, hi };
 }
 
-/**
- * Slot bounds [lo, hi] for entityId among `ranked` (ids, best first), from
- * the answers followed transitively: beating something that beat a ranked
- * item places entityId above it without asking. Paths run through unplaced
- * things only; a placed thing's order is its position, and things placed
- * elsewhere (`blocked`, another tier) are not walked through. When the
- * answers contradict one another, only the direct ones count.
- */
-export function boundsFor(ranked: string[], comparisons: Comparison[], entityId: string, blocked: Set<string> = new Set()): { lo: number; hi: number } {
+function boundsIn(ranked: string[], g: Graph, entityId: string, blocked: Set<string> = new Set()): { lo: number; hi: number } {
   const index = new Map(ranked.map((id, i) => [id, i]));
-  const beats = new Map<string, string[]>();
-  const beatenBy = new Map<string, string[]>();
-  for (const c of latestByPair(comparisons)) {
-    if (c.tie) continue;
-    beats.set(c.winner, [...(beats.get(c.winner) ?? []), c.loser]);
-    beatenBy.set(c.loser, [...(beatenBy.get(c.loser) ?? []), c.winner]);
-  }
   const reach = (edges: Map<string, string[]>): number[] => {
     const seen = new Set([entityId]);
     const out: number[] = [];
@@ -75,11 +79,23 @@ export function boundsFor(ranked: string[], comparisons: Comparison[], entityId:
     }
     return out;
   };
-  const below = reach(beats);
-  const above = reach(beatenBy);
+  const below = reach(g.beats);
+  const above = reach(g.beatenBy);
   const lo = above.length ? Math.max(...above) + 1 : 0;
   const hi = below.length ? Math.min(...below, ranked.length) : ranked.length;
-  return lo <= hi ? { lo, hi } : directBounds(ranked, comparisons.filter((c) => !c.tie), entityId);
+  return lo <= hi ? { lo, hi } : directBounds(ranked, g, entityId);
+}
+
+/**
+ * Slot bounds [lo, hi] for entityId among `ranked` (ids, best first), from
+ * the answers followed transitively: beating something that beat a ranked
+ * item places entityId above it without asking. Paths run through unplaced
+ * things only; a placed thing's order is its position, and things placed
+ * elsewhere (`blocked`, another tier) are not walked through. When the
+ * answers contradict one another, only the direct ones count.
+ */
+export function boundsFor(ranked: string[], comparisons: Comparison[], entityId: string, blocked: Set<string> = new Set()): { lo: number; hi: number } {
+  return boundsIn(ranked, graphOf(comparisons), entityId, blocked);
 }
 
 export interface Step {
@@ -108,17 +124,125 @@ export function nextStep(ranked: string[], bounds: { lo: number; hi: number }, r
   return { done: false, against: ranked[p]!, remaining };
 }
 
+/** With this many unplaced things in an empty tier, the search pairs them against each other first (plans/54, phase 4). */
+export const BULK = 8;
+
+export interface StepOptions {
+  /** Things placed in another tier, not walked through. */
+  blocked?: Set<string>;
+  random?: () => number;
+  /**
+   * Every unplaced thing in the tier, entityId included. With BULK or more
+   * and nothing placed in the tier yet, a thing that hasn't lost is first
+   * asked against another that has won as many rounds (merge insertion's
+   * pairs), so later answers bound several things at once. Leave it out to
+   * place one thing at a time, as the per-thing API does.
+   */
+  unplaced?: string[];
+  /** Unplaced things not to pair with now (skipped on the card). */
+  skip?: Set<string>;
+}
+
+/**
+ * Rounds each unplaced thing has won against other unplaced things, or null
+ * once its search has begun: it has lost, tied, or met anything else.
+ */
+function roundsWon(latest: Comparison[], unplaced: string[]): Map<string, number | null> {
+  const inside = new Set(unplaced);
+  const rounds = new Map<string, number | null>(unplaced.map((id) => [id, 0]));
+  for (const c of latest) {
+    const w = rounds.get(c.winner);
+    const l = rounds.get(c.loser);
+    if (w !== undefined) rounds.set(c.winner, w === null || c.tie || !inside.has(c.loser) ? null : w + 1);
+    if (l !== undefined) rounds.set(c.loser, null);
+  }
+  return rounds;
+}
+
+/** An unplaced thing to pair entityId with, when bulk placement applies. */
+function partnerFor(ranked: string[], latest: Comparison[], entityId: string, opts: StepOptions, known?: Map<string, number | null>): string | undefined {
+  if (ranked.length > 0 || !opts.unplaced || opts.unplaced.length < BULK) return undefined;
+  const rounds = known ?? roundsWon(latest, opts.unplaced);
+  const mine = rounds.get(entityId);
+  if (mine === null || mine === undefined) return undefined;
+  const pool = opts.unplaced.filter((id) => id !== entityId && !opts.skip?.has(id) && rounds.get(id) === mine);
+  return pool.length ? pool[Math.floor((opts.random ?? Math.random)() * pool.length)] : undefined;
+}
+
 /**
  * Where entityId's search stands: a tie with a ranked item places it right
- * after that item; otherwise the bounds and the next step.
+ * after that item; otherwise the bounds and the next step. With `unplaced`
+ * given, the step into an empty tier may be another unplaced thing (then
+ * `against` is not in `ranked`, and the answer places neither). Pairs are
+ * only asked into an empty tier: against a ranked list they cost more
+ * questions than they save.
  */
-export function stepFor(ranked: string[], comparisons: Comparison[], entityId: string, blocked: Set<string> = new Set(), random: () => number = Math.random): Step {
-  const tie = latestByPair(comparisons).filter((c) => c.tie && (c.winner === entityId || c.loser === entityId)).pop();
+export function stepFor(ranked: string[], comparisons: Comparison[], entityId: string, opts: StepOptions = {}): Step {
+  return stepIn(ranked, graphOf(comparisons), entityId, opts);
+}
+
+function stepIn(ranked: string[], g: Graph, entityId: string, opts: StepOptions, rounds?: Map<string, number | null>): Step {
+  const tie = g.latest.filter((c) => c.tie && (c.winner === entityId || c.loser === entityId)).pop();
   if (tie) {
     const i = ranked.indexOf(tie.winner === entityId ? tie.loser : tie.winner);
     if (i >= 0) return { done: true, position: i + 1 };
   }
-  return nextStep(ranked, boundsFor(ranked, comparisons, entityId, blocked), random);
+  const partner = partnerFor(ranked, g.latest, entityId, opts, rounds);
+  if (partner) return { done: false, against: partner };
+  return nextStep(ranked, boundsIn(ranked, g, entityId, opts.blocked), opts.random);
+}
+
+export interface Candidate {
+  id: string;
+  /** Its tier's placed things, best first. */
+  ranked: string[];
+  /** Every unplaced thing in its tier, itself included. */
+  unplaced: string[];
+  /** Things placed in other tiers. */
+  blocked?: Set<string>;
+}
+
+/**
+ * Which unplaced thing to ask about next when several wait: the card's
+ * order, which with stepFor's pairs is merge insertion (Ford and Johnson).
+ * Pairs come first. Then the thing that won the most rounds, and among
+ * those the one with the fewest questions left, the widest range breaking
+ * ties, so a search is finished before the next begins and the later
+ * insertions stay short. A thing that lost to an unplaced thing waits until
+ * that one is placed, which bounds it. Things already placed by what is
+ * known count as zero questions in the same order. Ties go at random.
+ */
+export function pickNext(candidates: Candidate[], comparisons: Comparison[], opts: { skip?: Set<string>; random?: () => number } = {}): string | undefined {
+  const random = opts.random ?? Math.random;
+  const g = graphOf(comparisons);
+  // Rounds won depend only on the tier's unplaced list, shared by its candidates.
+  const roundsBy = new Map<string[], Map<string, number | null>>();
+  const keyOf = (c: Candidate): number[] => {
+    const unplaced = new Set(c.unplaced);
+    const rounds = c.ranked.length === 0 && c.unplaced.length >= BULK ? (roundsBy.get(c.unplaced) ?? roundsBy.set(c.unplaced, roundsWon(g.latest, c.unplaced)).get(c.unplaced)!) : undefined;
+    const step = stepIn(c.ranked, g, c.id, { blocked: c.blocked, unplaced: c.unplaced, skip: opts.skip, random: () => 0 }, rounds);
+    if (!step.done && unplaced.has(step.against!)) return [0];
+    if ((g.beatenBy.get(c.id) ?? []).some((w) => unplaced.has(w))) return [2];
+    const won = (g.beats.get(c.id) ?? []).filter((l) => unplaced.has(l)).length;
+    if (step.done) return [1, -won, 0, 0];
+    const { lo, hi } = boundsIn(c.ranked, g, c.id, c.blocked);
+    return [1, -won, step.remaining!, lo - hi];
+  };
+  const compare = (a: number[], b: number[]) => {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) - (b[i] ?? 0);
+    return 0;
+  };
+  let best: number[] | null = null;
+  let pool: string[] = [];
+  for (const c of candidates) {
+    const k = keyOf(c);
+    const d = best ? compare(k, best) : -1;
+    if (d < 0) {
+      best = k;
+      pool = [c.id];
+    } else if (d === 0) pool.push(c.id);
+  }
+  return pool.length ? pool[Math.floor(random() * pool.length)] : undefined;
 }
 
 /** A position number for slot `index` among positions sorted best first. */

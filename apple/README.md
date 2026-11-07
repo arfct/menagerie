@@ -7,7 +7,7 @@ The iOS app and its two extensions, generated with XcodeGen from `Menagerie/proj
 | `Menagerie/` | app: sign in, open the site, host the extensions, drain the inbox | `com.artifact.menagerie` |
 | `MenagerieShare/` | share extension: the share sheet's "Save to Menagerie" | `com.artifact.menagerie.share` |
 | `MenagerieSafari/` | Safari web extension host: the `extension/` build, wrapped | `com.artifact.menagerie.safari` |
-| `MenagerieKit/` | Swift package: API client, OAuth, token keychain, App Group inbox | |
+| `MenagerieKit/` | Swift package: API client, OAuth, token keychain, App Group inbox, the gathered view of a thing's links (plans/55) | |
 
 Team `TVA9Z8LD95`, automatic signing, iOS 17.4, version `0.1.0` build `1` as build settings in `project.yml`. Apple builds run on Xcode Cloud (`Menagerie/ci_scripts/ci_post_clone.sh` installs XcodeGen, stamps the build number, generates) or a local Mac, never on GitHub Actions.
 

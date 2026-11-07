@@ -15,6 +15,8 @@ final class AppModel {
     private(set) var state: State
     var error: String?
     var showingSite = false
+    /// The item open natively, with its Links tab (plans/55).
+    var openItem: OpenItem?
     /// What the last inbox drain did, for the settings screen.
     private(set) var inboxMessage: String?
 
@@ -31,6 +33,22 @@ final class AppModel {
         session = AuthSession(store: store, flow: flow)
         api = MenagerieAPI(tokens: session)
         state = (try? store.load()) != nil ? .signedIn(nil) : .signedOut
+        #if DEBUG
+        // Open an item at launch: an entity id, or `sample` for a place with
+        // links and no account; MENAGERIE_ITEM_TAB=links starts on Links.
+        let env = ProcessInfo.processInfo.environment
+        if let id = env["MENAGERIE_OPEN_ITEM"], !id.isEmpty {
+            openItem = OpenItem(id: id, tab: env["MENAGERIE_ITEM_TAB"] == "links" ? .links : .details)
+        }
+        #endif
+    }
+
+    /// Where the open item and its links come from.
+    func loader(for item: OpenItem) -> ItemLoader {
+        #if DEBUG
+        if item.id == SampleItem.id { return SampleItem.loader }
+        #endif
+        return ItemLoader(entity: { [api] in try await api.entity($0) }, anchors: { [api] in try await api.anchors(of: $0) })
     }
 
     var isSignedIn: Bool {
@@ -81,6 +99,12 @@ final class AppModel {
             switch url.host {
             case "signin": if !isSignedIn { signIn() }
             case "inbox": Task { await drainInbox() }
+            // menagerie://e/{id}, or menagerie://e/{id}/links on the Links tab.
+            case "e":
+                let parts = url.pathComponents.filter { $0 != "/" }
+                if let id = parts.first {
+                    openItem = OpenItem(id: id, tab: parts.dropFirst().first == "links" ? .links : .details)
+                }
             default: break
             }
         }

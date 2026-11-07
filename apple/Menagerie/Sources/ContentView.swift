@@ -16,6 +16,9 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $model.showingSite) {
             SafariView(url: Menagerie.origin).ignoresSafeArea()
         }
+        .sheet(item: $model.openItem) { item in
+            ItemView(item: item, loader: model.loader(for: item))
+        }
     }
 }
 

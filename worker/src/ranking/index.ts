@@ -4,7 +4,7 @@ import { nowIso, ulid } from "../db/ids";
 import type { CollectionRow } from "../collections/store";
 import { aggregate, isTier, positionForSlot, scoreIn, stepFor, TIERS, type Comparison, type Step, type Tier } from "./core";
 
-export { aggregate, boundsFor, isTier, nextStep, positionForSlot, scoreIn, stepFor, TIERS, type Comparison, type Step, type Tier } from "./core";
+export { aggregate, boundsFor, BULK, isTier, nextStep, pickNext, positionForSlot, scoreIn, stepFor, TIERS, type Candidate, type Comparison, type Step, type Tier } from "./core";
 
 // Ranking (plans/54; plans/07 step 10). Rank is a sort any one-type
 // collection can carry. Each person's placement of a thing is their own
@@ -89,7 +89,9 @@ async function writeRank(env: Env, personId: string, collectionId: string, entit
 /**
  * Advances one person's placement of entityId: asks the tier when there is
  * none, else derives bounds from their answers and returns the next pair or
- * slots the thing. Returns the slot as an index across all tiers.
+ * slots the thing. Returns the slot as an index across all tiers. This is
+ * one thing at a time; bulk placement's pairs come from a caller holding the
+ * whole ranking (the compare card), and their answers place nothing here.
  */
 export async function advance(env: Env, collection: CollectionRow, personId: string, entityId: string, random?: () => number): Promise<Advance> {
   const r = await rankingOf(env, collection.id, personId);
@@ -101,7 +103,7 @@ export async function advance(env: Env, collection: CollectionRow, personId: str
   if (!tier) return { done: false, ask: "tier" };
   const list = r.tiers[tier];
   const blocked = new Set(placed.filter((x) => !list.includes(x)).map((x) => x.entity));
-  const step = stepFor(list.map((x) => x.entity), r.answers, entityId, blocked, random);
+  const step = stepFor(list.map((x) => x.entity), r.answers, entityId, { blocked, random });
   if (!step.done) return step;
   await writeRank(env, personId, collection.id, entityId, tier, positionForSlot(list.map((x) => x.position!), step.position!));
   const before = TIERS.slice(0, TIERS.indexOf(tier)).reduce((n, t) => n + r.tiers[t].length, 0);
@@ -150,8 +152,8 @@ export async function applyRecompare(env: Env, collection: CollectionRow, person
 
 /**
  * Undoes a person's latest answer in a collection: the answer is deleted,
- * and a thing that answer placed loses its place again (keeping its tier),
- * so the next question is the one undone.
+ * and a thing placed since it, by it or by bounds it closed, loses its
+ * place again (keeping its tier), so the next question is the one undone.
  */
 export async function undoLast(env: Env, personId: string, collectionId: string): Promise<{ winner: string; loser: string } | null> {
   const last = await env.DB.prepare("SELECT id, from_id, to_id, created_at FROM relation WHERE kind = 'beats' AND author_id = ? AND json_extract(attrs, '$.collection_id') = ? ORDER BY created_at DESC, id DESC LIMIT 1")
@@ -160,7 +162,7 @@ export async function undoLast(env: Env, personId: string, collectionId: string)
   if (!last) return null;
   await env.DB.batch([
     env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(last.id),
-    env.DB.prepare("UPDATE relation SET position = NULL WHERE kind = 'rank' AND from_id = ? AND author_id = ? AND to_id IN (?, ?) AND updated_at >= ?").bind(collectionId, personId, last.from_id, last.to_id, last.created_at),
+    env.DB.prepare("UPDATE relation SET position = NULL WHERE kind = 'rank' AND from_id = ? AND author_id = ? AND position IS NOT NULL AND updated_at >= ?").bind(collectionId, personId, last.created_at),
   ]);
   return { winner: last.from_id, loser: last.to_id };
 }

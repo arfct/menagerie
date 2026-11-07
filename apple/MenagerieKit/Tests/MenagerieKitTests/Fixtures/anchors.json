@@ -1,0 +1,37 @@
+{
+  "anchors": [
+    {
+      "url": "https://maps.google.com/?cid=1",
+      "kind": "google-maps",
+      "domain": "maps.google.com",
+      "site_name": "Google Maps",
+      "title": "Hardy Coffee Co.",
+      "description": "Coffee shop · 1031 Jones St",
+      "image_url": "https://lh3.googleusercontent.com/p/hardy=w800-h800",
+      "image_width": 800,
+      "image_height": 800,
+      "image_grid": null,
+      "rating": 4.7,
+      "rating_count": 812,
+      "read_at": "2026-11-02T00:00:00Z",
+      "removable": false
+    },
+    {
+      "url": "https://www.google.com/search?kgmid=/m/0abc",
+      "kind": "google-kg",
+      "domain": "google.com",
+      "site_name": null,
+      "title": "Hardy Coffee",
+      "description": null,
+      "image_url": "https://encrypted-tbn0.gstatic.com/images?q=grid",
+      "image_width": 600,
+      "image_height": 600,
+      "image_grid": { "rows": 2, "cols": 2 },
+      "rating": null,
+      "rating_count": null,
+      "read_at": null,
+      "removable": true
+    }
+  ],
+  "syncing": true
+}

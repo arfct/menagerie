@@ -90,6 +90,8 @@ ranking.post("/:id/ranking/compare", validated("compare"), requireScope("write:c
   const placed = new Set(placedInOrder(before).map((x) => x.entity));
   await recordComparison(c.env, viewer, r.row.id, winner, loser, Boolean(tie));
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "compared", targetKind: "entity", targetId: winner, attrs: { loser, ...(tie ? { tie: true } : {}) } });
+  // Both unplaced is a bulk pair (plans/54, phase 4): it places neither, as on the card; each is placed when asked about.
+  if (!placed.has(winner) && !placed.has(loser)) return c.json({ done: false });
   // Whichever side is still unplaced is the one being placed; both placed is a re-compare.
   const inserting = !placed.has(winner) ? winner : !placed.has(loser) ? loser : null;
   if (inserting === null) {
