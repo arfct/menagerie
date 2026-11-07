@@ -181,6 +181,11 @@ function imageShape(a: Pick<AnchorRow, "image_src" | "image_width" | "image_heig
   return { image_width: a.image_width, image_height: a.image_height, image_grid: composite?.grid ?? null };
 }
 
+/** A site's icon at 64 px from Google's favicon service, which serves a small PNG for any host (a plain globe, with a 404, when it has none). */
+export function faviconFor(domain: string): string | null {
+  return domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64` : null;
+}
+
 /** An anchor as the API shows it: the link, its source, what its preview said, and whether the viewer may take it off. */
 export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
   let domain = "";
@@ -202,6 +207,7 @@ export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
     rating_count: a.rating_count,
     read_at: a.fetched_at,
     removable: Boolean(viewerId && a.added_by === viewerId),
+    favicon_url: faviconFor(domain),
   };
 }
 

@@ -2384,6 +2384,11 @@ export type components = {
             read_at: string | null;
             /** @description Whether the viewer added this link and so may take it off. */
             removable: boolean;
+            /**
+             * Format: uri
+             * @description The site's icon at 64 pixels, from Google's favicon service, to draw beside the site's name. Google answers 404 with a plain globe when it has none.
+             */
+            favicon_url: string | null;
         };
         /** @description A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name. */
         LinkPreview: {

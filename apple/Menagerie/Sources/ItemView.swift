@@ -220,7 +220,7 @@ private struct FactValue: View {
 }
 
 /// One link as Messages shows it: the picture across the top at the link's
-/// shape, then a band with the title, then the site with its rating. No
+/// shape, then a band with the title, then the site's icon, name and rating. No
 /// picture, or one that fails to load, gets a link glyph instead.
 struct LinkCard: View {
     let anchor: Anchor
@@ -244,7 +244,10 @@ struct LinkCard: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(anchor.title ?? anchor.site).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        Text(siteLine).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        HStack(spacing: 6) {
+                            if let icon = anchor.faviconUrl.flatMap(URL.init(string:)) { Favicon(url: icon) }
+                            Text(siteLine).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if pictureURL == nil {
@@ -281,5 +284,23 @@ struct LinkCard: View {
                 }
             }
             .clipped()
+    }
+}
+
+/// The site's icon at 16 points beside its name. Nothing while it loads or when it can't be had.
+private struct Favicon: View {
+    let url: URL
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            if case .success(let image) = phase {
+                image.resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: 16, height: 16)
+        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .accessibilityHidden(true)
     }
 }

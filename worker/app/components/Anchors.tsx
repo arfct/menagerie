@@ -8,7 +8,7 @@ import { Icon } from "./Icon";
 
 // Links (plans/50, plans/55): the pages that define a thing and supply its
 // data, each drawn the way Messages draws a link: the picture across the top,
-// then a band with the title and the site. Above them, one view gathered from
+// then a band with the title and the site with its icon. Above them, one view gathered from
 // all of them: the best description, every rating on its own scale, and the
 // facts, each saying which source it came from.
 
@@ -47,6 +47,7 @@ function shapeOf(a: Anchor): { className: string; ratio: string } {
 /** One link as Messages shows it. */
 export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: () => void; busy?: boolean }) {
   const [broken, setBroken] = useState(false);
+  const [noIcon, setNoIcon] = useState(false);
   const site = siteOf(a);
   const picture = a.image_url && !broken;
   const shape = shapeOf(a);
@@ -61,7 +62,7 @@ export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemo
         <span className="lp-band">
           <span className="lp-text">
             <span className="lp-title">{a.title ?? site}</span>
-            <span className="lp-domain"><span className="lp-domain-text">{[site, a.rating != null ? `${stars(a.rating, a.kind === "imdb" ? 10 : 5)}${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null].filter(Boolean).join(" · ")}</span></span>
+            <span className="lp-domain">{a.favicon_url && !noIcon && <img className="lp-favicon" src={a.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" onError={() => setNoIcon(true)} />}<span className="lp-domain-text">{[site, a.rating != null ? `${stars(a.rating, a.kind === "imdb" ? 10 : 5)}${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null].filter(Boolean).join(" · ")}</span></span>
           </span>
           {!picture && <span className="lp-icon" aria-hidden="true"><Icon name="link" /></span>}
         </span>
