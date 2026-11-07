@@ -10,6 +10,7 @@ import { markWordsFor, typeMeta, type Entity, type Marks } from "../../lib/types
 import { Dialog } from "../Dialog";
 import { collectionWrite } from "../../server/collections";
 import { EntityDetail, EntityMenuItems, provenanceOf } from "../EntityDetail";
+import { drawsMap } from "../Renderer";
 import { Icon } from "../Icon";
 import { ItemOverlay } from "../ItemOverlay";
 import { useCollectionContext } from "./context";
@@ -76,6 +77,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
       onClose={ctx.close}
       onPrev={idx > 0 ? () => step(idx - 1) : undefined}
       onNext={idx >= 0 && idx < ctx.items.length - 1 ? () => step(idx + 1) : undefined}
+      wide={drawsMap(entity)}
     >
       <EntityDetail
         key={entity.id}

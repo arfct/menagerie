@@ -45,6 +45,11 @@ export function canRender(e: Pick<Entity, "media_type" | "subtype">, mode: Mode)
   return trustFor(entry, mode) === "page" && entry.modes.includes(mode);
 }
 
+/** True when the thing draws as a map (places, routes, tracks): its detail goes in columns beside the map on wide screens. */
+export function drawsMap(e: Pick<Entity, "media_type" | "subtype">): boolean {
+  return scriptFor(entryFor(e), "one") === "/r/map.js";
+}
+
 /** True when a thing's editor runs in the page while its drawing runs in the frame (plans/42, sites): the product then shows the drawing under the editor, fed the draft. */
 export function drawsDraftInFrame(e: Pick<Entity, "media_type" | "subtype">): boolean {
   const entry = entryFor(e);

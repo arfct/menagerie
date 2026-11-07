@@ -13,8 +13,8 @@ import { Menu } from "./Menu";
 
 const noop = () => () => {};
 
-export function ItemOverlay({ id, title, subtitle, icon, menu, onClose, onPrev, onNext, children }: {
-  id: string; title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; menu?: ReactNode; onClose: () => void; onPrev?: () => void; onNext?: () => void; children: ReactNode;
+export function ItemOverlay({ id, title, subtitle, icon, menu, onClose, onPrev, onNext, wide = false, children }: {
+  id: string; title: ReactNode; subtitle?: ReactNode; icon?: ReactNode; menu?: ReactNode; onClose: () => void; onPrev?: () => void; onNext?: () => void; /** Room for two columns (a map beside the details) on wide screens. */ wide?: boolean; children: ReactNode;
 }) {
   useDimPage();
   const host = useSyncExternalStore(noop, () => document.body, () => null);
@@ -49,7 +49,7 @@ export function ItemOverlay({ id, title, subtitle, icon, menu, onClose, onPrev, 
   return createPortal(
     <>
       <div className="item-overlay-backdrop" aria-hidden onClick={onClose} />
-      <div ref={panel} className="item-overlay" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Item"} tabIndex={-1}>
+      <div ref={panel} className={`item-overlay${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Item"} tabIndex={-1}>
         <header className="item-overlay-head">
           {icon}
           <div className="min-w-0 grow">

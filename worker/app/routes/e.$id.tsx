@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EntityDetail, provenanceOf } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
+import { drawsMap } from "../components/Renderer";
 import { entityHead } from "../lib/meta";
 import { entityQuery } from "../lib/queries";
 import { typeMeta } from "../lib/types";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/e/$id")({
 function EntityPage() {
   const { entity: e, marks, friends, collections, signedIn, linkExport } = Route.useLoaderData();
   return (
-    <main className="page max-w-3xl">
+    <main className={`page ${drawsMap(e) ? "max-w-6xl" : "max-w-3xl"}`}>
       <header className="page-header">
         <div className="flex items-center gap-3">
           <Icon name={typeMeta(e).icon} className="muted" />
