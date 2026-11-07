@@ -3,7 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// The six calls the clients make, with a bearer token and one retry after a 401.
+/// The calls the clients make, with a bearer token and one retry after a 401.
 public struct MenagerieAPI: Sendable {
     public let origin: URL
     private let tokens: any TokenProvider
@@ -37,6 +37,17 @@ public struct MenagerieAPI: Sendable {
 
     public func me() async throws -> Person {
         try await send("GET", "api/me")
+    }
+
+    /// An entity's record, its anchors included.
+    public func entity(_ id: String) async throws -> Entity {
+        try await send("GET", "api/entities/\(id)")
+    }
+
+    /// The thing's links (plans/55). Links read for the first time come back
+    /// with `syncing` true; read again a few seconds later.
+    public func anchors(of id: String) async throws -> AnchorsRead {
+        try await send("GET", "api/entities/\(id)/anchors")
     }
 
     public func createEntity(_ input: EntityInput) async throws -> Entity {

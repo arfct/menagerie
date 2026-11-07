@@ -1,6 +1,6 @@
 # Rank as a sort, ranked by several people
 
-_Plan 54. 2026-11-01. Phases 1 to 3 built 2026-11-02; phase 4 not started. Siblings: [07](07-implementation.md) step 10 (ranking by comparison, built), [04](04-entity-types.md) (the ranked kind), [15](15-typed-collections.md) (what a collection holds), [22](22-comments.md) (opinions from people on a shared collection). Amends 04 and 07: ranking becomes a layer any typed collection can carry, not a kind of collection._
+_Plan 54. 2026-11-01. Phases 1 to 3 built 2026-11-02; phase 4 built 2026-11-04. Siblings: [07](07-implementation.md) step 10 (ranking by comparison, built), [04](04-entity-types.md) (the ranked kind), [15](15-typed-collections.md) (what a collection holds), [22](22-comments.md) (opinions from people on a shared collection). Amends 04 and 07: ranking becomes a layer any typed collection can carry, not a kind of collection._
 
 ## Summary
 
@@ -19,7 +19,7 @@ Beli ranks restaurants by comparison and is the reference for how it should feel
 | Friends' average score on a place; a predicted score for places you haven't been to | Average taken (everyone's rank); prediction left out (see What would reopen it) |
 | Separate lists for restaurants, bars, coffee, bakeries | Already ours: a ranking is scoped to one collection of one type |
 
-What's already here and stays: answers are stored raw (`beats`), the order is derived from them, bounds follow answers transitively, questions move between unplaced things at random, and an insertion takes at most ceil(log2(n + 1)) questions (plans/07 exit test).
+What's already here and stays: answers are stored raw (`beats`), the order is derived from them, bounds follow answers transitively, and an insertion takes at most ceil(log2(n + 1)) questions (plans/07 exit test). Phase 4 replaced "questions move between unplaced things at random" with merge insertion's order (below).
 
 ## Decisions (Proposed)
 
@@ -71,6 +71,9 @@ Role: comment and up for the ranking calls; read for the sorts. MCP tools follow
 2. **Tiers, too close, undo.** Exit: a thing's questions are all within its tier, at most ceil(log2(t + 1)) for a tier of t; scores fall in the tier's band; undo followed by `next` returns the question undone.
 3. **Several people.** Comment-role ranking, the three sources, the person picker, the default source as a `default_sort`. Exit: two people rank five things in opposite orders; Mine differs per person, Owner's matches the owner, Everyone's matches the formula on a fixture to one decimal.
 4. **Bulk placement.** With eight or more unplaced things, ask some unplaced-against-unplaced pairs, so transitive bounds place several things at once. Exit: over 20 seeded runs of 20 unplaced things into an empty ranking, the mean number of questions is lower than placing them one at a time.
+   - Built 2026-11-04 as merge insertion (Ford and Johnson) out of the existing pieces. `stepFor` given the tier's unplaced things pairs a thing that hasn't lost with another that has won as many rounds, while the tier is empty and holds eight or more (`BULK`); `pickNext` orders the card: pairs, then the thing that won most rounds, fewest questions left first, a loser waiting until its winner is placed. Measured by the exit test (`worker/tests/ranking.test.ts`, seeds 1 to 20, Fisher–Yates truths): **61.50 questions on average against 63.60 one at a time** (log2(20!) is 61.08). A scratch sweep of 300 runs per case gave 15.44 against 15.69 for 8 things, 29.13 against 29.85 for 12, and 61.32 against 63.44 for 20.
+   - Pairs are only asked into an empty tier: into a tier that already holds things they cost more than they save (12 things into a tier holding one: 33.89 questions with pairs against 33.58 without, 300 runs). A tier whose first thing comes from the tier question is placed at once, as before, so bulk applies to collections that imply a tier and to the first fill of a ranking; every other case still finishes one thing's search before starting the next.
+   - The per-thing API (`next`, MCP) stays one at a time. An answer between two unplaced things places neither and returns `{ done: false }`, on the card and the server alike, and undo now unplaces everything placed since the undone answer, since the card can place things after it by bounds it closed. `pickNext` takes under 1 ms for 30 unplaced things and about 4 ms for 200 with 1,000 answers (Node, measured once).
 
 ## Open
 

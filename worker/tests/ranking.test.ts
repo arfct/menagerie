@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import migration from "../migrations/0020_rank_rows.sql?raw";
-import { advance, boundsFor, nextStep, rankingOf, scoreIn, type Comparison } from "../src/ranking";
+import { advance, boundsFor, BULK, nextStep, pickNext, rankingOf, scoreIn, stepFor, type Comparison } from "../src/ranking";
 import { aggregate } from "../src/ranking/core";
 import { getCollection } from "../src/collections/store";
 import { LD_JSON } from "../src/entities/types";
@@ -44,6 +44,63 @@ async function insert(headers: Record<string, string>, collectionId: string, ent
 
 const titles = async (headers: Record<string, string>, id: string, sort: string, ranker?: string) =>
   ((await call("GET", `/collections/${id}?sort=${sort}${ranker ? `&ranker=${ranker}` : ""}`, { headers })).json.items as Json[]).map((i) => [(i.entity as Json).title, i.score]);
+
+/** A seeded generator (mulberry32), so every run asks the same questions. */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Places n unplaced things into an empty tier with the core search, answering
+ * as a consistent ranker from a hidden true order: one at a time (each search
+ * finished before the next, as the per-thing API does), or as the card does,
+ * with pickNext's order and stepFor's pairs. Returns the questions asked and
+ * whether the order came out true.
+ */
+function simulate(n: number, seed: number, bulk: boolean): { questions: number; ok: boolean } {
+  const random = seeded(seed);
+  const ids = Array.from({ length: n }, (_, i) => `t${i}`);
+  const truth = [...ids];
+  for (let i = truth.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [truth[i], truth[j]] = [truth[j]!, truth[i]!];
+  }
+  const ranked: string[] = [];
+  let answers: Comparison[] = [];
+  const ask = (a: string, b: string) => {
+    const [winner, loser] = truth.indexOf(a) < truth.indexOf(b) ? [a, b] : [b, a];
+    answers = [...answers, { winner, loser, at: String(answers.length).padStart(6, "0") }];
+  };
+  if (!bulk) {
+    for (const id of ids) {
+      for (let step = stepFor(ranked, answers, id, { random }); ; step = stepFor(ranked, answers, id, { random })) {
+        if (step.done) {
+          ranked.splice(step.position!, 0, id);
+          break;
+        }
+        ask(id, step.against!);
+      }
+    }
+  } else {
+    let unplaced = [...ids];
+    while (unplaced.length) {
+      const list = unplaced;
+      const id = pickNext(list.map((x) => ({ id: x, ranked, unplaced: list })), answers, { random })!;
+      const step = stepFor(ranked, answers, id, { unplaced: list, random });
+      if (step.done) {
+        ranked.splice(step.position!, 0, id);
+        unplaced = unplaced.filter((x) => x !== id);
+      } else ask(id, step.against!);
+    }
+  }
+  return { questions: answers.length, ok: ranked.join() === truth.join() };
+}
 
 describe("ranking", () => {
   it("places 64 things within ceil(log2(n + 1)) questions each and leaves hand order alone", async () => {
@@ -227,6 +284,48 @@ describe("ranking", () => {
     }
     // Six slots in three questions: any of r1 to r3 leaves at most four slots on either side.
     expect([...seen].sort()).toEqual(["r1", "r2", "r3"]);
+  });
+
+  // Plans/54 phase 4's exit test, run as the suite is collected so the two means can be in its name.
+  const runs = Array.from({ length: 20 }, (_, i) => i + 1);
+  const oneAtATime = runs.map((seed) => simulate(20, seed, false));
+  const bulk = runs.map((seed) => simulate(20, seed, true));
+  const mean = (rs: { questions: number }[]) => rs.reduce((n, r) => n + r.questions, 0) / rs.length;
+  it(`bulk placement: 20 seeded runs of 20 things into an empty ranking ask ${mean(bulk).toFixed(2)} questions on average, one at a time ${mean(oneAtATime).toFixed(2)}`, () => {
+    expect([...oneAtATime, ...bulk].every((r) => r.ok)).toBe(true);
+    console.log(`bulk placement: mean ${mean(bulk).toFixed(2)} questions, one at a time ${mean(oneAtATime).toFixed(2)}`);
+    expect(mean(bulk)).toBeLessThan(mean(oneAtATime));
+  });
+
+  it("pairs unplaced things only within the tier's list, with BULK or more and nothing placed yet", () => {
+    const tier = Array.from({ length: BULK }, (_, i) => `u${i}`);
+    const pair = stepFor([], [], "u0", { unplaced: tier, random: () => 0 });
+    expect(pair.done).toBe(false);
+    expect(tier.slice(1)).toContain(pair.against);
+    // One fewer, or anything already placed in the tier: one at a time, the first placed without a question.
+    expect(stepFor([], [], "u0", { unplaced: tier.slice(0, BULK - 1) })).toEqual({ done: true, position: 0 });
+    expect(stepFor(["r0"], [], "u0", { unplaced: tier, random: () => 0 }).against).toBe("r0");
+    // A skipped thing isn't a partner; a partner has won as many rounds; a thing that lost is past pairing.
+    expect(stepFor([], [], "u0", { unplaced: tier, skip: new Set(tier.slice(2)), random: () => 0.99 }).against).toBe("u1");
+    const lost: Comparison[] = [{ winner: "u1", loser: "u0", at: "1" }];
+    expect(stepFor([], lost, "u2", { unplaced: tier, random: () => 0 }).against).toBe("u3");
+    expect(stepFor([], lost, "u1", { unplaced: tier }).done).toBe(true);
+    expect(stepFor([], lost, "u0", { unplaced: tier }).done).toBe(true);
+    // The card asks the remaining pairs before placing anything; the loser waits for its winner.
+    expect(pickNext(tier.map((id) => ({ id, ranked: [], unplaced: tier })), lost, { random: () => 0 })).not.toBe("u0");
+  });
+
+  it("an answer between two unplaced things places neither, and undo unplaces what was placed since", async () => {
+    const a = await makePerson("bulk");
+    const c = await collection(a.headers, ["A", "B", "C"], { rank_tier: "liked" });
+    const pair = await call("POST", `/collections/${c.id}/ranking/compare`, { headers: a.headers, body: { winner: c.ids[0], loser: c.ids[1] } });
+    expect(pair.json).toEqual({ done: false });
+    expect((await rankingOf(env, c.id, a.id)).tiers.liked).toHaveLength(0);
+    // Asked about, the winner goes first into the empty tier, and the loser below it without a question.
+    expect((await call("GET", `/collections/${c.id}/ranking/next?entity_id=${c.ids[0]}`, { headers: a.headers })).json).toEqual({ done: true, position: 0 });
+    expect((await call("GET", `/collections/${c.id}/ranking/next?entity_id=${c.ids[1]}`, { headers: a.headers })).json).toEqual({ done: true, position: 1 });
+    expect((await call("DELETE", `/collections/${c.id}/ranking/last`, { headers: a.headers })).status).toBe(200);
+    expect((await rankingOf(env, c.id, a.id)).tiers.liked).toHaveLength(0);
   });
 
   it("scores spread over the tier's band and everyone's is the shrunk mean", () => {

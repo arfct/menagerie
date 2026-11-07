@@ -14,4 +14,18 @@
     <string name="share_offline">Menagerie needs a connection.</string>
     <string name="nothing_to_save">Nothing to save.</string>
     <string name="image_too_large">%1$s is larger than 20 MB.</string>
+
+    <!-- The item view (plans/55) -->
+    <string name="back">Back</string>
+    <string name="tab_details">Details</string>
+    <string name="tab_links">Links</string>
+    <string name="open_on_site">Open on menagerie.fyi</string>
+    <string name="not_signed_in_item">Sign in to see this thing.</string>
+    <string name="reading_links">Reading its links…</string>
+    <string name="add_link">Add a link</string>
+    <string name="add_link_hint">Paste a Google, Yelp, Wikipedia, IMDb, or Open Library link</string>
+    <string name="add">Add</string>
+    <string name="adding">Adding…</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove_link">Remove link</string>
 </resources>

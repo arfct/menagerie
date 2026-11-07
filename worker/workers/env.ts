@@ -31,6 +31,8 @@ export interface Env {
   PREVIEW_FETCH?: string;
   /** Multiplies every rate limit; tests set it high. */
   RATE_LIMIT_SCALE?: string;
+  /** The operator token for /admin/ routes (the anchors backfill, plans/55); unset, they answer 404. At least 32 characters. */
+  ADMIN_TOKEN?: string;
   /** "1" enables POST /api/auth/dev on a localhost origin. */
   DEV_LOGIN?: string;
 }

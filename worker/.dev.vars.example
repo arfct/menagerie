@@ -18,3 +18,5 @@ SEND_FROM_EMAIL=
 GOOGLE_PLACES_API_KEY=
 # Plan 39: the page fetcher on Netlify. Leave the token empty to fetch every page locally.
 OG_FETCHER_TOKEN=
+# Plan 55: the operator token for /admin/ routes (the anchors backfill). At least 32 characters; empty turns them off.
+ADMIN_TOKEN=

@@ -1,6 +1,7 @@
 import { createStartHandler, defaultRenderHandler, defaultStreamHandler, defineHandlerCallback } from "@tanstack/react-start/server";
 import { isbot } from "isbot";
 import { runWithWorker } from "../app/lib/cloudflare.server";
+import { ADMIN_PREFIX, adminApp } from "../src/admin/routes";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
@@ -14,6 +15,7 @@ import type { Env } from "./env";
 const mcp = mcpApp();
 const agents = agentsApp();
 const oauth = oauthApp();
+const admin = adminApp();
 
 // The web app (plans/23): bots get the whole document, browsers stream.
 const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.request.headers.get("user-agent")) ? defaultRenderHandler(ctx) : defaultStreamHandler(ctx))));
@@ -93,7 +95,11 @@ export default {
       return oauth.fetch(request, env, ctx);
     }
     if (pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /unsubscribe/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\n", { headers: { "content-type": "text/plain" } });
+      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /unsubscribe/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\nDisallow: /admin/\n", { headers: { "content-type": "text/plain" } });
+    }
+    // Operator routes (the anchors backfill), answered only to the ADMIN_TOKEN secret.
+    if (pathname.startsWith(ADMIN_PREFIX)) {
+      return admin.fetch(request, env, ctx);
     }
     if (AGENT_PATHS.has(pathname)) {
       return agents.fetch(request, env, ctx);

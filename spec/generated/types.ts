@@ -1311,7 +1311,7 @@ export type paths = {
         put?: never;
         /**
          * Record that one thing beats another in the viewer's ranking
-         * @description The raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other.
+         * @description The raw answer is stored as a `beats` relation by the viewer; order and score derive from the stored answers. `tie: true` is too close to call: the thing being placed goes right after the other. An answer between two unplaced things places neither and returns `{ done: false }`; its bounds count when either is asked about next.
          */
         post: operations["compare"];
         delete?: never;

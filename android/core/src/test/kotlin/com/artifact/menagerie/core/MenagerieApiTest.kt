@@ -69,6 +69,21 @@ class MenagerieApiTest {
     }
 
     @Test
+    fun `the Links tab reads anchors and takes one off by its url`() {
+        val transport = FakeTransport { req ->
+            when (req.method to req.path()) {
+                "GET" to "/api/entities/01J8ZK9P2M4D7Q1S6V8X0YZDEF/anchors" -> HttpResponse(200, Fixtures.read("anchors.json"))
+                "DELETE" to "/api/entities/01J8ZK9P2M4D7Q1S6V8X0YZDEF/anchors?url=https%3A%2F%2Fhardycoffee.example%2F" -> HttpResponse(200, """{"ok":true}""")
+                else -> HttpResponse(404, "")
+            }
+        }
+        val api = api(MemoryTokenStore(Tokens("at", "rt", Long.MAX_VALUE)), transport)
+        assertEquals(3, api.anchors("01J8ZK9P2M4D7Q1S6V8X0YZDEF").anchors.size)
+        api.removeAnchor("01J8ZK9P2M4D7Q1S6V8X0YZDEF", "https://hardycoffee.example/")
+        assertEquals(listOf("GET", "DELETE"), transport.requests.map { it.method })
+    }
+
+    @Test
     fun `a non-401 failure carries the server's message`() {
         val transport = FakeTransport { HttpResponse(403, """{"error":"forbidden","message":"You cannot add to this collection"}""") }
         val error = assertFailsWith<ApiException> {
