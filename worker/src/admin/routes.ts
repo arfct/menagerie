@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { sha256Hex } from "../db/ids";
 import { backfillAnchors } from "../entities/backfill";
+import { deleteSource, putSource, readSources, sourceProblems, type LinkSource } from "../entities/link-sources";
 
 // Operator routes, outside the API and its spec: not for people or agents,
 // so no OpenAPI operation and no MCP tool. Each answers only a bearer equal
@@ -42,6 +43,37 @@ export function adminApp() {
     if (cursor && !/^[0-9A-Za-z_-]{1,64}$/.test(cursor)) return c.json({ error: "invalid", message: "cursor is an entity id" }, 400);
     return c.json(await backfillAnchors(c.env, { cursor, limit, dry: q.dry === "1" }));
   });
+
+  /**
+   * The link sources (plans/56): which sites' links an anchor keeps in a
+   * canonical form, and how. GET lists them; PUT /admin/link-sources/:kind
+   * writes one (the body is the source without its kind) after checking its
+   * patterns and templates; DELETE takes one off. Links already kept stay
+   * as they are; links no source recognized are upgraded when their thing
+   * is next opened, or by POST /admin/backfill/anchors.
+   */
+  app.get("/link-sources", async (c) => c.json({ sources: await readSources(c.env) }));
+
+  app.put("/link-sources/:kind", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Partial<LinkSource> | null;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "invalid", message: "The body is a link source" }, 400);
+    const source: LinkSource = {
+      kind: c.req.param("kind"),
+      site: body.site as string,
+      rules: body.rules as LinkSource["rules"],
+      types: body.types ?? null,
+      read: body.read ?? {},
+      rating_scale: body.rating_scale ?? 5,
+      about_rank: body.about_rank ?? null,
+      position: body.position ?? 100,
+    };
+    const problems = sourceProblems(source);
+    if (problems.length) return c.json({ error: "invalid", message: problems.join("; "), problems }, 400);
+    await putSource(c.env, source);
+    return c.json(source);
+  });
+
+  app.delete("/link-sources/:kind", async (c) => ((await deleteSource(c.env, c.req.param("kind"))) ? c.body(null, 204) : c.json({ error: "not_found" }, 404)));
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));
   return app;

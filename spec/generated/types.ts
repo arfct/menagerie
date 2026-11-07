@@ -694,7 +694,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
+         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.
          */
         post: operations["addAnchor"];
         /**
@@ -2355,11 +2355,8 @@ export type components = {
              * @description The canonical link.
              */
             url: string;
-            /**
-             * @description The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page.
-             * @enum {string}
-             */
-            kind: "google-kg" | "google-maps" | "yelp" | "wikipedia" | "imdb" | "openlibrary" | "web";
+            /** @description The source, one of the link sources the service knows (plans/56), which can grow without a release: google-kg, google-maps, yelp, tripadvisor, opentable, wikipedia, imdb, and openlibrary to begin with. "web" is the thing's own page, or a link no source recognizes. */
+            kind: string;
             domain: string;
             site_name: string | null;
             title: string | null;
@@ -2389,6 +2386,12 @@ export type components = {
              * @description The site's icon at 64 pixels, from Google's favicon service, to draw beside the site's name. Google answers 404 with a plain globe when it has none.
              */
             favicon_url: string | null;
+            /** @description False for a link someone added that no known source recognized (plans/56): kept as given and shown to everyone, marked as such, until a source recognizes it and it is upgraded to that source's canonical link. */
+            canonical: boolean;
+            /** @description The top of the source's rating scale: 10 for IMDb, 5 for the rest. */
+            rating_scale: number;
+            /** @description Where this source's description ranks for describing the thing, lowest first; null when it never does (Google Maps). */
+            about_rank: number | null;
         };
         /** @description A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name. */
         LinkPreview: {

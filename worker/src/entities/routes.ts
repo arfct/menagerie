@@ -5,7 +5,9 @@ import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, addAliases, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
-import { anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, putAnchor, readAnchor, serializeAnchor, syncAnchors, type AnchorRow } from "./anchors";
+import { anchorSource, anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
+import { loadSources } from "./link-sources";
+import { fetchSnapshot } from "../pages/snapshot";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
@@ -161,6 +163,7 @@ entities.get("/:id", validated("getEntity"), async (c) => {
     c.env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(row.id),
     c.env.DB.prepare("SELECT * FROM entity_anchor WHERE entity_id = ? ORDER BY position, created_at").bind(row.id),
   ]);
+  // The sources as this Worker last read them; within the read budget, the Links tab's own read (below) refreshes them.
   const viewerId = c.var.viewer?.personId ?? null;
   return c.json({
     ...(await serializeEntity(c.env, row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
@@ -179,6 +182,7 @@ entities.get("/:id/anchors", validated("listAnchors"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const aliases = await getAliases(c.env, row.id);
+  await loadSources(c.env);
   let kept = await anchorsOf(c.env, row.id);
   let syncing = false;
   if (anchorsBehind(row, aliases, kept)) {
@@ -199,9 +203,11 @@ const ANCHOR_BUDGET_MS = 3000;
 
 /**
  * POST /entities/{id}/anchors: anchors the thing to a link (plans/50), by
- * someone who holds it in a collection of theirs. Only a known source is
- * taken, in its canonical form; its preview is read before the answer so the
- * card shows at once. A link that anchors another thing is refused.
+ * someone who holds it in a collection of theirs. A link from a known source
+ * that may anchor this type is kept in its canonical form; any other web link
+ * is kept as given, marked not canonical, and upgraded when a source comes
+ * to recognize it (plans/56). Its preview is read before the answer so the
+ * card shows at once. A canonical link that anchors another thing is refused.
  */
 entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collections"), async (c) => {
   const viewer = c.var.viewer!;
@@ -209,16 +215,28 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   if (!(await holdsEntity(c.env, viewer.personId, row.id))) return c.json({ error: "forbidden", message: "Add the thing to a collection of yours first" }, 403);
   const { url } = c.var.validated.body as { url: string };
-  const src = await canonicalAnchor(url);
-  if (!src) return c.json({ error: "invalid", message: "Anchor a link from Google, Google Maps, Yelp, Wikipedia, IMDb, or Open Library" }, 400);
-  const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
-  if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
+  await loadSources(c.env);
+  const src = (await canonicalAnchor(url, row.subtype)) ?? looseAnchor(url);
+  if (!src) return c.json({ error: "invalid", message: "Anchor a web link" }, 400);
+  if (src.canonical !== false) {
+    const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
+    if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
+  }
   await putAnchor(c.env, row.id, src, { addedBy: viewer.personId });
   // The identifier the link names joins the thing's aliases, unless it names another thing already.
   if (src.alias && !checkAlias({ media_type: row.media_type, subtype: row.subtype }, src.alias)) await addAliases(c.env, row.id, row.scope, [src.alias]).catch(() => []);
-  await readAnchor(c.env, row.id, src).catch(() => false);
-  const kept = (await anchorsOf(c.env, row.id)).find((a) => a.url === src.url)!;
-  return c.json(serializeAnchor(kept, viewer.personId), 201);
+  let keptUrl = src.url;
+  if (src.canonical === false) {
+    // A share or short link often lands on a known source: where its page says it lives upgrades it now.
+    const snap = await fetchSnapshot(c.env, src.url).catch(() => null);
+    const upgraded = await upgradeAnchor(c.env, row, { url: src.url, canonical: 0 }, snap);
+    if (upgraded) keptUrl = upgraded;
+  }
+  const kept = anchorSource(keptUrl, row.subtype) ?? src;
+  await readAnchor(c.env, row.id, { ...kept, url: keptUrl }).catch(() => false);
+  const out = (await anchorsOf(c.env, row.id)).find((a) => a.url === keptUrl);
+  if (!out) return c.json({ error: "conflict", message: "That link already anchors another thing" }, 409);
+  return c.json(serializeAnchor(out, viewer.personId), 201);
 });
 
 /** DELETE /entities/{id}/anchors?url=: takes off a link the viewer added (plans/50); a thing's own anchors stay. */

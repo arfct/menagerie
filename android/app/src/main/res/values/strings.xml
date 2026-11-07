@@ -23,7 +23,9 @@
     <string name="not_signed_in_item">Sign in to see this thing.</string>
     <string name="reading_links">Reading its links…</string>
     <string name="add_link">Add a link</string>
-    <string name="add_link_hint">Paste a Google, Yelp, Wikipedia, IMDb, or Open Library link</string>
+    <string name="add_link_hint">Paste a link</string>
+    <string name="link_unrecognized">Unrecognized</string>
+    <string name="link_unrecognized_description">No known source recognizes this link yet</string>
     <string name="add">Add</string>
     <string name="adding">Adding…</string>
     <string name="cancel">Cancel</string>
