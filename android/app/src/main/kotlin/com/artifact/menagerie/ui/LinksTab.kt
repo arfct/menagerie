@@ -153,11 +153,12 @@ private fun Gathered(s: Sources, onOpen: (String) -> Unit) {
     }
 }
 
-/** One link as Messages shows it: the picture across the top at the link's shape, then a band with the title and the site. */
+/** One link as Messages shows it: the picture across the top at the link's shape, then a band with the title and the site with its icon. */
 @Composable
 private fun LinkCard(a: Anchor, onOpen: (String) -> Unit, onRemove: (() -> Unit)?, busy: Boolean) {
     val c = linkColors()
     var broken by remember(a.imageUrl) { mutableStateOf(false) }
+    var noIcon by remember(a.faviconUrl) { mutableStateOf(false) }
     val picture = a.imageUrl != null && !broken
     val shape = cardShape(a)
     Box {
@@ -176,7 +177,13 @@ private fun LinkCard(a: Anchor, onOpen: (String) -> Unit, onRemove: (() -> Unit)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(a.title ?: siteOf(a), color = c.text, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(siteLine(a), color = c.secondary, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val icon = a.faviconUrl
+                        if (icon != null && !noIcon) {
+                            RemoteImage(icon, Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)), contentScale = ContentScale.Fit, onError = { noIcon = true })
+                        }
+                        Text(siteLine(a), color = c.secondary, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 if (!picture) {
                     Box(Modifier.padding(end = 10.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).background(c.imageBg), contentAlignment = Alignment.Center) {

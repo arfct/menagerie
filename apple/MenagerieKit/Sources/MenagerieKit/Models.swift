@@ -52,13 +52,15 @@ public struct Anchor: Codable, Sendable, Equatable, Identifiable {
     public var ratingCount: Int?
     public var readAt: String?
     public var removable: Bool
+    /// The site's icon at 64 px (Google's favicon service).
+    public var faviconUrl: String?
 
     public var id: String { url }
 
     public init(url: String, kind: String, domain: String, siteName: String? = nil, title: String? = nil,
                 description: String? = nil, imageUrl: String? = nil, imageWidth: Int? = nil, imageHeight: Int? = nil,
                 imageGrid: ImageGrid? = nil, rating: Double? = nil, ratingCount: Int? = nil,
-                readAt: String? = nil, removable: Bool = false) {
+                readAt: String? = nil, removable: Bool = false, faviconUrl: String? = nil) {
         self.url = url
         self.kind = kind
         self.domain = domain
@@ -73,6 +75,7 @@ public struct Anchor: Codable, Sendable, Equatable, Identifiable {
         self.ratingCount = ratingCount
         self.readAt = readAt
         self.removable = removable
+        self.faviconUrl = faviconUrl
     }
 }
 

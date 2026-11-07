@@ -2928,7 +2928,7 @@ components:
     Anchor:
       type: object
       description: "A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url."
-      required: [url, kind, domain, site_name, title, description, image_url, image_width, image_height, image_grid, rating, rating_count, read_at, removable]
+      required: [url, kind, domain, site_name, title, description, image_url, image_width, image_height, image_grid, rating, rating_count, read_at, removable, favicon_url]
       properties:
         url: { type: string, format: uri, description: The canonical link. }
         kind: { type: string, enum: [google-kg, google-maps, yelp, wikipedia, imdb, openlibrary, web], description: "The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page." }
@@ -2946,6 +2946,7 @@ components:
         rating_count: { type: [integer, "null"] }
         read_at: { type: [string, "null"], description: When the preview was last read; null before the first read. }
         removable: { type: boolean, description: Whether the viewer added this link and so may take it off. }
+        favicon_url: { type: [string, "null"], format: uri, description: "The site's icon at 64 pixels, from Google's favicon service, to draw beside the site's name. Google answers 404 with a plain globe when it has none." }
     LinkPreview:
       type: object
       description: "A thing's canonical page and what it says that changes (plans/38). The rating and its count are the site's, so show them with its name."
