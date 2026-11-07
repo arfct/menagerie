@@ -141,7 +141,7 @@ export function Links({ entity: e, signedIn }: { entity: Entity; signedIn: boole
         (adding ? (
           <act.Form className="flex max-w-xl items-start gap-2">
             <input type="hidden" name="intent" value="add_anchor" />
-            <input className="field" name="url" type="url" required autoFocus autoComplete="off" placeholder="Paste a Google, Yelp, Wikipedia, IMDb, or Open Library link" aria-label="Add a link" />
+            <input className="field" name="url" type="url" required autoFocus autoComplete="off" placeholder="Paste a Google, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, or Open Library link" aria-label="Add a link" />
             <button className="btn btn-tonal" type="submit" disabled={act.busy}>{act.busy ? "Adding…" : "Add"}</button>
             <button className="btn btn-text" type="button" onClick={() => setAdding(false)}>Cancel</button>
           </act.Form>

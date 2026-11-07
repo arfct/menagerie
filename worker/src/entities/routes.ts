@@ -210,7 +210,7 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
   if (!(await holdsEntity(c.env, viewer.personId, row.id))) return c.json({ error: "forbidden", message: "Add the thing to a collection of yours first" }, 403);
   const { url } = c.var.validated.body as { url: string };
   const src = await canonicalAnchor(url);
-  if (!src) return c.json({ error: "invalid", message: "Anchor a link from Google, Google Maps, Yelp, Wikipedia, IMDb, or Open Library" }, 400);
+  if (!src) return c.json({ error: "invalid", message: "Anchor a link from Google, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, or Open Library" }, 400);
   const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
   if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
   await putAnchor(c.env, row.id, src, { addedBy: viewer.personId });

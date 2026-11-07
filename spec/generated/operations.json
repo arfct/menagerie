@@ -1575,7 +1575,7 @@
     "path": "/entities/{id}/anchors",
     "mount": "api",
     "summary": "Anchor a thing to a link that defines it",
-    "description": "Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.",
+    "description": "Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.",
     "tags": [
       "entities"
     ],

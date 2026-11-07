@@ -37,7 +37,7 @@ export interface Sources {
 }
 
 /** Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description. */
-const ABOUT_ORDER = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb"];
+const ABOUT_ORDER = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "tripadvisor", "opentable", "imdb"];
 
 export const siteOf = (a: Pick<Anchor, "site_name" | "domain">) => (a.site_name && a.site_name.toLowerCase() !== a.domain ? a.site_name : a.domain);
 

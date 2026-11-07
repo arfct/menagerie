@@ -18,7 +18,7 @@ import type { EntityRow } from "./store";
 // thing. A Knowledge Graph id is kept only inside its URL, never as an
 // identifier of its own.
 
-export type AnchorKind = "google-kg" | "google-maps" | "yelp" | "wikipedia" | "imdb" | "openlibrary" | "web";
+export type AnchorKind = "google-kg" | "google-maps" | "yelp" | "tripadvisor" | "opentable" | "wikipedia" | "imdb" | "openlibrary" | "web";
 
 export interface AnchorSource {
   kind: AnchorKind;
@@ -63,6 +63,18 @@ export function anchorSource(raw: string): AnchorSource | null {
   if (host === "yelp.com") {
     const biz = /^\/biz\/([^/?#]+)/.exec(u.pathname);
     if (biz) return { kind: "yelp", url: `https://www.yelp.com/biz/${biz[1]}`, site: "Yelp" };
+  }
+  // Tripadvisor's place pages, on any of its country sites (the ids are the same on every one): a restaurant, hotel, or attraction by geo and location id, without the reviews page offset.
+  if (/^tripadvisor\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)) {
+    const place = /^\/(Restaurant|Hotel|Attraction)_Review-g(\d+)-d(\d+)-Reviews(?:-or\d+)?(?:-([^/.?#]+))?\.html/.exec(u.pathname);
+    if (place) return { kind: "tripadvisor", url: `https://www.tripadvisor.com/${place[1]}_Review-g${place[2]}-d${place[3]}-Reviews${place[4] ? `-${place[4]}` : ""}.html`, site: "Tripadvisor" };
+  }
+  // OpenTable's restaurant pages, by name or by profile number, on the country site it was shared from (its restaurants differ by country).
+  if (/^opentable\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host)) {
+    const named = /^\/r\/([a-z0-9-]+)/i.exec(u.pathname);
+    if (named) return { kind: "opentable", url: `https://www.${host}/r/${named[1]!.toLowerCase()}`, site: "OpenTable" };
+    const profile = /^\/restaurant\/profile\/(\d+)/.exec(u.pathname);
+    if (profile) return { kind: "opentable", url: `https://www.${host}/restaurant/profile/${profile[1]}`, site: "OpenTable" };
   }
   const wiki = /^([a-z]{2,3}(?:-[a-z]+)?)\.(?:m\.)?wikipedia\.org$/.exec(u.hostname.toLowerCase());
   if (wiki) {

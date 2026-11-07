@@ -694,7 +694,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
+         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
          */
         post: operations["addAnchor"];
         /**
@@ -2356,10 +2356,10 @@ export type components = {
              */
             url: string;
             /**
-             * @description The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Wikipedia, IMDb, Open Library, or the thing's own page.
+             * @description The source: a Google Knowledge Graph page, a Google Maps page, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, or the thing's own page.
              * @enum {string}
              */
-            kind: "google-kg" | "google-maps" | "yelp" | "wikipedia" | "imdb" | "openlibrary" | "web";
+            kind: "google-kg" | "google-maps" | "yelp" | "tripadvisor" | "opentable" | "wikipedia" | "imdb" | "openlibrary" | "web";
             domain: string;
             site_name: string | null;
             title: string | null;

@@ -37,7 +37,7 @@ public struct Sources: Sendable, Equatable {
     public var isEmpty: Bool { about == nil && ratings.isEmpty && facts.isEmpty }
 
     /// Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description.
-    static let aboutOrder = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb"]
+    static let aboutOrder = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "tripadvisor", "opentable", "imdb"]
 
     /// The view gathered from `anchors` for the thing whose `subtype` and JSON `body` are given.
     public static func aggregate(subtype: String?, body: String?, anchors: [Anchor]) -> Sources {

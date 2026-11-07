@@ -38,7 +38,7 @@ data class Sources(val about: About?, val ratings: List<Rating>, val facts: List
 }
 
 /** Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description. */
-private val ABOUT_ORDER = listOf("wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb")
+private val ABOUT_ORDER = listOf("wikipedia", "google-kg", "openlibrary", "web", "yelp", "tripadvisor", "opentable", "imdb")
 
 /** The site as a card names it: its own name, unless that is just its domain. */
 fun siteOf(a: Anchor): String {

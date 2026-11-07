@@ -47,7 +47,7 @@ A new resolver, before the places resolver, takes a Google link that names a Kno
 
 ## On the thing's page
 
-A "Links" section (plan 37 already calls an item's recommender its source) under the thing shows each anchor as an iOS link preview, reusing the share sheet's `.link-preview` card: the image, the title, two lines of description, and the site, with the rating where there is one. The card links to the source. Under the cards, a field adds a link ("Paste a Google, Yelp, Wikipedia, IMDb, or Open Library link") for someone who holds the thing. A card they added has a remove button.
+A "Links" section (plan 37 already calls an item's recommender its source) under the thing shows each anchor as an iOS link preview, reusing the share sheet's `.link-preview` card: the image, the title, two lines of description, and the site, with the rating where there is one. The card links to the source. Under the cards, a field adds a link ("Paste a Google, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, or Open Library link") for someone who holds the thing. A card they added has a remove button.
 
 ## Not now
 

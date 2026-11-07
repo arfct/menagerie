@@ -61,6 +61,12 @@ describe("anchor sources", () => {
     expect(anchorSource("https://en.m.wikipedia.org/wiki/Coyote_vs._Acme#Plot")).toMatchObject({ kind: "wikipedia", url: "https://en.wikipedia.org/wiki/Coyote_vs._Acme" });
     expect(anchorSource("https://www.imdb.com/title/tt11145118/?ref_=x")).toEqual({ kind: "imdb", url: "https://www.imdb.com/title/tt11145118/", site: "IMDb", alias: "imdb:tt11145118" });
     expect(anchorSource("https://openlibrary.org/works/OL45804W/Fantastic_Mr_Fox")).toMatchObject({ kind: "openlibrary", alias: "olwork:OL45804W" });
+    expect(anchorSource("https://www.tripadvisor.co.uk/Restaurant_Review-g60713-d360367-Reviews-or10-Tartine_Bakery-San_Francisco_California.html?m=1")).toEqual({ kind: "tripadvisor", url: "https://www.tripadvisor.com/Restaurant_Review-g60713-d360367-Reviews-Tartine_Bakery-San_Francisco_California.html", site: "Tripadvisor" });
+    expect(anchorSource("https://m.tripadvisor.com/Hotel_Review-g60713-d81343-Reviews.html")).toMatchObject({ kind: "tripadvisor", url: "https://www.tripadvisor.com/Hotel_Review-g60713-d81343-Reviews.html" });
+    expect(anchorSource("https://www.tripadvisor.com/Tourism-g60713-San_Francisco_California-Vacations.html")).toBeNull();
+    expect(anchorSource("https://www.opentable.com/r/State-Bird-Provisions-San-Francisco?corrid=x&p=2")).toEqual({ kind: "opentable", url: "https://www.opentable.com/r/state-bird-provisions-san-francisco", site: "OpenTable" });
+    expect(anchorSource("https://opentable.co.uk/restaurant/profile/1779/reserve")).toMatchObject({ kind: "opentable", url: "https://www.opentable.co.uk/restaurant/profile/1779" });
+    expect(anchorSource("https://www.opentable.com/s?term=bakery")).toBeNull();
     expect(anchorSource("https://example.com/coyote")).toBeNull();
     expect(anchorSource("https://www.google.com/search?q=coyote")).toBeNull();
   });
@@ -244,5 +250,28 @@ describe("a source's rating", () => {
     expect(added.status).toBe(201);
     expect(added.json).toMatchObject({ url: yelp, kind: "yelp", site_name: "Yelp", title: "Tartine Bakery - San Francisco", rating: 4.4, rating_count: 8123, image_width: 1000, image_height: 750, image_grid: null });
     expect(log).toContain(FETCHER);
+  });
+
+  it.each([
+    ["Tripadvisor", "https://www.tripadvisor.co.uk/Restaurant_Review-g60713-d360367-Reviews-Tartine_Bakery-San_Francisco_California.html", "https://www.tripadvisor.com/Restaurant_Review-g60713-d360367-Reviews-Tartine_Bakery-San_Francisco_California.html", "tripadvisor", 4.5, 2210],
+    ["OpenTable", "https://www.opentable.com/r/Tartine-Manufactory-San-Francisco?corrid=x", "https://www.opentable.com/r/tartine-manufactory-san-francisco", "opentable", 4.6, 1874],
+  ])("a %s link added to a place is kept in its canonical form and read through the fetcher, with its rating", async (site, given, canonical, kind, rating, count) => {
+    const owner = await makePerson(`${kind}-fan`);
+    const list = (await call("POST", "/collections", { headers: owner.headers, body: { title: "Dinners" } })).json;
+    const place = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: new TextEncoder().encode(JSON.stringify({ "@context": "https://schema.org", "@type": "Place", name: `Tartine via ${site}`, address: "595 Alabama St" })), title: `Tartine via ${site}`, aliases: [], ownerId: "someone" });
+    await call("POST", `/collections/${list.id}/items`, { headers: owner.headers, body: { items: [{ entity_id: place.entity.id }] } });
+    const html = `<meta property="og:title" content="Tartine on ${site}"><meta property="og:image" content="https://media.example/${kind}.jpg"><script type="application/ld+json">{"@type":"Restaurant","aggregateRating":{"ratingValue":${rating},"reviewCount":${count}}}</script>`;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input);
+      if (u === canonical) return new Response("Forbidden", { status: 403 });
+      if (u === FETCHER) {
+        const asked = JSON.parse(String(init?.body)) as { url: string };
+        return asked.url === canonical ? Response.json({ final_url: canonical, status: 200, content_type: "text/html", html }) : Response.json({ error: "fetch" }, { status: 422 });
+      }
+      throw new TypeError("fetch failed");
+    });
+    const added = await call("POST", `/entities/${place.entity.id}/anchors`, { headers: owner.headers, env: relayed as typeof env, body: { url: given } });
+    expect(added.status).toBe(201);
+    expect(added.json).toMatchObject({ url: canonical, kind, site_name: site, title: `Tartine on ${site}`, rating, rating_count: count });
   });
 });
