@@ -20,6 +20,7 @@ Before this, only 54 of 588 places in production had an anchor. The other 534 ne
 - **iOS.** `MenagerieKit/Sources.swift` ports `aggregateSources` (tested against the web's case), and the app's `ItemView` has the same Details and Links tabs, reading and polling `GET /entities/{id}/anchors` the same way.
 - **Android.** `core/.../Sources.kt` ports `aggregateSources` with a JVM test, and `ItemActivity` has the same tabs, polling, and Add a link / remove.
 - **Messages-style cards.** The picture runs across the top: wide pictures at 1.91:1, tall ones at 4:5 or 1:1, and grids whole. Below it a band shows the title, then the site with its rating. Cards without a picture get a link glyph.
+- **Site icons.** The site line starts with the site's icon at 16 px. The API names it as `favicon_url`, Google's favicon service for the anchor's host at 64 px (`https://www.google.com/s2/favicons?domain=<host>&sz=64`), chosen over each page's own `<link rel=icon>` because it answers every host with one small PNG (586 to 2,314 bytes for the sources above) where a page's own `.ico` can run to 100 KB. Google answers a host it has no icon for with a 404 and a plain globe. The web, iOS and Android cards draw it; nothing is stored, so every existing anchor has one.
 
 ## Backfill
 

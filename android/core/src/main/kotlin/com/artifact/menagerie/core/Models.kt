@@ -101,6 +101,8 @@ data class Anchor(
     @SerialName("rating_count") val ratingCount: Long? = null,
     @SerialName("read_at") val readAt: String? = null,
     val removable: Boolean = false,
+    /** The site's icon at 64 px (Google's favicon service). */
+    @SerialName("favicon_url") val faviconUrl: String? = null,
 )
 
 /** A picture that is a matrix of other pictures (Google's 2x2 composite). */
