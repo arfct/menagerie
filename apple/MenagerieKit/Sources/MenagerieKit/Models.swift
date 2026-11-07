@@ -37,7 +37,7 @@ public struct Entity: Codable, Sendable, Equatable {
 /// link preview said when last read. Shown as the source's, linked to `url`.
 public struct Anchor: Codable, Sendable, Equatable, Identifiable {
     public var url: String
-    /// google-kg, google-maps, yelp, wikipedia, imdb, openlibrary, or web.
+    /// A link source's kind (google-kg, yelp, tripadvisor, … as the service lists them), or web.
     public var kind: String
     public var domain: String
     public var siteName: String?
@@ -54,13 +54,20 @@ public struct Anchor: Codable, Sendable, Equatable, Identifiable {
     public var removable: Bool
     /// The site's icon at 64 px (Google's favicon service).
     public var faviconUrl: String?
+    /// False for a link no known source recognizes yet (plans/56): shown marked, never read for the thing's facts. Nil from an older answer.
+    public var canonical: Bool?
+    /// The top of the source's rating scale, when the answer says (`scale` falls back).
+    public var ratingScale: Int?
+    /// Where the source's description ranks for "About", lowest first; nil when it never describes the thing or the answer doesn't say.
+    public var aboutRank: Int?
 
     public var id: String { url }
 
     public init(url: String, kind: String, domain: String, siteName: String? = nil, title: String? = nil,
                 description: String? = nil, imageUrl: String? = nil, imageWidth: Int? = nil, imageHeight: Int? = nil,
                 imageGrid: ImageGrid? = nil, rating: Double? = nil, ratingCount: Int? = nil,
-                readAt: String? = nil, removable: Bool = false, faviconUrl: String? = nil) {
+                readAt: String? = nil, removable: Bool = false, faviconUrl: String? = nil,
+                canonical: Bool? = nil, ratingScale: Int? = nil, aboutRank: Int? = nil) {
         self.url = url
         self.kind = kind
         self.domain = domain
@@ -76,6 +83,9 @@ public struct Anchor: Codable, Sendable, Equatable, Identifiable {
         self.readAt = readAt
         self.removable = removable
         self.faviconUrl = faviconUrl
+        self.canonical = canonical
+        self.ratingScale = ratingScale
+        self.aboutRank = aboutRank
     }
 }
 

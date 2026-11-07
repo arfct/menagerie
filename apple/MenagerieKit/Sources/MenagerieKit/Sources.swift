@@ -36,7 +36,7 @@ public struct Sources: Sendable, Equatable {
 
     public var isEmpty: Bool { about == nil && ratings.isEmpty && facts.isEmpty }
 
-    /// Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description.
+    /// Which source's words describe a thing best, first to last, for an answer without `about_rank`. Maps gives a category and an address, not a description.
     static let aboutOrder = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb"]
 
     /// The view gathered from `anchors` for the thing whose `subtype` and JSON `body` are given.
@@ -44,17 +44,19 @@ public struct Sources: Sendable, Equatable {
         let body = bodyOf(body)
         // A description says something only past a line: IMDb's "2h 22m | R" and Maps' "Bakery · 210 Vermont Rte 100" don't.
         // Lengths count UTF-16 units, as the web does.
+        // A link no known source recognizes is shown, marked, but never speaks for the thing (plans/56).
+        let anchors = anchors.filter(\.isCanonical)
         let pick = anchors.enumerated()
-            .filter { _, a in (a.description?.utf16.count ?? 0) >= 40 && aboutOrder.contains(a.kind) }
+            .filter { _, a in (a.description?.utf16.count ?? 0) >= 40 && a.aboutOrderRank != nil }
             .min { l, r in
-                let (li, ri) = (aboutOrder.firstIndex(of: l.element.kind)!, aboutOrder.firstIndex(of: r.element.kind)!)
+                let (li, ri) = (l.element.aboutOrderRank!, r.element.aboutOrderRank!)
                 return li != ri ? li < ri : l.offset < r.offset
             }?.element
         let about = pick.map { About(text: $0.description!, site: $0.site, url: $0.url) }
 
         let ratings = anchors.compactMap { a -> Rating? in
             guard let rating = a.rating else { return nil }
-            return Rating(site: a.site, url: a.url, rating: rating, count: a.ratingCount, scale: a.ratingScale)
+            return Rating(site: a.site, url: a.url, rating: rating, count: a.ratingCount, scale: a.scale)
         }
 
         var facts: [Fact] = []
@@ -121,8 +123,18 @@ extension Anchor {
         return domain
     }
 
-    /// IMDb rates out of 10, the rest out of 5.
-    public var ratingScale: Int { kind == "imdb" ? 10 : 5 }
+    /// The top of the source's rating scale, as the answer gives it; for an older answer, 10 for IMDb and 5 for the rest.
+    public var scale: Int { ratingScale ?? (kind == "imdb" ? 10 : 5) }
+
+    /// Whether a known source recognizes the link (plans/56).
+    public var isCanonical: Bool { canonical ?? true }
+
+    /// Where its description ranks for "About", lowest first, as the answer gives it or by the older fixed order; nil when it never describes the thing.
+    var aboutOrderRank: Int? {
+        if let aboutRank { return aboutRank }
+        if let i = Sources.aboutOrder.firstIndex(of: kind) { return i * 10 }
+        return nil
+    }
 
     /// The picture's shape in a card: its own ratio, held between portrait (4:5) and the link
     /// shape (1.91:1) and cropped past either, and a grid of pictures shown whole at its own

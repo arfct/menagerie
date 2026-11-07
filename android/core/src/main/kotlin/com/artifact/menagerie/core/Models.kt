@@ -103,6 +103,12 @@ data class Anchor(
     val removable: Boolean = false,
     /** The site's icon at 64 px (Google's favicon service). */
     @SerialName("favicon_url") val faviconUrl: String? = null,
+    /** False for a link no known source recognizes yet (plans/56): shown marked, never read for the thing's facts. */
+    val canonical: Boolean = true,
+    /** The top of the source's rating scale; null from an older answer. */
+    @SerialName("rating_scale") val ratingScale: Int? = null,
+    /** Where the source's description ranks for "About", lowest first; null when it never does, or from an older answer. */
+    @SerialName("about_rank") val aboutRank: Int? = null,
 )
 
 /** A picture that is a matrix of other pictures (Google's 2x2 composite). */

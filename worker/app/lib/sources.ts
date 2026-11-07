@@ -36,8 +36,14 @@ export interface Sources {
   facts: Fact[];
 }
 
-/** Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description. */
+/** Which source's words describe a thing best, first to last, for an older answer without `about_rank`. Maps gives a category and an address, not a description. */
 const ABOUT_ORDER = ["wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb"];
+
+/** Where a link's description ranks for "About", lowest first, as its source says (plans/56); null when it never describes the thing. */
+const aboutRank = (a: Anchor): number | null => (a.about_rank !== undefined ? a.about_rank : ABOUT_ORDER.includes(a.kind) ? ABOUT_ORDER.indexOf(a.kind) * 10 : null);
+
+/** The top of a link's rating scale, as its source says. */
+export const ratingScale = (a: Pick<Anchor, "kind" | "rating_scale">) => a.rating_scale ?? (a.kind === "imdb" ? 10 : 5);
 
 export const siteOf = (a: Pick<Anchor, "site_name" | "domain">) => (a.site_name && a.site_name.toLowerCase() !== a.domain ? a.site_name : a.domain);
 
@@ -74,17 +80,19 @@ function hostOf(url: string): string {
   }
 }
 
-export function aggregateSources(e: Pick<Entity, "media_type" | "subtype" | "body">, anchors: Anchor[]): Sources {
+export function aggregateSources(e: Pick<Entity, "media_type" | "subtype" | "body">, all: Anchor[]): Sources {
   const body = bodyOf(e);
+  // A link no known source recognizes is shown, marked, but never speaks for the thing (plans/56).
+  const anchors = all.filter((a) => a.canonical !== false);
   // A description says something only past a line: IMDb's "2h 22m | R" and Maps' "Bakery · 210 Vermont Rte 100" don't.
-  const described = anchors.filter((a) => a.description && a.description.length >= 40 && ABOUT_ORDER.includes(a.kind));
-  described.sort((a, b) => ABOUT_ORDER.indexOf(a.kind) - ABOUT_ORDER.indexOf(b.kind));
+  const described = anchors.filter((a) => a.description && a.description.length >= 40 && aboutRank(a) !== null);
+  described.sort((a, b) => aboutRank(a)! - aboutRank(b)!);
   const pick = described[0];
   const about = pick ? { text: pick.description!, site: siteOf(pick), url: pick.url } : null;
 
   const ratings: Rating[] = anchors
     .filter((a) => a.rating != null)
-    .map((a) => ({ site: siteOf(a), url: a.url, rating: a.rating!, count: a.rating_count ?? null, scale: a.kind === "imdb" ? 10 : 5 }));
+    .map((a) => ({ site: siteOf(a), url: a.url, rating: a.rating!, count: a.rating_count ?? null, scale: ratingScale(a) }));
 
   const facts: Fact[] = [];
   const maps = anchors.find((a) => a.kind === "google-maps");

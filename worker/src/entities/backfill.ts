@@ -1,5 +1,6 @@
 import type { Env } from "../../workers/env";
-import { anchorsBehind, hasAnchors, syncAnchors, type AnchorRow } from "./anchors";
+import { anchorsBehind, hasAnchors, syncAnchors, upgradable, type AnchorRow } from "./anchors";
+import { loadSources } from "./link-sources";
 import { getAliasesFor, type EntityRow } from "./store";
 
 // The anchors backfill (plans/55): things stored before anchors were synced
@@ -22,10 +23,13 @@ const DRY_SCAN = 1000;
 
 /**
  * The things that could name an anchor: a JSON body (its canonical page,
- * sameAs, its own url) or a link among its aliases. hasAnchors decides the rest.
+ * sameAs, its own url) or a link among its aliases; and things holding a
+ * link no source recognized, which a source added since may upgrade
+ * (plans/56). hasAnchors and anchorsBehind decide the rest.
  */
 const CANDIDATE = `e.deleted_at IS NULL AND ((e.body IS NOT NULL AND e.media_type LIKE '%json%')
-  OR EXISTS (SELECT 1 FROM entity_alias a WHERE a.entity_id = e.id AND a.uri LIKE 'http%'))`;
+  OR EXISTS (SELECT 1 FROM entity_alias a WHERE a.entity_id = e.id AND a.uri LIKE 'http%')
+  OR EXISTS (SELECT 1 FROM entity_anchor x WHERE x.entity_id = e.id AND x.canonical = 0))`;
 
 export interface BackfillResult {
   /** Things looked at in this call. */
@@ -67,6 +71,7 @@ export async function backfillAnchors(env: Env, opts: BackfillOptions = {}): Pro
   let failed = 0;
   let exhausted = false;
   const behind: string[] = [];
+  await loadSources(env);
 
   outer: while (true) {
     const page = await env.DB.prepare(`SELECT e.* FROM entity e WHERE e.id > ? AND ${CANDIDATE} ORDER BY e.id LIMIT ${PAGE}`).bind(cursor).all<EntityRow>();
@@ -78,13 +83,15 @@ export async function backfillAnchors(env: Env, opts: BackfillOptions = {}): Pro
     const ids = JSON.stringify(rows.map((r) => r.id));
     const [aliasMap, keptRows] = await Promise.all([
       getAliasesFor(env, rows.map((r) => r.id)),
-      env.DB.prepare("SELECT entity_id, url, fetched_at FROM entity_anchor WHERE entity_id IN (SELECT value FROM json_each(?))").bind(ids).all<Pick<AnchorRow, "entity_id" | "url" | "fetched_at">>(),
+      env.DB.prepare("SELECT entity_id, url, fetched_at, canonical FROM entity_anchor WHERE entity_id IN (SELECT value FROM json_each(?))").bind(ids).all<Pick<AnchorRow, "entity_id" | "url" | "fetched_at" | "canonical">>(),
     ]);
-    const kept = new Map<string, Pick<AnchorRow, "url" | "fetched_at">[]>();
+    const kept = new Map<string, Pick<AnchorRow, "url" | "fetched_at" | "canonical">[]>();
     for (const k of keptRows.results) kept.set(k.entity_id, [...(kept.get(k.entity_id) ?? []), k]);
     for (const row of rows) {
       const aliases = aliasMap.get(row.id) ?? [];
-      const due = hasAnchors(row, aliases) && anchorsBehind(row, aliases, kept.get(row.id) ?? []);
+      const mine = kept.get(row.id) ?? [];
+      // Behind by its data, or holding a link a source now recognizes (plans/56).
+      const due = (hasAnchors(row, aliases) && anchorsBehind(row, aliases, mine)) || mine.some((k) => upgradable(k, row.subtype));
       if (due && !dry) {
         // Stop before a sync that would start past the budget or the limit; this row is the next call's first.
         if (processed >= limit || now() - started >= budget) break outer;

@@ -40,6 +40,12 @@ data class Sources(val about: About?, val ratings: List<Rating>, val facts: List
 /** Which source's words describe a thing best, first to last. Maps gives a category and an address, not a description. */
 private val ABOUT_ORDER = listOf("wikipedia", "google-kg", "openlibrary", "web", "yelp", "imdb")
 
+/** Where a link's description ranks for "About", lowest first, as its source says (plans/56), or by the older fixed order; null when it never describes the thing. */
+private fun aboutRank(a: Anchor): Int? = a.aboutRank ?: ABOUT_ORDER.indexOf(a.kind).takeIf { it >= 0 }?.times(10)
+
+/** The top of a link's rating scale, as its source says; for an older answer, 10 for IMDb and 5 for the rest. */
+fun ratingScale(a: Anchor): Int = a.ratingScale ?: if (a.kind == "imdb") 10 else 5
+
 /** The site as a card names it: its own name, unless that is just its domain. */
 fun siteOf(a: Anchor): String {
     val name = a.siteName
@@ -80,14 +86,16 @@ private val NOT_DIAL = Regex("[^+\\d]")
 fun aggregateSources(subtype: String?, body: String?, anchors: List<Anchor>): Sources {
     val data = bodyOf(body)
     // A description says something only past a line: IMDb's "2h 22m | R" and Maps' "Bakery · 210 Vermont Rte 100" don't.
+    // A link no known source recognizes is shown, marked, but never speaks for the thing (plans/56).
+    val anchors = anchors.filter { it.canonical }
     val pick = anchors
-        .filter { (it.description?.length ?: 0) >= 40 && it.kind in ABOUT_ORDER }
-        .sortedBy { ABOUT_ORDER.indexOf(it.kind) }
+        .filter { (it.description?.length ?: 0) >= 40 && aboutRank(it) != null }
+        .sortedBy { aboutRank(it)!! }
         .firstOrNull()
     val about = pick?.let { About(it.description!!, siteOf(it), it.url) }
 
     val ratings = anchors.filter { it.rating != null }.map {
-        Rating(siteOf(it), it.url, it.rating!!, it.ratingCount, if (it.kind == "imdb") 10 else 5)
+        Rating(siteOf(it), it.url, it.rating!!, it.ratingCount, ratingScale(it))
     }
 
     val facts = mutableListOf<Fact>()
@@ -137,7 +145,7 @@ fun stars(rating: Double, scale: Int): String =
 /** A card's site line: the site, then its rating and count where it gives one. */
 fun siteLine(a: Anchor, locale: Locale = Locale.getDefault()): String {
     val rating = a.rating?.let { r ->
-        stars(r, if (a.kind == "imdb") 10 else 5) + (a.ratingCount?.takeIf { it > 0 }?.let { " (${NumberFormat.getIntegerInstance(locale).format(it)})" } ?: "")
+        stars(r, ratingScale(a)) + (a.ratingCount?.takeIf { it > 0 }?.let { " (${NumberFormat.getIntegerInstance(locale).format(it)})" } ?: "")
     }
     return listOfNotNull(siteOf(a), rating).joinToString(" · ")
 }
