@@ -988,6 +988,20 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .detail-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--md-on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .detail-tabs button[aria-selected="true"] { background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
 .detail-tabs .tab-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--md-surface-container-high); font-size: 12px; line-height: 18px; text-align: center; }
+/* A thing drawn as a map (places, routes): tabs and the map above the details on narrow screens; on wide ones the details and links stack to the left of the map, which stays in view as the column scrolls. */
+.detail-map { --detail-map-h: var(--detail-map-floor, 360px); display: flex; flex-direction: column; gap: 20px; }
+.detail-map[data-tab="links"] > .detail-map-view, .detail-map[data-tab="links"] > .detail-map-main, .detail-map[data-tab="details"] > .detail-map-links { display: none; }
+.detail-map-links-head { display: none; }
+@media (min-width: 960px) {
+  .detail-map { --detail-map-h: max(var(--detail-map-floor, 360px), min(720px, calc(100dvh - 220px))); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-rows: auto 1fr; grid-template-areas: "main map" "links map"; gap: 28px 32px; align-items: start; }
+  .detail-map > .detail-tabs { display: none; }
+  .detail-map[data-tab] > .detail-map-view { display: block; grid-area: map; position: sticky; top: 72px; }
+  .detail-map[data-tab] > .detail-map-main { display: flex; grid-area: main; }
+  .detail-map[data-tab] > .detail-map-links { display: flex; flex-direction: column; gap: 12px; grid-area: links; }
+  .detail-map-links-head { display: block; }
+  .page .detail-map[data-tab] > .detail-map-view { top: calc(var(--band-h, 64px) + 16px); }
+  .item-overlay.wide { width: min(1120px, calc(100vw - 48px)); }
+}
 /* The view gathered from a thing's sources. */
 .sources .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; cursor: pointer; }
 .sources .about.open { display: block; cursor: auto; }

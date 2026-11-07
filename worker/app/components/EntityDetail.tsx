@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { useSearch } from "@tanstack/react-router";
 import { useAction } from "../lib/action";
 import { Link } from "../lib/nav";
@@ -10,7 +10,7 @@ import { Avatar } from "./Avatar";
 import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
-import { canRender, DraftDrawing, Renderer } from "./Renderer";
+import { canRender, DraftDrawing, drawsMap, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
@@ -102,24 +102,17 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const linkCount = links.data?.anchors.length ?? 0;
   const [tab, setTab] = useState<"details" | "links">("details");
   const showTabs = !editing && (signedIn || linkCount > 0);
+  const columns = !editing && drawsMap(e);
 
-  return (
-    <div className="flex flex-col gap-5">
-      {showTabs && (
-        <div className="detail-tabs" role="tablist" aria-label="Item">
+  const tabs = showTabs && (
+    <div className="detail-tabs" role="tablist" aria-label="Item">
           <button type="button" role="tab" id={`tab-details-${e.id}`} aria-selected={tab === "details"} aria-controls={`panel-${e.id}`} onClick={() => setTab("details")}>Details</button>
           <button type="button" role="tab" id={`tab-links-${e.id}`} aria-selected={tab === "links"} aria-controls={`panel-${e.id}`} onClick={() => setTab("links")}>
             Links{linkCount > 0 && <span className="tab-count">{linkCount}</span>}
           </button>
         </div>
-      )}
-      {showTabs && tab === "links" ? (
-        <div id={`panel-${e.id}`} role="tabpanel" aria-labelledby={`tab-links-${e.id}`}>
-          <Links entity={e} signedIn={Boolean(signedIn)} />
-        </div>
-      ) : (
-      <>
-      {editing ? (
+  );
+  const view = editing ? (
         <section className="flex flex-col gap-3">
           <Renderer entity={e} body={e.body} mode="edit" className="bare" onMessage={(m) => { if (m.draft) setDraft(m.draft); }} />
           <DraftDrawing entity={e} draft={draft} height={frameHeight} />
@@ -132,9 +125,10 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </section>
       ) : (
-        root?.renderOrigin && <Renderer entity={e} body={e.body} height={frameHeight} />
-      )}
-
+        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} />
+      );
+  const details = (
+    <>
       {/* The note and the tags as they stand: content, above the row. */}
       {note && !editingNote && (
         <section>
@@ -225,7 +219,38 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       )}
 
       {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
-      </>
+    </>
+  );
+
+  // A thing drawn as a map (places, routes): on wide screens the details and the links stack in a column to the left of the map, with no tabs; narrow screens keep the tabs, with the map above the details.
+  if (columns) {
+    return (
+      <div className="detail-map" data-tab={tab} style={{ "--detail-map-floor": `${frameHeight}px` } as CSSProperties}>
+        {tabs}
+        <div className="detail-map-view">{view}</div>
+        <div id={`panel-${e.id}`} className="detail-map-main flex flex-col gap-5">{details}</div>
+        {showTabs && (
+          <section className="detail-map-links" aria-labelledby={`links-head-${e.id}`}>
+            <h2 id={`links-head-${e.id}`} className="detail-map-links-head title-medium">Links</h2>
+            <Links entity={e} signedIn={Boolean(signedIn)} />
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {tabs}
+      {showTabs && tab === "links" ? (
+        <div id={`panel-${e.id}`} role="tabpanel" aria-labelledby={`tab-links-${e.id}`}>
+          <Links entity={e} signedIn={Boolean(signedIn)} />
+        </div>
+      ) : (
+        <>
+          {view}
+          {details}
+        </>
       )}
     </div>
   );
