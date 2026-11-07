@@ -77,6 +77,11 @@ const HEX_U = 2.15;
 const HEX_YAW = 0.45;
 // How many seats fit across the view by default: about one per 200 pixels.
 const HEX_SEAT_PX = 200;
+// The intro (startIntro): seconds of wait per seat of distance from the view's center, the longest wait, and each object's grow.
+const INTRO_SEAT_PX = 200;
+const INTRO_STEP = 0.07;
+const INTRO_MAX_DELAY = 0.6;
+const INTRO_DURATION = 0.5;
 // The mark's width on the floor when it takes the field's origin seat.
 const HEX_MARK_WIDTH = 2.2;
 // While the field moves, the camera leans the way it's dragged, by up to
@@ -449,7 +454,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // `local` is the model's box with its base at the origin, so the anchor and
   // reach follow the model wherever it moves. `slot` places an infinite row
   // instance before scrolling.
-  type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number }; extra?: boolean; reveal?: { value: number } };
+  type Entry = { key: string; type: string; label: string; model: THREE.Group; reflection: THREE.Group; lift: number; local: THREE.Box3; slot?: { u: number; v: number }; extra?: boolean; reveal?: { value: number }; delay?: number };
   // The grid's own extent, before any fill around it, which the view frames.
   let coreBox: THREE.Box3 | null = null;
   // Scroll offsets along U and V, the targets they ease toward, and the
@@ -804,7 +809,60 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       positionField();
       renderer.shadowMap.needsUpdate = true;
     }
+    startIntro();
   });
+
+  /**
+   * The objects grow up out of the floor from the middle outwards, as a
+   * collection's grid comes in (lib/reveal.ts): each waits in proportion to
+   * its distance on screen from the mark (the infinite field's origin, which
+   * the page places clear of its text) or else the view's center, the
+   * nearest at once. Reduced motion shows them as they are.
+   */
+  let introStart: number | null = null;
+  function startIntro() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || entries.length === 0) return;
+    camera.updateMatrixWorld();
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    const at = new THREE.Vector3();
+    const onScreen = (x: number, z: number) => {
+      at.set(x, 0, z).project(camera);
+      return { x: at.x * 0.5 * w, y: at.y * 0.5 * h };
+    };
+    const middle = layout === "infinite" && originSeat ? onScreen(originSeat.model.position.x, originSeat.model.position.z) : { x: 0, y: 0 };
+    const distances = entries.map((e) => {
+      const p = onScreen(e.model.position.x, e.model.position.z);
+      return Math.hypot(p.x - middle.x, p.y - middle.y) / INTRO_SEAT_PX;
+    });
+    const nearest = Math.min(...distances);
+    entries.forEach((e, i) => {
+      e.delay = Math.min(INTRO_MAX_DELAY, (distances[i]! - nearest) * INTRO_STEP);
+      growTo(e, 0);
+    });
+    introStart = performance.now() / 1000;
+  }
+  function growTo(e: Entry, s: number) {
+    // Never zero: a zero scale makes a matrix that can't be inverted.
+    const k = Math.max(s, 1e-4);
+    e.model.scale.setScalar(k);
+    e.reflection.scale.set(k, -k, k);
+  }
+  /** Advances the intro; false once every object is at full size. */
+  function growIntro(): boolean {
+    if (introStart === null) return false;
+    const t = performance.now() / 1000 - introStart;
+    let running = false;
+    for (const e of entries) {
+      const p = Math.min(1, Math.max(0, (t - (e.delay ?? 0)) / INTRO_DURATION));
+      if (p < 1) running = true;
+      // Ease out with a slight overshoot, so each object settles into place.
+      const q = p - 1;
+      growTo(e, 1 + 2.2 * q * q * q + 1.2 * q * q);
+    }
+    if (!running) introStart = null;
+    return true;
+  }
 
   // Interaction stays available, but nothing moves on its own: the camera
   // only changes if someone drags it.
@@ -1080,6 +1138,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
       camera.lookAt(cameraTarget);
     }
 
+    if (growIntro()) renderer.shadowMap.needsUpdate = true;
     for (const e of entries) {
       const target = e.key === hoveredKey ? LIFT : 0;
       if (e.lift === target) continue;
