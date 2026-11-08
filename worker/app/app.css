@@ -969,7 +969,6 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .anchor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; max-width: 720px; margin: 0; padding: 0; list-style: none; }
 .anchor-card { position: relative; min-width: 0; }
 .anchor-card .link-preview-button { height: 100%; color: inherit; text-decoration: none; }
-/* The picture whole: its own aspect ratio when known (set inline), its natural height otherwise, never cropped; capped so a tall poster doesn't run on. */
 /* Messages' link preview (plans/55): the picture across the top at the link's shape, then a band with the title and the site. */
 .anchor-grid { align-items: start; }
 .link-preview.imsg { display: flex; flex-direction: column; color: inherit; text-decoration: none; border-radius: 18px; box-shadow: none; }

@@ -114,7 +114,7 @@ fun aggregateSources(subtype: String?, body: String?, anchors: List<Anchor>): So
     return Sources(about, ratings, facts)
 }
 
-/** How a card draws its picture, the way Messages does: a wide one cropped to the link shape, a tall one tall but bounded, a grid whole. */
+/** How a card draws its picture: at its own ratio held between portrait (4:5) and the link shape (1.91:1), cropped past either (a tall one from the top), a grid whole. */
 enum class CardFit { Crop, CropTop, Whole }
 
 data class CardShape(val ratio: Float, val fit: CardFit)
@@ -125,8 +125,9 @@ fun cardShape(a: Anchor): CardShape {
     val known = w != null && h != null && w > 0 && h > 0
     if (a.imageGrid != null) return CardShape(if (known) w!!.toFloat() / h!! else 1f, CardFit.Whole)
     val r = if (known) w!!.toFloat() / h!! else null
-    if (r == null || r >= 1.2f) return CardShape(1.91f, CardFit.Crop)
-    return CardShape(if (r >= 0.95f) 1f else 0.8f, CardFit.CropTop)
+    if (r == null) return CardShape(1.91f, CardFit.Crop)
+    val c = Math.round(r.coerceIn(0.8f, 1.91f) * 1000) / 1000f
+    return CardShape(c, if (c < 1f) CardFit.CropTop else CardFit.Crop)
 }
 
 /** A rating on its own scale: "9.3/10" for IMDb, "4.7★" for the rest. */
