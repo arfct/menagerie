@@ -119,11 +119,12 @@ class SourcesTest {
     }
 
     @Test
-    fun `cards shape pictures the way Messages does`() {
+    fun `cards take their picture's ratio within bounds`() {
         assertEquals(CardShape(1.91f, CardFit.Crop), cardShape(a()))
-        assertEquals(CardShape(1.91f, CardFit.Crop), cardShape(a(imageWidth = 1200, imageHeight = 1000)))
-        assertEquals(CardShape(1f, CardFit.CropTop), cardShape(a(imageWidth = 1000, imageHeight = 1000)))
-        assertEquals(CardShape(1f, CardFit.CropTop), cardShape(a(imageWidth = 950, imageHeight = 1000)))
+        assertEquals(CardShape(1.91f, CardFit.Crop), cardShape(a(imageWidth = 2000, imageHeight = 500)))
+        assertEquals(CardShape(1.2f, CardFit.Crop), cardShape(a(imageWidth = 1200, imageHeight = 1000)))
+        assertEquals(CardShape(1f, CardFit.Crop), cardShape(a(imageWidth = 1000, imageHeight = 1000)))
+        assertEquals(CardShape(0.95f, CardFit.CropTop), cardShape(a(imageWidth = 950, imageHeight = 1000)))
         assertEquals(CardShape(0.8f, CardFit.CropTop), cardShape(a(imageWidth = 600, imageHeight = 900)))
         assertEquals(CardShape(1f, CardFit.Whole), cardShape(a(imageGrid = ImageGrid(2, 2))))
         assertEquals(CardShape(2f, CardFit.Whole), cardShape(a(imageWidth = 800, imageHeight = 400, imageGrid = ImageGrid(2, 2))))

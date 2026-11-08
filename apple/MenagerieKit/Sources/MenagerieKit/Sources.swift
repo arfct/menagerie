@@ -124,18 +124,17 @@ extension Anchor {
     /// IMDb rates out of 10, the rest out of 5.
     public var ratingScale: Int { kind == "imdb" ? 10 : 5 }
 
-    /// The picture's shape in a card, as Messages draws it: a wide picture cropped to the link
-    /// shape (1.91:1), a tall one kept tall but bounded (4:5, or 1:1 when nearly square), and a
-    /// grid of pictures shown whole at its own shape.
+    /// The picture's shape in a card: its own ratio, held between portrait (4:5) and the link
+    /// shape (1.91:1) and cropped past either, and a grid of pictures shown whole at its own
+    /// shape. Without a known size it takes the link shape.
     public var pictureShape: PictureShape {
         if imageGrid != nil {
             if let w = imageWidth, let h = imageHeight, w > 0, h > 0 { return PictureShape(ratio: Double(w) / Double(h), fit: .whole) }
             return PictureShape(ratio: 1, fit: .whole)
         }
         guard let w = imageWidth, let h = imageHeight, w > 0, h > 0 else { return PictureShape(ratio: 1.91, fit: .wide) }
-        let r = Double(w) / Double(h)
-        if r >= 1.2 { return PictureShape(ratio: 1.91, fit: .wide) }
-        return PictureShape(ratio: r >= 0.95 ? 1 : 0.8, fit: .tall)
+        let r = min(1.91, max(0.8, Double(w) / Double(h)))
+        return PictureShape(ratio: (r * 1000).rounded() / 1000, fit: r < 1 ? .tall : .wide)
     }
 }
 

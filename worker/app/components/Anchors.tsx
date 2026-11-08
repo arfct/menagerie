@@ -36,27 +36,35 @@ export function useAnchors(e: Entity) {
 
 const stars = (r: number, scale: number) => (scale === 10 ? `${r.toFixed(1)}/10` : `${r.toFixed(1)}★`);
 
-/** The picture's shape in the card: Messages crops a wide picture to its link shape and keeps a tall one tall but bounded. */
-function shapeOf(a: Anchor): { className: string; ratio: string } {
-  if (a.image_grid) return { className: "lp-media whole", ratio: a.image_width && a.image_height ? `${a.image_width} / ${a.image_height}` : "1 / 1" };
-  const r = a.image_width && a.image_height ? a.image_width / a.image_height : null;
-  if (r === null || r >= 1.2) return { className: "lp-media", ratio: "1.91 / 1" };
-  return { className: "lp-media tall", ratio: r >= 0.95 ? "1 / 1" : "4 / 5" };
+/** The widest and tallest a card's picture gets: the link shape (1.91:1) and portrait (4:5). */
+const RATIO_MAX = 1.91;
+const RATIO_MIN = 0.8;
+
+/** The picture's shape in the card: its own ratio, held between portrait and the link shape, cropped past either; a grid whole at its own shape. Without a known size it starts at the link shape until the picture loads. */
+function shapeOf(a: Anchor, measured?: number | null): { className: string; ratio: string } {
+  const known = a.image_width && a.image_height ? a.image_width / a.image_height : null;
+  const r = known ?? measured ?? null;
+  if (a.image_grid) return { className: "lp-media whole", ratio: r ? String(r) : "1 / 1" };
+  if (r === null) return { className: "lp-media", ratio: `${RATIO_MAX} / 1` };
+  const clamped = Math.min(RATIO_MAX, Math.max(RATIO_MIN, r));
+  return { className: clamped < 1 ? "lp-media tall" : "lp-media", ratio: String(Math.round(clamped * 1000) / 1000) };
 }
 
 /** One link as Messages shows it. */
 export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: () => void; busy?: boolean }) {
   const [broken, setBroken] = useState(false);
   const [noIcon, setNoIcon] = useState(false);
+  // A picture with no stored size takes its shape from the pixels once they arrive.
+  const [measured, setMeasured] = useState<number | null>(null);
   const site = siteOf(a);
   const picture = a.image_url && !broken;
-  const shape = shapeOf(a);
+  const shape = shapeOf(a, measured);
   return (
     <li className="anchor-card">
       <a className="link-preview imsg" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
         {picture && (
           <span className={shape.className} style={{ aspectRatio: shape.ratio }}>
-            <img src={a.image_url!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+            <img src={a.image_url!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} onLoad={(ev) => { const i = ev.currentTarget; if (i.naturalWidth && i.naturalHeight) setMeasured(i.naturalWidth / i.naturalHeight); }} />
           </span>
         )}
         <span className="lp-band">

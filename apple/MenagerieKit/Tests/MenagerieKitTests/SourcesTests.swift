@@ -79,13 +79,16 @@ final class SourcesTests: XCTestCase {
         XCTAssertTrue(Sources.aggregate(subtype: "WebPage", body: #"{"url":"https://a.example/"}"#, anchors: []).isEmpty)
     }
 
-    func testCardsTakeMessagesShapes() {
+    func testCardsTakeTheirPicturesRatio() {
         func shape(_ w: Int?, _ h: Int?, grid: Bool = false) -> PictureShape {
             Anchor(url: "u", kind: "web", domain: "d", imageWidth: w, imageHeight: h, imageGrid: grid ? ImageGrid(rows: 2, cols: 2) : nil).pictureShape
         }
-        XCTAssertEqual(shape(1200, 630), PictureShape(ratio: 1.91, fit: .wide))
+        XCTAssertEqual(shape(1200, 630), PictureShape(ratio: 1.905, fit: .wide))
         XCTAssertEqual(shape(nil, nil), PictureShape(ratio: 1.91, fit: .wide))
-        XCTAssertEqual(shape(500, 500), PictureShape(ratio: 1, fit: .tall))
+        XCTAssertEqual(shape(2000, 500), PictureShape(ratio: 1.91, fit: .wide))
+        XCTAssertEqual(shape(1200, 1000), PictureShape(ratio: 1.2, fit: .wide))
+        XCTAssertEqual(shape(500, 500), PictureShape(ratio: 1, fit: .wide))
+        XCTAssertEqual(shape(900, 1000), PictureShape(ratio: 0.9, fit: .tall))
         XCTAssertEqual(shape(400, 600), PictureShape(ratio: 0.8, fit: .tall))
         XCTAssertEqual(shape(600, 400, grid: true), PictureShape(ratio: 1.5, fit: .whole))
         XCTAssertEqual(Anchor(url: "u", kind: "web", domain: "yelp.com", siteName: "yelp.com").site, "yelp.com")
