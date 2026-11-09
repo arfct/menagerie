@@ -3,7 +3,8 @@ import type { Person } from "../lib/types";
 export function Avatar({ person, size = 32, className = "" }: { person: Pick<Person, "display_name" | "avatar" | "handle">; size?: number; className?: string }) {
   const initial = (person.display_name || person.handle || "?").trim().charAt(0).toLowerCase();
   return person.avatar ? (
-    <img src={person.avatar} alt="" width={size} height={size} className={`rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
+    // A sign-in provider's photo is an outside image, so it loads without a referrer (plans/29).
+    <img src={person.avatar} alt="" referrerPolicy="no-referrer" width={size} height={size} className={`rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
   ) : (
     // Without a photo: the brand green, full, with the initial in white in the name's italic (plans/11).
     <span className={`avatar-initial inline-grid place-items-center rounded-full ${className}`} style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }} aria-hidden>

@@ -1,10 +1,10 @@
 // OpenGraph-style card for products, bookmarks, and apps: JSON-LD with
 // name, image, url, description, brand, offers. Also accepts text/uri-list
 // (one URL per line) and shows the links. Preview: the image, or the name.
-import { thumbHashToAverageRGBA, thumbHashToDataURL } from "thumbhash";
 import { describe, sizedImage } from "../../spec/catalog/index.js";
 import { el, safeHref } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { placeholder } from "./picture.js";
 
 const CSS = `
 .r-cards { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); font-size: 15px; line-height: 1.5; }
@@ -43,18 +43,6 @@ const price = (o) => {
 };
 const imageOf = (it) => (Array.isArray(it.image) ? it.image[0] : it.image?.url ?? it.image);
 const CARD_WIDTH = 640;
-
-/** What a ThumbHash paints (plans/29), as the custom properties the stylesheet lays under the picture at half strength. */
-function placeholder(hash) {
-  if (!hash) return null;
-  try {
-    const bytes = Uint8Array.from(atob(hash), (c) => c.charCodeAt(0));
-    const { r, g, b } = thumbHashToAverageRGBA(bytes);
-    return { "--placeholder-color": `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`, "--placeholder": `url(${thumbHashToDataURL(bytes)})` };
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The card's picture: the product's copy of the thing's picture first, for
