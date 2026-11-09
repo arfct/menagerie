@@ -18,7 +18,7 @@ export const templates = [
 export const fixed = [
   { uri: `${SCHEME}://me`, name: "Me", description: "The connected person.", mimeType: "application/json" },
   { uri: `${SCHEME}://me/saved`, name: "Saved", description: "Everything you have saved, with your marks on each (want, done, own, like).", mimeType: "application/json" },
-  { uri: `${SCHEME}://me/feed`, name: "Feed", description: "Activity from people you follow or are friends with.", mimeType: "application/json" },
+  { uri: `${SCHEME}://me/feed`, name: "Feed", description: "Activity from the people you added to Friends.", mimeType: "application/json" },
   { uri: `${SCHEME}://types`, name: "Types", description: "Every type by both of its names, its class and its media types: what to write, the shape of a body, card fields, ancestors, and the identifiers it may carry. collections://types/{type} has one type's full schema.", mimeType: "application/json" },
 ];
 

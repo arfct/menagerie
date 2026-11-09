@@ -163,7 +163,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Activity from people you follow or are friends with, newest first */
+        /** Activity from the people you added to Friends, newest first */
         get: operations["feed"];
         put?: never;
         post?: never;
@@ -694,7 +694,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
+         * @description Plans/50. For someone who holds the thing in a collection of theirs. Takes a link from a known source (a Google Knowledge Graph or share.google link, Google Maps, Yelp, Wikipedia, IMDb, Open Library), keeps it in its canonical form, reads its link preview, and answers the anchor. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when the link anchors another thing.
          */
         post: operations["addAnchor"];
         /**
@@ -747,28 +747,6 @@ export type paths = {
          * @description Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route.
          */
         get: operations["getEntityBytes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/entities/{id}/page": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Everything the viewer may see about one entity
-         * @description Which friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).
-         */
-        get: operations["entityPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1121,7 +1099,7 @@ export type paths = {
         put?: never;
         /**
          * Put many items in an order
-         * @description The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison.
+         * @description The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. This is the hand order; each person's rank is kept apart, so a collection sorted by rank keeps both (plans/54).
          */
         post: operations["setOrder"];
         delete?: never;
@@ -1929,23 +1907,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/friends/map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Every place any friend saved, in a bounding box or near a point */
-        get: operations["friendsMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports": {
         parameters: {
             query?: never;
@@ -2424,24 +2385,6 @@ export type components = {
             page?: components["schemas"]["LinkPreview"];
             /** @description What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with. */
             entity_input?: components["schemas"]["EntityInput"];
-        };
-        EntityPage: {
-            entity: components["schemas"]["Entity"];
-            mine?: {
-                status?: components["schemas"]["Status"] | null;
-                note?: string | null;
-                rank?: number | null;
-            };
-            savers: {
-                person: components["schemas"]["Person"];
-                status: components["schemas"]["Status"];
-                note?: string;
-                score?: number | null;
-            }[];
-            collections: components["schemas"]["CollectionSummary"][];
-            /** @description Mean of visible per-person scores. */
-            friend_score?: number | null;
-            comments?: components["schemas"]["Comment"][];
         };
         CollectionInput: {
             title: string;
@@ -3291,7 +3234,7 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
-                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs. */
+                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs. */
                 attention?: boolean;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
@@ -4154,29 +4097,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
-                };
-            };
-            404: components["responses"]["Error"];
-        };
-    };
-    entityPage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EntityPage"];
                 };
             };
             404: components["responses"]["Error"];
@@ -6187,45 +6107,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    friendsMap: {
-        parameters: {
-            query?: {
-                /** @description west,south,east,north */
-                bbox?: string;
-                /** @description lat,lng */
-                near?: string;
-                radius_m?: number;
-                friend?: components["schemas"]["Handle"];
-                status?: components["schemas"]["Status"];
-                category?: string;
-                include_me?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Places with the friends who saved them. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            entity: components["schemas"]["Entity"];
-                            savers: {
-                                person: components["schemas"]["Person"];
-                                status: components["schemas"]["Status"];
-                                note?: string;
-                            }[];
-                        }[];
-                    };
-                };
             };
         };
     };
