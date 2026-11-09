@@ -58,6 +58,11 @@ describe("link sources", () => {
     expect(anchorSource("https://www.opentable.com/r/State-Bird-Provisions-San-Francisco?corrid=x&p=2")).toEqual({ kind: "opentable", url: "https://www.opentable.com/r/state-bird-provisions-san-francisco", site: "OpenTable" });
     expect(anchorSource("https://opentable.co.uk/restaurant/profile/1779/reserve")).toMatchObject({ kind: "opentable", url: "https://www.opentable.co.uk/restaurant/profile/1779" });
     expect(anchorSource("https://www.opentable.com/s?term=bakery")).toBeNull();
+    expect(anchorSource("https://www.opentable.com/Passionfish-Pacific-Grove?corrid=x")).toEqual({ kind: "opentable", url: "https://www.opentable.com/passionfish-pacific-grove", site: "OpenTable" });
+    expect(anchorSource("https://opentable.com/old-fishermans-grotto/")).toMatchObject({ kind: "opentable", url: "https://www.opentable.com/old-fishermans-grotto" });
+    expect(anchorSource("https://www.opentable.com/gift-cards")).toBeNull();
+    expect(anchorSource("https://www.opentable.com/san-francisco-restaurants")).toBeNull();
+    expect(anchorSource("https://www.opentable.com/about")).toBeNull();
   });
 
   it("count only for the types a source may anchor", () => {
