@@ -21,12 +21,13 @@ export async function notify(env: Env, activitySeq: number, personIds: Iterable<
 /**
  * The notifications that ask for the person's attention, which the bell shows
  * (plans/49): a collection shared with them, whether directly, by an emailed
- * invite to an address they hold, or by approving their request; and someone
+ * invite to an address they hold, or by approving their request; a collection
+ * handed to them as its owner; and someone
  * asking for access to one of theirs. Comments, likes, accepted invites, and
  * friend adds are news, which Sharing and the collection already tell. A SQL
  * condition over the notification as `n` and its activity as `a`.
  */
-export const NEEDS_ATTENTION = "((a.verb = 'granted' AND a.target_kind = 'person' AND a.target_id = n.person_id) OR a.verb = 'requested_access')";
+export const NEEDS_ATTENTION = "((a.verb IN ('granted', 'transferred') AND a.target_kind = 'person' AND a.target_id = n.person_id) OR a.verb = 'requested_access')";
 
 /** Marks read the owner's notice of a request once it's answered, wherever it was answered. */
 export async function clearRequestNotice(env: Env, ownerId: string, collectionId: string, requesterId: string): Promise<void> {

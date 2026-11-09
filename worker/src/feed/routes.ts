@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
-import type { ActivityRow } from "../activity/log";
+import { TOLD, type ActivityRow } from "../activity/log";
 import { getPerson, serializePerson } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { collectionRole, getCollection, type CollectionRow } from "../collections/store";
@@ -100,7 +100,7 @@ feed.get("/", validated("feed"), requireScope("read"), async (c) => {
   const before = cursor ? Number(cursor) : Number.MAX_SAFE_INTEGER;
   // Read a window of their activity, then keep what the viewer may see.
   const rows = await c.env.DB.prepare(
-    `SELECT * FROM activity WHERE actor_id IN (${people.map(() => "?").join(", ")}) AND seq < ? ORDER BY seq DESC LIMIT ?`,
+    `SELECT * FROM activity WHERE actor_id IN (${people.map(() => "?").join(", ")}) AND ${TOLD} AND seq < ? ORDER BY seq DESC LIMIT ?`,
   )
     .bind(...people, before, PAGE * 3)
     .all<ActivityRow>();

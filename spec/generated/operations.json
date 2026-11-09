@@ -401,7 +401,7 @@
     "method": "GET",
     "path": "/me/feed",
     "mount": "api",
-    "summary": "Activity from people you follow or are friends with, newest first",
+    "summary": "Activity from the people you added to Friends, newest first",
     "description": "",
     "tags": [
       "me",
@@ -457,7 +457,7 @@
         "name": "attention",
         "in": "query",
         "required": false,
-        "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs.",
+        "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs.",
         "schema": {
           "type": "boolean"
         }
@@ -1575,7 +1575,7 @@
     "path": "/entities/{id}/anchors",
     "mount": "api",
     "summary": "Anchor a thing to a link that defines it",
-    "description": "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
+    "description": "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
     "tags": [
       "entities"
     ],
@@ -1765,41 +1765,6 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
-    "openWorld": false,
-    "public": false,
-    "params": [
-      {
-        "name": "id",
-        "in": "path",
-        "required": true,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "ULID."
-        }
-      }
-    ],
-    "body": null,
-    "responses": [
-      "200",
-      "404"
-    ]
-  },
-  {
-    "operationId": "entityPage",
-    "method": "GET",
-    "path": "/entities/{id}/page",
-    "mount": "api",
-    "summary": "Everything the viewer may see about one entity",
-    "description": "Which friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).",
-    "tags": [
-      "entities",
-      "aggregates"
-    ],
-    "tool": "place_page",
-    "scope": "read",
     "confirm": null,
     "openWorld": false,
     "public": false,
@@ -4055,7 +4020,7 @@
     "path": "/collections/{id}/order",
     "mount": "api",
     "summary": "Put many items in an order",
-    "description": "The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison.",
+    "description": "The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. This is the hand order; each person's rank is kept apart, so a collection sorted by rank keeps both (plans/54).",
     "tags": [
       "items"
     ],
@@ -6320,104 +6285,6 @@
     "body": null,
     "responses": [
       "204"
-    ]
-  },
-  {
-    "operationId": "friendsMap",
-    "method": "GET",
-    "path": "/friends/map",
-    "mount": "api",
-    "summary": "Every place any friend saved, in a bounding box or near a point",
-    "description": "",
-    "tags": [
-      "aggregates"
-    ],
-    "tool": "friends_map",
-    "scope": "read",
-    "confirm": null,
-    "openWorld": false,
-    "public": false,
-    "params": [
-      {
-        "name": "bbox",
-        "in": "query",
-        "required": false,
-        "description": "west,south,east,north",
-        "schema": {
-          "type": "string",
-          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
-        }
-      },
-      {
-        "name": "near",
-        "in": "query",
-        "required": false,
-        "description": "lat,lng",
-        "schema": {
-          "type": "string",
-          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
-        }
-      },
-      {
-        "name": "radius_m",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "integer",
-          "minimum": 50,
-          "maximum": 50000,
-          "default": 2000
-        }
-      },
-      {
-        "name": "friend",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        }
-      },
-      {
-        "name": "status",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "string",
-          "enum": [
-            "been",
-            "want",
-            "recommend",
-            "own"
-          ]
-        }
-      },
-      {
-        "name": "category",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "string"
-        }
-      },
-      {
-        "name": "include_me",
-        "in": "query",
-        "required": false,
-        "description": "",
-        "schema": {
-          "type": "boolean",
-          "default": true
-        }
-      }
-    ],
-    "body": null,
-    "responses": [
-      "200"
     ]
   },
   {

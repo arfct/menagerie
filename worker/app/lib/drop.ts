@@ -124,7 +124,7 @@ export function outgoing(items: Item[], at: { origin: string; pathFor: (i: Item)
   const html = rows
     .map(({ i, name, subtitle, href }) => {
       const pic = i.image ?? i.entity.preview_url;
-      return `<div>${pic ? `<a href="${esc(href)}"><img src="${esc(pic)}" alt="" width="120"></a><br>` : ""}<a href="${esc(href)}"><b>${esc(name)}</b></a>${subtitle ? `<br>${esc(subtitle)}` : ""}</div>`;
+      return `<div>${pic ? `<a href="${esc(href)}"><img src="${esc(pic)}" alt="" width="120" referrerpolicy="no-referrer"></a><br>` : ""}<a href="${esc(href)}"><b>${esc(name)}</b></a>${subtitle ? `<br>${esc(subtitle)}` : ""}</div>`;
     })
     .join("\n");
   const own = { type: "menagerie-items", ...at.source, itemIds: items.map((i) => i.id), entityIds: items.map((i) => i.entity.id), titles: rows.map((r) => r.name), origin: at.origin };

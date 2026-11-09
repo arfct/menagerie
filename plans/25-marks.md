@@ -169,6 +169,6 @@ Ratings or stars (ranking covers order), reviews (a note does that), shared wish
 - **Who shares marks is read with the friends.** The feed reads friends and their `marks_visibility` in one statement (both social tables), and the overlap and a thing's marks read the setting before any mark; the trip budget holds.
 - **A like has one home.** One like per person and thing, remembered with the item it was last given on; hearting the same thing in another list moves it there. An item's heart is filled when the viewer's like is on that item, and its count is the likes given on it that aren't private.
 - **Saved's mark filter** narrows the page it loaded, like its type filter; a short page continues by its cursor. The chips count what is loaded.
-- **The friends map and a thing's social page** are in the spec but have no routes yet; their schemas now speak of marks for when they're built.
+- **The friends map and a thing's social page** were never built. Their operations stayed in the spec, still shaped by statuses, and were advertised to agents as `friends_map` and `place_page` with no route behind them; they left the spec on 2026-11-08 (plan 06). Friends' marks on one thing are `GET /entities/{id}/marks`.
 - **Comment likes stay reactions on comments.** Only likes on items became marks.
 

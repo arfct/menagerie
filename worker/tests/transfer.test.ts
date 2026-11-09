@@ -39,3 +39,22 @@ describe("transfer ownership", () => {
     expect(back.status).toBe(403);
   });
 });
+
+describe("the bell tells a transfer (plans/49)", () => {
+  it("counts the new owner's notice as waiting and lists it with what asks for attention", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const id = (await call("POST", "/collections", { headers: a.headers, body: { title: "Tea" } })).json.id as string;
+    await call("POST", `/collections/${id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "edit" } });
+    await call("POST", "/me/notifications", { headers: b.headers, body: {} });
+    const inbox = async () => ((await call("GET", "/me/nav", { headers: b.headers })).json.waiting as { inbox: number }).inbox;
+    expect(await inbox()).toBe(0);
+
+    expect((await call("POST", `/collections/${id}/owner`, { headers: a.headers, body: { person_id: b.handle } })).status).toBe(200);
+    expect(await inbox()).toBe(1);
+    const told = (await call("GET", "/me/notifications?attention=true", { headers: b.headers })).json.items as { activity: { verb: string } }[];
+    expect(told.map((n) => n.activity.verb)).toEqual(["transferred", "granted"]);
+    // The old owner, kept on as admin, is told nothing.
+    expect(((await call("GET", "/me/nav", { headers: a.headers })).json.waiting as { inbox: number }).inbox).toBe(0);
+  });
+});

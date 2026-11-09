@@ -11,7 +11,8 @@ import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 
 // The bell (plans/49): only what asks for the person's attention, a
-// collection shared with them or someone asking to see one of theirs. Friends'
+// collection shared with them or handed to them, or someone asking to see one
+// of theirs. Friends'
 // news stays on Sharing, comments on the collection. A dot, not a count, and
 // nothing urgent (plans/05): opening it marks what it shows read.
 
@@ -36,7 +37,7 @@ export function toldOf(a: Activity): { text: string; to: string } | null {
   return null;
 }
 
-export function Bell({ unread, variant }: { unread: number; variant: "rail" | "band" }) {
+export function Bell({ unread, variant, tooltip }: { unread: number; variant: "rail" | "band"; tooltip?: string }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -78,6 +79,7 @@ export function Bell({ unread, variant }: { unread: number; variant: "rail" | "b
     <Popover
       trigger={variant === "rail" ? <>{glyph}<span className="rail-hint">Notifications</span></> : glyph}
       label={label}
+      tooltip={tooltip}
       side={variant === "rail" ? "top" : "bottom"}
       align={variant === "rail" ? "start" : "end"}
       triggerClassName={variant === "rail" ? "rail-row rail-reveal w-full text-left" : "btn btn-icon"}

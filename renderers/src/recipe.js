@@ -7,10 +7,11 @@
 // (the full page), preview (image or title tile), many (a grid of cards).
 import { el, safeHref, safeSrc } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { cover } from "./picture.js";
 
 const CSS = `
 .r-recipe { font-size: 15px; line-height: 1.5; color: inherit; }
-.r-recipe .hero { height: 160px; background-size: cover; background-position: center; }
+.r-recipe .hero { height: 160px; }
 .r-recipe.full .hero { height: 40vh; min-height: 200px; max-height: 420px; }
 .r-recipe .content { padding: 16px 20px 24px; max-width: 64em; margin: 0 auto; box-sizing: border-box; }
 .r-recipe.inline .content { padding: 12px 16px 16px; max-width: none; margin: 0; }
@@ -45,7 +46,7 @@ const CSS = `
 @media print { .r-recipe .hero, .r-recipe .timer svg { display: none; } .r-recipe .columns { grid-template-columns: 1fr; } }
 
 .r-recipe.preview { height: 100%; display: grid; grid-template-rows: 1fr; }
-.r-recipe.preview .cover { height: 100%; background-size: cover; background-position: center; }
+.r-recipe.preview .cover { height: 100%; }
 .r-recipe.preview .tile { display: grid; place-items: center; height: 100%; padding: 10px; box-sizing: border-box; text-align: center; }
 .r-recipe.preview .tile .emoji { font-size: 32px; line-height: 1; }
 .r-recipe.preview .tile .name { font-size: 12px; font-weight: 600; margin-top: 6px; }
@@ -54,7 +55,9 @@ const CSS = `
 .r-recipe.many { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .r-recipe.many .card { display: grid; grid-template-rows: 140px 1fr; border-radius: 12px; overflow: hidden; background: rgba(127,127,127,0.08); cursor: pointer; border: 2px solid transparent; }
 .r-recipe.many .card.focus { border-color: var(--md-primary, #1f5a3f); }
-.r-recipe.many .card .cover, .r-recipe.many .card .tile { height: 140px; background-size: cover; background-position: center; display: grid; place-items: center; font-size: 36px; background-color: rgba(127,127,127,0.15); }
+.r-recipe.many .card .cover, .r-recipe.many .card .tile { height: 140px; display: grid; place-items: center; font-size: 36px; background-color: rgba(127,127,127,0.15); }
+.r-recipe .hero, .r-recipe .cover { overflow: hidden; background: var(--placeholder, none) center / cover var(--placeholder-color, rgba(127,127,127,0.15)); }
+.r-recipe .hero img, .r-recipe .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .r-recipe.many .card .body { padding: 10px 12px; }
 .r-recipe.many .card .name { font-weight: 600; }
 .r-recipe.many .card .line { font-size: 0.85em; opacity: 0.7; }
@@ -207,6 +210,8 @@ export function yieldOf(r) {
 }
 
 const imageOf = (r) => safeSrc(Array.isArray(r.image) ? r.image[0]?.url ?? r.image[0] : r.image?.url ?? r.image);
+/** The product's sized copy of the picture first, with its ThumbHash (plans/29), else the image the body names. */
+export const pictureOf = (r, kept) => (kept?.url ? { src: kept.url, hash: kept.hash ?? null } : imageOf(r) ? { src: imageOf(r), hash: null } : null);
 const timeOf = (r) => duration(r.totalTime) || [r.prepTime && `${duration(r.prepTime)} prep`, r.cookTime && `${duration(r.cookTime)} cook`].filter(Boolean).join(", ");
 
 // --- Drawing ---
@@ -229,18 +234,18 @@ const icon = (name) => svg(ICON[name], "0 0 16 16");
 const line = (r) => [yieldOf(r), timeOf(r)].filter(Boolean).join(" · ");
 
 function previewView(r, p) {
-  const img = imageOf(r);
-  if (img) return el("div.r-recipe.preview", el("div.cover", { style: { backgroundImage: `url("${img}")` } }));
+  const pic = pictureOf(r, p.preview);
+  if (pic) return el("div.r-recipe.preview", cover("div.cover", pic.src, pic.hash));
   return el("div.r-recipe.preview", el("div.tile", [el("div.emoji", emoji(r.name)), el("div.name", text(r.name) || p.title || "Recipe"), line(r) ? el("div.line", line(r)) : null]));
 }
 
 function manyView(p, port, state) {
   const cards = (p.items ?? []).map((it) => {
     const r = parse(it.body) ?? {};
-    const img = imageOf(r);
+    const pic = pictureOf(r, it.preview);
     const name = text(r.name) || it.title || "Recipe";
     return el("div.card", { "data-id": it.id, class: `card ${state.focused === it.id ? "focus" : ""}`, onclick: () => port.post({ select: it.id }) }, [
-      img ? el("div.cover", { style: { backgroundImage: `url("${img}")` } }) : el("div.tile", emoji(name)),
+      pic ? cover("div.cover", pic.src, pic.hash) : el("div.tile", emoji(name)),
       el("div.body", [el("div.name", name), line(r) ? el("div.line", line(r)) : null]),
     ]);
   });
@@ -298,12 +303,12 @@ function oneView(r, p, timers) {
     return node;
   });
 
-  const img = imageOf(r);
+  const pic = pictureOf(r, p.preview);
   const url = safeHref(r.url ?? r.mainEntityOfPage?.["@id"] ?? r.mainEntityOfPage);
   const calories = r.nutrition?.calories ? text(r.nutrition.calories).replace(/\s*(k?cal(ories)?)$/i, " cal") : null;
   root.append(
     ...[
-    inline || !img ? null : el("div.hero", { style: { backgroundImage: `url("${img}")` } }),
+    inline || !pic ? null : cover("div.hero", pic.src, pic.hash),
     el("div.content", [
       inline ? null : el("h1", text(r.name) || p.title || "Recipe"),
       el("div.meta", [

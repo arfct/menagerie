@@ -6,10 +6,10 @@
 // "Show the page" puts the live page in a sandboxed frame; never on load,
 // never in a preview. Preview: the picture, or the icon on the site's tint
 // with the title.
-import { thumbHashToAverageRGBA, thumbHashToDataURL } from "thumbhash";
 import { sizedImage } from "../../spec/catalog/index.js";
 import { el, safeHref, safeSrc } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { placeholder } from "./picture.js";
 
 const CSS = `
 .r-page { font-size: 15px; line-height: 1.5; color: inherit; }
@@ -78,17 +78,6 @@ export function dateOf(v) {
   if (!v) return null;
   const t = Date.parse(v);
   return Number.isNaN(t) ? String(v) : new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-}
-
-function placeholder(hash) {
-  if (!hash) return null;
-  try {
-    const bytes = Uint8Array.from(atob(hash), (c) => c.charCodeAt(0));
-    const { r, g, b } = thumbHashToAverageRGBA(bytes);
-    return { "--placeholder-color": `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`, "--placeholder": `url(${thumbHashToDataURL(bytes)})` };
-  } catch {
-    return null;
-  }
 }
 
 /** The picture with its ThumbHash under it, fading in; on failure, what `fallback` makes. */

@@ -46,10 +46,10 @@
       "expected_output": "ChatGPT asks a few better-or-worse questions and records each answer with compare until next_comparison reports the collection is ordered; no scores are invented."
     },
     {
-      "description": "Ask what friends have saved",
-      "user_prompt": "What have my Menagerie friends saved in Lisbon?",
-      "tools_triggered": "friends_map",
-      "expected_output": "The reply lists places friends have saved near Lisbon, with who saved each and their status."
+      "description": "Ask what a friend and I share",
+      "user_prompt": "What have Sam and I both marked on Menagerie?",
+      "tools_triggered": "list_friends, overlap",
+      "expected_output": "The reply lists the things both people have marked, with each side's marks."
     }
   ],
   "negative_test_cases": [

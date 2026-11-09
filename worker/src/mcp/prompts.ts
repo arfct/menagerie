@@ -42,9 +42,10 @@ export function promptMessages(name: string, args: Record<string, string>): { ro
         `call next_comparison: when it asks for a tier, ask me whether I liked it, it was fine, or I did not, and record it with rank_tier; then ask me which is better, recording each answer with compare, until it reports done. Keep questions short: two names, one question.` } }];
     case "plan_trip":
       return [{ role: "user", content: { type: "text", text:
-        `Plan a list for ${args.city ?? "(missing city)"}. Use friends_map with a bounding box or a point near the city` +
+        `Plan a list for ${args.city ?? "(missing city)"}. Find my friends with list_friends` +
         (args.friends ? `, limited to ${args.friends}` : "") +
-        ` to see what friends saved, and place_page on the strongest candidates for their notes and scores. Propose a shortlist grouped by neighbourhood, ` +
+        `. For each, read the collections I may see with list_collections (owner: their handle) and get_collection, keeping the places in or near the city, ` +
+        `and call overlap for the things we have both marked. Propose a shortlist grouped by neighbourhood, ` +
         `then, if I agree, create_collection and add_items with each friend's note as the item note and provenance in the description.` } }];
     default:
       return null;

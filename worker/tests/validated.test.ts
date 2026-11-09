@@ -9,7 +9,8 @@ const app = new Hono<ApiEnv>();
 app.post("/entities/resolve", validated("resolveEntity"), (c) => c.json(c.var.validated.body));
 app.get("/entities/search", validated("searchEntities"), (c) => c.json(c.var.validated.query));
 app.get("/collections/:id", validated("getCollection"), (c) => c.json(c.var.validated.params));
-app.get("/friends/map", validated("friendsMap"), (c) => c.json(c.var.validated.query));
+app.get("/me/saved", validated("getSaved"), (c) => c.json(c.var.validated.query));
+app.get("/me/notifications", validated("notifications"), (c) => c.json(c.var.validated.query));
 
 const json = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const ULID = "01J8Z3A9K7QWERTYUIOPASDFGH".replace(/[ILOU]/g, "7");
@@ -44,14 +45,16 @@ describe("validated()", () => {
 
   it("requires q on search and coerces query types", async () => {
     expect((await app.request("/entities/search", {}, env)).status).toBe(400);
-    const res = await app.request("/friends/map?radius_m=500&include_me=false&near=40.68,-73.97", {}, env);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ radius_m: 500, include_me: false, near: "40.68,-73.97" });
+    const saved = await app.request("/me/saved?limit=5&mark=want", {}, env);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ limit: 5, mark: "want" });
+    const notes = await app.request("/me/notifications?unread=false", {}, env);
+    expect(await notes.json()).toEqual({ unread: false });
   });
 
   it("rejects a query value outside its schema", async () => {
-    expect((await app.request("/friends/map?radius_m=10", {}, env)).status).toBe(400);
-    expect((await app.request("/friends/map?near=brooklyn", {}, env)).status).toBe(400);
+    expect((await app.request("/me/saved?limit=500", {}, env)).status).toBe(400);
+    expect((await app.request("/me/saved?mark=tried", {}, env)).status).toBe(400);
   });
 
   it("answers 404 for a path param that is not an id", async () => {
