@@ -75,7 +75,7 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Reads activity from people you follow or are friends with, newest first; it writes nothing.",
+        "read_only_justification": "Reads activity from the people you added to friends, newest first; it writes nothing.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
@@ -210,18 +210,6 @@
         "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
         "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
-      }
-    },
-    "place_page": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
-      },
-      "justifications": {
-        "read_only_justification": "Reads everything the viewer may see about one entity; it writes nothing.",
-        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
-        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
     "export_entity": {
@@ -968,18 +956,6 @@
         "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
       }
     },
-    "friends_map": {
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": false,
-        "destructiveHint": false
-      },
-      "justifications": {
-        "read_only_justification": "Reads every place any friend saved, in a bounding box or near a point; it writes nothing.",
-        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
-        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
-      }
-    },
     "report": {
       "annotations": {
         "readOnlyHint": false,
@@ -1027,10 +1003,10 @@
       "expected_output_url": null
     },
     {
-      "description": "Ask what friends have saved",
-      "user_prompt": "What have my Menagerie friends saved in Lisbon?",
-      "tools_triggered": "friends_map",
-      "expected_output": "The reply lists places friends have saved near Lisbon, with who saved each and their status.",
+      "description": "Ask what a friend and I share",
+      "user_prompt": "What have Sam and I both marked on Menagerie?",
+      "tools_triggered": "list_friends, overlap",
+      "expected_output": "The reply lists the things both people have marked, with each side's marks.",
       "file_attachment_urls": null,
       "expected_output_url": null
     }

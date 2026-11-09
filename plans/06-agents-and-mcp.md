@@ -27,7 +27,7 @@ The received view is an integration: a chat box, or a server-side importer. The 
 - Curate. "Merge these two lists and dedupe": two `get_collection` reads, a union by entity id, `add_items`, then a confirmation-gated `delete_collection`. "Coffee places I ranked above 8": read the ranked collection, filter, `create_collection`, `add_items`. There is no `merge` or `filter` tool; the agent does that work and the server only writes.
 - Rank. `next_comparison(collection)` and `compare(a, b, winner)` drive insertion in three to six questions. `rank_my(category)` starts it.
 - Share. `grant`, `revoke`, `create_link`, `invite`, `get_acl`, behind `share`. Grant to public, revoke all, `delete_collection`, and `remove_item` on a shared list return `input_required` and complete on retry with `requestState`.
-- Ask. `friends_map`, `overlap`, `place_page`, `feed`, `notifications`; `plan_trip(city, friends)` composes them. All `read`.
+- Ask. `friends_map`, `overlap`, `place_page`, `feed`, `notifications`; `plan_trip(city, friends)` composes them. All `read`. _Amended 2026-11-08: `friends_map` and `place_page` were never built and left the spec, which had advertised them to agents as tools that answered 404. Both were specced on statuses, which marks replaced (plan 25), and `place_page`'s friend score predates rank as a sort (plan 54). They come back with routes and mark-shaped schemas or not at all. `plan_trip` now composes `list_friends`, a friend's collections, and `overlap`; a thing's friends' marks are `GET /entities/{id}/marks`._
 
 Nothing here is outside the distillation's list.
 

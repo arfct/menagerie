@@ -3,8 +3,8 @@ import tools from "@menagerie/spec/tools.json";
 import { api } from "../src/api";
 import { operations, openapiPath } from "../src/api/spec";
 
-// Tools plan 06 and the distillation name. add_items stands for "add_item(s)";
-// place_page is the tool name for GET /entities/{id}/page.
+// Tools plan 06 and the distillation name. add_items stands for "add_item(s)".
+// friends_map and place_page were never built and left the spec (plans/06).
 const REQUIRED_TOOLS = [
   "resolve_entity", "get_entity", "search_entities",
   "list_collections", "get_collection", "create_collection", "update_collection", "add_items",
@@ -13,7 +13,7 @@ const REQUIRED_TOOLS = [
   "annotate", "comment", "react", "set_status",
   "get_acl", "grant", "revoke", "create_link", "invite",
   "search_people", "add_friend", "list_friends", "create_group", "add_to_group",
-  "friends_map", "place_page", "overlap", "feed", "notifications",
+  "overlap", "feed", "notifications",
   "export_collection", "export_entity", "delete_collection",
 ];
 
@@ -22,6 +22,12 @@ describe("spec/openapi.yaml", () => {
     const names = new Set(tools.map((t) => t.name));
     const missing = REQUIRED_TOOLS.filter((n) => !names.has(n));
     expect(missing).toEqual([]);
+  });
+
+  it("names no tool whose route the Worker doesn't serve", () => {
+    const served = new Set(api.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${openapiPath(r.path.replace(/^\/api/, ""))}`));
+    const unserved = operations.filter((o) => o.mount === "api" && o.tool && !served.has(`${o.method} ${o.path}`)).map((o) => o.tool);
+    expect(unserved).toEqual([]);
   });
 
   it("gives every tool a scope and a flat input object", () => {

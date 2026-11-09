@@ -328,6 +328,21 @@ describe("ranking", () => {
     expect((await rankingOf(env, c.id, a.id)).tiers.liked).toHaveLength(0);
   });
 
+  it("an answer reaches no feed, bell, or collection activity (plans/54, decisions 9 and 10)", async () => {
+    const ranker = await makePerson("ranker");
+    const friend = await makePerson("watcher");
+    await call("POST", `/people/${friend.handle}/friend`, { headers: ranker.headers });
+    await call("POST", `/people/${ranker.handle}/friend`, { headers: friend.headers });
+    const c = await collection(ranker.headers, ["A", "B"], { visibility: "friends", rank_tier: "liked" });
+    expect((await call("POST", `/collections/${c.id}/ranking/compare`, { headers: ranker.headers, body: { winner: c.ids[0], loser: c.ids[1] } })).status).toBe(200);
+    const verbs = (page: Json) => (page.items as Json[]).map((x) => (x.activity as Json | undefined)?.verb ?? x.verb);
+    const feed = verbs((await call("GET", "/me/feed", { headers: friend.headers })).json);
+    expect(feed).toContain("added");
+    expect(feed).not.toContain("compared");
+    expect(verbs((await call("GET", "/me/notifications", { headers: friend.headers })).json)).not.toContain("compared");
+    expect(verbs((await call("GET", `/collections/${c.id}/activity`, { headers: friend.headers })).json)).not.toContain("compared");
+  });
+
   it("scores spread over the tier's band and everyone's is the shrunk mean", () => {
     // Alone in its tier, a thing sits at the band's middle; the first of many near its top, the last near its bottom.
     expect(scoreIn("liked", 0, 1)).toBeCloseTo(8.35, 0);

@@ -262,7 +262,7 @@
   {
     "name": "feed",
     "operationId": "feed",
-    "description": "Activity from people you follow or are friends with, newest first",
+    "description": "Activity from the people you added to Friends, newest first",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -302,7 +302,7 @@
         },
         "attention": {
           "type": "boolean",
-          "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs."
+          "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs."
         },
         "cursor": {
           "type": "string",
@@ -754,7 +754,7 @@
   {
     "name": "add_anchor",
     "operationId": "addAnchor",
-    "description": "Anchor a thing to a link that defines it\n\nPlans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
+    "description": "Anchor a thing to a link that defines it\n\nPlans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -828,41 +828,6 @@
         "type": "oauth2",
         "scopes": [
           "write:collections"
-        ]
-      }
-    ]
-  },
-  {
-    "name": "place_page",
-    "operationId": "entityPage",
-    "description": "Everything the viewer may see about one entity\n\nWhich friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-          "description": "ULID."
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "additionalProperties": false
-    },
-    "scope": "read",
-    "confirm": null,
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "securitySchemes": [
-      {
-        "type": "oauth2",
-        "scopes": [
-          "read"
         ]
       }
     ]
@@ -2889,7 +2854,7 @@
   {
     "name": "set_order",
     "operationId": "setOrder",
-    "description": "Put many items in an order\n\nThe bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison.",
+    "description": "Put many items in an order\n\nThe bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. This is the hand order; each person's rank is kept apart, so a collection sorted by rank keeps both (plans/54).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4678,69 +4643,6 @@
         "type": "oauth2",
         "scopes": [
           "write:social"
-        ]
-      }
-    ]
-  },
-  {
-    "name": "friends_map",
-    "operationId": "friendsMap",
-    "description": "Every place any friend saved, in a bounding box or near a point",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "bbox": {
-          "type": "string",
-          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$",
-          "description": "west,south,east,north"
-        },
-        "near": {
-          "type": "string",
-          "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$",
-          "description": "lat,lng"
-        },
-        "radius_m": {
-          "type": "integer",
-          "minimum": 50,
-          "maximum": 50000,
-          "default": 2000
-        },
-        "friend": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "been",
-            "want",
-            "recommend",
-            "own"
-          ]
-        },
-        "category": {
-          "type": "string"
-        },
-        "include_me": {
-          "type": "boolean",
-          "default": true
-        }
-      },
-      "additionalProperties": false
-    },
-    "scope": "read",
-    "confirm": null,
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false
-    },
-    "securitySchemes": [
-      {
-        "type": "oauth2",
-        "scopes": [
-          "read"
         ]
       }
     ]

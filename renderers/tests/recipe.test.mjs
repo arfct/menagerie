@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { duration, emoji, flattenSteps, fractions, parse, pieces, sentences, splitIngredient, terms, text, yieldOf } from "../src/recipe.js";
+import { duration, emoji, flattenSteps, fractions, parse, pictureOf, pieces, sentences, splitIngredient, terms, text, yieldOf } from "../src/recipe.js";
 
 test("fractions become their glyphs", () => {
   assert.equal(fractions("1 1/2 cups flour"), "1 ½ cups flour");
@@ -95,4 +95,11 @@ test("yield and emoji", () => {
   assert.equal(emoji("Blueberry Pancakes"), "🥞");
   assert.equal(emoji("Grandma's Chicken Soup"), "🍗");
   assert.equal(emoji("Something"), "🍴");
+});
+
+test("the product's sized picture and its hash come before the image the body names (plans/29)", () => {
+  const r = { "@type": "Recipe", name: "Soup", image: ["https://example.com/full.jpg"] };
+  assert.deepEqual(pictureOf(r, { url: "https://img.example/640.jpg", hash: "abc", width: 640, height: 480 }), { src: "https://img.example/640.jpg", hash: "abc" });
+  assert.deepEqual(pictureOf(r, null), { src: "https://example.com/full.jpg", hash: null });
+  assert.equal(pictureOf({ name: "Bare" }, undefined), null);
 });

@@ -11,6 +11,7 @@ Menagerie already wrote a notification for each share, request, comment, and lik
 Only what asks for your attention:
 
 - **A collection shared with you:** shared directly, by an emailed invite to an address you hold, or by approving your request.
+- **A collection handed to you:** someone made you its owner. You already held it, but it is now yours to answer for. _Added 2026-11-08: the transfer route had always written this notice and the bell had words for it, but `NEEDS_ATTENTION` left it out._
 - **A request for one of yours:** someone asking to see or edit it. The line opens the collection's Share dialog, where you answer. Answering, there or anywhere, marks the notice read.
 
 Not in the bell, because they're news, not questions:
@@ -28,6 +29,6 @@ Not in the bell, because they're news, not questions:
 
 ## How it works
 
-- `NEEDS_ATTENTION` in `worker/src/social/notify.ts` is the one definition: a `granted` activity naming the recipient, or a `requested_access` activity.
+- `NEEDS_ATTENTION` in `worker/src/social/notify.ts` is the one definition: a `granted` or `transferred` activity naming the recipient, or a `requested_access` activity.
 - `GET /me/notifications?attention=true` lists those. `GET /me/nav` counts the unread ones as `waiting.inbox`, in the same trip as the rail's collections, so the request budget holds.
 - A share with one person who didn't hold the collection now writes a notification, beside the email it already sent. A role change writes neither.

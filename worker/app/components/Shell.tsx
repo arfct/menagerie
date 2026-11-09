@@ -176,9 +176,11 @@ function RailPlus() {
   const anchor = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
   const { ref, over } = useRailTarget({ kind: "new" });
+  // Collapsed, the hint is hidden, so the icon is named by its tooltip (plans/53).
+  const collapsed = useRailCollapsed();
   return (
     <div ref={(el) => { anchor.current = el; ref(el); }} className={over ? "drop-over" : undefined}>
-      <Menu trigger={<><Icon name="add" /><span className="rail-hint">New</span></>} label="New" triggerClassName="rail-row rail-reveal bg-transparent border-0 cursor-pointer" align="start">
+      <Menu trigger={<><Icon name="add" /><span className="rail-hint">New</span></>} label="New" tooltip={collapsed ? "New" : undefined} triggerClassName="rail-row rail-reveal bg-transparent border-0 cursor-pointer" align="start">
         <MenuLink icon="collections" to="/new">New collection</MenuLink>
         <MenuItem icon="add" onClick={() => setAdding(true)}>Add something</MenuItem>
       </Menu>
@@ -276,11 +278,12 @@ function MenuCollections({ open }: { open: boolean }) {
 /** The account at the foot of the column, lined up with the icons above it, the bell over it; both open upward. */
 function RailAccount({ me }: { me: Person }) {
   const inbox = useRoot()?.inbox ?? 0;
+  const collapsed = useRailCollapsed();
   return (
     <div className="rail-account">
       {/* The bell sits just above the account (plans/49). */}
-      <Bell unread={inbox} variant="rail" />
-      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-large menu-rail rounded-squircle-md">
+      <Bell unread={inbox} variant="rail" tooltip={collapsed ? "Notifications" : undefined} />
+      <Menu trigger={<><Avatar person={me} size={32} /><span className="rail-hint">{me.display_name || `@${me.handle}`}</span></>} label="Account" tooltip={collapsed ? me.display_name || `@${me.handle}` : undefined} side="top" align="start" triggerClassName="rail-row rail-reveal w-full text-left" menuClassName="menu-large menu-rail rounded-squircle-md">
         <AccountMenu me={me} />
       </Menu>
     </div>

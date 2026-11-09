@@ -269,7 +269,7 @@ paths:
       x-mcp-tool: feed
       x-scope: read
       tags: [me, aggregates]
-      summary: Activity from people you follow or are friends with, newest first
+      summary: Activity from the people you added to Friends, newest first
       parameters:
         - $ref: "#/components/parameters/cursor"
       responses:
@@ -283,7 +283,7 @@ paths:
       summary: Notifications, unread first
       parameters:
         - { name: unread, in: query, schema: { type: boolean } }
-        - { name: attention, in: query, schema: { type: boolean }, description: "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them, and requests for access to theirs." }
+        - { name: attention, in: query, schema: { type: boolean }, description: "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200":
@@ -851,7 +851,7 @@ paths:
       x-scope: write:collections
       tags: [entities]
       summary: Anchor a thing to a link that defines it
-      description: "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (kg:, imdb:, olwork:) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing."
+      description: "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing."
       requestBody:
         required: true
         content:
@@ -931,22 +931,6 @@ paths:
           description: The bytes under their media type.
           content:
             "*/*": { schema: { type: string, format: binary } }
-        "404": { $ref: "#/components/responses/Error" }
-  /entities/{id}/page:
-    parameters: [{ $ref: "#/components/parameters/id" }]
-    get:
-      operationId: entityPage
-      x-mcp-tool: place_page
-      x-scope: read
-      tags: [entities, aggregates]
-      summary: Everything the viewer may see about one entity
-      description: Which friends saved it and with what status, their visible notes, their rank, which visible collections hold it, and the aggregate friend score. Holds no grants of its own (plans/03).
-      responses:
-        "200":
-          description: The page.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/EntityPage" }
         "404": { $ref: "#/components/responses/Error" }
   /entities/{id}/export:
     parameters: [{ $ref: "#/components/parameters/id" }]
@@ -1498,7 +1482,7 @@ paths:
       x-scope: write:collections
       tags: [items]
       summary: Put many items in an order
-      description: "The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. Not for ranked collections, which order by comparison."
+      description: "The bulk form of reorder: the items come first, in the order given, and the items not named keep their order after them. With `section`, the items move into that section and start it; without, each starts its own section. One activity row; one write against the rate limit. This is the hand order; each person's rank is kept apart, so a collection sorted by rank keeps both (plans/54)."
       requestBody:
         required: true
         content:
@@ -2455,47 +2439,6 @@ paths:
       responses:
         "204": { description: Removed. }
 
-  # ---------------------------------------------------------------- aggregates
-  /friends/map:
-    get:
-      operationId: friendsMap
-      x-mcp-tool: friends_map
-      x-scope: read
-      tags: [aggregates]
-      summary: Every place any friend saved, in a bounding box or near a point
-      parameters:
-        - { name: bbox, in: query, schema: { type: string, pattern: "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$" }, description: "west,south,east,north" }
-        - { name: near, in: query, schema: { type: string, pattern: "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$" }, description: "lat,lng" }
-        - { name: radius_m, in: query, schema: { type: integer, minimum: 50, maximum: 50000, default: 2000 } }
-        - { name: friend, in: query, schema: { $ref: "#/components/schemas/Handle" } }
-        - { name: status, in: query, schema: { $ref: "#/components/schemas/Status" } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: include_me, in: query, schema: { type: boolean, default: true } }
-      responses:
-        "200":
-          description: Places with the friends who saved them.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [entity, savers]
-                      properties:
-                        entity: { $ref: "#/components/schemas/Entity" }
-                        savers:
-                          type: array
-                          items:
-                            type: object
-                            required: [person, status]
-                            properties:
-                              person: { $ref: "#/components/schemas/Person" }
-                              status: { $ref: "#/components/schemas/Status" }
-                              note: { type: string }
   /reports:
     post:
       operationId: report
@@ -2975,30 +2918,6 @@ components:
         same_name: { type: integer, minimum: 2, description: "How many candidates share this display name: branches of one place a name alone cannot tell apart, each kept below the confidence add_items stores unasked (plans/32)." }
         page: { $ref: "#/components/schemas/LinkPreview", description: "The candidate as a rich link (plans/38), when it has a canonical page." }
         entity_input: { $ref: "#/components/schemas/EntityInput", description: "What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with." }
-    EntityPage:
-      type: object
-      required: [entity, savers, collections]
-      properties:
-        entity: { $ref: "#/components/schemas/Entity" }
-        mine:
-          type: object
-          properties:
-            status: { oneOf: [{ $ref: "#/components/schemas/Status" }, { type: "null" }] }
-            note: { type: [string, "null"] }
-            rank: { type: [number, "null"] }
-        savers:
-          type: array
-          items:
-            type: object
-            required: [person, status]
-            properties:
-              person: { $ref: "#/components/schemas/Person" }
-              status: { $ref: "#/components/schemas/Status" }
-              note: { type: string }
-              score: { type: [number, "null"] }
-        collections: { type: array, items: { $ref: "#/components/schemas/CollectionSummary" } }
-        friend_score: { type: [number, "null"], description: Mean of visible per-person scores. }
-        comments: { type: array, items: { $ref: "#/components/schemas/Comment" } }
     CollectionInput:
       type: object
       required: [title]

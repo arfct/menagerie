@@ -24,7 +24,7 @@ export function returnFocus(): boolean {
   return !at || at === document.body || Boolean(at.closest(".menu-popup"));
 }
 
-export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "", open, onOpenChange }: {
+export function Menu({ trigger, children, align = "end", side = "bottom", label = "More options", triggerClassName = "btn btn-icon", menuClassName = "", tooltip, open, onOpenChange }: {
   trigger?: ReactNode;
   children: ReactNode;
   align?: Align;
@@ -32,12 +32,14 @@ export function Menu({ trigger, children, align = "end", side = "bottom", label 
   label?: string;
   triggerClassName?: string;
   menuClassName?: string;
+  /** The trigger's tooltip, for an icon whose name is hidden. */
+  tooltip?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   return (
     <Base.Root open={open} onOpenChange={onOpenChange} modal={false}>
-      <Base.Trigger className={triggerClassName} aria-label={label}>
+      <Base.Trigger className={triggerClassName} aria-label={label} title={tooltip}>
         {trigger ?? <Icon name="more" />}
       </Base.Trigger>
       <Base.Portal>
