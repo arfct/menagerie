@@ -1,6 +1,7 @@
 package com.artifact.menagerie.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -182,7 +183,14 @@ private fun LinkCard(a: Anchor, onOpen: (String) -> Unit, onRemove: (() -> Unit)
                         if (icon != null && !noIcon) {
                             RemoteImage(icon, Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)), contentScale = ContentScale.Fit, onError = { noIcon = true })
                         }
-                        Text(siteLine(a), color = c.secondary, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(siteLine(a), color = c.secondary, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (!a.canonical) {
+                            // No known source recognizes the link yet (plans/56).
+                            Text(
+                                stringResource(R.string.link_unrecognized), color = c.secondary, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1,
+                                modifier = Modifier.border(1.dp, c.secondary, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+                            )
+                        }
                     }
                 }
                 if (!picture) {

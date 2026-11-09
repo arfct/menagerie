@@ -1017,6 +1017,7 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }
+.link-preview .lp-mark { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; line-height: 16px; opacity: 0.8; }
 .link-preview .lp-favicon { flex: none; width: 16px; height: 16px; border-radius: 3px; object-fit: contain; }
 .link-preview .lp-domain-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-preview .lp-chevron { flex: none; width: 7px; height: 12px; margin-left: auto; opacity: 0.7; }

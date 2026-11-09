@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useAction } from "../lib/action";
-import { aggregateSources, siteOf, type Anchor } from "../lib/sources";
+import { aggregateSources, ratingScale, siteOf, type Anchor } from "../lib/sources";
 import { entityWrite } from "../server/entities";
 import type { Entity } from "../lib/types";
 import { Icon } from "./Icon";
 
 // Links (plans/50, plans/55): the pages that define a thing and supply its
 // data, each drawn the way Messages draws a link: the picture across the top,
-// then a band with the title and the site with its icon. Above them, one view gathered from
+// then a band with the title and the site with its icon. A link no known
+// source recognizes is marked Unrecognized until one does (plans/56). Above them, one view gathered from
 // all of them: the best description, every rating on its own scale, and the
 // facts, each saying which source it came from.
 
@@ -70,7 +71,7 @@ export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemo
         <span className="lp-band">
           <span className="lp-text">
             <span className="lp-title">{a.title ?? site}</span>
-            <span className="lp-domain">{a.favicon_url && !noIcon && <img className="lp-favicon" src={a.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" onError={() => setNoIcon(true)} />}<span className="lp-domain-text">{[site, a.rating != null ? `${stars(a.rating, a.kind === "imdb" ? 10 : 5)}${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null].filter(Boolean).join(" · ")}</span></span>
+            <span className="lp-domain">{a.favicon_url && !noIcon && <img className="lp-favicon" src={a.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" onError={() => setNoIcon(true)} />}<span className="lp-domain-text">{[site, a.rating != null ? `${stars(a.rating, ratingScale(a))}${a.rating_count ? ` (${a.rating_count.toLocaleString()})` : ""}` : null].filter(Boolean).join(" · ")}</span>{a.canonical === false && <span className="lp-mark" title="No known source recognizes this link yet">Unrecognized</span>}</span>
           </span>
           {!picture && <span className="lp-icon" aria-hidden="true"><Icon name="link" /></span>}
         </span>
@@ -149,7 +150,7 @@ export function Links({ entity: e, signedIn }: { entity: Entity; signedIn: boole
         (adding ? (
           <act.Form className="flex max-w-xl items-start gap-2">
             <input type="hidden" name="intent" value="add_anchor" />
-            <input className="field" name="url" type="url" required autoFocus autoComplete="off" placeholder="Paste a Google, Yelp, Wikipedia, IMDb, or Open Library link" aria-label="Add a link" />
+            <input className="field" name="url" type="url" required autoFocus autoComplete="off" placeholder="Paste a link" aria-label="Add a link" />
             <button className="btn btn-tonal" type="submit" disabled={act.busy}>{act.busy ? "Adding…" : "Add"}</button>
             <button className="btn btn-text" type="button" onClick={() => setAdding(false)}>Cancel</button>
           </act.Form>

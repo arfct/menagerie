@@ -1,6 +1,6 @@
 # The friends map and a thing's page, on marks
 
-_Plan 56. 2026-11-08. Proposed, not built. Brings back the two Ask tools [06](06-agents-and-mcp.md) named, which left the spec unbuilt on 2026-11-08 (PR #206). Siblings: [25](25-marks.md) (marks and their privacy), [48](48-friends-as-a-group.md) (whose marks you see), [54](54-ranking-as-a-sort.md) (rank per person, per collection), [17](17-fast-by-default.md) (the request budget)._
+_Plan 57. 2026-11-08. Proposed, not built. Brings back the two Ask tools [06](06-agents-and-mcp.md) named, which left the spec unbuilt on 2026-11-08 (PR #206). Siblings: [25](25-marks.md) (marks and their privacy), [48](48-friends-as-a-group.md) (whose marks you see), [54](54-ranking-as-a-sort.md) (rank per person, per collection), [17](17-fast-by-default.md) (the request budget)._
 
 ## Summary
 

@@ -114,7 +114,7 @@ describe("a thing's anchors", () => {
     expect((shown.json.anchors as Json[])[0]).toMatchObject({ url, kind: "google-kg", domain: "google.com", site_name: "Google", title: "Coyote vs. Acme", description: "Wile E. Coyote teams up with a personal injury attorney to sue ACME.", removable: false });
   });
 
-  it("can be added by someone who holds the thing, from a known source only, and taken off by them", async () => {
+  it("can be added by someone who holds the thing, in canonical form when a source knows it, and taken off by them", async () => {
     const owner = await makePerson("anchorer");
     const other = await makePerson("bystander");
     const list = (await call("POST", "/collections", { headers: owner.headers, body: { title: "Films", visibility: "public" } })).json;
@@ -128,7 +128,11 @@ describe("a thing's anchors", () => {
     });
     const wiki = "https://en.m.wikipedia.org/wiki/Coyote_vs._Acme?useskin=x";
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: other.headers, body: { url: wiki } })).status).toBe(403);
-    expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "https://example.com/coyote" } })).status).toBe(400);
+    // Any web link is kept (plans/56); one no source recognizes is marked not canonical, for everyone to see.
+    expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "mailto:coyote@example.com" } })).status).toBe(400);
+    const loose = await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "http://example.com/coyote#cast" } });
+    expect(loose.status).toBe(201);
+    expect(loose.json).toMatchObject({ url: "https://example.com/coyote", kind: "web", canonical: false });
     const added = await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: wiki } });
     expect(added.status).toBe(201);
     expect(added.json).toMatchObject({ url: "https://en.wikipedia.org/wiki/Coyote_vs._Acme", kind: "wikipedia", site_name: "Wikipedia", title: "Coyote vs. Acme", description: "Coyote vs. Acme is an American live-action animated comedy film.", image_url: expect.stringContaining("upload.wikimedia.org"), removable: true });
@@ -203,13 +207,13 @@ describe("pictures that are matrices of pictures", () => {
   });
 
   it("shows an anchor's picture at the composite's true shape, over the page's own width tags", () => {
-    const row = { entity_id: "e", url: KG_URL, kind: "google-kg", position: 0, site_name: "Google", title: "Coyote vs. Acme", description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: compositeUrl(tiles, 4, 300, 300), image_width: 183, image_height: 275 } satisfies AnchorRow;
+    const row = { entity_id: "e", url: KG_URL, kind: "google-kg", position: 0, site_name: "Google", title: "Coyote vs. Acme", description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: compositeUrl(tiles, 4, 300, 300), image_width: 183, image_height: 275, canonical: 1 } satisfies AnchorRow;
     expect(serializeAnchor(row, null)).toMatchObject({ image_width: 300, image_height: 300, image_grid: { rows: 2, cols: 2 } });
     expect(serializeAnchor({ ...row, image_src: "https://upload.wikimedia.org/coyote.jpg" }, null)).toMatchObject({ image_width: 183, image_height: 275, image_grid: null });
   });
 
   it("names the site's icon by its host, without www", () => {
-    const row = { entity_id: "e", url: KG_URL, kind: "web", position: 0, site_name: null, title: null, description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: null, image_width: null, image_height: null } satisfies AnchorRow;
+    const row = { entity_id: "e", url: KG_URL, kind: "web", position: 0, site_name: null, title: null, description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: null, image_width: null, image_height: null, canonical: 1 } satisfies AnchorRow;
     expect(serializeAnchor({ ...row, url: "https://www.yelp.com/biz/tartine" }, null).favicon_url).toBe("https://www.google.com/s2/favicons?domain=yelp.com&sz=64");
     expect(serializeAnchor({ ...row, url: "https://en.wikipedia.org/wiki/Coyote" }, null).favicon_url).toBe("https://www.google.com/s2/favicons?domain=en.wikipedia.org&sz=64");
   });

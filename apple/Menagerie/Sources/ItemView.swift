@@ -231,7 +231,7 @@ struct LinkCard: View {
 
     private var siteLine: String {
         guard let rating = anchor.rating else { return anchor.site }
-        let stars = Rating.stars(rating, scale: anchor.ratingScale)
+        let stars = Rating.stars(rating, scale: anchor.scale)
         return "\(anchor.site) · \(stars)\(anchor.ratingCount.map { " (\($0.formatted()))" } ?? "")"
     }
 
@@ -247,6 +247,12 @@ struct LinkCard: View {
                         HStack(spacing: 6) {
                             if let icon = anchor.faviconUrl.flatMap(URL.init(string:)) { Favicon(url: icon) }
                             Text(siteLine).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                            if !anchor.isCanonical {
+                                // No known source recognizes the link yet (plans/56).
+                                Text("Unrecognized").font(.caption2).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 5)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(.secondary))
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
