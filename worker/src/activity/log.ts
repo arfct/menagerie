@@ -13,7 +13,7 @@ export type Verb =
   | "added" | "removed" | "reordered" | "noted" | "tagged" | "changed"
   | "status" | "marked" | "compared" | "commented" | "edited_comment" | "liked" | "reacted"
   | "granted" | "revoked" | "transferred" | "linked" | "unlinked" | "invited"
-  | "followed" | "unfollowed" | "friend_requested" | "friend_added" | "befriended" | "requested_access" | "reported";
+  | "followed" | "unfollowed" | "friend_added" | "befriended" | "requested_access" | "reported";
 
 export interface RecordInput {
   resourceKind: "entity";
@@ -51,6 +51,13 @@ export async function record(env: Env, input: RecordInput, ctx?: ExecutionContex
   return seq;
 }
 
+/**
+ * Activity no reader tells: one answer to a ranking question (plans/54,
+ * decisions 9 and 10). Still written, so webhooks deliver it; a SQL
+ * condition over the activity row.
+ */
+export const TOLD = "verb != 'compared'";
+
 export interface ActivityRow {
   seq: number;
   resource_kind: string;
@@ -66,7 +73,7 @@ export interface ActivityRow {
 
 export async function activityFor(env: Env, resourceId: string, opts: { before?: number; limit: number }): Promise<ActivityRow[]> {
   const rows = await env.DB.prepare(
-    `SELECT * FROM activity WHERE resource_kind = 'entity' AND resource_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?`,
+    `SELECT * FROM activity WHERE resource_kind = 'entity' AND resource_id = ? AND ${TOLD} AND seq < ? ORDER BY seq DESC LIMIT ?`,
   )
     .bind(resourceId, opts.before ?? Number.MAX_SAFE_INTEGER, opts.limit)
     .all<ActivityRow>();
