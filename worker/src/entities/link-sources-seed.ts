@@ -1,6 +1,6 @@
 import type { LinkSource } from "./link-sources";
 
-// The sources migration 0021 seeds link_source with (plans/56). The table is
+// The sources migrations 0021 and 0022 seed link_source with (plans/56). The table is
 // the record; this copy serves a request made before the table is read, and
 // tests hold the two equal. No imports beyond types, so
 // scripts/link-sources-sql.mjs can print the migration's rows from it.
@@ -65,6 +65,14 @@ export const SEED_SOURCES: LinkSource[] = [
     rules: [
       { host: `^(?:www\\.|m\\.)?(?<site>opentable\\.${COUNTRY_TLD})$`, path: "^/r/(?<slug>[a-z0-9-]+)", flags: "i", lower: ["slug"], url: "https://www.{site}/r/{slug}" },
       { host: `^(?:www\\.|m\\.)?(?<site>opentable\\.${COUNTRY_TLD})$`, path: "^/restaurant/profile/(?<id>\\d+)", url: "https://www.{site}/restaurant/profile/{id}" },
+      // A restaurant's own page at the root, /passionfish-pacific-grove (migration 0022). Slugs carry a hyphen; the site's own hyphenated pages and city lists are not restaurants.
+      {
+        host: `^(?:www\\.|m\\.)?(?<site>opentable\\.${COUNTRY_TLD})$`,
+        path: "^/(?!(?:gift-cards|dining-rewards|privacy-policy|terms-of-use|cookie-policy|restaurant-owners)/?$)(?![^/]*-restaurants/?$)(?<slug>[a-z0-9]+-[a-z0-9-]+)/?$",
+        flags: "i",
+        lower: ["slug"],
+        url: "https://www.{site}/{slug}",
+      },
     ],
     types: PLACE,
     read: {},
