@@ -48,8 +48,9 @@ const EXTENSION_ID = "pkhcmlkoapoebkkppeiidhnbbhdjdffl";
  * The bridge, as an inline script that runs before React mounts, so a host
  * may call receive() at any moment. A browser extension frames the page and
  * hands it payloads by message: only from its own parent window, and only
- * from the Menagerie extensions' origins, which are also the only ones the
- * pages' frame-ancestors let frame them.
+ * from the origins the pages' frame-ancestors let frame them. That is the
+ * Menagerie extension's exactly in Chrome, but any Safari web extension's,
+ * since Safari's ids are per install (plans/41 states the trade-off).
  */
 export const BRIDGE_SCRIPT = `window.menagerie = window.menagerie || {
   payload: null, listeners: [],
