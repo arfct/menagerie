@@ -64,7 +64,7 @@ That text is the type's plain-text export, and the exit test reproduces it byte 
    - `preview` (the card): the same three rows for the first four roles, smaller, no heading; the card's title carries the name.
    - Text export: exactly the format in the summary.
 5. **Agents use the general tools.** `credits` on the film, then `create_entity` with a Dream Cast body that the shape validates. No Dream Cast tool.
-6. **No relations of its own.** Finding every Dream Cast that names a person waits for plan 58's general index of `sameAs` references (decision 7).
+6. **No relations of its own.** _(Amended, proposed: plan [60](60-recast-pictures-and-hearts.md) makes the actors shared Person records; plan [61](61-hearts.md) lets each role be hearted, keyed by character and actor, with no record of its own.)_ Finding every Dream Cast that names a person waits for plan 58's general index of `sameAs` references (decision 7).
 
 ## Steps
 

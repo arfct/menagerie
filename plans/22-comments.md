@@ -2,6 +2,8 @@
 
 _Plan 22. 2026-10-06. Decided and built the same day. Siblings: [03](03-social-fabric.md) (the comment role, tombstones, rate limits), [09](09-interface.md) (the margin voice), [20](20-tags-and-type-display.md) (tags on items), [21](21-marbles-as-currency.md) (gifts carry a note)._
 
+_Amended by plan [61](61-hearts.md), proposed: likes on comments move from `reaction` rows to `like` rows; the heart is the default reaction and other emoji come back through `/hearts`._
+
 ## Summary
 
 Comments exist today only as plumbing: an API call writes them, a role allows them, deletion tombstones them, and nothing reads them back. This plan makes them a visible part of a collection. A comment anchors on an item in a collection, so a place in a list can carry a remark about that place in that list. Comments can also sit on the collection itself. Replies make threads, and likes work on comments and on items. All of it reads in the handwritten margin voice the interface already uses for notes.
