@@ -1,6 +1,6 @@
 # Recasts: the people they name, as records
 
-_Plan 60. 2026-11-10. Built 2026-11-10 on branch recast-people, steps 1 to 3 and the code for step 4 (not yet run on production; see Built). Follows [59](59-dreamcast.md) (Dream Cast, shown as Recast) and builds the read-time half of [58](58-public-people-and-credits.md) decision 7 for the people a Recast names. Hearts on a Recast's roles are plan [61](61-hearts.md)'s, as one case of hearts across the product. Siblings: [29](29-image-previews.md) (previews and ThumbHash placeholders), [38](38-canonical-pages.md) (picture origins)._
+_Plan 60. 2026-11-10. Built 2026-11-10, steps 1 to 3 and the code for step 4 (not yet run on production; see Built). Follows [59](59-dreamcast.md) (Dream Cast, shown as Recast) and builds the read-time half of [58](58-public-people-and-credits.md) decision 7 for the people a Recast names. Hearts on a Recast's roles are plan [61](61-hearts.md)'s, as one case of hearts across the product. Siblings: [29](29-image-previews.md) (previews and ThumbHash placeholders), [38](38-canonical-pages.md) (picture origins)._
 
 ## Summary
 

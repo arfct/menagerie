@@ -118,6 +118,11 @@ function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void 
   );
 }
 
+/** True when the press lands on something with its own menu inside the element (a renderer's heart, plans/61), which then opens instead. */
+function ownsMenu(e: { target: EventTarget | null }): boolean {
+  return e.target instanceof Element && Boolean(e.target.closest("[data-own-menu]"));
+}
+
 /**
  * What a thing spreads on its element to have a context menu: right click,
  * long press, and the menu key. These are the only ways in; there is no
@@ -136,7 +141,7 @@ export function useContextMenu(entries: () => MenuEntry[]) {
     // Marks the element for the CSS that turns off the phone's own long-press callout, so the press opens this menu instead.
     "data-context-menu": "",
     onContextMenu(e: ReactMouseEvent) {
-      if (!open) return;
+      if (!open || ownsMenu(e)) return;
       e.preventDefault();
       e.stopPropagation();
       open(entries(), { x: e.clientX, y: e.clientY });
@@ -148,7 +153,7 @@ export function useContextMenu(entries: () => MenuEntry[]) {
     },
     onPointerDown(e: ReactPointerEvent) {
       fired.current = false;
-      if (!open || e.pointerType !== "touch") return;
+      if (!open || e.pointerType !== "touch" || ownsMenu(e)) return;
       const x = e.clientX;
       const y = e.clientY;
       press.current = {

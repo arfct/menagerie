@@ -96,6 +96,8 @@ export function usePressMenu(open: (anchor: HTMLElement) => void) {
       return s;
     },
     handlers: {
+      // A menu around the control (an item's, plans/52) leaves this press to the picker.
+      "data-own-menu": "",
       onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
         if (e.pointerType === "mouse") return;
         const el = e.currentTarget;
@@ -113,6 +115,7 @@ export function usePressMenu(open: (anchor: HTMLElement) => void) {
       onPointerCancel: clear,
       onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
         e.preventDefault();
+        e.stopPropagation();
         clear();
         open(e.currentTarget);
       },

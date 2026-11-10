@@ -419,7 +419,7 @@ function heartButton(part, r, port, readonly, who) {
   const shown = mine ?? topOf(r) ?? HEART;
   const glyph = el(`span.glyph${shown === HEART ? ".heart-mark" : ""}${shown === HEART && !mine && total === 0 ? ".empty" : ""}`, { "aria-hidden": "true" }, shown === HEART && !mine && total === 0 ? "\u2661" : shown);
   const label = readonly ? `${total} ${total === 1 ? "reaction" : "reactions"} for ${who}` : mine ? `Take back your ${mine === HEART ? "heart" : mine} for ${who}` : `Heart ${who}`;
-  const button = el("button.heart", { type: "button", "aria-pressed": mine ? "true" : "false", "aria-label": label, title: readonly ? label : "Heart; hold or right click for more", disabled: readonly ? "" : null }, [glyph, total > 0 ? el("span.count", String(total)) : null]);
+  const button = el("button.heart", { type: "button", "data-own-menu": "", "aria-pressed": mine ? "true" : "false", "aria-label": label, title: readonly ? label : "Heart; hold or right click for more", disabled: readonly ? "" : null }, [glyph, total > 0 ? el("span.count", String(total)) : null]);
   if (readonly) return button;
   let timer = null;
   let swallow = false;

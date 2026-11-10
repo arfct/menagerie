@@ -340,6 +340,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     );
   };
   // The stack's menu: the same as any thing's, with moving up and down beside Move to… where it can be reordered.
+  // Hearts on a stacked thing's parts (a Recast's castings), for those who may comment (plans/61).
+  const stackReact = { collectionId: c.id, canReact: Boolean(me) && c.role !== "view" };
   const stackMenu = (item: Item) => (): MenuEntry[] => {
     const entries = menuFor(item)();
     if (!canReorder) return entries;
@@ -647,7 +649,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -659,7 +661,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} menuFor={stackMenu} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} menuFor={stackMenu} react={stackReact} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -858,10 +860,10 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType, frame, menuFor }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menuFor: (item: Item) => () => MenuEntry[] }) {
+function StackList({ items, itemPath, showType, frame, menuFor, react }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menuFor: (item: Item) => () => MenuEntry[]; react: { collectionId: string; canReact: boolean } }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
-      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={menuFor(item)} />)}
+      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={menuFor(item)} react={react} />)}
     </ol>
   );
 }
@@ -870,14 +872,14 @@ function StackList({ items, itemPath, showType, frame, menuFor }: { items: Item[
  * One thing in the stack. A renderer doesn't take a right click yet, so the
  * thing's own menu, the same as in a list or grid, opens over it.
  */
-function StackItem({ item, itemPath, showType, frame, menu }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: () => MenuEntry[] }) {
+function StackItem({ item, itemPath, showType, frame, menu, react }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: () => MenuEntry[]; react: { collectionId: string; canReact: boolean } }) {
   const menuProps = useContextMenu(menu);
   return (
     <li className="stack-item" {...menuProps}>
       {canRender(item.entity, "one") ? (
         <>
           {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
-          <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
+          <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} hearts={item.parts ? { collectionId: react.collectionId, itemId: item.id, parts: item.parts, canReact: react.canReact } : undefined} />
           {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
         </>
       ) : (
