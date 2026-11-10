@@ -474,9 +474,12 @@ function one(host, p, port) {
   // Hearts on castings only where the host says the thing is an item (it passes parts, even empty).
   const hearts = p.parts && typeof p.parts === "object" ? { parts: p.parts, port, readonly: Boolean(p.readonly) } : null;
   const title = work.name || str(parseBody(p.body)?.name);
-  const head = title || work.directors.length ? el("header.head", [
+  // Who made the Recast, when the host knows (plans/59).
+  const maker = str(p.maker?.name) || (str(p.maker?.handle) ? `@${str(p.maker.handle)}` : "");
+  const head = title || work.directors.length || maker ? el("header.head", [
     title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
-    work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
+    // The maker follows the director on the same line (plans/59).
+    work.directors.length || maker ? el("p.by", [work.directors.length ? `Directed by ${work.directors.join(", ")}` : null, work.directors.length && maker ? " · " : null, maker ? el("span.maker", `Recast by ${maker}`) : null]) : null,
   ]) : null;
   // Links go to a record's page only where the drawing is read, not edited (plans/60).
   const env = { people: p.people, open: p.mode === "one" ? (id) => port.post({ open: id }) : null };

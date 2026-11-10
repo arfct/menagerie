@@ -3362,6 +3362,7 @@ components:
         my_score: { type: [number, "null"], description: "With a rank sort, the viewer's own score for it." }
         ranked_by: { type: integer, description: "With a rank sort, how many people's rankings the score is from." }
         added_by: { $ref: "#/components/schemas/Person", description: Who added the thing to this collection. }
+        made_by: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }], description: "Who made the thing, when it is personal (a Recast, plans/59); null for shared records and pages." }
         agent:
           oneOf:
             - type: object

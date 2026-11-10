@@ -37,6 +37,25 @@ export async function peopleById(env: Env, ids: string[]): Promise<Map<string, P
   return out;
 }
 
+/**
+ * People by id, and in the same trip who made each personal thing (its scope
+ * is its owner: a Recast, plans/59), by entity id.
+ */
+async function peopleAndMakers(env: Env, ids: string[], entityIds: string[]): Promise<[Map<string, PersonRow>, Map<string, PersonRow>]> {
+  const people = new Map<string, PersonRow>();
+  const makers = new Map<string, PersonRow>();
+  const who = chunks([...new Set(ids.filter(Boolean))]);
+  const things = chunks([...new Set(entityIds.filter(Boolean))]);
+  if (who.length + things.length === 0) return [people, makers];
+  const res = await env.DB.batch([
+    ...who.map((c) => env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c)),
+    ...things.map((c) => env.DB.prepare(`SELECT e.id AS entity_id, p.* FROM entity e JOIN person p ON p.id = e.owner_id AND p.deleted_at IS NULL WHERE e.scope = e.owner_id AND e.id IN (${inList(c.length)})`).bind(...c)),
+  ]);
+  res.slice(0, who.length).forEach((r) => { for (const p of r.results as PersonRow[]) people.set(p.id, p); });
+  res.slice(who.length).forEach((r) => { for (const { entity_id, ...p } of r.results as (PersonRow & { entity_id: string })[]) makers.set(entity_id, p as PersonRow); });
+  return [people, makers];
+}
+
 const clientNames = new Map<string, Promise<string | null>>();
 export async function clientName(env: Env, clientId: string | null): Promise<string | null> {
   if (!clientId) return null;
@@ -292,13 +311,13 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
   // The viewer's marks (plans/25) take the round statuses took, and the hearts on items and their parts one statement (plans/61).
-  const [entities, marks, hearts, aliases, adders, vias, comments] = await Promise.all([
+  const [entities, marks, hearts, aliases, [adders, makers], vias, comments] = await Promise.all([
     entitiesById(env, entityIds),
     marksFor(env, viewer, entityIds),
     heartCounts(env, viewer, itemIds),
     getAliasesFor(env, entityIds),
-    // The adders and the people sources credit (plans/37), in one lookup.
-    peopleById(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")]),
+    // The adders, the people sources credit (plans/37), and the makers of personal things, in one trip.
+    peopleAndMakers(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")], entityIds),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
     commentCounts(env, itemIds),
   ]);
@@ -331,6 +350,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       score: scores?.get(e.id)?.score ?? null,
       ...(scores ? { my_score: scores.get(e.id)?.my_score ?? null, ranked_by: scores.get(e.id)?.ranked_by ?? 0 } : {}),
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
+      // Who made the thing, when it is personal (plans/59: a Recast is its maker's); null for shared records and pages.
+      made_by: e.scope && e.scope === e.owner_id ? (makers.get(e.id) ? serializePerson(makers.get(e.id)!) : deletedPerson(e.owner_id)) : null,
       agent: agentOf(env, r, vias[i] ?? null),
       source: sourceOf(r, adders),
       // The item's own picture, when it has one, sized as the thing's would be (plans/38).
