@@ -1,0 +1,115 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkBody } from "@menagerie/spec/catalog/schema";
+import { entries } from "@menagerie/spec/catalog";
+import { castBody, draftFromCredits, initials, rolesOf, toText, workOf } from "../src/dream-cast.js";
+
+// Dream Cast (plans/59): the text export is the plan's block byte for byte,
+// the first draft comes from a work's credits with every role kept, and an
+// empty recast keeps the original.
+
+const ROPE = JSON.parse(readFileSync(new URL("./fixtures/rope-dream-cast.json", import.meta.url), "utf8"));
+const CREDITS = JSON.parse(readFileSync(new URL("./fixtures/rope-credits.json", import.meta.url), "utf8"));
+
+const EXPECTED = `Dream Cast recasting of Rope (1948), directed by Alfred Hitchcock.
+
+Character — Original actor → My recast
+Rupert Cadell — James Stewart → Bradley Whitford
+Brandon Shaw — John Dall → Armie Hammer
+Phillip Morgan — Farley Granger → Josh O'Connor
+Mr. Henry Kentley — Cedric Hardwicke → William H. Macy
+Mrs. Anita Atwater — Constance Collier → Meryl Streep
+Kenneth Lawrence — Douglas Dick → Timothée Chalamet
+Mrs. Wilson — Edith Evanson → Carol Kane
+David Kentley — Dick Hogan → Ryan Phillippe
+Janet Walker — Joan Chandler → Margaret Qualley
+Man Walking in Street (uncredited) — Alfred Hitchcock → (not recast — original kept)`;
+
+test("the text export is the plan's block, byte for byte", () => {
+  assert.equal(toText(ROPE), EXPECTED);
+  assert.equal(toText(JSON.stringify(ROPE)), EXPECTED, "the body as stored, as text");
+  assert.equal(toText(entries.DreamCast.example), EXPECTED, "the catalog's example reads the same");
+  assert.deepEqual(Buffer.from(toText(ROPE), "utf8"), Buffer.from(EXPECTED, "utf8"));
+  const plan = readFileSync(new URL("../../plans/59-dreamcast.md", import.meta.url), "utf8");
+  assert.ok(plan.includes("```\n" + EXPECTED + "\n```"), "the plan's summary holds the same block");
+});
+
+test("the fixture and the catalog's example pass the DreamCast schema", () => {
+  assert.deepEqual(checkBody("DreamCast", ROPE), []);
+  assert.deepEqual(checkBody("DreamCast", entries.DreamCast.example), []);
+});
+
+test("the export reads a work with no year or director, and several directors", () => {
+  assert.equal(toText({ "@type": "DreamCast", about: { name: "Primer" }, roles: [] }).split("\n")[0], "Dream Cast recasting of Primer.");
+  const two = { "@type": "DreamCast", about: { name: "Fargo", datePublished: "1996-03-08", director: [{ name: "Joel Coen" }, { name: "Ethan Coen" }] }, roles: [] };
+  assert.equal(toText(two).split("\n")[0], "Dream Cast recasting of Fargo (1996), directed by Joel Coen and Ethan Coen.");
+});
+
+test("the first draft comes from the credits: actors only, in credit order, every role kept", () => {
+  const shuffled = { ...CREDITS, credits: [...CREDITS.credits].reverse() };
+  const body = draftFromCredits(shuffled);
+  assert.deepEqual(checkBody("DreamCast", body), []);
+  assert.equal(body["@type"], "DreamCast");
+  assert.equal(body.name, "Rope, recast");
+  assert.deepEqual(body.about, { "@type": "Movie", sameAs: "imdb:tt0040746", name: "Rope", datePublished: "1948", director: { "@type": "Person", sameAs: "wikidata:Q7374", name: "Alfred Hitchcock" } });
+  const roles = rolesOf(body);
+  assert.equal(roles.length, 10, "the director is not a role");
+  assert.deepEqual(roles.map((r) => r.characterName), rolesOf(ROPE).map((r) => r.characterName));
+  assert.deepEqual(roles.map((r) => r.original?.sameAs), rolesOf(ROPE).map((r) => r.original?.sameAs));
+  assert.ok(roles.every((r) => r.actor === null), "nothing is recast yet");
+  assert.deepEqual(roles.map((r) => r.uncredited), [false, false, false, false, false, false, false, false, false, true]);
+  assert.ok(body.roles.every((r) => !("actor" in r)), "a kept role has no actor");
+  assert.equal(toText(body).split("\n")[3], "Rupert Cadell — James Stewart → (not recast — original kept)");
+  assert.deepEqual(workOf(body), { name: "Rope", year: "1948", directors: ["Alfred Hitchcock"], sameAs: "imdb:tt0040746", type: "Movie" });
+});
+
+test("recasting the draft's roles gives back the Rope body", () => {
+  const draft = rolesOf(draftFromCredits(CREDITS));
+  const wanted = rolesOf(ROPE);
+  const roles = draft.map((r, i) => ({ ...r, actor: wanted[i].actor ? { ...wanted[i].actor, image: null } : null }));
+  const body = castBody({ about: draftFromCredits(CREDITS).about, roles });
+  assert.equal(toText(body), EXPECTED);
+  assert.deepEqual(body.roles[0].actor, { "@type": "Person", sameAs: "wikidata:Q352180", name: "Bradley Whitford" });
+});
+
+test("an empty recast keeps the original; a typed name with no pick stays a name only", () => {
+  const roles = [
+    { characterName: "Rupert Cadell", original: { name: "James Stewart", sameAs: "wikidata:Q102462", image: null }, actor: null, uncredited: false },
+    { characterName: "Brandon Shaw", original: { name: "John Dall", sameAs: null, image: null }, actor: { name: "Someone New", sameAs: null, image: null }, uncredited: false },
+    { characterName: "", original: null, actor: null, uncredited: false },
+  ];
+  const body = castBody({ about: { "@type": "Movie", name: "Rope" }, roles });
+  assert.equal(body.roles.length, 2, "a role that names no one is dropped");
+  assert.deepEqual(body.roles[0], { "@type": "Recast", characterName: "Rupert Cadell", originalActor: { "@type": "Person", sameAs: "wikidata:Q102462", name: "James Stewart" } });
+  assert.deepEqual(body.roles[1].actor, { "@type": "Person", name: "Someone New" });
+  assert.equal(rolesOf(body)[0].actor, null);
+  assert.equal(toText(body).split("\n").slice(3).join("\n"), "Rupert Cadell — James Stewart → (not recast — original kept)\nBrandon Shaw — John Dall → Someone New");
+  assert.deepEqual(checkBody("DreamCast", body), []);
+});
+
+test("roles read from JSON-LD's other shapes: @list, a bare name, one value or a list", () => {
+  const body = { "@type": "DreamCast", about: "Rope", roles: { "@list": [{ characterName: ["Mrs. Wilson"], originalActor: "Edith Evanson", actor: [{ name: "Carol Kane", image: { url: "https://example.com/k.jpg" } }] }] } };
+  assert.deepEqual(rolesOf(body), [{ characterName: "Mrs. Wilson", original: { name: "Edith Evanson", sameAs: null, image: null }, actor: { name: "Carol Kane", sameAs: null, image: "https://example.com/k.jpg" }, uncredited: false }]);
+  assert.deepEqual(rolesOf("{not json"), []);
+});
+
+test("initials are the first and last words' first letters", () => {
+  assert.equal(initials("James Stewart"), "JS");
+  assert.equal(initials("Josh O'Connor"), "JO");
+  assert.equal(initials("William H. Macy"), "WM");
+  assert.equal(initials("Timothée Chalamet"), "TC");
+  assert.equal(initials("Cher"), "C");
+  assert.equal(initials(""), "?");
+});
+
+test("the registry draws a Dream Cast with this module, in one, preview and edit", async () => {
+  const { lookup } = await import("../src/registry.js");
+  const registry = JSON.parse(readFileSync(new URL("../renderers.json", import.meta.url), "utf8"));
+  const e = lookup(registry, "application/ld+json", "DreamCast");
+  assert.equal(e.matched, "application/ld+json;DreamCast");
+  assert.equal(e.script, "/r/dream-cast.js");
+  assert.deepEqual(e.modes, ["one", "preview", "edit"]);
+  const { RENDERERS } = await import("../src/index.js");
+  assert.ok("/r/dream-cast.js" in RENDERERS);
+});

@@ -98,7 +98,7 @@ describe("comments", () => {
     // One add_items call makes and adds all 120: a request each took long enough to time out under a full parallel run.
     const added = await call("POST", `/collections/${collectionId}/items`, {
       headers: a.headers,
-      body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `Person ${i}` }), title: `Person ${i}` }, tags: ["cast"] })) },
+      body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Contact", body: JSON.stringify({ name: `Person ${i}` }), title: `Person ${i}` }, tags: ["cast"] })) },
     });
     expect(added.status).toBe(200);
     expect(added.json.added as Json[]).toHaveLength(120);

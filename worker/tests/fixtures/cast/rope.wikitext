@@ -1,0 +1,30 @@
+== Cast ==
+<!--- Notable & "cast worth identifying" only, as per [[MOS:FILMCAST]] & [[WP:NOTDATABASE]] ordered first by Opening then Closing [[Motion picture credits]]. Do NOT list "Uncredited" cast without an RS cite ref. "All [Role] names should be referred to as Credited, OR by common name supported by a Reliable Source" as per [[WP:FILMOGRAPHY]].
+--->
+{{Cast listing|
+<!-- Opening credits in order: "Starring" -->
+* [[James Stewart]] as Rupert Cadell
+<!-- "With" -->
+* [[John Dall]] as Brandon Shaw, David's friend<!-- description from Closing scroll -->
+* [[Farley Granger]] as Phillip Morgan, David's friend
+* Sir [[Cedric Hardwicke]] as Mr. Henry Kentley, David's father
+* [[Constance Collier]] as Mrs. Anita Atwater, David's aunt
+* [[Douglas Dick]] as Kenneth Lawrence, David's rival
+* [[Edith Evanson]] as Mrs. Wilson, housekeeper.
+* [[Dick Hogan]] as David Kentley
+<!-- "And" -->
+* [[Joan Chandler]] as Janet Walker, David's girl
+}}
+
+===Gallery===
+{{Gallery | title = ''Rope'' trailer screenshots | height = 160 | width = 200 | mode = packed | noborder = yes
+ | File:James Stewart in Rope trailer.jpg | [[James Stewart|Stewart]]
+ | File:John Dall in Rope trailer.jpg | [[John Dall|Dall]]
+ | File:Farley Granger in Rope trailer.jpg | [[Farley Granger|Granger]]
+ | File:Cedric Hardwicke in Rope trailer.jpg | [[Cedric Hardwicke|Hardwicke]]
+ | File:Constance Collier in Rope trailer.jpg | [[Constance Collier|Collier]]
+ | File:Douglas Dick in Rope trailer.jpg | [[Douglas Dick|Dick]]
+ | File:Edith Evanson in Rope trailer.jpg | [[Edith Evanson|Evanson]]
+ | File:DickHogan.ShedNoTears.1948.jpg | [[Dick Hogan|Hogan]] in ''[[Shed No Tears (1948 film)|Shed No Tears]]''
+ | File:Joan Chandler in Rope trailer.jpg | [[Joan Chandler|Chandler]]
+}}

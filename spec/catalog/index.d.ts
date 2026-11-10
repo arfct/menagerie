@@ -41,6 +41,16 @@ export interface Entry {
   shape?: { required?: string[]; properties: string[] };
   /** One body that fits the shape, shown to agents. */
   example?: unknown;
+  /** Wikidata classes (Q ids) whose items are things of this type (plans/58, decision 3). Not inherited. */
+  wikidata?: string[];
+  /** What the type is made from (plans/58, decision 5): a thing of any of `classes` (by isA) offers "New <label>"; `with` names the reads run first. Not inherited. */
+  from?: MadeFrom;
+}
+
+/** A type made from things of other classes (plans/58, decision 5). */
+export interface MadeFrom {
+  classes: string[];
+  with: string[];
 }
 
 export interface TypeRef {
@@ -104,6 +114,12 @@ export function listTypes(): Resolved[];
 export const DEFAULT_DISPLAY: Display;
 export function describe(entity: { media_type: string; subtype?: string | null; title?: string | null; body?: string | null }): { title: string | null; subtitle: string | null; description: string | null };
 export function validate(): string[];
+/** The reads a type made from things may ask for (plans/58): `credits`. */
+export const FROM_READS: readonly ["credits"];
+/** The types a thing of this type can make (plans/58, decision 5): JSON-LD entries whose `from.classes` the type reaches by isA. */
+export function madeFrom(type: string | null | undefined): { type: string; label: string; with: string[] }[];
+/** Every Wikidata class the catalog lists, with its type, most specific types first (plans/58, decision 3). */
+export function wikidataClasses(): { q: string; type: string; depth: number }[];
 
 /** The URL asking for an image about `width` pixels wide where the host allows it (plans/29); otherwise the URL as given. */
 export function sizedImage(url: string, width: number): string;

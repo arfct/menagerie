@@ -16,6 +16,7 @@ import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item
 import { MarkToggles } from "./MarkToggles";
 import { Links, useAnchors } from "./Anchors";
 import { useRoot } from "../lib/session";
+import { makeFromPath, makesFrom } from "../lib/madeFrom";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
 // renderer first, then the note, the status, provenance,
@@ -55,6 +56,7 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
       {standalone && <MenuLink icon="open" to={`/e/${e.id}`}>Open on its own</MenuLink>}
       {source && <MenuLink icon="link" href={source}>Open source</MenuLink>}
       <MenuLink icon="download" href={`/api/entities/${e.id}/export?format=native`}>Export</MenuLink>
+      {makesFrom(e).map((m) => <MenuLink key={m.type} icon="add" to={makeFromPath(m, e.id)}>{m.label}</MenuLink>)}
       {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
     </>
   );
@@ -156,6 +158,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
             {canEditNote && item && collectionId && <button type="button" className="btn item-action" aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}><Icon name="tag" />Tag</button>}
             <AddToListButton entityId={e.id} editable={editable} fromItemId={fromItemId} />
             {canEditThing && !editing && <button type="button" className="btn item-action" onClick={() => setEditing(true)}><Icon name="tune" />Edit</button>}
+            {/* Types made from this thing (plans/58): each opens its editor, handed this thing. */}
+            {makesFrom(e).map((m) => <Link key={m.type} to={makeFromPath(m, e.id)} className="btn item-action"><Icon name="add" />{m.label}</Link>)}
             <span className="grow" />
             <MarkToggles entity={e} marks={marks} fromItemId={fromItemId} />
           </>

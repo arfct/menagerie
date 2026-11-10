@@ -115,6 +115,30 @@ export function storedForm(mediaType: string, subtype: string | null | undefined
   return { type, subtype: subtype ?? type.subtype ?? null, bytes: normalizeBytes(type.mediaType, bytes, subtype) };
 }
 
+const PERSON_ID = /^(wikidata:Q\d+|imdb:nm\d{7,8})$/;
+
+/**
+ * A Person is a public figure (plans/58, decision 1): written only with a
+ * Wikidata or IMDb id, as an alias or as the body's `sameAs`. Returns the
+ * aliases with the body's ids added; refuses a Person with neither, pointing
+ * at Contact for someone the writer knows. Profiles are written by
+ * ensureProfile, not here.
+ */
+export function publicPersonIds(bytes: Uint8Array, aliases: string[]): string[] {
+  let same: unknown = null;
+  try {
+    same = (JSON.parse(decoder.decode(bytes)) as { sameAs?: unknown }).sameAs;
+  } catch {
+    /* normalizeBytes already refused bodies that are not JSON */
+  }
+  const fromBody = (Array.isArray(same) ? same : [same]).filter((s): s is string => typeof s === "string" && PERSON_ID.test(s));
+  const all = [...new Set([...aliases, ...fromBody])];
+  if (!all.some((a) => PERSON_ID.test(a))) {
+    throw new InvalidEntity("A Person is a public figure, found by a wikidata: or imdb: id (resolve_entity finds one by name). For someone you know, save a Contact (subtype Contact) instead.");
+  }
+  return all;
+}
+
 export function scopeFor(type: EntityType, ownerId: string, id: string): string {
   switch (type.mode) {
     case "global":
@@ -149,6 +173,7 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     if (problem) throw new InvalidEntity(problem);
   }
   const { type, subtype, bytes } = storedForm(input.mediaType, input.subtype, input.bytes);
+  if (type.key === "person") input = { ...input, aliases: publicPersonIds(bytes, input.aliases ?? []) };
   const hash = await sha256Hex(bytes);
   const id = ulid();
   const scope = scopeFor(type, input.ownerId, id);

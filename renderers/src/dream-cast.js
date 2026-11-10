@@ -1,0 +1,460 @@
+// Dream Cast renderer (plans/59): a person's recasting of a work with a
+// cast, stored as application/ld+json;DreamCast. One: the work's title,
+// year and director, then three aligned rows, one column per role in
+// billing order, scrolling sideways together: the original actors'
+// portraits, the character names, the recast actors' portraits. A kept role
+// shows the original again in the bottom row, dimmed and labelled kept; a
+// person with no portrait gets their initials on a tile of the same size.
+// Preview (the card): the same rows for the first four roles, no heading.
+// Edit: a table of roles drafted from the work's credits (params.from, plans
+// 58 decision 5) or from the body, with a field per role for the recast whose
+// suggestions come from the host's Person lookup (plans/58, decision 6).
+// toText is the plain-text export.
+import { el, safeSrc } from "./el.js";
+import { defineRenderer } from "./harness.js";
+
+export const CONTEXT = "https://types.artifact.com/context.jsonld";
+/** How many roles the card shows. */
+export const PREVIEW_ROLES = 4;
+
+const CSS = `
+.r-dream-cast { font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
+.r-dream-cast .head { padding: 4px 0 14px; }
+.r-dream-cast.full .head { padding: 16px 20px 14px; }
+.r-dream-cast h1 { font-size: 1.5em; line-height: 1.2; margin: 0; }
+.r-dream-cast h1 .year { font-weight: 400; opacity: 0.6; }
+.r-dream-cast .by { margin: 4px 0 0; opacity: 0.75; }
+.r-dream-cast .scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; }
+.r-dream-cast.full .scroll { padding: 0 20px 16px; }
+.r-dream-cast .rows { display: grid; grid-template-rows: auto auto auto; grid-auto-flow: column; grid-auto-columns: var(--tile-w); column-gap: var(--gap); row-gap: 10px; width: max-content; }
+.r-dream-cast .label { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; writing-mode: vertical-rl; transform: rotate(180deg); }
+.r-dream-cast .rows.labelled { grid-template-columns: 20px; }
+.r-dream-cast .person { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.r-dream-cast .tile { position: relative; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--tint, rgba(127,127,127,0.18)); }
+.r-dream-cast .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.r-dream-cast .initials { font-weight: 600; font-size: 28px; letter-spacing: 0.02em; color: #fff; }
+.r-dream-cast .name { font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.r-dream-cast .person.kept .tile { background: rgba(127,127,127,0.15); }
+.r-dream-cast .person.kept .name { font-weight: 400; opacity: 0.6; }
+.r-dream-cast .kept-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: rgba(0,0,0,0.6); color: #fff; }
+.r-dream-cast .person.kept .tile > :not(.kept-tag) { opacity: 0.4; filter: grayscale(1); }
+.r-dream-cast .character { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 2.6em; padding: 6px 4px; border-top: 1px solid rgba(127,127,127,0.25); border-bottom: 1px solid rgba(127,127,127,0.25); text-align: center; font-size: 13px; font-style: italic; overflow-wrap: anywhere; }
+.r-dream-cast .character .note { font-size: 11px; font-style: normal; opacity: 0.6; }
+
+.r-dream-cast.preview { height: 100%; box-sizing: border-box; padding: 8px; display: grid; }
+.r-dream-cast.preview .rows { width: auto; height: 100%; min-height: 0; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 6px; row-gap: 4px; }
+.r-dream-cast.preview .person { grid-template-rows: minmax(0, 1fr) auto; gap: 3px; min-height: 0; }
+.r-dream-cast.preview .tile { aspect-ratio: auto; min-height: 0; border-radius: 6px; }
+.r-dream-cast.preview .initials { font-size: 15px; }
+.r-dream-cast.preview .name { font-size: 10px; -webkit-line-clamp: 1; display: block; white-space: nowrap; text-overflow: ellipsis; }
+.r-dream-cast.preview .character { font-size: 10px; min-height: 0; padding: 3px 2px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-dream-cast.preview .character .note { display: none; }
+.r-dream-cast.preview .kept-tag { font-size: 9px; padding: 1px 5px; bottom: 4px; }
+
+.r-dream-cast.edit { display: grid; gap: 12px; }
+.r-dream-cast.edit .work { display: grid; gap: 4px; font-size: 12px; opacity: 0.85; max-width: 420px; }
+.r-dream-cast.edit input { font: inherit; font-size: 14px; height: 36px; padding: 0 10px; border: 1px solid rgba(127,127,127,0.35); border-radius: 8px; background: transparent; color: inherit; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
+.r-dream-cast.edit input:focus { outline: 2px solid var(--md-primary, #2563eb); outline-offset: -1px; }
+.r-dream-cast.edit .table { display: grid; grid-template-columns: 52px minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.4fr) 32px; column-gap: 10px; row-gap: 8px; align-items: center; }
+.r-dream-cast.edit .th { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+.r-dream-cast.edit .move { display: flex; gap: 2px; }
+.r-dream-cast.edit .icon { width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1; opacity: 0.6; cursor: pointer; }
+.r-dream-cast.edit .icon:hover:not(:disabled) { opacity: 1; background: rgba(127,127,127,0.15); }
+.r-dream-cast.edit .icon:disabled { opacity: 0.2; cursor: default; }
+.r-dream-cast.edit .original { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.r-dream-cast.edit .original .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-dream-cast.edit .face { flex: none; width: 32px; height: 40px; border-radius: 6px; overflow: hidden; position: relative; display: grid; place-items: center; background: var(--tint, rgba(127,127,127,0.18)); }
+.r-dream-cast.edit .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.r-dream-cast.edit .face .initials { font-size: 12px; }
+.r-dream-cast.edit .face.empty { box-sizing: border-box; background: none; border: 1px dashed rgba(127,127,127,0.45); }
+.r-dream-cast.edit .recast { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.r-dream-cast.edit .suggest { position: absolute; z-index: 20; top: calc(100% + 4px); left: 40px; right: 0; margin: 0; padding: 4px; list-style: none; border-radius: 10px; background: var(--md-surface-container-high, Canvas); color: inherit; box-shadow: 0 6px 24px rgba(0,0,0,0.22), 0 0 0 1px rgba(127,127,127,0.25); max-height: 280px; overflow-y: auto; }
+.r-dream-cast.edit .suggest[hidden] { display: none; }
+.r-dream-cast.edit .suggest li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.r-dream-cast.edit .suggest li.active, .r-dream-cast.edit .suggest li:hover { background: rgba(127,127,127,0.16); }
+.r-dream-cast.edit .suggest .text { display: grid; min-width: 0; }
+.r-dream-cast.edit .suggest .line { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-dream-cast.edit .add { justify-self: start; height: 36px; padding: 0 16px; border: 1px dashed rgba(127,127,127,0.5); border-radius: 9999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+@media (max-width: 640px) {
+  .r-dream-cast { --tile-w: 88px; --gap: 10px; }
+  .r-dream-cast.edit .table { grid-template-columns: 52px minmax(0, 1fr) 32px; }
+  .r-dream-cast.edit .table .th:nth-child(n+2):nth-child(-n+4) { display: none; }
+  .r-dream-cast.edit .table .th:first-child { grid-column: 1 / -1; }
+  .r-dream-cast.edit .character-cell, .r-dream-cast.edit .original-cell, .r-dream-cast.edit .recast { grid-column: 2; }
+  .r-dream-cast.edit .move { grid-row: span 3; align-self: start; flex-direction: column; }
+  .r-dream-cast.edit .remove { grid-column: 3; grid-row: span 3; align-self: start; }
+}
+`;
+
+// --- Reading a body ----------------------------------------------------------
+
+const first = (v) => (Array.isArray(v) ? v[0] : v);
+const listOf = (v) => (v == null ? [] : Array.isArray(v) ? v : typeof v === "object" && Array.isArray(v["@list"]) ? v["@list"] : [v]);
+const str = (v) => {
+  const x = first(v);
+  if (x == null) return "";
+  if (typeof x === "object") return str(x["@value"] ?? x.name ?? "");
+  return String(x).trim();
+};
+
+/** A body as an object: parsed text, an object as given, or null. */
+export function parseBody(body) {
+  if (body && typeof body === "object") return body;
+  if (typeof body !== "string" || !body.trim()) return null;
+  try {
+    const v = JSON.parse(body);
+    const node = Array.isArray(v) ? v[0] : v;
+    return node && typeof node === "object" ? node : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An image value (a URL, an ImageObject, a list) as a URL, or null. */
+function imageOf(v) {
+  const x = first(v);
+  if (!x) return null;
+  if (typeof x === "string") return x;
+  return typeof x === "object" ? (str(x.contentUrl) || str(x.url) || null) : null;
+}
+
+/**
+ * A Person value as `{ name, sameAs, image }`, or null when it names no one.
+ * A bare string is a name.
+ * @returns {{ name: string, sameAs: string | null, image: string | null } | null}
+ */
+export function personOf(v) {
+  const x = first(v);
+  if (!x) return null;
+  if (typeof x === "string") return x.trim() ? { name: x.trim(), sameAs: null, image: null } : null;
+  if (typeof x !== "object") return null;
+  const name = str(x.name);
+  const sameAs = str(x.sameAs) || null;
+  if (!name && !sameAs) return null;
+  return { name, sameAs, image: imageOf(x.image) };
+}
+
+/**
+ * The roles of a Dream Cast, in order, each `{ characterName, original,
+ * actor, uncredited }`; `actor` is null when the role keeps the original.
+ */
+export function rolesOf(body) {
+  const b = parseBody(body);
+  if (!b) return [];
+  return listOf(b.roles)
+    .filter((r) => r && typeof r === "object")
+    .map((r) => ({ characterName: str(r.characterName), original: personOf(r.originalActor), actor: personOf(r.actor), uncredited: first(r.uncredited) === true }));
+}
+
+/** The work a Dream Cast is about: `{ name, year, directors, sameAs, type }`. */
+export function workOf(body) {
+  const b = parseBody(body);
+  const about = b ? first(b.about) : null;
+  if (!about) return { name: "", year: "", directors: [], sameAs: null, type: null };
+  if (typeof about === "string") return { name: about.trim(), year: "", directors: [], sameAs: null, type: null };
+  const date = str(about.datePublished) || str(about.dateCreated) || str(about.startDate);
+  return {
+    name: str(about.name),
+    year: /^\d{4}/.test(date) ? date.slice(0, 4) : "",
+    directors: listOf(about.director).map(personOf).filter(Boolean).map((p) => /** @type {{ name: string }} */ (p).name).filter(Boolean),
+    sameAs: str(about.sameAs) || null,
+    type: str(about["@type"]) || null,
+  };
+}
+
+// --- The text export ---------------------------------------------------------
+
+/**
+ * The plain-text export (plans/59, the summary's block): a line naming the
+ * work, a header, and one line per role. The dashes and arrows are part of
+ * the format.
+ */
+export function toText(body) {
+  const work = workOf(body);
+  const b = parseBody(body);
+  const title = work.name || str(b?.name) || "Untitled";
+  const directors = work.directors.length > 1 ? `${work.directors.slice(0, -1).join(", ")} and ${work.directors[work.directors.length - 1]}` : work.directors[0];
+  const head = `Dream Cast recasting of ${title}${work.year ? ` (${work.year})` : ""}${directors ? `, directed by ${directors}` : ""}.`;
+  const lines = rolesOf(body).map((r) => {
+    const character = `${r.characterName || "Unnamed role"}${r.uncredited ? " (uncredited)" : ""}`;
+    const original = r.original?.name || "(unknown)";
+    const recast = r.actor?.name || "(not recast \u2014 original kept)";
+    return `${character} \u2014 ${original} \u2192 ${recast}`;
+  });
+  return [head, "", "Character \u2014 Original actor \u2192 My recast", ...lines].join("\n");
+}
+
+// --- Writing a body ----------------------------------------------------------
+
+/** A Person node with what is known: `@type`, `sameAs` when there is one, `name`, `image` when there is one. */
+export function personNode(p) {
+  if (!p || (!p.name && !p.sameAs)) return null;
+  /** @type {Record<string, unknown>} */
+  const node = { "@type": "Person" };
+  if (p.sameAs) node.sameAs = p.sameAs;
+  node.name = p.name ?? "";
+  if (p.image) node.image = p.image;
+  return node;
+}
+
+/**
+ * A DreamCast body from a work node and roles as `rolesOf` reads them. Roles
+ * that name no character, original or recast are dropped; a role whose
+ * recast is empty keeps the original (no `actor`).
+ * @param {{ about: unknown, roles: ReturnType<typeof rolesOf>, name?: string | null }} parts
+ */
+export function castBody({ about, roles, name }) {
+  const work = workOf({ about });
+  const out = roles
+    .filter((r) => r.characterName || r.original?.name || r.actor?.name)
+    .map((r) => {
+      /** @type {Record<string, unknown>} */
+      const node = { "@type": "Recast", characterName: r.characterName ?? "" };
+      if (r.uncredited) node.uncredited = true;
+      const original = personNode(r.original);
+      if (original) node.originalActor = original;
+      const actor = personNode(r.actor);
+      if (actor) node.actor = actor;
+      return node;
+    });
+  return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Dream Cast"), about: about ?? "", roles: out };
+}
+
+/** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, and director. */
+export function aboutFromEntity(entity) {
+  if (!entity) return null;
+  const b = parseBody(entity.body) ?? {};
+  const sameAs = listOf(b.sameAs).map((s) => str(s)).filter(Boolean);
+  /** @type {Record<string, unknown>} */
+  const node = { "@type": str(b["@type"]) || entity.subtype || "CreativeWork" };
+  const id = sameAs.find((s) => /^(imdb|wikidata):/.test(s)) ?? sameAs[0];
+  if (id) node.sameAs = id;
+  node.name = str(b.name) || entity.title || "";
+  const date = str(b.datePublished);
+  if (date) node.datePublished = /^\d{4}/.test(date) ? date.slice(0, 4) : date;
+  const directors = listOf(b.director).map(personOf).filter(Boolean).map(personNode);
+  if (directors.length) node.director = directors.length === 1 ? directors[0] : directors;
+  return node;
+}
+
+/**
+ * The first draft from a work and its credits (plans/58, decisions 4 and 5):
+ * the actors in credit order, each role kept until a recast is chosen.
+ * @param {{ entity?: any, credits?: { role: string, characterName?: string, person?: { name?: string, sameAs?: string, image?: string }, uncredited?: boolean, order?: number }[] }} from
+ */
+export function draftFromCredits(from) {
+  const about = aboutFromEntity(from?.entity) ?? "";
+  const actors = (from?.credits ?? []).filter((c) => c && c.role === "actor").map((c, i) => ({ c, i })).sort((a, b) => (a.c.order ?? a.i) - (b.c.order ?? b.i) || a.i - b.i).map(({ c }) => c);
+  const roles = actors.map((c) => ({ characterName: (c.characterName ?? "").trim(), original: personOf(c.person ?? null), actor: null, uncredited: c.uncredited === true }));
+  return castBody({ about, roles });
+}
+
+// --- Drawing -----------------------------------------------------------------
+
+/** One or two letters for a name: the first and last words' first letters. */
+export function initials(name) {
+  const words = String(name ?? "").replace(/[^\p{L}\p{N}\s'-]/gu, " ").split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  if (!words.length) return "?";
+  const a = words[0][0];
+  const b = words.length > 1 ? words[words.length - 1][0] : "";
+  return (a + b).toUpperCase();
+}
+
+/** A hue for a name, so the same person's tile is the same color everywhere. */
+function tint(name) {
+  let h = 0;
+  for (const ch of String(name ?? "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `hsl(${h % 360} 32% 46%)`;
+}
+
+/** The portrait, or the initials on a tile of the same size when there is none or it fails to load. */
+function tile(tag, person, extra) {
+  const box = el(tag);
+  box.style.setProperty("--tint", tint(person?.name));
+  const letters = el("span.initials", { "aria-hidden": "true" }, initials(person?.name));
+  const src = safeSrc(person?.image);
+  if (src) {
+    const img = el("img", { alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", src, onerror: () => { img.remove(); box.prepend(letters); } });
+    box.append(img);
+  } else box.append(letters);
+  if (extra) box.append(extra);
+  return box;
+}
+
+function personCell(person, { kept = false, label } = {}) {
+  return el(`div.person${kept ? ".kept" : ""}`, { "aria-label": label }, [
+    tile("div.tile", person, kept ? el("span.kept-tag", "kept") : null),
+    el("div.name", person?.name || ""),
+  ]);
+}
+
+/** The three rows for these roles: one column each, the original over the character over the recast. */
+function rows(roles, { labelled }) {
+  const cells = [];
+  if (labelled) cells.push(el("div.label", "Original"), el("div.label", "Character"), el("div.label", "Recast"));
+  for (const r of roles) {
+    const kept = !r.actor;
+    cells.push(
+      personCell(r.original, { label: r.original?.name ? `Originally ${r.original.name}` : undefined }),
+      el("div.character", [r.characterName || "", r.uncredited ? el("span.note", "uncredited") : null]),
+      personCell(kept ? r.original : r.actor, { kept, label: kept ? "Kept" : `Recast as ${r.actor?.name}` }),
+    );
+  }
+  return el(`div.rows${labelled ? ".labelled" : ""}`, { role: "table" }, cells);
+}
+
+function one(host, p) {
+  const work = workOf(p.body);
+  const roles = rolesOf(p.body);
+  const title = work.name || str(parseBody(p.body)?.name);
+  const head = title || work.directors.length ? el("header.head", [
+    title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
+    work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
+  ]) : null;
+  host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
+    head,
+    roles.length ? el("div.scroll", rows(roles, { labelled: true })) : null,
+  ]));
+}
+
+function preview(host, p) {
+  const roles = rolesOf(p.body).slice(0, PREVIEW_ROLES);
+  host.replaceChildren(el("div.r-dream-cast.preview", roles.length ? rows(roles, { labelled: false }) : null));
+}
+
+// --- Editing -----------------------------------------------------------------
+
+let uid = 0;
+
+/** The editor: a row per role, a recast field each with suggestions from the host's Person lookup; every change posts the draft. */
+function edit(host, p, port) {
+  const fromBody = parseBody(p.body);
+  const start = fromBody ? fromBody : p.from ? draftFromCredits(p.from) : castBody({ about: "", roles: [] });
+  let about = first(start.about) ?? "";
+  const name = fromBody ? str(fromBody.name) : null;
+  const roles = rolesOf(start).map((r) => ({ ...r, key: ++uid }));
+  const listId = `r-dream-cast-suggest-${++uid}`;
+
+  const post = () => {
+    const body = castBody({ about, roles, name });
+    port.post({ draft: { body: JSON.stringify(body), title: p.title ?? body.name, subtype: "DreamCast" } });
+  };
+
+  // The one open suggestion list: the field it belongs to, the role, the query asked for, the results, the highlighted one.
+  /** @type {{ role: any, input: HTMLInputElement, cell: { face: HTMLElement, key: string | null }, list: HTMLElement, q: string, results: any[], active: number } | null} */
+  let open = null;
+  let timer = 0;
+  const close = () => {
+    if (!open) return;
+    open.list.hidden = true;
+    open.list.replaceChildren();
+    open.input.setAttribute("aria-expanded", "false");
+    open.input.removeAttribute("aria-activedescendant");
+    open = null;
+  };
+  // The small portrait beside a recast field: the picked person's, or an empty tile while the text is a name only.
+  const setFace = (cell, person) => {
+    const key = person?.sameAs ?? null;
+    if (key === cell.key) return;
+    const next = key ? tile("div.face", person) : el("div.face.empty");
+    cell.face.replaceWith(next);
+    cell.face = next;
+    cell.key = key;
+  };
+
+  const pick = (state, result) => {
+    state.role.actor = { name: result.name ?? "", sameAs: result.sameAs ?? null, image: result.image ?? null };
+    state.input.value = state.role.actor.name;
+    setFace(state.cell, state.role.actor);
+    close();
+    post();
+  };
+
+  const drawList = () => {
+    if (!open) return;
+    const state = open;
+    state.list.replaceChildren(...state.results.map((r, i) => el(`li${i === state.active ? ".active" : ""}`, {
+      id: `${listId}-${i}`, role: "option", "aria-selected": i === state.active ? "true" : "false",
+      onmousedown: (e) => { e.preventDefault(); pick(state, r); },
+    }, [tile("div.face", r), el("div.text", [el("span", r.name ?? ""), r.description ? el("span.line", r.description) : null])])));
+    state.list.hidden = state.results.length === 0;
+    state.input.setAttribute("aria-expanded", state.results.length ? "true" : "false");
+    if (state.active >= 0) state.input.setAttribute("aria-activedescendant", `${listId}-${state.active}`);
+    else state.input.removeAttribute("aria-activedescendant");
+  };
+
+  const table = el("div.table", { role: "table" });
+  const build = () => {
+    close();
+    const cells = [el("div.th", ""), el("div.th", "Character"), el("div.th", "Original actor"), el("div.th", "My recast"), el("div.th", "")];
+    roles.forEach((role, i) => {
+      const moveUp = el("button.icon", { type: "button", title: "Move up", "aria-label": `Move ${role.characterName || "role"} up`, disabled: i === 0 ? "" : null, onclick: () => { roles.splice(i - 1, 0, roles.splice(i, 1)[0]); build(); post(); } }, "\u2191");
+      const moveDown = el("button.icon", { type: "button", title: "Move down", "aria-label": `Move ${role.characterName || "role"} down`, disabled: i === roles.length - 1 ? "" : null, onclick: () => { roles.splice(i + 1, 0, roles.splice(i, 1)[0]); build(); post(); } }, "\u2193");
+      const character = el("input", { type: "text", value: role.characterName, placeholder: "Character", "aria-label": "Character", oninput: (e) => { role.characterName = e.target.value; post(); } });
+      const original = role.fixed !== false && role.original?.name
+        ? el("div.original", [tile("div.face", role.original), el("span.who", role.original.name)])
+        : el("div.original", [el("div.face.empty"), el("input", { type: "text", value: role.original?.name ?? "", placeholder: "Original actor", "aria-label": "Original actor", oninput: (e) => { role.fixed = false; role.original = e.target.value.trim() ? { name: e.target.value, sameAs: null, image: null } : null; post(); } })]);
+      const cell = { face: role.actor?.sameAs ? tile("div.face", role.actor) : el("div.face.empty"), key: role.actor?.sameAs ?? null };
+      const list = el("ul.suggest", { id: `${listId}-${role.key}`, role: "listbox", hidden: "" });
+      const input = el("input", {
+        type: "text", value: role.actor?.name ?? "", placeholder: role.original?.name ? `Keep ${role.original.name}` : "Recast", "aria-label": `Recast ${role.characterName || "role"}`,
+        autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": `${listId}-${role.key}`,
+        oninput: (e) => {
+          const q = e.target.value;
+          const picked = role.actor;
+          // Free text stays a name only; a picked person stays picked while the text is still their name.
+          role.actor = q.trim() ? (picked?.sameAs && picked.name === q ? picked : { name: q, sameAs: null, image: null }) : null;
+          setFace(cell, role.actor);
+          post();
+          clearTimeout(timer);
+          if (!q.trim()) { close(); return; }
+          if (!open || open.input !== input) { close(); open = { role, input, cell, list, q: "", results: [], active: -1 }; }
+          timer = setTimeout(() => { if (open?.input === input) { open.q = q.trim(); port.post({ lookup: { class: "Person", q: q.trim() } }); } }, 180);
+        },
+        onkeydown: (e) => {
+          if (!open || open.input !== input || !open.results.length) return;
+          if (e.key === "ArrowDown") { e.preventDefault(); open.active = (open.active + 1) % open.results.length; drawList(); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); open.active = (open.active - 1 + open.results.length) % open.results.length; drawList(); }
+          else if (e.key === "Enter" && open.active >= 0) { e.preventDefault(); pick(open, open.results[open.active]); }
+          else if (e.key === "Escape") { e.preventDefault(); close(); }
+        },
+        onblur: () => { if (open?.input === input) close(); },
+      });
+      const remove = el("button.icon.remove", { type: "button", title: "Remove", "aria-label": `Remove ${role.characterName || "role"}`, onclick: () => { roles.splice(i, 1); build(); post(); } }, "\u00d7");
+      cells.push(
+        el("div.move", [moveUp, moveDown]),
+        el("div.character-cell", character),
+        el("div.original-cell", original),
+        el("div.recast", [cell.face, input, list]),
+        remove,
+      );
+    });
+    table.replaceChildren(...cells);
+  };
+
+  const add = el("button.add", { type: "button", onclick: () => { roles.push({ characterName: "", original: null, actor: null, uncredited: false, key: ++uid, fixed: false }); build(); post(); } }, "Add a role");
+  // With no work to start from, the work is a name to type.
+  const workField = !about || typeof about === "string"
+    ? el("label.work", ["Work", el("input", { type: "text", value: typeof about === "string" ? about : "", placeholder: "Film or series", oninput: (e) => { about = e.target.value.trim() ? { "@type": "Movie", name: e.target.value.trim() } : ""; post(); } })])
+    : null;
+  const work = workOf({ about });
+  const head = workField ?? el("header.head", [el("h1", [work.name, work.year ? el("span.year", ` (${work.year})`) : null]), work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null]);
+  host.replaceChildren(el("div.r-dream-cast.edit", [head, table, add]));
+  build();
+  post();
+
+  return {
+    update(next) {
+      const answer = next.lookup;
+      if (!answer || !open || answer.q !== open.q) return;
+      open.results = Array.isArray(answer.results) ? answer.results.filter((r) => r && r.name).slice(0, 8) : [];
+      open.active = open.results.length ? 0 : -1;
+      drawList();
+    },
+    dispose() {
+      clearTimeout(timer);
+    },
+  };
+}
+
+export default defineRenderer({ style: ["dream-cast", CSS], one, preview, edit });

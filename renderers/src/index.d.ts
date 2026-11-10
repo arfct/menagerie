@@ -59,6 +59,46 @@ export interface RenderParams {
   readonly?: boolean;
   /** Where the drawing sits: `inline`, a box on a page that has its own header and chrome (the product's item view), or `full`, the whole page (an ephemeral link, a standalone frame). Absent means full. */
   display?: "inline" | "full";
+  /** Edit mode, making a type from a thing (plans/58, decision 5): the thing the person chose it from, and the reads its catalog entry's `from.with` names. No `body` comes with it. */
+  from?: MadeFrom;
+  /** Edit mode: the host's answer to the last `lookup` the renderer posted (plans/58, decision 6). The harness hands it to the drawing without redrawing. */
+  lookup?: LookupAnswer;
+}
+
+/** What a type made from things gets in edit mode (plans/58): the source thing and, when the catalog's `from.with` names it, its credits. */
+export interface MadeFrom {
+  entity: { id: string; media_type: string; subtype: string | null; title: string | null; body?: string | null; aliases?: string[]; preview_url?: string | null };
+  credits?: Credit[];
+}
+
+/** One credit on a work, as GET /entities/{id}/credits answers (plans/58, decision 4). */
+export interface Credit {
+  role: "actor" | "director" | "author" | "performer" | "composer";
+  characterName?: string;
+  person: { name: string; sameAs: string | null; image?: string | null };
+  uncredited?: boolean;
+  order: number;
+  source: string;
+}
+
+/** A renderer's question for shared records (plans/58, decision 6): a catalog class with Wikidata classes (`Person`, `Movie`) and a name. */
+export interface LookupRequest {
+  class: string;
+  q: string;
+}
+
+/** A shared record a lookup found. Write a chosen one into the draft as `{ "@type": class, sameAs, name }`; the record is made when the body is saved. */
+export interface LookupResult {
+  name: string;
+  /** `wikidata:Q…` */
+  sameAs: string;
+  image: string | null;
+  description: string | null;
+}
+
+export interface LookupAnswer {
+  q: string;
+  results: LookupResult[];
 }
 
 export interface Draft {
@@ -75,10 +115,14 @@ export interface RendererMessage {
   draft?: Draft;
   reorder?: string[];
   image?: Blob;
+  /** Edit mode: ask the host for shared records by name (plans/58); the answer arrives as `update({ ...params, lookup })`. */
+  lookup?: LookupRequest;
 }
 
 export interface Port {
   post(message: RendererMessage): void;
+  /** Under defineRenderer: posts `{ lookup: { class, q } }` and resolves with the host's results (plans/58). */
+  lookup?(cls: string, q: string): Promise<LookupResult[]>;
 }
 
 export interface Handle {

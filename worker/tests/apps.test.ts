@@ -196,7 +196,7 @@ describe("what ChatGPT's review reads", () => {
       expect(describeTool(t)._meta).toEqual({ securitySchemes: [{ type: "oauth2", scopes: [t.scope] }] });
     }
     const open = (tools as Tool[]).filter((t) => t.annotations.openWorldHint).map((t) => t.name);
-    expect(open).toEqual(["resolve_entity"]);
+    expect(open).toEqual(["resolve_entity", "credits"]);
     const p = await makePerson("lister");
     const res = await mcp.request("http://x/", { method: "POST", headers: { ...p.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }, { ...env, SESSION_SECRET: "apps-test" }, ctx);
     const listed = ((await res.json()) as { result: { tools: { name: string; _meta: Json }[] } }).result.tools;

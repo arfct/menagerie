@@ -1,0 +1,121 @@
+{
+  "entity": {
+    "id": "e_rope",
+    "media_type": "application/ld+json",
+    "subtype": "Movie",
+    "title": "Rope",
+    "body": "{\"@context\": \"https://schema.org\", \"@type\": \"Movie\", \"name\": \"Rope\", \"datePublished\": \"1948\", \"sameAs\": \"imdb:tt0040746\", \"director\": {\"@type\": \"Person\", \"name\": \"Alfred Hitchcock\", \"sameAs\": \"wikidata:Q7374\"}}"
+  },
+  "credits": [
+    {
+      "role": "director",
+      "person": {
+        "name": "Alfred Hitchcock",
+        "sameAs": "wikidata:Q7374"
+      },
+      "order": 0,
+      "source": "wikidata"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "James Stewart",
+        "sameAs": "wikidata:Q102462"
+      },
+      "order": 1,
+      "source": "wikipedia",
+      "characterName": "Rupert Cadell"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "John Dall",
+        "sameAs": "wikidata:Q1336879"
+      },
+      "order": 2,
+      "source": "wikipedia",
+      "characterName": "Brandon Shaw"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Farley Granger",
+        "sameAs": "wikidata:Q240076"
+      },
+      "order": 3,
+      "source": "wikipedia",
+      "characterName": "Phillip Morgan"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Cedric Hardwicke",
+        "sameAs": "wikidata:Q527735"
+      },
+      "order": 4,
+      "source": "wikipedia",
+      "characterName": "Mr. Henry Kentley"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Constance Collier",
+        "sameAs": "wikidata:Q443743"
+      },
+      "order": 5,
+      "source": "wikipedia",
+      "characterName": "Mrs. Anita Atwater"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Douglas Dick",
+        "sameAs": "wikidata:Q3037999"
+      },
+      "order": 6,
+      "source": "wikipedia",
+      "characterName": "Kenneth Lawrence"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Edith Evanson",
+        "sameAs": "wikidata:Q3047626"
+      },
+      "order": 7,
+      "source": "wikipedia",
+      "characterName": "Mrs. Wilson"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Dick Hogan",
+        "sameAs": "wikidata:Q18223637"
+      },
+      "order": 8,
+      "source": "wikipedia",
+      "characterName": "David Kentley"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Joan Chandler",
+        "sameAs": "wikidata:Q275340"
+      },
+      "order": 9,
+      "source": "wikipedia",
+      "characterName": "Janet Walker"
+    },
+    {
+      "role": "actor",
+      "person": {
+        "name": "Alfred Hitchcock",
+        "sameAs": "wikidata:Q7374"
+      },
+      "order": 10,
+      "source": "wikidata",
+      "uncredited": true,
+      "characterName": "Man Walking in Street"
+    }
+  ]
+}

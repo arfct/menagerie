@@ -884,6 +884,47 @@ paths:
       responses:
         "204": { description: Taken off. }
         "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/credits:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getCredits
+      x-mcp-tool: credits
+      x-scope: read
+      x-open-world: true
+      tags: [entities]
+      summary: Who did what on a creative work, cast with the characters they played first
+      description: "Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work."
+      responses:
+        "200":
+          description: The credits, actors first in credit order, then the other roles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Credit" }
+        "404": { $ref: "#/components/responses/Error" }
+  /lookup:
+    get:
+      operationId: lookupRecords
+      x-scope: read
+      tags: [entities]
+      summary: Shared records of a class by name, for an editor's suggestions
+      description: "Plans/58, decision 6. Wikidata items whose name matches `q` and whose class is one the catalog lists for `class` (a Person is a human, Q5), with a picture where Wikidata has one. A renderer in edit mode asks through `port.post({ lookup })`; the product answers with this list. A chosen result is written into a body as `{ \"@type\": class, \"sameAs\": \"wikidata:Q…\", \"name\": … }`; the record is made when the body is saved."
+      parameters:
+        - { name: class, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 80 } }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+      responses:
+        "200":
+          description: Up to ten matches, best first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [q, results]
+                properties:
+                  q: { type: string }
+                  results: { type: array, items: { $ref: "#/components/schemas/LookupResult" } }
+        "400": { $ref: "#/components/responses/Error" }
   /entities/{id}/preview:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
@@ -2868,6 +2909,31 @@ components:
         created_at: { $ref: "#/components/schemas/Timestamp" }
         warnings: { type: array, items: { type: string }, description: "On create only: what would make the thing better, such as an identifier its type declares." }
         problems: { type: array, items: { $ref: "#/components/schemas/BodyProblem" }, description: "On create only: where the body misses its type's schema (get_type_schema). Stored anyway." }
+    Credit:
+      type: object
+      description: "One credit on a work (plans/58): who did it, in which role, and for an actor the character's name as the source gives it."
+      required: [role, person, order, source]
+      properties:
+        role: { type: string, enum: [actor, director, author, performer, composer] }
+        characterName: { type: string, description: "The character an actor played, from the Wikipedia article's Cast section or Wikidata's character role. Absent when no source names one." }
+        person:
+          type: object
+          required: [name, sameAs]
+          properties:
+            name: { type: string }
+            sameAs: { type: [string, "null"], description: "The shared Person record's id, `wikidata:Q…`; null for a name no source links." }
+            image: { type: [string, "null"], format: uri, description: "A portrait from Wikimedia Commons, when Wikidata has one." }
+        uncredited: { type: boolean, description: "In Wikidata's cast but not the article's: an uncredited part or a cameo." }
+        order: { type: integer, minimum: 1, description: "Credit order within the role." }
+        source: { type: string, format: uri, description: "Where the row came from: the article's Cast section or the work's Wikidata item." }
+    LookupResult:
+      type: object
+      required: [name, sameAs, image, description]
+      properties:
+        name: { type: string }
+        sameAs: { type: string, description: "`wikidata:Q…`" }
+        image: { type: [string, "null"], format: uri }
+        description: { type: [string, "null"] }
     Anchor:
       type: object
       description: "A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url."

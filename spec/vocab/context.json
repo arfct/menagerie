@@ -57,6 +57,14 @@
     "Wine": "artifact:Wine",
     "vintage": "artifact:vintage",
     "grapeVariety": "artifact:grapeVariety",
-    "appellation": "artifact:appellation"
+    "appellation": "artifact:appellation",
+    "DreamCast": "artifact:DreamCast",
+    "Recast": "artifact:Recast",
+    "roles": {
+      "@id": "artifact:roles",
+      "@container": "@list"
+    },
+    "originalActor": "artifact:originalActor",
+    "uncredited": "artifact:uncredited"
   }
 }

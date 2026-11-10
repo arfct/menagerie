@@ -401,7 +401,7 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     const a = await makePerson("pager");
     const plain = await list(a.headers, "Cast");
     // One add_items call makes and adds all 120: a request each took long enough to time out under a full parallel run.
-    const made = await call("POST", `/collections/${plain.id}/items`, { headers: a.headers, body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Person", body: JSON.stringify({ name: `P${i}` }), title: `P${i}` } })) } });
+    const made = await call("POST", `/collections/${plain.id}/items`, { headers: a.headers, body: { items: Array.from({ length: 120 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Contact", body: JSON.stringify({ name: `P${i}` }), title: `P${i}` } })) } });
     const ids = (made.json.added as Json[]).map((i) => (i.entity as Json).id as string);
     expect(ids).toHaveLength(120);
     const one = await call("GET", `/collections/${plain.id}`, { headers: a.headers });
@@ -420,7 +420,7 @@ describe("the light paths behind a page (plans/13 latency)", () => {
     expect((pair.json.items as Json[]).length).toBe(20);
 
     // Sorted by rank with nothing ranked yet: everything in hand order, paged by an offset into the computed order (plans/54).
-    const ranked = await list(a.headers, "Hot", { kind: "ranked", item_type: LD_JSON, item_subtype: "Person" });
+    const ranked = await list(a.headers, "Hot", { kind: "ranked", item_type: LD_JSON, item_subtype: "Contact" });
     await call("POST", `/collections/${ranked.id}/items`, { headers: a.headers, body: { items: ids.map((entity_id) => ({ entity_id })) } });
     const r1 = await call("GET", `/collections/${ranked.id}`, { headers: a.headers });
     expect((r1.json.items as Json[]).length).toBe(100);

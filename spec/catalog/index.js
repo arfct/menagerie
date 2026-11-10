@@ -231,13 +231,55 @@ export function listTypes() {
     .concat(Object.keys(entries).filter((k) => k.includes("/")).map((k) => resolve({ media_type: k, subtype: null })));
 }
 
+/** The reads a type made from things may ask the platform to run first (plans/58, decision 5). */
+export const FROM_READS = /** @type {const} */ (["credits"]);
+
+/**
+ * The types a thing of this type can make (plans/58, decision 5): every
+ * JSON-LD entry whose `from.classes` the type reaches by `isA`, with the
+ * reads to run first. A film offers every type made from Movie or from
+ * CreativeWork; nothing is offered for an abstract maker.
+ * @param {string | null | undefined} type
+ * @returns {{ type: string; label: string; with: string[] }[]}
+ */
+export function madeFrom(type) {
+  if (!type) return [];
+  return Object.entries(entries)
+    .filter(([k, e]) => !k.includes("/") && !e.abstract && e.from?.classes?.some((c) => isA(type, c)))
+    .map(([k, e]) => ({ type: k, label: resolve({ media_type: LD_JSON, subtype: k }).label, with: [...(e.from?.with ?? [])] }));
+}
+
+/**
+ * The catalog's Wikidata classes (plans/58, decision 3): each Q id with the
+ * type that lists it, nearest types first, so a resolver that finds several
+ * keeps the most specific.
+ * @returns {{ q: string; type: string; depth: number }[]}
+ */
+export function wikidataClasses() {
+  return Object.entries(entries)
+    .flatMap(([k, e]) => (e.wikidata ?? []).map((q) => ({ q, type: k, depth: chain(k).length })))
+    .sort((a, b) => b.depth - a.depth);
+}
+
 /** Problems in the catalog: a parent that is not known, a cycle, an identity without a scheme. Empty when sound. */
 export function validate() {
   const problems = [];
   for (const [t, e] of Object.entries(entries)) {
     if (t.includes("/")) {
       if (e.parent) problems.push(`${t}: a media type has no parent`);
+      if (e.from || e.wikidata) problems.push(`${t}: from and wikidata are for JSON-LD types`);
       continue;
+    }
+    for (const q of e.wikidata ?? []) if (!/^Q\d+$/.test(q)) problems.push(`${t}: wikidata class "${q}" is not a Q id`);
+    if (e.from !== undefined) {
+      const f = e.from;
+      const keys = f && typeof f === "object" ? Object.keys(f).sort().join(",") : "";
+      if (keys !== "classes,with" || !Array.isArray(f.classes) || !Array.isArray(f.with)) problems.push(`${t}: from must be { classes: string[], with: string[] }`);
+      else {
+        if (f.classes.length === 0) problems.push(`${t}: from.classes is empty`);
+        for (const c of f.classes) if (typeof c !== "string" || (!entries[c] && !parents[c])) problems.push(`${t}: from class ${c} is unknown`);
+        for (const w of f.with) if (!FROM_READS.includes(w)) problems.push(`${t}: from.with names ${w}; the reads are ${FROM_READS.join(", ")}`);
+      }
     }
     const p = e.parent ?? parents[t];
     if (t !== "Thing" && !p) problems.push(`${t}: no parent`);

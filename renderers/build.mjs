@@ -21,7 +21,7 @@ cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
 writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
 const { buildSync } = require("esbuild");
 buildSync({ entryPoints: [path.join(here, "scripts/render.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "render.js"), logLevel: "warning" });
-const modules = readdirSync(path.join(here, "src")).filter((f) => /^[a-z]+\.js$/.test(f) && !/^(el|index|registry)\.js$/.test(f));
+const modules = readdirSync(path.join(here, "src")).filter((f) => /^[a-z]+(-[a-z]+)*\.js$/.test(f) && !/^(el|index|registry|pin-icons)\.js$/.test(f));
 buildSync({ entryPoints: modules.map((f) => path.join(here, "src", f)), bundle: true, format: "esm", minify: true, outdir: path.join(out, "r"), logLevel: "warning" });
 
 // MapLibre GL (ESM) and the Protomaps basemap style, served from the render
