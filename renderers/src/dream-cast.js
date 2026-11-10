@@ -374,8 +374,10 @@ function personCell(person, { kept = false, label } = {}, env = {}) {
   ];
   const id = person?.sameAs ? env.people?.[person.sameAs]?.id : null;
   const inner = id && env.open
-    ? el("a.hit", { href: `/e/${encodeURIComponent(id)}`, onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); env.open(id); } }, parts)
+    ? el("a.hit", { onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); env.open(id); } }, parts)
     : el("div.hit", parts);
+  // A site-relative address: el's href check takes absolute URLs only, and the page is on the host's origin.
+  if (id && env.open) inner.setAttribute("href", `/e/${encodeURIComponent(id)}`);
   return el(`div.person${kept ? ".kept" : ""}`, { "aria-label": label }, inner);
 }
 
