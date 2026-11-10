@@ -18,6 +18,7 @@
  * @property {{ label: string; icon: string }} [many]
  * @property {boolean} [inline]
  * @property {boolean} [titled] The drawing shows the thing's own name, so a stack draws no caption under it.
+ * @property {boolean} [bare] The drawing is its own surface: drawn in `one` mode (a stack, its own page) it has no card behind it, whatever a collection's frame setting.
  */
 
 /** An entry with its defaults filled in: trusted in the page, showing one thing. */

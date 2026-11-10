@@ -254,7 +254,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
 
   const boxHeight = height === undefined ? undefined : typeof height === "number" && grown !== null && grown > height ? grown : height;
   return (
-    <div className={`renderer ${className}`} style={boxHeight !== undefined ? { height: boxHeight } : undefined} data-state={state}>
+    <div className={`renderer ${className}${entry.bare && mode === "one" && !/\bbare\b/.test(className) ? " bare" : ""}`} style={boxHeight !== undefined ? { height: boxHeight } : undefined} data-state={state}>
       <div ref={host} className="renderer-host" />
       {state === "error" && <p className="body-medium muted p-4">Could not load this.</p>}
     </div>

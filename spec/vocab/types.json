@@ -665,7 +665,7 @@
     {
       "@id": "artifact:DreamCast",
       "@type": "rdfs:Class",
-      "rdfs:label": "Dream Cast",
+      "rdfs:label": "Recast",
       "rdfs:comment": "A person's recasting of a work with a cast (plans/59): each character, the actor who played it, and the actor they would cast now. The work is `about`; the roles are in billing order.",
       "rdfs:subClassOf": {
         "@id": "schema:CreativeWork"

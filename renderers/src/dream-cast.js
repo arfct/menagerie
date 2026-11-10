@@ -219,7 +219,7 @@ export function toText(body) {
   const b = parseBody(body);
   const title = work.name || str(b?.name) || "Untitled";
   const directors = work.directors.length > 1 ? `${work.directors.slice(0, -1).join(", ")} and ${work.directors[work.directors.length - 1]}` : work.directors[0];
-  const head = `Dream Cast recasting of ${title}${work.year ? ` (${work.year})` : ""}${directors ? `, directed by ${directors}` : ""}.`;
+  const head = `Recast of ${title}${work.year ? ` (${work.year})` : ""}${directors ? `, directed by ${directors}` : ""}.`;
   const lines = rolesOf(body).map((r) => {
     const character = `${r.characterName || "Unnamed role"}${r.uncredited ? " (uncredited)" : ""}`;
     const original = r.original?.name || "(unknown)";
@@ -262,7 +262,7 @@ export function castBody({ about, roles, name }) {
       if (actor) node.actor = actor;
       return node;
     });
-  return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Dream Cast"), about: about ?? "", roles: out };
+  return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Recast"), about: about ?? "", roles: out };
 }
 
 /** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, director, and poster. */
