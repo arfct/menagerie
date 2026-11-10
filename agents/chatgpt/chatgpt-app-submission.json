@@ -224,6 +224,18 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "lookup": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Searches shared public records of a class by name (public figures, films, series, books, albums); it writes nothing.",
+        "open_world_justification": "Searches Wikidata by name, keyless, and reads Wikipedia's free lead images for the results; cached per query.",
+        "destructive_justification": "Read only: it creates, changes, and deletes nothing."
+      }
+    },
     "export_entity": {
       "annotations": {
         "readOnlyHint": true,
