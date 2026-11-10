@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { generalAccess, type Preset } from "../lib/access";
 import { useAction } from "../lib/action";
 import { useRoot } from "../lib/session";
 import type { Collection } from "../lib/types";
@@ -17,7 +18,6 @@ import { Icon } from "./Icon";
 // people listed always have access; the general access adds everyone who
 // fits it. Public asks once, as does granting editing to strangers.
 
-type Preset = "private" | "friends" | "link" | "public";
 type Level = "view" | "comment" | "edit";
 type Role = Level | "admin";
 
@@ -63,7 +63,8 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
   const isOwner = useRoot()?.me?.id === collection.owner.id;
   const [handOn, setHandOn] = useState<{ id: string; who: string } | null>(null);
   const busy = act.busy;
-  const current: Preset = collection.visibility === "custom" ? "private" : (collection.visibility as Preset);
+  // From the grants, not `visibility`: a link beside named people reads "custom" there, and showing that as Private undid the choice on reopen.
+  const current: Preset = generalAccess(acl.grants);
   // The choice shows at once; the collection's own state replaces it when the write lands.
   const [chosen, setChosen] = useState<{ preset: Preset; level: Level; from: string } | null>(null);
   if (chosen && chosen.from !== `${current}`) setChosen(null);
