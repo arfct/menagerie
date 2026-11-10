@@ -1,6 +1,7 @@
 import type { Env } from "../../workers/env";
 import { addAliases, getAliases, type EntityRow } from "../entities/store";
 import { articleKey, articleSection, cached, enwikiTitle, getItems, itemByStatement, itemsForArticles, label, statements, type WikidataItem } from "../wikidata/client";
+import { imagesForItems } from "../wikidata/portraits";
 import { ensurePerson } from "../wikidata/things";
 import { castSection, parseCast } from "./cast";
 
@@ -130,6 +131,8 @@ export async function getCredits(env: Env, row: EntityRow, ownerId: string, fetc
     const [work] = await getItems(fetcher, [id]);
     if (!work) return null;
     const { drafts, people } = await creditsOfItem(fetcher, work);
+    // Portraits for people without a Commons one: the English article's free lead image, one batched read.
+    const fallback = await imagesForItems(env, fetcher, [...people.values()]);
     const orders = new Map<CreditRole, number>();
     const out: Credit[] = [];
     for (const d of drafts) {
@@ -138,12 +141,13 @@ export async function getCredits(env: Env, row: EntityRow, ownerId: string, fetc
       const item = d.item ? people.get(d.item) : undefined;
       let image: string | null = null;
       if (item) {
-        const person = await ensurePerson(env, ownerId, item);
+        const person = await ensurePerson(env, ownerId, item, fallback.get(item.id) ?? null);
         try {
           image = ((JSON.parse(person.body ?? "{}") as { image?: unknown }).image as string | undefined) ?? null;
         } catch {
           image = null;
         }
+        image ??= fallback.get(item.id) ?? null;
       }
       out.push({ role: d.role, ...(d.characterName ? { characterName: d.characterName } : {}), person: { name: d.name, sameAs: d.item ? `wikidata:${d.item}` : null, image }, ...(d.uncredited ? { uncredited: true } : {}), order, source: d.source });
     }

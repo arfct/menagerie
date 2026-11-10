@@ -191,3 +191,44 @@ export function dateValue(e: WikidataItem, property: string): string | null {
 export function commonsUrl(file: string | null): string | null {
   return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, "_"))}` : null;
 }
+
+/** A month, as the other Wikimedia reads are kept. */
+const IMAGE_TTL_MS = 30 * 86_400_000;
+
+/**
+ * The freely licensed lead image of English Wikipedia articles, fifty titles
+ * to a request: title (as asked) to its Special:FilePath URL. `pilicense=free`
+ * keeps non-free (fair-use) images out; an article with none is absent. A
+ * failed request gives nothing and is not cached.
+ */
+export async function enwikiImages(env: Env | null, fetcher: typeof fetch, titles: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const unique = [...new Set(titles.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 50) {
+    const batch = unique.slice(i, i + 50);
+    const load = async (): Promise<Record<string, string | null> | null> => {
+      const url = `${ENWIKI_API}?${new URLSearchParams({ action: "query", prop: "pageimages", piprop: "original|name", pilicense: "free", redirects: "1", titles: batch.join("|"), format: "json" })}`;
+      const got = (await wikimediaJson(fetcher, url)) as { query?: { normalized?: { from: string; to: string }[]; redirects?: { from: string; to: string }[]; pages?: Record<string, { title?: string; pageimage?: string; original?: { source?: string } }> } } | null;
+      if (!got?.query) return null;
+      const files = new Map<string, string>();
+      for (const p of Object.values(got.query.pages ?? {})) if (p.title && p.pageimage && p.original?.source) files.set(p.title, p.pageimage);
+      const result: Record<string, string | null> = {};
+      for (const t of batch) {
+        let at = t;
+        for (const m of [got.query.normalized ?? [], got.query.redirects ?? []]) at = m.find((x) => x.from === at)?.to ?? at;
+        result[t] = files.get(at) ?? null;
+      }
+      return result;
+    };
+    const key = `pageimages/v1/${[...batch].sort().join("|")}`;
+    const got = env ? await cached(env, "wikipedia-image", key, IMAGE_TTL_MS, load) : await load();
+    for (const [t, file] of Object.entries(got ?? {})) {
+      const url = commonsUrl(file);
+      if (url) out.set(t, url);
+    }
+  }
+  return out;
+}
+
+/** The English Wikipedia article URL for a title, the canonical page of a public person (plans/58). */
+export const enwikiUrl = (title: string): string => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
