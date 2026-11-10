@@ -72,7 +72,10 @@ describe("a Recast tells an agent how to write it (plans/59)", () => {
     assert.match(s.json_schema.properties.about.description, /poster/);
     const role = s.json_schema.$defs.Recast;
     assert.match(role.properties.actor.description, /Leave actor out to keep the original/);
-    assert.match(role.properties.characterName.description, /cameo/);
+    assert.match(role.properties.characterName.description, /Leave it out/);
+    // A Recast is a person's own; it takes none of CreativeWork's identifiers, so a save without one is not warned about.
+    assert.deepEqual(resolve(ld("DreamCast")).identity, []);
+    assert.ok(resolve(ld("Movie")).identity.length > 0);
     assert.deepEqual(role.required, []);
   });
 

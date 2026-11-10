@@ -92,6 +92,7 @@ export function resolve(ref) {
   const merged = {};
   /** @type {Identity[]} */
   const identity = [];
+  let identityClosed = false;
   /** @type {Record<string, unknown>} */
   const display = {};
   /** @type {Record<string, import("./index.d.ts").MarkWords | null>} */
@@ -103,7 +104,9 @@ export function resolve(ref) {
     for (const [k, v] of Object.entries(e.display ?? {})) if (display[k] === undefined) display[k] = v;
     // A mark's words come from the nearest type that names the mark, null included: a type can take a mark away.
     for (const [k, v] of Object.entries(e.marks ?? {})) if (!(k in marks)) marks[k] = v;
-    for (const id of e.identity ?? []) if (!identity.some((x) => x.scheme === id.scheme)) identity.push(id);
+    // An empty identity list ends the inheritance: a type of personal things (a Recast) takes none of its parents' identifiers.
+    if (!identityClosed) for (const id of e.identity ?? []) if (!identity.some((x) => x.scheme === id.scheme)) identity.push(id);
+    if (Array.isArray(e.identity) && e.identity.length === 0) identityClosed = true;
   }
   const fallbackLabel = ld && subtype ? subtype.replace(/([a-z])([A-Z])/g, "$1 $2") : mediaType.split("/")[1] || mediaType || "Thing";
   const label = merged.label ?? fallbackLabel;
