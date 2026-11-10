@@ -21,6 +21,8 @@ Sections are one level deep, carry prose only at their head, have their own view
 
 A section's `view` is the existing `View` plus **`stack`**: every thing drawn by its own renderer in `one` mode with `display: "inline"` at the height it asks for ([28](28-renderer-harness.md)), its title as a quiet line linking to the item dialog, its margin note beside it. A setup's section of products in `stack` reads as "the products I use and some descriptions"; a trip's day as a map (`many`) above a `stack` of the restaurants. The `manyEntryFor` decision (every thing in the view shares a type with a `many` renderer) is made per section, which is what makes a map section beside a recipe section possible.
 
+Amendment (plan [59](59-dreamcast.md)): the stack honours the Frames setting. With frames off, each drawing sits on the page's own background with no box or rounded corners; a type's catalog `display.frame` sets the default.
+
 The toolbar's view switch acts on the section the reader is in; the collection's `default_view` stays as the default section's view and as the fallback for sections that set none.
 
 ## Moving and adding

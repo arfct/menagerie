@@ -60,7 +60,7 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
           {cards && <Setting label="Size" value={display.size} options={SIZES} onChange={(size) => onDisplay({ size })} />}
           {cards && display.preview !== "none" && <Setting label="Shape" value={display.ratio} options={RATIOS} onChange={(ratio) => onDisplay({ ratio })} />}
           {cards && display.preview === "image" && <Setting label="Pictures sit" value={display.align} options={ALIGNS} onChange={(align) => onDisplay({ align })} />}
-          {cards && display.preview !== "none" && <Setting label="Frames" value={display.frame ? "on" : "off"} options={FRAMES} onChange={(f) => onDisplay({ frame: f === "on" })} />}
+          {((cards && display.preview !== "none") || view === "stack") && <Setting label="Frames" value={display.frame ? "on" : "off"} options={FRAMES} onChange={(f) => onDisplay({ frame: f === "on" })} />}
           {cards && <Setting label="Captions" value={display.caption} options={CAPTIONS} onChange={(caption) => onDisplay({ caption })} />}
         </>
       )}

@@ -596,7 +596,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -608,7 +608,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -807,7 +807,7 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean }) {
+function StackList({ items, itemPath, showType, frame }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
       {items.map((item) => (
@@ -815,7 +815,7 @@ function StackList({ items, itemPath, showType }: { items: Item[]; itemPath: (i:
           {canRender(item.entity, "one") ? (
             <>
               {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
-              <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className="stack-render" />
+              <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
               <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>
             </>
           ) : (
