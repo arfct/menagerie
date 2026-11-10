@@ -661,6 +661,76 @@
       "schema:isPartOf": {
         "@id": "artifact:"
       }
+    },
+    {
+      "@id": "artifact:DreamCast",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Dream Cast",
+      "rdfs:comment": "A person's recasting of a work with a cast (plans/59): each character, the actor who played it, and the actor they would cast now. The work is `about`; the roles are in billing order.",
+      "rdfs:subClassOf": {
+        "@id": "schema:CreativeWork"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:Recast",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Recast",
+      "rdfs:comment": "One role in a Dream Cast: the character's name, the original actor, and the recast actor. A role with no actor keeps the original.",
+      "rdfs:subClassOf": {
+        "@id": "schema:StructuredValue"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:roles",
+      "@type": "rdf:Property",
+      "rdfs:label": "roles",
+      "rdfs:comment": "The Dream Cast's roles, in billing order. The order is part of the Dream Cast.",
+      "schema:domainIncludes": {
+        "@id": "artifact:DreamCast"
+      },
+      "schema:rangeIncludes": {
+        "@id": "artifact:Recast"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      },
+      "artifact:ordered": true
+    },
+    {
+      "@id": "artifact:originalActor",
+      "@type": "rdf:Property",
+      "rdfs:label": "originalActor",
+      "rdfs:comment": "The actor who played the role in the work, as a Person with a name and, where known, a sameAs id (wikidata:Q102462).",
+      "schema:domainIncludes": {
+        "@id": "artifact:Recast"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Person"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
+    },
+    {
+      "@id": "artifact:uncredited",
+      "@type": "rdf:Property",
+      "rdfs:label": "uncredited",
+      "rdfs:comment": "True when the original actor played the role without a credit (a cameo).",
+      "schema:domainIncludes": {
+        "@id": "artifact:Recast"
+      },
+      "schema:rangeIncludes": {
+        "@id": "schema:Boolean"
+      },
+      "schema:isPartOf": {
+        "@id": "artifact:"
+      }
     }
   ]
 }

@@ -67,10 +67,13 @@ export const TYPES: EntityType[] = [
   { key: "marble", mediaType: MARBLE_MEDIA_TYPE, mode: "personal", publicRecord: false },
   // A contact is someone's own record of a person, never shared or merged with a public Person (plans/43).
   { key: "contact", mediaType: LD_JSON, subtype: "Contact", mode: "personal", publicRecord: false },
+  // A person is a public figure, one shared record per Wikidata or IMDb id (plans/58). A user's profile is a Person row too, scoped to the user's id (ensureProfile): the one-record rule holds in scope '' only, so no profile meets a public figure.
+  { key: "person", mediaType: LD_JSON, subtype: "Person", mode: "global", publicRecord: true },
   // A typeface is a public record of a family, found by its specimen page or Google Fonts name (plans/43).
   { key: "typeface", mediaType: LD_JSON, subtype: "Typeface", mode: "global_override", publicRecord: true },
   // A route is a link to the page that keeps the track (plans/43).
   { key: "route", mediaType: LD_JSON, subtype: "Route", mode: "global_override", publicRecord: false },
+  { key: "dream-cast", mediaType: LD_JSON, subtype: "DreamCast", mode: "personal", publicRecord: false },
 ];
 
 const FALLBACK: EntityType = { key: "unknown", mediaType: "*/*", mode: "personal", publicRecord: false };

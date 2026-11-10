@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { lookup, lookupClasses } from "../wikidata/lookup";
+import { wikidataClasses } from "@menagerie/spec/catalog";
 import type { Env } from "../../workers/env";
 import { schemaFor, typesForAgents } from "../vocab";
 import { authRoutes } from "../auth/routes";
@@ -52,6 +54,13 @@ api.get("/types/:type", validated("getTypeSchema"), (c) => {
   if (!schema) return c.json({ error: "not_found", message: `No type is named "${name}". Name a class (Recipe, Palette, artifact:Palette), a media type (text/markdown), or application/ld+json;<Class>; list_types lists them all.` }, 404);
   c.header("cache-control", "public, max-age=300");
   return c.json(schema);
+});
+// Shared records of a class by name, for an editor's suggestions (plans/58, decision 6).
+api.get("/lookup", validated("lookupRecords"), async (c) => {
+  const { class: type, q } = c.var.validated.query as { class: string; q: string };
+  if (!lookupClasses(type)) return c.json({ error: "invalid", message: `The catalog lists no Wikidata classes for "${type}"; lookup knows ${wikidataClasses().map((w) => w.type).filter((t, i, a) => a.indexOf(t) === i).join(", ")}.` }, 400);
+  c.header("cache-control", "private, max-age=3600");
+  return c.json({ q, results: await lookup(fetch, type, q) });
 });
 api.route("/auth", authRoutes());
 api.route("/me", me);

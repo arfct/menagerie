@@ -1,5 +1,6 @@
 import type { MenuEntry } from "../components/ContextMenu";
 import { canRender } from "../components/Renderer";
+import { makeFromPath, makesFrom } from "./madeFrom";
 import { markWordsFor, typeMeta, type CollectionSummary, type Item } from "./types";
 
 // The context menus' entries (ContextMenu), one builder per kind of thing.
@@ -71,6 +72,8 @@ export function itemEntries(o: {
   // An item opens as a dialog over the list, which keeps its place.
   const out: MenuEntry[] = [{ label: "Open", icon: "open", onSelect: () => deps.navigate(to, { preventScrollReset: true }) }];
   if (canEdit && canRender(e, "edit")) out.push({ label: "Edit", icon: "edit", onSelect: () => deps.navigate(`${to}${to.includes("?") ? "&" : "?"}edit=1`, { preventScrollReset: true }) });
+  // Types made from this thing (plans/58): "New <label>" opens the new type's editor, handed this thing.
+  if (signedIn) for (const m of makesFrom(e)) out.push({ label: m.label, icon: "add", onSelect: () => deps.navigate(makeFromPath(m, e.id)) });
   if (canEdit)
     out.push({
       label: item.note ? "Edit note" : "Add a note",

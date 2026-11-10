@@ -1,5 +1,6 @@
 import { anchorSource } from "../entities/anchors";
 import { kgResolver } from "./kg";
+import { wikidataResolver } from "../wikidata/things";
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere, type MemberCheck } from "../entities/access";
@@ -26,7 +27,8 @@ import { pageOf } from "../entities/page";
 
 // Order matters: the first resolver with candidates wins. Open Library before Apple for books (it carries the identifiers that dedupe); both before the page scrapers, since a store link is a lookup, not a page. Typefaces and routes kept as links read their sites' pages by host. JSON-LD of any known type, then a titled link, come last.
 // A Knowledge Graph link with a type to keep it as goes before places, which would otherwise read a film's name as a place's (plans/50).
-export const RESOLVERS: Resolver[] = [kgResolver, placesResolver, recipesResolver, openLibraryResolver, appleResolver, productsResolver, colorsResolver, fontsResolver, trailsResolver, ldResolver, linkResolver];
+// A Wikidata or Wikipedia link, or a wikidata: id, names its item exactly, so it goes first (plans/58).
+export const RESOLVERS: Resolver[] = [wikidataResolver, kgResolver, placesResolver, recipesResolver, openLibraryResolver, appleResolver, productsResolver, colorsResolver, fontsResolver, trailsResolver, ldResolver, linkResolver];
 
 export interface ResolveRequest {
   type: string;
@@ -47,6 +49,7 @@ export function sniffSubtype(type: string, subtype: string | null | undefined, h
   if (hint.uri?.startsWith("google-place:") || hint.uri?.startsWith("osm:")) return "Place";
   if (hint.uri?.startsWith("gtin:") || hint.uri?.startsWith("asin:")) return "Product";
   if (hint.uri?.startsWith("isbn:") || hint.uri?.startsWith("olwork:")) return "Book";
+  if (hint.uri?.startsWith("imdb:nm")) return "Person";
   if (hint.uri?.startsWith("imdb:")) return "Movie";
   if (hint.uri?.startsWith("bundle:")) return "SoftwareApplication";
   // An Apple id alone says only that it is some work; the lookup tells which.

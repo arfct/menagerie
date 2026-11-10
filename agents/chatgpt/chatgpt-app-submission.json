@@ -212,6 +212,18 @@
         "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
       }
     },
+    "credits": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads who did what on a film, series, book, or album; it changes nothing the person keeps. It may add the shared public record of a credited person (a public figure found by a Wikidata id), which every account sees as the same record.",
+        "open_world_justification": "Reads the work's public Wikidata item and its English Wikipedia article's Cast section, keyless and cached for 30 days per work.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "export_entity": {
       "annotations": {
         "readOnlyHint": true,

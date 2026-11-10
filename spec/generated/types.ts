@@ -707,6 +707,48 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who did what on a creative work, cast with the characters they played first
+         * @description Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work.
+         */
+        get: operations["getCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared records of a class by name, for an editor's suggestions
+         * @description Plans/58, decision 6. Wikidata items whose name matches `q` and whose class is one the catalog lists for `class` (a Person is a human, Q5), with a picture where Wikidata has one. A renderer in edit mode asks through `port.post({ lookup })`; the product answers with this list. A chosen result is written into a body as `{ "@type": class, "sameAs": "wikidata:Q…", "name": … }`; the record is made when the body is saved.
+         */
+        get: operations["lookupRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}/preview": {
         parameters: {
             query?: never;
@@ -2308,6 +2350,40 @@ export type components = {
             warnings?: string[];
             /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
             problems?: components["schemas"]["BodyProblem"][];
+        };
+        /** @description One credit on a work (plans/58): who did it, in which role, and for an actor the character's name as the source gives it. */
+        Credit: {
+            /** @enum {string} */
+            role: "actor" | "director" | "author" | "performer" | "composer";
+            /** @description The character an actor played, from the Wikipedia article's Cast section or Wikidata's character role. Absent when no source names one. */
+            characterName?: string;
+            person: {
+                name: string;
+                /** @description The shared Person record's id, `wikidata:Q…`; null for a name no source links. */
+                sameAs: string | null;
+                /**
+                 * Format: uri
+                 * @description A portrait from Wikimedia Commons, when Wikidata has one.
+                 */
+                image?: string | null;
+            };
+            /** @description In Wikidata's cast but not the article's: an uncredited part or a cameo. */
+            uncredited?: boolean;
+            /** @description Credit order within the role. */
+            order: number;
+            /**
+             * Format: uri
+             * @description Where the row came from: the article's Cast section or the work's Wikidata item.
+             */
+            source: string;
+        };
+        LookupResult: {
+            name: string;
+            /** @description `wikidata:Q…` */
+            sameAs: string;
+            /** Format: uri */
+            image: string | null;
+            description: string | null;
         };
         /** @description A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url. */
         Anchor: {
@@ -4027,6 +4103,56 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["Error"];
+        };
+    };
+    getCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credits, actors first in credit order, then the other roles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Credit"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    lookupRecords: {
+        parameters: {
+            query: {
+                class: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to ten matches, best first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        q: string;
+                        results: components["schemas"]["LookupResult"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     getEntityPreview: {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, scriptFor, trustFor, type Entry, type Mode } from "@menagerie/renderers/registry";
-import type { Draft, Handle, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
+import type { Draft, Handle, LookupAnswer, MadeFrom, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
+import { answerLookup } from "../lib/madeFrom";
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
@@ -32,6 +33,8 @@ export type RendererProps = {
   onMessage?: (message: RendererMessage) => void;
   /** Many mode: the item the reader is pointing at, for the view to bring forward (Handle.focus). Page renderers only. */
   focus?: string | null;
+  /** Edit mode, making a type from a thing (plans/58): the thing and its credits, as `params.from`. */
+  from?: MadeFrom;
 };
 
 export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
@@ -167,7 +170,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
   }, [cb]);
 }
 
-function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, entry }: RendererProps & { entry: Entry }) {
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
@@ -195,6 +198,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
     ...(readonly ? { readonly: true } : {}),
+    ...(from && mode === "edit" ? { from } : {}),
     // The product always draws a renderer inside its own page: the item view has the title and the actions.
     display: "inline",
   });
@@ -221,6 +225,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
           post: (m) => {
             if (m.rendered) setState("ready");
             if (typeof m.resize === "number") setGrown(m.resize);
+            // An editor asks for shared records by name (plans/58); the answer goes back through update.
+            if (m.lookup && mode === "edit") void answerLookup(m.lookup).then((answer: LookupAnswer) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), lookup: answer }));
             message.current?.(m);
           },
         });
@@ -234,7 +240,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
       handle.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, script, base, preview?.url, preview?.hash, page?.url, page?.embeddable]);
+  }, [entity.id, entity.media_type, entity.subtype, body, itemsKey, mode, image, readonly, script, base, preview?.url, preview?.hash, page?.url, page?.embeddable, from]);
 
   useEffect(() => {
     handle.current?.focus?.(focus ?? null);
@@ -277,6 +283,9 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
       if (e.data?.ready && !sent) send();
       if (e.data?.rendered) setState("ready");
       if (typeof e.data?.resize === "number" && height === "auto") setGrown(e.data.resize);
+      // A framed editor's lookup (plans/58) is answered the same way, as the next params with `lookup` set.
+      const asked = (e.data as RendererMessage | null)?.lookup;
+      if (asked && mode === "edit" && typeof asked.q === "string" && typeof asked.class === "string") void answerLookup({ class: asked.class, q: asked.q }).then((answer) => frame.contentWindow?.postMessage({ ...(lastText !== undefined ? { body: lastText } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline", lookup: answer }, "*"));
       message.current?.(e.data as RendererMessage);
     };
     const send = async () => {

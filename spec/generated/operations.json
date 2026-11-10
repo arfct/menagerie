@@ -1667,6 +1667,85 @@
     ]
   },
   {
+    "operationId": "getCredits",
+    "method": "GET",
+    "path": "/entities/{id}/credits",
+    "mount": "api",
+    "summary": "Who did what on a creative work, cast with the characters they played first",
+    "description": "Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work.",
+    "tags": [
+      "entities"
+    ],
+    "tool": "credits",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": true,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
+    "operationId": "lookupRecords",
+    "method": "GET",
+    "path": "/lookup",
+    "mount": "api",
+    "summary": "Shared records of a class by name, for an editor's suggestions",
+    "description": "Plans/58, decision 6. Wikidata items whose name matches `q` and whose class is one the catalog lists for `class` (a Person is a human, Q5), with a picture where Wikidata has one. A renderer in edit mode asks through `port.post({ lookup })`; the product answers with this list. A chosen result is written into a body as `{ \"@type\": class, \"sameAs\": \"wikidata:Q…\", \"name\": … }`; the record is made when the body is saved.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "class",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      {
+        "name": "q",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "400"
+    ]
+  },
+  {
     "operationId": "getEntityPreview",
     "method": "GET",
     "path": "/entities/{id}/preview",

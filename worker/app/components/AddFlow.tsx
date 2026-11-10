@@ -5,10 +5,12 @@ import { Link, useGo } from "../lib/nav";
 import { afterWrite } from "../lib/queries";
 import { Icon } from "./Icon";
 import { DraftDrawing, Renderer } from "./Renderer";
+import { loadFrom } from "../lib/madeFrom";
+import { entries as catalogEntries } from "@menagerie/spec/catalog";
 import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
-import type { Draft } from "@menagerie/renderers/index";
+import type { Draft, MadeFrom } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { ACCEPT, textType } from "../lib/file-types";
@@ -95,7 +97,7 @@ export interface SaveResult {
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, startWithMaker = false, announce = true, bare = false, resolveInitial = true }: { /** False puts `initial` in the field without looking it up (plans/52: dropped text). */ resolveInitial?: boolean; collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, from = null, startWithMaker = false, announce = true, bare = false, resolveInitial = true }: { /** False puts `initial` in the field without looking it up (plans/52: dropped text). */ resolveInitial?: boolean; collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; /** The thing a type made from things is made from (plans/58): its editor gets it, and its credits when the type asks, as `params.from`. */ from?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -466,7 +468,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
       </div>
 
       {making ? (
-        <MakeFlow maker={MAKERS.find((m) => m.key === making)!} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => choose("any")} onSave={saveDraft} cancelLabel="Add something else" />
+        <MakeFlow maker={MAKERS.find((m) => m.key === making)!} from={making === MAKERS.find((m) => m.key === make || m.media_type === make)?.key ? from : null} draft={draft} busy={busy} onDraft={setDraft} onCancel={() => choose("any")} onSave={saveDraft} cancelLabel="Add something else" />
       ) : (
         <textarea
           ref={field}
@@ -516,11 +518,22 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
 }
 
 /** The renderer in edit mode, with the product's Cancel and Save around it (plans/13, Edit), and under it the drawing of the draft when the type draws in the frame (plans/42). */
-function MakeFlow({ maker, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
+function MakeFlow({ maker, from = null, draft, busy, onDraft, onCancel, onSave, cancelLabel }: { maker: (typeof MAKERS)[number]; from?: string | null; draft: Draft | null; busy: boolean; onDraft: (d: Draft) => void; onCancel: () => void; onSave: () => void; cancelLabel?: string }) {
   const entity = { id: "", media_type: maker.media_type, subtype: maker.subtype, title: null };
+  // Made from a thing (plans/58): the thing and the reads its catalog entry names, fetched before the editor mounts.
+  const [made, setMade] = useState<{ id: string; params: MadeFrom | null } | null>(null);
+  useEffect(() => {
+    if (!from) return;
+    let gone = false;
+    const reads = (maker.subtype && (catalogEntries as Record<string, { from?: { with: string[] } }>)[maker.subtype]?.from?.with) || [];
+    void loadFrom(from, reads).then((params) => { if (!gone) setMade({ id: from, params }); }, () => { if (!gone) setMade({ id: from, params: null }); });
+    return () => { gone = true; };
+  }, [from, maker.subtype]);
+  if (from && made?.id !== from) return <p className="body-medium muted">Reading what it is made from…</p>;
   return (
     <div className="flex flex-col gap-4">
-      <Renderer entity={entity} mode="edit" className="bare" onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
+      {from && !made?.params && <p className="body-medium text-error">Could not read the thing this is made from.</p>}
+      <Renderer entity={entity} mode="edit" className="bare" from={made?.params ?? undefined} onMessage={(m) => { if (m.draft) onDraft(m.draft); }} />
       <DraftDrawing entity={entity} draft={draft} />
       <div className="flex flex-wrap items-center gap-2">
         {draft?.title && <span className="body-medium muted truncate">{draft.title}</span>}

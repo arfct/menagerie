@@ -23,6 +23,7 @@ import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type M
 import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
+import { getCredits } from "../credits/credits";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
@@ -246,6 +247,13 @@ entities.delete("/:id/anchors", validated("removeAnchor"), requireScope("write:c
   const res = await c.env.DB.prepare("DELETE FROM entity_anchor WHERE entity_id = ? AND url = ? AND added_by = ?").bind(c.var.validated.params.id!, url, viewer.personId).run();
   if (!res.meta.changes) return c.json({ error: "not_found", message: "No link you added has that address" }, 404);
   return c.body(null, 204);
+});
+
+// Who did what on a creative work (plans/58, decision 4): Wikidata's people by role, the article's cast with its characters first.
+entities.get("/:id/credits", validated("getCredits"), requireScope("read"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  return c.json(await getCredits(c.env, row, c.var.viewer!.personId));
 });
 
 entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {

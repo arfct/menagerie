@@ -56,6 +56,16 @@
         "icon": "palette"
       }
     },
+    "application/ld+json;DreamCast": {
+      "script": "/r/dream-cast.js",
+      "modes": [
+        "one",
+        "preview",
+        "edit"
+      ],
+      "label": "Dream Cast",
+      "make": "Recast"
+    },
     "text/vnd.menagerie.colors": {
       "script": "/r/colors.js",
       "modes": [

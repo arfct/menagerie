@@ -1,0 +1,164 @@
+{
+  "@context": "https://types.artifact.com/context.jsonld",
+  "@type": "DreamCast",
+  "name": "Rope, recast",
+  "about": {
+    "@type": "Movie",
+    "sameAs": "imdb:tt0040746",
+    "name": "Rope",
+    "datePublished": "1948",
+    "director": {
+      "@type": "Person",
+      "sameAs": "wikidata:Q7374",
+      "name": "Alfred Hitchcock"
+    }
+  },
+  "roles": [
+    {
+      "@type": "Recast",
+      "characterName": "Rupert Cadell",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q102462",
+        "name": "James Stewart",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Annex_-_Stewart%2C_James_%28Call_Northside_777%29_01.jpg?width=240"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q352180",
+        "name": "Bradley Whitford",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Bradleywhitford.jpg?width=240"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Brandon Shaw",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q1336879",
+        "name": "John Dall",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/John_Dall.jpg?width=240"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q374273",
+        "name": "Armie Hammer",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Armie_Hammer_Final_Portrait_Red_Carpet_Berlinale_2017.jpg?width=240"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Phillip Morgan",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q240076",
+        "name": "Farley Granger",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Farley_Granger_1951_press_photo.jpg?width=240"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q27898655",
+        "name": "Josh O'Connor"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Mr. Henry Kentley",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q527735",
+        "name": "Cedric Hardwicke"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q224159",
+        "name": "William H. Macy"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Mrs. Anita Atwater",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q443743",
+        "name": "Constance Collier",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Constance_Collier.jpg?width=240"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q873",
+        "name": "Meryl Streep",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Meryl_Streep-_Press_conference_for_the_film_%22The_Devil_Wears_Prada_2%22_-_55194765350_%28cropped1%29.jpg?width=240"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Kenneth Lawrence",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q3037999",
+        "name": "Douglas Dick"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q19877770",
+        "name": "Timothée Chalamet",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Timoth%C3%A9e_Chalamet-63541_%28cropped%29.jpg?width=240"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Mrs. Wilson",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q3047626",
+        "name": "Edith Evanson"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q235302",
+        "name": "Carol Kane"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "David Kentley",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q18223637",
+        "name": "Dick Hogan"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q273136",
+        "name": "Ryan Phillippe"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Janet Walker",
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q275340",
+        "name": "Joan Chandler"
+      },
+      "actor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q17380672",
+        "name": "Margaret Qualley",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Margaret_Qualley_at_the_2025_Cannes_Film_Festival_01.jpg?width=240"
+      }
+    },
+    {
+      "@type": "Recast",
+      "characterName": "Man Walking in Street",
+      "uncredited": true,
+      "originalActor": {
+        "@type": "Person",
+        "sameAs": "wikidata:Q7374",
+        "name": "Alfred Hitchcock",
+        "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Hitchcock%2C_Alfred_02.jpg?width=240"
+      }
+    }
+  ]
+}

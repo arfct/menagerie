@@ -1,0 +1,72 @@
+{
+  "rope": {
+    "imdb": "tt0040746",
+    "wikidata": "Q109564",
+    "title": "Rope (film)",
+    "section": "2",
+    "line": "Cast"
+  },
+  "the-matrix": {
+    "imdb": "tt0133093",
+    "wikidata": "Q83495",
+    "title": "The Matrix",
+    "section": "2",
+    "line": "Cast"
+  },
+  "knives-out": {
+    "imdb": "tt8946378",
+    "wikidata": "Q57982486",
+    "title": "Knives Out",
+    "section": "2",
+    "line": "Cast"
+  },
+  "casablanca": {
+    "imdb": "tt0034583",
+    "wikidata": "Q132689",
+    "title": "Casablanca (film)",
+    "section": "2",
+    "line": "Cast"
+  },
+  "parasite": {
+    "imdb": "tt6751668",
+    "wikidata": "Q61448040",
+    "title": "Parasite (2019 film)",
+    "section": "2",
+    "line": "Cast"
+  },
+  "the-godfather": {
+    "imdb": "tt0068646",
+    "wikidata": "Q47703",
+    "title": "The Godfather",
+    "section": "2",
+    "line": "Cast"
+  },
+  "primer": {
+    "imdb": "tt0390384",
+    "wikidata": "Q1434995",
+    "title": "Primer (film)",
+    "section": "2",
+    "line": "Cast"
+  },
+  "paddington": {
+    "imdb": "tt1109624",
+    "wikidata": "Q15055478",
+    "title": "Paddington (film)",
+    "section": "2",
+    "line": "Cast"
+  },
+  "rear-window": {
+    "imdb": "tt0047396",
+    "wikidata": "Q34414",
+    "title": "Rear Window",
+    "section": "2",
+    "line": "Cast"
+  },
+  "everything-everywhere-all-at-once": {
+    "imdb": "tt6710474",
+    "wikidata": "Q83808444",
+    "title": "Everything Everywhere All at Once",
+    "section": "2",
+    "line": "Cast"
+  }
+}

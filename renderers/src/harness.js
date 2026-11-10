@@ -20,9 +20,16 @@
 // swaps its data and style rather than rebuild); without one, the harness
 // tears down and draws again. A mode the module lacks falls back to `one`,
 // then to a line saying so.
+//
+// Lookup (plans/58): an editor asks for shared records by name with
+// `port.post({ lookup: { class: "Person", q } })`, or `await
+// port.lookup("Person", q)`, which posts the same and resolves with the
+// results. The host answers with `update({ ...params, lookup: { q, results }
+// })`; the harness hands that to the handle's `lookup(answer)` (or `update`)
+// and never redraws for it, so an editor keeps what was typed.
 import { ensureStyle } from "./el.js";
 
-/** @param {{ style?: [string, string], one?: Function, preview?: Function, many?: Function, edit?: Function }} modes */
+/** @param {import("./harness").Modes} modes */
 export function defineRenderer(modes) {
   return function mount(host, params, port) {
     if (modes.style) ensureStyle(modes.style[0], modes.style[1]);
@@ -56,8 +63,31 @@ export function defineRenderer(modes) {
       observer.observe(el);
     };
 
+    // Lookups waiting for the host's answer, by query; the latest wins.
+    const waiting = new Map();
+    const answer = (found) => {
+      const resolve = waiting.get(found.q);
+      waiting.delete(found.q);
+      resolve?.(found.results ?? []);
+      if (handle && typeof handle.lookup === "function") handle.lookup(found);
+      else if (handle && typeof handle.update === "function") handle.update({ ...current, lookup: found });
+    };
+    const lookup = (cls, q) =>
+      new Promise((resolve) => {
+        waiting.get(q)?.([]);
+        waiting.set(q, resolve);
+        port.post({ lookup: { class: cls, q } });
+      });
+
     let mode = null;
+    let current = params;
     const draw = (p) => {
+      // A lookup's answer for the drawing that asked: no redraw.
+      if (p.lookup && p.mode === mode) {
+        answer(p.lookup);
+        return;
+      }
+      current = p;
       if (handle && typeof handle.update === "function" && p.mode === mode) {
         handle.update(p);
         return;
@@ -65,7 +95,7 @@ export function defineRenderer(modes) {
       mode = p.mode;
       const gen = ++generation;
       dispose();
-      const safePort = p.readonly ? { post: (m) => { if (!("draft" in m) && !("reorder" in m)) port.post(m); } } : port;
+      const safePort = p.readonly ? { post: (m) => { if (!("draft" in m) && !("reorder" in m)) port.post(m); }, lookup } : { post: (m) => port.post(m), lookup };
       const fn = modes[p.mode] ?? modes.one;
       const done = (h) => {
         if (gen !== generation) { if (typeof h === "function") h(); else h?.dispose?.(); return; }

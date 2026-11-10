@@ -20,4 +20,5 @@ export const RENDERERS = {
   "/r/filters.js": () => import("./filters.js"),
   "/r/search.js": () => import("./search.js"),
   "/r/typeface.js": () => import("./typeface.js"),
+  "/r/dream-cast.js": () => import("./dream-cast.js"),
 };

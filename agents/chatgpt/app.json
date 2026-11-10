@@ -7,6 +7,10 @@
     "category": "PRODUCTIVITY"
   },
   "justifications": {
+    "credits": {
+      "read_only_justification": "Reads who did what on a film, series, book, or album; it changes nothing the person keeps. It may add the shared public record of a credited person (a public figure found by a Wikidata id), which every account sees as the same record.",
+      "open_world_justification": "Reads the work's public Wikidata item and its English Wikipedia article's Cast section, keyless and cached for 30 days per work."
+    },
     "resolve_entity": {
       "open_world_justification": "Turns a URL, a name, or an identifier into candidate things. For a URL it fetches that public page once to read its structured data; it writes nothing and stores nothing until the person adds a candidate to a list."
     },

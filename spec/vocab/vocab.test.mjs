@@ -150,6 +150,15 @@ describe("checking a body", () => {
     assert.deepEqual(checkBody("Palette", { "@type": ["CreativeWork", "artifact:Palette"], name: "x" }).map((p) => p.path), ["/colors"]);
   });
 
+  it("holds a Dream Cast to its roles: Rope fits, a role must name its character, uncredited is a boolean (plans/59)", () => {
+    assert.deepEqual(checkBody("DreamCast", entries.DreamCast.example), []);
+    assert.equal(/** @type {any} */ (entries.DreamCast.example).roles.length, 10);
+    const problems = checkBody("DreamCast", { "@type": "DreamCast", name: "x", about: "Rope", roles: [{ "@type": "Recast", uncredited: "yes" }] });
+    assert.deepEqual(problems.map((p) => p.path), ["/roles/0/characterName", "/roles/0/uncredited"]);
+    assert.deepEqual(checkBody("DreamCast", { "@type": "DreamCast", name: "x", about: "Rope", roles: { "@type": "Recast", characterName: "A" } }).map((p) => p.path), ["/roles"], "roles is ordered, so a list");
+    assert.equal(shapeLine("DreamCast"), "name, about, roles[]: {characterName, originalActor, actor, uncredited}, description?, creator?");
+  });
+
   it("takes a single value or a list wherever JSON-LD does, and leaves schema.org types alone", () => {
     assert.deepEqual(checkBody("Prompt", { "@type": "Prompt", name: "a", text: "b", keywords: "one" }), []);
     assert.deepEqual(checkBody("Prompt", { "@type": "Prompt", name: "a", text: "b", keywords: ["one", "two"] }), []);
