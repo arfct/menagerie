@@ -65,7 +65,7 @@ export async function getItems(fetcher: typeof fetch, ids: string[], props = "la
   const unique = [...new Set(ids.filter((i) => qid(i)))];
   for (let i = 0; i < unique.length; i += 50) {
     const batch = unique.slice(i, i + 50);
-    const url = `${WIKIDATA_API}?${new URLSearchParams({ action: "wbgetentities", ids: batch.join("|"), props, languages: "en", sitefilter: "enwiki", format: "json" })}`;
+    const url = `${WIKIDATA_API}?${new URLSearchParams({ action: "wbgetentities", ids: batch.join("|"), props, languages: "en|mul", sitefilter: "enwiki", format: "json" })}`;
     const got = (await wikimediaJson(fetcher, url)) as { entities?: Record<string, WikidataItem> } | null;
     for (const [id, e] of Object.entries(got?.entities ?? {})) if (!e.missing) out.set(id, { ...e, id });
   }
@@ -151,7 +151,8 @@ export async function searchItems(fetcher: typeof fetch, q: string, limit = 20):
 
 // Reading an item's statements.
 
-export const label = (e: WikidataItem): string | null => e.labels?.en?.value ?? null;
+/** An item's English name, else its default name for all languages (`mul`): Wikidata moves names spelled the same everywhere to `mul` (Meryl Streep, Q873, has no `en` label). */
+export const label = (e: WikidataItem): string | null => e.labels?.en?.value ?? e.labels?.mul?.value ?? null;
 export const description = (e: WikidataItem): string | null => e.descriptions?.en?.value ?? null;
 export const enwikiTitle = (e: WikidataItem): string | null => e.sitelinks?.enwiki?.title ?? null;
 

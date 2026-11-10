@@ -95,7 +95,8 @@ async function handle(env: Env, ctx: ExecutionContext, viewer: Viewer, authoriza
             "Tools that widen an audience or delete return input_required; show the message and retry with requestState once the person agrees. " +
             "Limits, per token: 360 requests and 360 writes a minute, and 5,000 things written an hour and 20,000 a day (a write costs the number of things in it). " +
             "Use the bulk tools (add_items, update_items, move_items, copy_items, remove_items, set_order, mark_things) rather than one call per thing; on a 429, wait as its message says. " +
-            "A Person is a public figure found by a wikidata: or imdb: id (someone the person knows is a Contact); credits answers who did what on a film, series, book, or album.",
+            "A Person is a public figure found by a wikidata: or imdb: id (someone the person knows is a Contact); credits answers who did what on a film, series, book, or album. " +
+            "A Recast (subtype DreamCast) recasts a film: lookup or resolve_entity finds the film's wikidata: id, resolve_entity then create_entity stores it, credits gives its cast and character names, and get_type_schema DreamCast gives the body; give about.url (the film's Wikipedia or IMDb page) for its poster. Portraits and the poster are filled on save.",
         });
       case "ping":
         return ok(id, {});

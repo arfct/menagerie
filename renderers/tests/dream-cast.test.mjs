@@ -29,7 +29,8 @@ Man Walking in Street (uncredited) — Alfred Hitchcock → (not recast — orig
 test("the text export is the plan's block, byte for byte", () => {
   assert.equal(toText(ROPE), EXPECTED);
   assert.equal(toText(JSON.stringify(ROPE)), EXPECTED, "the body as stored, as text");
-  assert.equal(toText(entries.DreamCast.example), EXPECTED, "the catalog's example reads the same");
+  // The catalog's example is another film (an agent's request is often Rope; the example should not answer it).
+  assert.match(toText(entries.DreamCast.example).split("\n")[0], /^Recast of The Maltese Falcon \(1941\), directed by John Huston\.$/);
   assert.deepEqual(Buffer.from(toText(ROPE), "utf8"), Buffer.from(EXPECTED, "utf8"));
   const plan = readFileSync(new URL("../../plans/59-dreamcast.md", import.meta.url), "utf8");
   assert.ok(plan.includes("```\n" + EXPECTED + "\n```"), "the plan's summary holds the same block");

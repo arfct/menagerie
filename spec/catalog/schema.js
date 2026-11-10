@@ -156,7 +156,8 @@ function propertySchema(name, shape, card, defs) {
     name,
     id: t?.id ?? null,
     label: t?.label ?? name,
-    comment: t?.comment ?? "",
+    // What the property means in this type, where the catalog says, before the vocabulary's general comment.
+    comment: shape?.notes?.[name] ?? t?.comment ?? "",
     range: t?.range.map((r) => r.replace(/^schema:/, "")) ?? [],
     members: t && t.range.length && t.range.every((r) => vocab.isEnumeration(r)) ? t.range.flatMap((r) => vocab.membersOf(r).map((m) => m.name)) : [],
     source: t?.source ?? "schema.org",
@@ -436,6 +437,7 @@ export function validateAgainstVocabulary() {
     if (t.source === "artifact" && e.parent && !t.parents.map(entryName).includes(e.parent)) problems.push(`${name}: the catalog's parent ${e.parent} is not the vocabulary's (${t.parents.join(", ")})`);
     for (const p of e.shape?.properties ?? []) if (!vocab.term(p) || vocab.term(p)?.kind !== "property") problems.push(`${name}: shape names ${p}, which is not a property in the vocabulary`);
     for (const r of e.shape?.required ?? []) if (!e.shape?.properties.includes(r)) problems.push(`${name}: requires ${r} but does not list it`);
+    for (const n of Object.keys(e.shape?.notes ?? {})) if (!e.shape?.properties.includes(n)) problems.push(`${name}: has a note on ${n} but does not list it`);
     for (const c of e.card ?? []) if (!vocab.term(c)) problems.push(`${name}: card field ${c} is not a term`);
     if (e.shape && !e.example) problems.push(`${name}: shaped but has no example`);
     if (e.example) for (const p of checkBody(name, e.example)) problems.push(`${name}: its example misses the schema at ${p.message}`);
