@@ -196,6 +196,17 @@ describe("a saved Dream Cast gets the pictures it lacks (plan 58, decision 7, wr
     expect((bodyOf(stored.entity).about as Json).image).toBe("https://commons.wikimedia.org/wiki/Special:FilePath/Rope_Film_Poster.jpg");
   });
 
+  it("takes a stored film's poster from its preview's source when its body has none", async () => {
+    const film = await putEntity(env, { mediaType: LD_JSON, subtype: "Movie", bytes: enc(JSON.stringify({ "@type": "Movie", name: "Rope" })), aliases: ["imdb:tt0000417"], ownerId: "someone" });
+    const poster = "https://image.tmdb.org/t/p/original/rope.jpg";
+    await env.DB.prepare("UPDATE entity SET preview_src = ? WHERE id = ?").bind(poster, film.entity.id).run();
+    vi.stubGlobal("fetch", wikimedia());
+    const body = clone();
+    delete (body.about as Json).image;
+    (body.about as Json).sameAs = "imdb:tt0000417";
+    expect((bodyOf((await save(body)).entity).about as Json).image).toBe(poster);
+  });
+
   it("keeps an image the body has, and the shared Person's picture is used without a read", async () => {
     const body = clone();
     castOf(body)[0]!.originalActor.image = "https://example.com/mine.jpg";

@@ -54,12 +54,15 @@ async function recordImage(env: Env, ref: string, work: boolean): Promise<string
   const types = work ? WORK_TYPES : new Set(["Person"]);
   const row = (await findByAlias(env, ref, [""])).find((r) => r.subtype && types.has(r.subtype) && r.body);
   if (!row) return null;
+  let image: unknown = null;
   try {
-    const image = (JSON.parse(row.body!) as { image?: unknown }).image;
-    return typeof image === "string" && image ? image : null;
+    image = (JSON.parse(row.body!) as { image?: unknown }).image;
   } catch {
-    return null;
+    image = null;
   }
+  if (typeof image === "string" && image) return image;
+  // A stored film's poster is often only its preview's source (an image.tmdb.org or store artwork URL), not in its body.
+  return work && row.preview_src && /^https:\/\//.test(row.preview_src) ? row.preview_src : null;
 }
 
 /** Pictures by ref (`wikidata:…` or `imdb:…`) for the ids asked. */
