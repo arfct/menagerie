@@ -76,6 +76,9 @@ Depends on plan 58 steps 1, 3 and 4.
 
 ## Built
 
+- **Poster at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn at its own aspect left of the heading and the three rows. Wikidata bodies for works take the poster property (P3383) before the image (P18).
+- **Narrow: top to bottom.** Under 600px of width (a container query, so a narrow column counts too), the poster sits small beside the heading and the roles run one per line: original, character, recast. The drawing reports its height, so the stack grows to fit and the page scrolls.
+
 - **Shown in full by default.** The catalog entry's display is `view: stack` and `frame: false`: a collection of Dream Casts draws each one whole, at full width, on the page's own background, and the card has no tinted frame. The stack view now honours the Frames setting (plans/30), so any collection can turn the box off, and Frames shows in View settings for Stack.
 
 Steps 1 to 3. Step 3 was run on a local dev server with plan 58 merged in: a saved Rope (alias `imdb:tt0040746`) offers "New Dream Cast" in its context menu; choosing it opens the editor filled from live `credits` (9 characters from Wikipedia, the uncredited cameo from Wikidata, with portraits); a Dream Cast stored through the API draws as the card and as the three rows in the item view. Saving from the editor's own Save button was not driven; the store was exercised through the API. Steps 1 and 2 were first built before plan 58's pieces landed. What the branch holds:

@@ -1,10 +1,12 @@
 // Dream Cast renderer (plans/59): a person's recasting of a work with a
-// cast, stored as application/ld+json;DreamCast. One: the work's title,
-// year and director, then three aligned rows, one column per role in
+// cast, stored as application/ld+json;DreamCast. One: the work's poster at
+// the left, its title, year and director, then three aligned rows, one column per role in
 // billing order, scrolling sideways together: the original actors'
 // portraits, the character names, the recast actors' portraits. A kept role
 // shows the original again in the bottom row, dimmed and labelled kept; a
 // person with no portrait gets their initials on a tile of the same size.
+// Narrower than 600px, the poster sits beside the heading and the roles run
+// top to bottom, one per line, at the width there is.
 // Preview (the card): the same rows for the first four roles, no heading.
 // Edit: a table of roles drafted from the work's credits (params.from, plans
 // 58 decision 5) or from the body, with a field per role for the recast whose
@@ -18,12 +20,21 @@ export const CONTEXT = "https://types.artifact.com/context.jsonld";
 export const PREVIEW_ROLES = 4;
 
 const CSS = `
-.r-dream-cast { font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
+.r-dream-cast { display: block; font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
 .r-dream-cast .head { padding: 4px 0 14px; }
 .r-dream-cast.full .head { padding: 16px 20px 14px; }
 .r-dream-cast h1 { font-size: 1.5em; line-height: 1.2; margin: 0; }
 .r-dream-cast h1 .year { font-weight: 400; opacity: 0.6; }
 .r-dream-cast .by { margin: 4px 0 0; opacity: 0.75; }
+/* The root is display: block (above) because the host page's .inline utility would make it inline, and an inline container has no width. */
+.r-dream-cast.full, .r-dream-cast.inline { container-type: inline-size; }
+.r-dream-cast .layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+.r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w, 168px) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 20px; }
+.r-dream-cast .layout.with-poster .poster { grid-row: 1 / span 2; align-self: start; }
+.r-dream-cast .layout > .head, .r-dream-cast .layout > .scroll { grid-column: -2; min-width: 0; }
+.r-dream-cast .poster { border-radius: 10px; overflow: hidden; background: rgba(127,127,127,0.18); min-height: 60px; }
+.r-dream-cast.full .poster { margin: 16px 0 16px 20px; }
+.r-dream-cast .poster img { width: 100%; height: auto; display: block; }
 .r-dream-cast .scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; }
 .r-dream-cast.full .scroll { padding: 0 20px 16px; }
 .r-dream-cast .rows { display: grid; grid-template-rows: auto auto auto; grid-auto-flow: column; grid-auto-columns: var(--tile-w); column-gap: var(--gap); row-gap: 10px; width: max-content; }
@@ -75,6 +86,20 @@ const CSS = `
 .r-dream-cast.edit .suggest .text { display: grid; min-width: 0; }
 .r-dream-cast.edit .suggest .line { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-dream-cast.edit .add { justify-self: start; height: 36px; padding: 0 16px; border: 1px dashed rgba(127,127,127,0.5); border-radius: 9999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+/* Narrow (a phone, or a narrow column): the poster beside the heading, then one role per line, top to bottom, at the width there is. */
+@container (max-width: 600px) {
+  .r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w-narrow, 88px) minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; }
+  .r-dream-cast .layout.with-poster .poster { grid-row: 1; align-self: start; }
+  .r-dream-cast.full .poster { margin: 16px 0 0 16px; }
+  .r-dream-cast .layout.with-poster > .head { grid-column: 2; align-self: center; }
+  .r-dream-cast .layout > .scroll { grid-column: 1 / -1; overflow-x: visible; padding-top: 12px; }
+  .r-dream-cast.full .scroll { padding: 12px 16px 16px; }
+  .r-dream-cast.full .head { padding: 16px 16px 0; }
+  .r-dream-cast.full .layout.with-poster > .head { padding: 16px 16px 0 0; }
+  .r-dream-cast .rows, .r-dream-cast .rows.labelled { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 88px) minmax(0, 1fr) minmax(0, 88px); width: auto; column-gap: 12px; row-gap: 14px; align-items: center; }
+  .r-dream-cast .label { writing-mode: horizontal-tb; transform: none; }
+  .r-dream-cast .character { border: 0; min-height: 0; padding: 0; font-size: 14px; }
+}
 @media (max-width: 640px) {
   .r-dream-cast { --tile-w: 88px; --gap: 10px; }
   .r-dream-cast.edit .table { grid-template-columns: 52px minmax(0, 1fr) 32px; }
@@ -146,12 +171,12 @@ export function rolesOf(body) {
     .map((r) => ({ characterName: str(r.characterName), original: personOf(r.originalActor), actor: personOf(r.actor), uncredited: first(r.uncredited) === true }));
 }
 
-/** The work a Dream Cast is about: `{ name, year, directors, sameAs, type }`. */
+/** The work a Dream Cast is about: `{ name, year, directors, sameAs, type, image }`; `image` is its poster. */
 export function workOf(body) {
   const b = parseBody(body);
   const about = b ? first(b.about) : null;
-  if (!about) return { name: "", year: "", directors: [], sameAs: null, type: null };
-  if (typeof about === "string") return { name: about.trim(), year: "", directors: [], sameAs: null, type: null };
+  if (!about) return { name: "", year: "", directors: [], sameAs: null, type: null, image: null };
+  if (typeof about === "string") return { name: about.trim(), year: "", directors: [], sameAs: null, type: null, image: null };
   const date = str(about.datePublished) || str(about.dateCreated) || str(about.startDate);
   return {
     name: str(about.name),
@@ -159,6 +184,7 @@ export function workOf(body) {
     directors: listOf(about.director).map(personOf).filter(Boolean).map((p) => /** @type {{ name: string }} */ (p).name).filter(Boolean),
     sameAs: str(about.sameAs) || null,
     type: str(about["@type"]) || null,
+    image: imageOf(about.image),
   };
 }
 
@@ -220,7 +246,7 @@ export function castBody({ about, roles, name }) {
   return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Dream Cast"), about: about ?? "", roles: out };
 }
 
-/** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, and director. */
+/** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, director, and poster. */
 export function aboutFromEntity(entity) {
   if (!entity) return null;
   const b = parseBody(entity.body) ?? {};
@@ -234,6 +260,8 @@ export function aboutFromEntity(entity) {
   if (date) node.datePublished = /^\d{4}/.test(date) ? date.slice(0, 4) : date;
   const directors = listOf(b.director).map(personOf).filter(Boolean).map(personNode);
   if (directors.length) node.director = directors.length === 1 ? directors[0] : directors;
+  const poster = imageOf(b.image) ?? entity.preview_url ?? null;
+  if (poster) node.image = poster;
   return node;
 }
 
@@ -311,9 +339,14 @@ function one(host, p) {
     title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
     work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
   ]) : null;
+  const src = safeSrc(work.image);
+  const poster = src ? el("div.poster", [el("img", { alt: title ? `${title} poster` : "Poster", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", src, onerror: (e) => e.target.parentElement?.remove() })]) : null;
   host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
-    head,
-    roles.length ? el("div.scroll", rows(roles, { labelled: true })) : null,
+    el(`div.layout${poster ? ".with-poster" : ""}`, [
+      poster,
+      head,
+      roles.length ? el("div.scroll", rows(roles, { labelled: true })) : null,
+    ]),
   ]));
 }
 

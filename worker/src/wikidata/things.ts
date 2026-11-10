@@ -78,7 +78,8 @@ export function bodyFor(type: string, item: WikidataItem, people: Map<string, Wi
   const body: Record<string, unknown> = { "@context": "https://schema.org", "@type": type, name: label(item) ?? item.id };
   const desc = description(item);
   if (desc) body.description = desc;
-  const image = commonsUrl(stringValue(item, "P18"));
+  // A work's poster (P3383) is its picture before any still (P18).
+  const image = commonsUrl((type === "Person" ? undefined : stringValue(item, "P3383")) ?? stringValue(item, "P18"));
   if (image) body.image = image;
   const title = enwikiTitle(item);
   if (title) body.url = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
