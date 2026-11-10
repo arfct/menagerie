@@ -11,6 +11,11 @@
       "read_only_justification": "Reads who did what on a film, series, book, or album; it changes nothing the person keeps. It may add the shared public record of a credited person (a public figure found by a Wikidata id), which every account sees as the same record.",
       "open_world_justification": "Reads the work's public Wikidata item and its English Wikipedia article's Cast section, keyless and cached for 30 days per work."
     },
+    "lookup": {
+      "read_only_justification": "Searches shared public records of a class by name (public figures, films, series, books, albums); it writes nothing.",
+      "open_world_justification": "Searches Wikidata by name, keyless, and reads Wikipedia's free lead images for the results; cached per query.",
+      "destructive_justification": "Read only: it creates, changes, and deletes nothing."
+    },
     "resolve_entity": {
       "open_world_justification": "Turns a URL, a name, or an identifier into candidate things. For a URL it fetches that public page once to read its structured data; it writes nothing and stores nothing until the person adds a candidate to a list."
     },

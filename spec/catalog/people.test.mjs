@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkAlias, entries, madeFrom, resolve, validate, wikidataClasses } from "./index.js";
+import { checkBody, typeSchema } from "./schema.js";
 
 // Plan 58 in the catalog: a Person is a public figure found by a Wikidata or
 // IMDb id, each type lists its Wikidata classes, and a type can say it is
@@ -59,5 +60,31 @@ describe("public people and made-from (plans/58)", () => {
     assert.match(bad({ classes: ["Nope"], with: [] }).join(), /from class Nope is unknown/);
     assert.match(bad({ classes: ["Movie"], with: ["reviews"] }).join(), /from.with names reviews/);
     assert.match(withEntry("Broken", { parent: "CreativeWork", wikidata: ["11424"] }, () => validate()).join(), /not a Q id/);
+  });
+});
+
+describe("a Recast tells an agent how to write it (plans/59)", () => {
+  it("says, in its own schema, how to name the film, give the poster, keep a role, and write a cameo", () => {
+    const s = typeSchema("DreamCast");
+    const about = s.properties.find((p) => p.name === "about");
+    assert.match(about.comment, /sameAs/);
+    assert.match(about.comment, /url/);
+    assert.match(s.json_schema.properties.about.description, /poster/);
+    const role = s.json_schema.$defs.Recast;
+    assert.match(role.properties.actor.description, /Leave actor out to keep the original/);
+    assert.match(role.properties.characterName.description, /Leave it out/);
+    // A Recast is a person's own; it takes none of CreativeWork's identifiers, so a save without one is not warned about.
+    assert.deepEqual(resolve(ld("DreamCast")).identity, []);
+    assert.ok(resolve(ld("Movie")).identity.length > 0);
+    assert.deepEqual(role.required, []);
+  });
+
+  it("has an example that fits, keeps a role, and has an uncredited part, on a film other than Rope", () => {
+    const ex = entries.DreamCast.example;
+    assert.deepEqual(checkBody("DreamCast", ex), []);
+    assert.notEqual(ex.about.name, "Rope");
+    assert.ok(ex.roles.some((r) => !r.actor));
+    assert.ok(ex.roles.some((r) => r.uncredited === true));
+    assert.match(ex.about.url, /^https:\/\/en\.wikipedia\.org\//);
   });
 });
