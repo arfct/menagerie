@@ -83,6 +83,8 @@ const CSS = `
 .r-dream-cast .person.kept .tile > :not(.kept-tag) { opacity: 0.4; filter: grayscale(1); }
 .r-dream-cast .character { display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 2.6em; padding: 6px 4px; border-top: 1px solid rgba(127,127,127,0.25); border-bottom: 1px solid rgba(127,127,127,0.25); text-align: center; font-size: 13px; font-style: italic; overflow-wrap: anywhere; }
 .r-dream-cast .character .note { font-size: 11px; font-style: normal; opacity: 0.6; }
+/* Wide, the heart sits under the recast actor; narrow, after the character's name (below). */
+.r-dream-cast .character > .heart { display: none; font-style: normal; }
 
 .r-dream-cast.preview { height: 100%; box-sizing: border-box; padding: 8px; display: grid; }
 .r-dream-cast.preview .rows { width: auto; height: 100%; min-height: 0; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 6px; row-gap: 4px; }
@@ -133,7 +135,7 @@ const CSS = `
 .r-dream-cast.edit .suggest .text { display: grid; min-width: 0; }
 .r-dream-cast.edit .suggest .line { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-dream-cast.edit .add { justify-self: start; height: 36px; padding: 0 16px; border: 1px dashed rgba(127,127,127,0.5); border-radius: 9999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
-/* Narrow (a phone, or a narrow column): the heading, the poster under it at the full width, then one role per line: the two portraits side by side, filling the width, and the character under them. */
+/* Narrow (a phone, or a narrow column): the heading, the poster under it at the full width, then one role per line: the two portraits side by side, filling the width, and under them the original's name at the left, the recast's at the right, and the character centred between them with its heart after it. */
 @container (max-width: 600px) {
   .r-dream-cast .layout, .r-dream-cast .layout.with-poster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "poster" "rows"; }
   .r-dream-cast .layout > .poster { width: auto; }
@@ -143,10 +145,17 @@ const CSS = `
   .r-dream-cast .layout > .scroll { overflow-x: visible; }
   .r-dream-cast.full .scroll, .r-dream-cast.full .layout.with-poster > .scroll { padding: 12px 16px 16px; }
   .r-dream-cast .rows { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); width: auto; row-gap: 20px; }
-  .r-dream-cast .role { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "original recast" "character character"; column-gap: 12px; row-gap: 8px; }
-  .r-dream-cast .role > .person:first-child { grid-area: original; }
-  .r-dream-cast .role > .character { grid-area: character; border: 0; min-height: 0; padding: 0; font-size: 14px; }
-  .r-dream-cast .role > .person:last-child { grid-area: recast; }
+  .r-dream-cast .role { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas: "ot ot ot ot ot ot rt rt rt rt rt rt" "on on on ch ch ch ch ch ch rn rn rn"; column-gap: 0; row-gap: 8px; align-items: start; }
+  /* The person and its link lay their tile and name straight into the role's grid; the link still takes the click. */
+  .r-dream-cast .role > .person, .r-dream-cast .role > .person > .hit { display: contents; }
+  .r-dream-cast .role > .person:first-child .tile { grid-area: ot; margin-right: 6px; }
+  .r-dream-cast .role > .person:first-child .name { grid-area: on; text-align: left; }
+  .r-dream-cast .role > .person:last-child .tile { grid-area: rt; margin-left: 6px; }
+  .r-dream-cast .role > .person:last-child .name { grid-area: rn; text-align: right; }
+  .r-dream-cast .role > .person > .heart { display: none; }
+  .r-dream-cast .role > .character { grid-area: ch; display: block; border: 0; min-height: 0; padding: 0 6px; font-size: 14px; }
+  .r-dream-cast .role > .character .note { display: block; }
+  .r-dream-cast .role > .character > .heart { display: inline-flex; min-height: 24px; margin: -4px 0 0 4px; padding: 1px 6px 1px 4px; gap: 2px; vertical-align: middle; }
 }
 @media (max-width: 640px) {
   .r-dream-cast { --tile-w: 88px; --gap: 10px; }
@@ -445,10 +454,12 @@ function heartButton(part, r, port, readonly, who) {
 function rows(roles, env, hearts = null) {
   const cells = roles.map((r) => {
     const kept = !r.actor;
-    const heart = hearts && r.part ? heartButton(r.part, hearts.parts[r.part], hearts.port, hearts.readonly, `${r.actor?.name ?? ""} as ${r.characterName || "this role"}`) : null;
+    // Two of the same heart: under the recast actor when wide, after the character when narrow; the other is display: none.
+    const heartOf = () => hearts && r.part ? heartButton(r.part, hearts.parts[r.part], hearts.port, hearts.readonly, `${r.actor?.name ?? ""} as ${r.characterName || "this role"}`) : null;
+    const heart = heartOf();
     return el("div.role", { role: "row" }, [
       personCell(r.original, { label: r.original?.name ? `Originally ${r.original.name}` : undefined }, env),
-      el("div.character", [r.characterName || "", r.uncredited ? el("span.note", "uncredited") : null]),
+      el("div.character", [r.characterName || "", r.uncredited ? el("span.note", "uncredited") : null, heartOf()]),
       personCell(kept ? r.original : r.actor, { kept, label: kept ? "Kept" : `Recast as ${r.actor?.name}`, heart }, env),
     ]);
   });
