@@ -79,9 +79,9 @@ export function bodyFor(type: string, item: WikidataItem, people: Map<string, Wi
   const body: Record<string, unknown> = { "@context": "https://schema.org", "@type": type, name: label(item) ?? item.id };
   const desc = description(item);
   if (desc) body.description = desc;
-  // A work's poster (P3383) is its picture before any still (P18).
-  // With neither, the English article's free lead image, read by the caller (plans/58).
-  const image = commonsUrl((type === "Person" ? undefined : stringValue(item, "P3383")) ?? stringValue(item, "P18")) ?? fallbackImage;
+  // A person's picture is P18, else the English article's free lead image, read by the caller (plans/58).
+  // A work's is its poster (P3383) only: its P18 and article image are stills, often of an actor.
+  const image = commonsUrl(stringValue(item, type === "Person" ? "P18" : "P3383")) ?? fallbackImage;
   if (image) body.image = image;
   const title = enwikiTitle(item);
   if (title) body.url = enwikiUrl(title);

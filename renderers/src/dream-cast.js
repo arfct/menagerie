@@ -92,7 +92,8 @@ const CSS = `
   .r-dream-cast .layout, .r-dream-cast .layout.with-poster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "poster" "rows"; }
   .r-dream-cast .layout > .poster { width: auto; }
   .r-dream-cast.full .head { padding: 16px 16px 12px; }
-  .r-dream-cast.full .poster { margin: 0 16px 4px; }
+  .r-dream-cast.full .poster { margin: 0 16px 28px; }
+  .r-dream-cast .layout > .poster { margin-bottom: 28px; }
   .r-dream-cast .layout > .scroll { overflow-x: visible; }
   .r-dream-cast.full .scroll, .r-dream-cast.full .layout.with-poster > .scroll { padding: 12px 16px 16px; }
   .r-dream-cast .rows { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); width: auto; row-gap: 20px; }

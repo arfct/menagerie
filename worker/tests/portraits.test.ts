@@ -130,8 +130,8 @@ describe("a portrait for every public Person (plan 58)", () => {
     expect(String(await image("wikidata:Q102462"))).toBe(commons("Annex_-_Stewart,_James_(Call_Northside_777)_01.jpg"));
     expect(await image("wikidata:Q5001")).toBe(commons("Josh_O'Connor.jpg"));
     expect(await image("wikidata:Q5002")).toBeUndefined();
-    // A film with no poster and no still takes the article's free image; a poster outranks a still.
-    expect(await image("wikidata:Q6001")).toBe(commons("Some_Film.jpg"));
+    // A film's picture is its poster: never its article's free image or its P18, which are stills (Rope's is James Stewart).
+    expect(await image("wikidata:Q6001")).toBeUndefined();
     expect(await image("wikidata:Q6002")).toBe(commons("Poster.jpg"));
   });
 
