@@ -207,6 +207,33 @@ describe("a saved Dream Cast gets the pictures it lacks (plan 58, decision 7, wr
     expect((bodyOf((await save(body)).entity).about as Json).image).toBe(poster);
   });
 
+  it("reads the poster from a pasted page link, or takes the link when it is an image, before any record's picture", async () => {
+    const wm = wikimedia();
+    const page = "https://www.imdb.com/title/tt0040746/";
+    const og = "https://m.media-amazon.com/images/M/rope-poster.jpg";
+    const direct = "https://example.org/posters/rope.jpg";
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input instanceof Request ? input.url : input);
+      if (u === page) return new Response(`<html><head><meta property="og:image" content="${og}"><title>Rope</title></head></html>`, { headers: { "content-type": "text/html" } });
+      if (u === direct) return new Response(new Uint8Array([0xff, 0xd8]), { headers: { "content-type": "image/jpeg" } });
+      return wm(input, init);
+    });
+    const body = clone();
+    delete (body.about as Json).image;
+    (body.about as Json).url = page;
+    const fromPage = bodyOf((await save(body)).entity).about as Json;
+    expect(fromPage.image).toBe(og);
+    expect(fromPage.url).toBe(page);
+    const image = clone();
+    delete (image.about as Json).image;
+    (image.about as Json).url = direct;
+    expect((bodyOf((await save({ ...image, name: "Rope, recast twice" })).entity).about as Json).image).toBe(direct);
+    // A work typed by name, with no id, still takes its poster from the link.
+    const named = clone();
+    named.about = { "@type": "Movie", name: "Rope", url: page };
+    expect((bodyOf((await save({ ...named, name: "Rope by name" })).entity).about as Json).image).toBe(og);
+  });
+
   it("keeps an image the body has, and the shared Person's picture is used without a read", async () => {
     const body = clone();
     castOf(body)[0]!.originalActor.image = "https://example.com/mine.jpg";

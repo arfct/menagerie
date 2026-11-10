@@ -2,6 +2,7 @@ import type { Env } from "../../workers/env";
 import { findByAlias } from "./store";
 import { getItems, itemByStatement, cached, type WikidataItem } from "../wikidata/client";
 import { imagesForItems } from "../wikidata/portraits";
+import { fetchSnapshot } from "../pages/snapshot";
 
 // Fill on save (plans/58, decision 7, the write-time half): a JSON-LD body
 // that names a public person (`sameAs` wikidata:Q… or imdb:nm…) or a work
@@ -98,16 +99,35 @@ export async function portraitsFor(env: Env, fetcher: typeof fetch, refs: { ref:
   return out;
 }
 
+/**
+ * The work's poster from the link its `about.url` holds (plans/59): the
+ * page's preview image (og:image, twitter:image, JSON-LD image), or the link
+ * itself when it is an image. A link someone gave outranks any record's picture.
+ */
+export async function posterFromLink(env: Env, url: string, fetcher: typeof fetch): Promise<string | null> {
+  if (!/^https?:\/\/\S+$/i.test(url)) return null;
+  const snap = await fetchSnapshot(env, url, fetcher).catch(() => null);
+  return snap?.images.find((i) => /^https:\/\//.test(i)) ?? null;
+}
+
 /** The body's bytes with the missing pictures filled, or the same bytes when nothing was missing or anything failed. */
 export async function fillImages(env: Env, bytes: Uint8Array, fetcher: typeof fetch = fetch): Promise<Uint8Array> {
   try {
     const root = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
     if (!isNode(root)) return bytes;
+    let changed = false;
+    const about = root.about;
+    if (isNode(about) && !about.image && typeof about.url === "string") {
+      const poster = await posterFromLink(env, about.url, fetcher);
+      if (poster) {
+        about.image = poster;
+        changed = true;
+      }
+    }
     const wants = wanted(root);
-    if (!wants.length) return bytes;
+    if (!wants.length) return changed ? new TextEncoder().encode(JSON.stringify(root)) : bytes;
     const refs = [...new Map(wants.map((w) => [w.ref, w])).values()];
     const found = await portraitsFor(env, fetcher, refs);
-    let changed = false;
     for (const w of wants) {
       const image = found.get(w.ref);
       if (image && !w.node.image) {
