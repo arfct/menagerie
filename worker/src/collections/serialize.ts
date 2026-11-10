@@ -292,13 +292,18 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
   // The viewer's marks (plans/25) take the round statuses took, and the hearts on items and their parts one statement (plans/61).
-  const [entities, marks, hearts, aliases, adders, vias, comments] = await Promise.all([
-    entitiesById(env, entityIds),
+  const entities = await entitiesById(env, entityIds);
+  // Who made a personal thing (a Recast): its owner, looked up with the adders.
+  const makerOf = (id: string | null | undefined) => {
+    const e = id ? entities.get(id) : undefined;
+    return e && e.scope && e.scope === e.owner_id ? e.owner_id : null;
+  };
+  const [marks, hearts, aliases, adders, vias, comments] = await Promise.all([
     marksFor(env, viewer, entityIds),
     heartCounts(env, viewer, itemIds),
     getAliasesFor(env, entityIds),
     // The adders and the people sources credit (plans/37), in one lookup.
-    peopleById(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")]),
+    peopleById(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? ""), ...rows.map((r) => makerOf(r.to_id) ?? "")]),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
     commentCounts(env, itemIds),
   ]);
@@ -331,6 +336,13 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       score: scores?.get(e.id)?.score ?? null,
       ...(scores ? { my_score: scores.get(e.id)?.my_score ?? null, ranked_by: scores.get(e.id)?.ranked_by ?? 0 } : {}),
       added_by: adder ? serializePerson(adder) : deletedPerson(r.author_id),
+      // Who made the thing, when it is personal (plans/59: a Recast is its maker's); null for shared records and pages.
+      made_by: (() => {
+        const id = makerOf(e.id);
+        if (!id) return null;
+        const p = adders.get(id);
+        return p ? serializePerson(p) : deletedPerson(id);
+      })(),
       agent: agentOf(env, r, vias[i] ?? null),
       source: sourceOf(r, adders),
       // The item's own picture, when it has one, sized as the thing's would be (plans/38).

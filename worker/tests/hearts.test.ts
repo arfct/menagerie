@@ -191,6 +191,21 @@ describe("hearts", () => {
     expect(thread[0]).toMatchObject({ reactions: { counts: { "♥": 1, "🔥": 1 }, total: 2, mine: "♥" } });
   });
 
+  it("names who made a Recast on the item, even when someone else added it; a shared record has no maker", async () => {
+    const { a, b, list } = await setup();
+    const added = await call("POST", `/collections/${list}/items`, { headers: a.headers, body: { items: [{ entity: { media_type: LD_JSON, subtype: "DreamCast", body: recast([SAM]) } }] } });
+    const entity = ((added.json.added as Json[])[0]!.entity as Json).id as string;
+    const mine = await itemsOf(list, a.headers);
+    expect(mine.find((i) => (i.entity as Json).subtype === "DreamCast")!.made_by).toMatchObject({ handle: a.handle });
+    expect(mine.find((i) => (i.entity as Json).subtype === "Book")!.made_by).toBeNull();
+    const theirs = (await call("POST", "/collections", { headers: b.headers, body: { title: "Mine" } })).json.id as string;
+    const again = await call("POST", `/collections/${theirs}/items`, { headers: b.headers, body: { items: [{ entity_id: entity }] } });
+    expect(again.status).toBeLessThan(300);
+    const item = (await itemsOf(theirs, b.headers))[0]!;
+    expect(item.added_by).toMatchObject({ handle: b.handle });
+    expect(item.made_by).toMatchObject({ handle: a.handle });
+  });
+
   it("is the heart and unheart MCP tools", async () => {
     const { tools } = await import("../src/mcp/tools");
     const h = tools.find((t) => t.name === "heart")!;

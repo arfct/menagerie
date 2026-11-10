@@ -2887,6 +2887,8 @@ export type components = {
             ranked_by?: number;
             /** @description Who added the thing to this collection. */
             added_by: components["schemas"]["Person"];
+            /** @description Who made the thing, when it is personal (a Recast, plans/59); null for shared records and pages. */
+            made_by?: components["schemas"]["Person"] | null;
             /** @description The agent the person added it through (plans/37); null when they added it themselves, including through the Menagerie apps and extension. */
             agent?: {
                 /** @description The agent's name: an OAuth client's, or a personal token's. */
