@@ -147,6 +147,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // "Edit details" from a context menu arrives as ?edit=1.
   const [editing, setEditing] = useState(() => params.edit === "1");
+  // With no description, none is drawn; "Add a description" shows beside the name while the owner edits it (as a section's does), and opens the field.
+  const [describing, setDescribing] = useState(false);
   const menuDeps = useMenuDeps();
   // Closing the dialog drops ?edit=1, so a reload does not reopen it.
   useEffect(() => {
@@ -213,6 +215,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const sections = sectionsOf(c);
   // Sections draw in hand order only; a sort runs across the whole collection as one list.
   const sectioned = sections.length > 1 && !savedMode && sort === "position";
+  const addDescription = admin && !savedMode && !sectioned && !c.description ? (
+    // The press leaves the name's field open so the click lands; the click then saves the name and opens the description.
+    <button type="button" className="label-small muted section-add-description" onMouseDown={(e) => e.preventDefault()} onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); setDescribing(true); }}>Add a description</button>
+  ) : undefined;
   const bySection = useMemo(() => {
     const map = new Map<string, Item[]>(sections.map((sec) => [sec.id, []]));
     for (const i of items) map.get(sectionOf(i, sections))!.push(i);
@@ -503,7 +509,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
         <h1 className="sr-only">Saved</h1>
       ) : (
         !selecting && !reordering && (
-          <InlineEdit as="h1" className="p-name title-sans mb-3 text-[34px] leading-[1.1] compact:text-[44px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} onSave={(title) => void editNow({ title }, { title })} />
+          <InlineEdit as="h1" className="p-name title-sans mb-3 text-[34px] leading-[1.1] compact:text-[44px]" value={c.title} canEdit={admin && !savedMode} label="Name" maxLength={80} aside={addDescription} onSave={(title) => void editNow({ title }, { title })} />
         )
       )}
 
@@ -514,10 +520,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           <div className="flex items-start gap-4">
             {sectioned ? (
               <p className="p-summary sr-only">{c.description}</p>
-            ) : (
-              <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} onSave={(description) => void editNow({ description }, { description })} />
-            )}
-            {sectioned && <span className="grow" />}
+            ) : c.description || describing ? (
+              <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} autoEdit={describing} onClose={() => setDescribing(false)} onSave={(description) => void editNow({ description }, { description })} />
+            ) : null}
+            {(sectioned || !(c.description || describing)) && <span className="grow" />}
             <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
               <Menu trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
                 <ViewSettings view={view} views={viewChoices} onView={setView} sort={{ value: shownSort, options: sortOptions, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
@@ -816,7 +822,7 @@ function StackList({ items, itemPath, showType, frame }: { items: Item[]; itemPa
             <>
               {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
               <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
-              <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>
+              {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
             </>
           ) : (
             <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>

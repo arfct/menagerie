@@ -68,6 +68,10 @@ export function canonicalPage(row: Pick<EntityRow, "media_type" | "subtype" | "b
     }
     return null;
   }
+  // A public person's page is its English Wikipedia article (plans/58, decision 8), derived from the body's url; no read, no columns.
+  if (row.subtype === "Person" && typeof data.url === "string" && /^https:\/\/en\.wikipedia\.org\/wiki\/[^?#\s]+$/.test(data.url) && data.url.length <= 2048) {
+    return { url: data.url, site: "Wikipedia" };
+  }
   if (row.subtype === "WebPage" && typeof data.url === "string" && /^https:\/\//i.test(data.url) && data.url.length <= 2048) {
     const publisher = data.publisher as { name?: unknown } | undefined;
     return { url: data.url, site: typeof publisher?.name === "string" ? publisher.name.slice(0, 100) : null };
@@ -109,7 +113,7 @@ export function pageOf(row: Pick<EntityRow, "media_type" | "subtype" | "body" | 
  */
 export async function applyCanonicalPage(env: Env, row: EntityRow, given?: Remembered | null, fetcher: typeof fetch = fetch): Promise<void> {
   const page = canonicalPage(row);
-  if (!page) return;
+  if (!page || row.subtype === "Person") return;
   if (!page.cid) return applyWebPage(env, row, page, fetcher);
   let remembered = given ?? (await recallMapsPreview(env, page.cid));
   // Nothing read this week: the fetcher on Netlify reads the Maps page now, checked against the place's name (plans/39).

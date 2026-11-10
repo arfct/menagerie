@@ -17,6 +17,7 @@
  * @property {string} [make]
  * @property {{ label: string; icon: string }} [many]
  * @property {boolean} [inline]
+ * @property {boolean} [titled] The drawing shows the thing's own name, so a stack draws no caption under it.
  */
 
 /** An entry with its defaults filled in: trusted in the page, showing one thing. */

@@ -60,7 +60,7 @@ api.get("/lookup", validated("lookupRecords"), async (c) => {
   const { class: type, q } = c.var.validated.query as { class: string; q: string };
   if (!lookupClasses(type)) return c.json({ error: "invalid", message: `The catalog lists no Wikidata classes for "${type}"; lookup knows ${wikidataClasses().map((w) => w.type).filter((t, i, a) => a.indexOf(t) === i).join(", ")}.` }, 400);
   c.header("cache-control", "private, max-age=3600");
-  return c.json({ q, results: await lookup(fetch, type, q) });
+  return c.json({ q, results: await lookup(fetch, type, q, 10, c.env) });
 });
 api.route("/auth", authRoutes());
 api.route("/me", me);

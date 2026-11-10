@@ -1,10 +1,12 @@
 // Dream Cast renderer (plans/59): a person's recasting of a work with a
-// cast, stored as application/ld+json;DreamCast. One: the work's title,
-// year and director, then three aligned rows, one column per role in
+// cast, stored as application/ld+json;DreamCast. One: the work's title, year
+// and director with its poster under them at the left, then three aligned rows, one column per role in
 // billing order, scrolling sideways together: the original actors'
 // portraits, the character names, the recast actors' portraits. A kept role
 // shows the original again in the bottom row, dimmed and labelled kept; a
 // person with no portrait gets their initials on a tile of the same size.
+// The heading spans the top; the poster sits under it at the left of the rows. Narrower than 600px, the roles run top
+// to bottom, one per line: both portraits side by side, the character below.
 // Preview (the card): the same rows for the first four roles, no heading.
 // Edit: a table of roles drafted from the work's credits (params.from, plans
 // 58 decision 5) or from the body, with a field per role for the recast whose
@@ -18,17 +20,27 @@ export const CONTEXT = "https://types.artifact.com/context.jsonld";
 export const PREVIEW_ROLES = 4;
 
 const CSS = `
-.r-dream-cast { font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
+.r-dream-cast { display: block; font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
 .r-dream-cast .head { padding: 4px 0 14px; }
 .r-dream-cast.full .head { padding: 16px 20px 14px; }
 .r-dream-cast h1 { font-size: 1.5em; line-height: 1.2; margin: 0; }
 .r-dream-cast h1 .year { font-weight: 400; opacity: 0.6; }
 .r-dream-cast .by { margin: 4px 0 0; opacity: 0.75; }
+/* The root is display: block (above) because the host page's .inline utility would make it inline, and an inline container has no width. */
+.r-dream-cast.full, .r-dream-cast.inline { container-type: inline-size; }
+.r-dream-cast .layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rows"; }
+.r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w, 168px) minmax(0, 1fr); grid-template-rows: auto auto; grid-template-areas: "head head" "poster rows"; column-gap: 20px; }
+.r-dream-cast .layout > .head { grid-area: head; min-width: 0; }
+.r-dream-cast .layout > .poster { grid-area: poster; align-self: start; }
+.r-dream-cast .layout > .scroll { grid-area: rows; min-width: 0; }
+.r-dream-cast .layout.with-poster > .head { padding-right: 0; }
+.r-dream-cast .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: rgba(127,127,127,0.18); }
+.r-dream-cast.full .poster { margin: 0 0 16px 20px; }
+.r-dream-cast .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.r-dream-cast .role { display: contents; }
 .r-dream-cast .scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 8px; }
 .r-dream-cast.full .scroll { padding: 0 20px 16px; }
 .r-dream-cast .rows { display: grid; grid-template-rows: auto auto auto; grid-auto-flow: column; grid-auto-columns: var(--tile-w); column-gap: var(--gap); row-gap: 10px; width: max-content; }
-.r-dream-cast .label { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; writing-mode: vertical-rl; transform: rotate(180deg); }
-.r-dream-cast .rows.labelled { grid-template-columns: 20px; }
 .r-dream-cast .person { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .r-dream-cast .tile { position: relative; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--tint, rgba(127,127,127,0.18)); }
 .r-dream-cast .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
@@ -75,6 +87,21 @@ const CSS = `
 .r-dream-cast.edit .suggest .text { display: grid; min-width: 0; }
 .r-dream-cast.edit .suggest .line { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-dream-cast.edit .add { justify-self: start; height: 36px; padding: 0 16px; border: 1px dashed rgba(127,127,127,0.5); border-radius: 9999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+/* Narrow (a phone, or a narrow column): the heading, the poster under it at the full width, then one role per line: the two portraits side by side, filling the width, and the character under them. */
+@container (max-width: 600px) {
+  .r-dream-cast .layout, .r-dream-cast .layout.with-poster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "poster" "rows"; }
+  .r-dream-cast .layout > .poster { width: auto; }
+  .r-dream-cast.full .head { padding: 16px 16px 12px; }
+  .r-dream-cast.full .poster { margin: 0 16px 28px; }
+  .r-dream-cast .layout > .poster { margin-bottom: 28px; }
+  .r-dream-cast .layout > .scroll { overflow-x: visible; }
+  .r-dream-cast.full .scroll, .r-dream-cast.full .layout.with-poster > .scroll { padding: 12px 16px 16px; }
+  .r-dream-cast .rows { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); width: auto; row-gap: 20px; }
+  .r-dream-cast .role { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "original recast" "character character"; column-gap: 12px; row-gap: 8px; }
+  .r-dream-cast .role > .person:first-child { grid-area: original; }
+  .r-dream-cast .role > .character { grid-area: character; border: 0; min-height: 0; padding: 0; font-size: 14px; }
+  .r-dream-cast .role > .person:last-child { grid-area: recast; }
+}
 @media (max-width: 640px) {
   .r-dream-cast { --tile-w: 88px; --gap: 10px; }
   .r-dream-cast.edit .table { grid-template-columns: 52px minmax(0, 1fr) 32px; }
@@ -146,12 +173,12 @@ export function rolesOf(body) {
     .map((r) => ({ characterName: str(r.characterName), original: personOf(r.originalActor), actor: personOf(r.actor), uncredited: first(r.uncredited) === true }));
 }
 
-/** The work a Dream Cast is about: `{ name, year, directors, sameAs, type }`. */
+/** The work a Dream Cast is about: `{ name, year, directors, sameAs, type, image }`; `image` is its poster. */
 export function workOf(body) {
   const b = parseBody(body);
   const about = b ? first(b.about) : null;
-  if (!about) return { name: "", year: "", directors: [], sameAs: null, type: null };
-  if (typeof about === "string") return { name: about.trim(), year: "", directors: [], sameAs: null, type: null };
+  if (!about) return { name: "", year: "", directors: [], sameAs: null, type: null, image: null };
+  if (typeof about === "string") return { name: about.trim(), year: "", directors: [], sameAs: null, type: null, image: null };
   const date = str(about.datePublished) || str(about.dateCreated) || str(about.startDate);
   return {
     name: str(about.name),
@@ -159,6 +186,7 @@ export function workOf(body) {
     directors: listOf(about.director).map(personOf).filter(Boolean).map((p) => /** @type {{ name: string }} */ (p).name).filter(Boolean),
     sameAs: str(about.sameAs) || null,
     type: str(about["@type"]) || null,
+    image: imageOf(about.image),
   };
 }
 
@@ -220,7 +248,7 @@ export function castBody({ about, roles, name }) {
   return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Dream Cast"), about: about ?? "", roles: out };
 }
 
-/** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, and director. */
+/** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, director, and poster. */
 export function aboutFromEntity(entity) {
   if (!entity) return null;
   const b = parseBody(entity.body) ?? {};
@@ -234,6 +262,8 @@ export function aboutFromEntity(entity) {
   if (date) node.datePublished = /^\d{4}/.test(date) ? date.slice(0, 4) : date;
   const directors = listOf(b.director).map(personOf).filter(Boolean).map(personNode);
   if (directors.length) node.director = directors.length === 1 ? directors[0] : directors;
+  const poster = imageOf(b.image) ?? entity.preview_url ?? null;
+  if (poster) node.image = poster;
   return node;
 }
 
@@ -288,19 +318,17 @@ function personCell(person, { kept = false, label } = {}) {
   ]);
 }
 
-/** The three rows for these roles: one column each, the original over the character over the recast. */
-function rows(roles, { labelled }) {
-  const cells = [];
-  if (labelled) cells.push(el("div.label", "Original"), el("div.label", "Character"), el("div.label", "Recast"));
-  for (const r of roles) {
+/** The three rows for these roles: one column each, the original over the character over the recast. Each role is a `div.role`; wide, it is `display: contents`, so its three cells sit in the rows' columns; narrow, it is its own block. */
+function rows(roles) {
+  const cells = roles.map((r) => {
     const kept = !r.actor;
-    cells.push(
+    return el("div.role", { role: "row" }, [
       personCell(r.original, { label: r.original?.name ? `Originally ${r.original.name}` : undefined }),
       el("div.character", [r.characterName || "", r.uncredited ? el("span.note", "uncredited") : null]),
       personCell(kept ? r.original : r.actor, { kept, label: kept ? "Kept" : `Recast as ${r.actor?.name}` }),
-    );
-  }
-  return el(`div.rows${labelled ? ".labelled" : ""}`, { role: "table" }, cells);
+    ]);
+  });
+  return el("div.rows", { role: "table" }, cells);
 }
 
 function one(host, p) {
@@ -311,15 +339,20 @@ function one(host, p) {
     title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
     work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
   ]) : null;
+  const src = safeSrc(work.image);
+  const poster = src ? el("div.poster", [el("img", { alt: title ? `${title} poster` : "Poster", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", src, onerror: (e) => e.target.parentElement?.remove() })]) : null;
   host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
-    head,
-    roles.length ? el("div.scroll", rows(roles, { labelled: true })) : null,
+    el(`div.layout${poster ? ".with-poster" : ""}`, [
+      head,
+      poster,
+      roles.length ? el("div.scroll", rows(roles)) : null,
+    ]),
   ]));
 }
 
 function preview(host, p) {
   const roles = rolesOf(p.body).slice(0, PREVIEW_ROLES);
-  host.replaceChildren(el("div.r-dream-cast.preview", roles.length ? rows(roles, { labelled: false }) : null));
+  host.replaceChildren(el("div.r-dream-cast.preview", roles.length ? rows(roles) : null));
 }
 
 // --- Editing -----------------------------------------------------------------
