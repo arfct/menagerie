@@ -39,6 +39,8 @@ export type RendererProps = {
   from?: MadeFrom;
   /** One mode, a thing shown as an item (plans/61): its parts' reactions, and whether the viewer may react. The host answers the renderer's hearts. */
   hearts?: { collectionId: string; itemId: string; parts: Record<string, Reactions>; canReact: boolean };
+  /** One mode: who made a personal thing (a Recast), as `params.maker`. */
+  maker?: { display_name?: string | null; handle: string } | null;
 };
 
 export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
@@ -184,7 +186,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
   }, [cb]);
 }
 
-function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, hearts, entry }: RendererProps & { entry: Entry }) {
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, hearts, maker, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
@@ -219,6 +221,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(readonly || (parts.current && !hearts?.canReact) ? { readonly: true } : {}),
     ...(parts.current ? { parts: parts.current } : {}),
     ...(from && mode === "edit" ? { from } : {}),
+    ...(maker && mode === "one" ? { maker: { name: maker.display_name ?? null, handle: maker.handle } } : {}),
     // The product always draws a renderer inside its own page: the item view has the title and the actions.
     display: "inline",
   });

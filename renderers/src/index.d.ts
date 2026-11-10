@@ -56,6 +56,8 @@ export interface RenderParams {
   items?: RenderItem[];
   /** Shared records the body names by id (`wikidata:…`, `imdb:…`), in modes one and preview (plans/60): each record's entity id and its picture. A renderer prefers `preview` to an image the body carries and links to `/e/{id}` by posting `{ open: id }`. */
   people?: Record<string, RenderRecord>;
+  /** Mode one: who made a personal thing (a Recast), for a renderer to credit. */
+  maker?: { name: string | null; handle: string };
   next?: string | null;
   /** Where the renderer's own assets live: the render origin. */
   base: string;

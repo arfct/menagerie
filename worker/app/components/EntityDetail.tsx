@@ -128,7 +128,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </section>
       ) : (
-        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
+        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} maker={item?.made_by ?? null} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
       );
   const details = (
     <>
