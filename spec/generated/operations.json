@@ -1701,6 +1701,40 @@
     ]
   },
   {
+    "operationId": "getEntityPeople",
+    "method": "GET",
+    "path": "/entities/{id}/people",
+    "mount": "api",
+    "summary": "The shared records a Recast names, for drawing it",
+    "description": "Plans/60. For a Recast (DreamCast): the shared records its body's `wikidata:` and `imdb:` ids name (each actor and director, and the film or series), keyed by the id as the body writes it, each with the record's entity id and its picture (`preview`, with a ThumbHash to draw until it loads). Found by alias in one query; an id with no record is absent. The product's renderer draws these in place of the body's own image URLs and links each person to `/e/{id}`. Empty for any other thing. For an agent, the body already names everyone; this is for pictures and links. No MCP tool.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "lookupRecords",
     "method": "GET",
     "path": "/lookup",
@@ -2011,7 +2045,7 @@
     "path": "/entities/{id}/marks",
     "mount": "api",
     "summary": "Set or clear the viewer's marks on a thing",
-    "description": "Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.",
+    "description": "Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. A like is a heart, given in a collection with `heart` (plans/61), not here. `private` keeps this thing's marks, its like included, to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.",
     "tags": [
       "annotations"
     ],
@@ -2046,14 +2080,6 @@
           },
           "own": {
             "type": "boolean"
-          },
-          "like": {
-            "type": "boolean"
-          },
-          "item_id": {
-            "type": "string",
-            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-            "description": "ULID."
           },
           "from_item_id": {
             "type": "string",
@@ -4845,7 +4871,7 @@
     "path": "/comments/{id}/like",
     "mount": "api",
     "summary": "Like a comment",
-    "description": "",
+    "description": "Deprecated alias for `heart` with `target.comment` and the heart (plans/61); goes after one release.",
     "tags": [
       "annotations"
     ],
@@ -4965,7 +4991,7 @@
     "path": "/collections/{id}/items/{item_id}/like",
     "mount": "api",
     "summary": "Like an item",
-    "description": "Needs the comment role on the collection. One like per person.",
+    "description": "Needs the comment role on the collection. One like per person. Deprecated alias for `heart` with `target.item` (plans/61); goes after one release.",
     "tags": [
       "annotations"
     ],
@@ -5049,12 +5075,158 @@
     ]
   },
   {
+    "operationId": "heart",
+    "method": "PUT",
+    "path": "/hearts",
+    "mount": "api",
+    "summary": "Heart something in a collection, or react with another emoji",
+    "description": "One reaction per person per target (plans/61): an item, a part of an item (a casting in a Recast, by its key from the item's `parts`), a comment, or the collection itself. Without `emoji`, or with ♥, it is the heart; any single emoji replaces the person's reaction there. Items, parts and comments need the comment role on the collection; a collection, the view role. Makers may heart their own. Answers the target's reactions.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "heart",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "target"
+        ],
+        "properties": {
+          "collection": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "The collection the heart is given in."
+          },
+          "target": {
+            "type": "object",
+            "description": "Exactly one of item, comment, or collection.",
+            "properties": {
+              "item": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              "comment": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              "collection": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              }
+            }
+          },
+          "part": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "With target.item: the part's key, from the item's `parts` (a casting in a Recast)."
+          },
+          "emoji": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "One emoji grapheme, at most 16 bytes; ♥ or absent is the heart."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "403",
+      "404"
+    ]
+  },
+  {
+    "operationId": "unheart",
+    "method": "DELETE",
+    "path": "/hearts",
+    "mount": "api",
+    "summary": "Take back your heart or reaction on something in a collection",
+    "description": "Same target as heart; any emoji given is ignored. Answers the target's reactions.",
+    "tags": [
+      "annotations"
+    ],
+    "tool": "unheart",
+    "scope": "write:social",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "collection",
+          "target"
+        ],
+        "properties": {
+          "collection": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "The collection the heart is given in."
+          },
+          "target": {
+            "type": "object",
+            "description": "Exactly one of item, comment, or collection.",
+            "properties": {
+              "item": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              "comment": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              },
+              "collection": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                "description": "ULID."
+              }
+            }
+          },
+          "part": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "With target.item: the part's key, from the item's `parts` (a casting in a Recast)."
+          },
+          "emoji": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 32,
+            "description": "One emoji grapheme, at most 16 bytes; ♥ or absent is the heart."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "react",
     "method": "PUT",
     "path": "/reactions",
     "mount": "api",
     "summary": "Set or clear your reaction on an item",
-    "description": "",
+    "description": "Deprecated alias for `heart` with `target.item` and the emoji, or `unheart` when emoji is null (plans/61); goes after one release.",
     "tags": [
       "annotations"
     ],

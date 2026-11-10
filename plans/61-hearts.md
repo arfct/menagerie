@@ -70,3 +70,13 @@ None. Settled 2026-11-10: hearts are given in a collection only and counted per 
 
 - Ranking or sorting by hearts.
 - Marbles or any credit beyond the notification (plan 21).
+
+## Built
+
+Steps 1 to 5; step 6 (removing the aliases) waits a release.
+
+- Migration `0023_hearts.sql`: the mark index keys by `coalesce(json_extract(attrs, '$.part'), '')`, a count index on the anchor, `reaction` rows moved to `like` rows (the emoji kept, `like` read as the heart; an item reaction becomes the like mark with `item_id`, unless the person already liked the thing), likes with no item dropped. Proven on a fresh local D1 with production-shaped rows, on production's exported schema in sqlite3, and in `worker/tests/hearts.test.ts`.
+- `spec/catalog/parts.js`: a type's `parts` (DreamCast: `roles`, keyed by `characterName` and `actor`, needs `actor`), keys as 16 hex digits of FNV-1a over the values; a Person counts by `sameAs`, else `name`.
+- `PUT` and `DELETE /hearts` (MCP `heart`, `unheart`, `write:social`); emoji checked as one grapheme of at most 16 bytes. Items, comments and collections carry `reactions`; items of a type with parts carry `parts`. One batched count (`worker/src/hearts/store.ts`). `like_item`, `like_comment` and `react` are aliases on the same rows; `setMarks` refuses `like`.
+- `Heart` in `worker/app/components/Heart.tsx` on item views, cards (summary), comments, and the collection header; long press or right click opens the six and More (search over Unicode 15.1 emoji, `worker/scripts/emoji-data.mjs`). The Recast renderer draws a heart per casting and posts `{ heart: { part, emoji } }` or `{ heart: { part, pick } }`; the host calls `/hearts` and hands back `params.parts`.
+

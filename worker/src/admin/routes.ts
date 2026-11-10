@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Env } from "../../workers/env";
 import { sha256Hex } from "../db/ids";
 import { backfillAnchors } from "../entities/backfill";
+import { backfillRecastPeople } from "../entities/backfill-recast-people";
 import { deleteSource, putSource, readSources, sourceProblems, type LinkSource } from "../entities/link-sources";
 
 // Operator routes, outside the API and its spec: not for people or agents,
@@ -42,6 +43,23 @@ export function adminApp() {
     const cursor = q.cursor || null;
     if (cursor && !/^[0-9A-Za-z_-]{1,64}$/.test(cursor)) return c.json({ error: "invalid", message: "cursor is an entity id" }, 400);
     return c.json(await backfillAnchors(c.env, { cursor, limit, dry: q.dry === "1" }));
+  });
+
+  /**
+   * POST /admin/backfill/recast-people?cursor=&limit=&dry=1: one batch of the
+   * Recast people backfill (plans/60): the shared Person records for people
+   * named in Recasts stored before the save made them. Returns {scanned,
+   * processed, failed, remaining, cursor, unrecorded, created}; `unrecorded`
+   * counts Person ids in Recast bodies with no record, so a finished run
+   * reads 0. worker/scripts/backfill-recast-people.mjs runs the loop.
+   */
+  app.post("/backfill/recast-people", async (c) => {
+    const q = c.req.query();
+    const limit = q.limit ? Number(q.limit) : undefined;
+    if (limit !== undefined && !(Number.isInteger(limit) && limit > 0)) return c.json({ error: "invalid", message: "limit is a positive integer" }, 400);
+    const cursor = q.cursor || null;
+    if (cursor && !/^[0-9A-Za-z_-]{1,64}$/.test(cursor)) return c.json({ error: "invalid", message: "cursor is an entity id" }, 400);
+    return c.json(await backfillRecastPeople(c.env, { cursor, limit, dry: q.dry === "1" }));
   });
 
   /**

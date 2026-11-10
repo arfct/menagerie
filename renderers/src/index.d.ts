@@ -12,6 +12,12 @@ export interface RenderPreview {
   height: number | null;
 }
 
+/** A shared record a body names by id (plans/60). */
+export interface RenderRecord {
+  id: string;
+  preview?: RenderPreview;
+}
+
 /** One thing handed to a renderer in `many` mode. */
 export interface RenderItem {
   id: string;
@@ -48,6 +54,8 @@ export interface RenderParams {
   page?: RenderPage;
   /** The things, in collection order, in mode many. */
   items?: RenderItem[];
+  /** Shared records the body names by id (`wikidata:…`, `imdb:…`), in modes one and preview (plans/60): each record's entity id and its picture. A renderer prefers `preview` to an image the body carries and links to `/e/{id}` by posting `{ open: id }`. */
+  people?: Record<string, RenderRecord>;
   next?: string | null;
   /** Where the renderer's own assets live: the render origin. */
   base: string;
@@ -57,6 +65,8 @@ export interface RenderParams {
   image?: boolean;
   /** The viewer may not change anything. */
   readonly?: boolean;
+  /** A thing with parts shown as an item (plans/61): each part's reactions by its key, for those that have any. Present, even empty, means the renderer may draw its parts' hearts; readonly, without taps. */
+  parts?: Record<string, Reactions>;
   /** Where the drawing sits: `inline`, a box on a page that has its own header and chrome (the product's item view), or `full`, the whole page (an ephemeral link, a standalone frame). Absent means full. */
   display?: "inline" | "full";
   /** Edit mode, making a type from a thing (plans/58, decision 5): the thing the person chose it from, and the reads its catalog entry's `from.with` names. No `body` comes with it. */
@@ -109,16 +119,27 @@ export interface Draft {
   subtype?: string | null;
 }
 
+/** The reactions on one target (plans/61): how many of each emoji, ♥ for the heart, the total, and the viewer's own. */
+export interface Reactions {
+  counts: Record<string, number>;
+  total: number;
+  mine: string | null;
+}
+
 export interface RendererMessage {
   rendered?: true;
   resize?: number;
   select?: string;
+  /** Open this thing's page (plans/60): the host navigates to `/e/{id}`, as a renderer has no router of its own. */
+  open?: string;
   more?: true;
   draft?: Draft;
   reorder?: string[];
   image?: Blob;
   /** Edit mode: ask the host for shared records by name (plans/58); the answer arrives as `update({ ...params, lookup })`. */
   lookup?: LookupRequest;
+  /** A heart on a part (plans/61): `emoji` to set (♥ for the heart) or null to take it back; or `pick`, the button's box in the renderer's viewport, for the host to open its picker there. The host answers with the next params' `parts`. */
+  heart?: { part: string; emoji?: string | null; pick?: { left: number; top: number; width: number; height: number } };
   /** Edit mode, making a type from a thing chosen in the editor (plans/59): the host finds or makes the shared record a lookup returned, reads what the type's `from.with` names, and answers `update({ ...params, from })`, or `from: null` when it can't. */
   from?: FromRequest;
 }

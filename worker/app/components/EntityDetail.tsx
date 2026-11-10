@@ -5,7 +5,8 @@ import { Link } from "../lib/nav";
 import { collectionWrite } from "../server/collections";
 import { entityWrite } from "../server/entities";
 import type { Draft } from "@menagerie/renderers/index";
-import { LikeButton, Thread } from "./Comments";
+import { Thread } from "./Comments";
+import { Heart } from "./Heart";
 import { Avatar } from "./Avatar";
 import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
@@ -127,7 +128,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </section>
       ) : (
-        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} />
+        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
       );
   const details = (
     <>
@@ -146,7 +147,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
         {item && collectionId && (
           <>
-            <LikeButton collectionId={collectionId} itemId={item.id} likes={item.likes ?? 0} liked={Boolean(item.liked)} canLike={canComment} />
+            <Heart collectionId={collectionId} target={{ item: item.id }} reactions={item.reactions} canReact={canComment} />
             <button type="button" className="btn item-action" aria-expanded={threadOpen} aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} onClick={() => (threadOpen && comments === 0 ? setThreadOpen(false) : openThread())}>
               <Icon name="comment" />{comments > 0 ? comments : "Comment"}
             </button>

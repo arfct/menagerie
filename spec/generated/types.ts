@@ -729,6 +729,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The shared records a Recast names, for drawing it
+         * @description Plans/60. For a Recast (DreamCast): the shared records its body's `wikidata:` and `imdb:` ids name (each actor and director, and the film or series), keyed by the id as the body writes it, each with the record's entity id and its picture (`preview`, with a ThumbHash to draw until it loads). Found by alias in one query; an id with no record is absent. The product's renderer draws these in place of the body's own image URLs and links each person to `/e/{id}`. Empty for any other thing. For an agent, the body already names everyone; this is for pictures and links. No MCP tool.
+         */
+        get: operations["getEntityPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lookup": {
         parameters: {
             query?: never;
@@ -852,7 +874,7 @@ export type paths = {
         get: operations["getMarks"];
         /**
          * Set or clear the viewer's marks on a thing
-         * @description Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.
+         * @description Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. A like is a heart, given in a collection with `heart` (plans/61), not here. `private` keeps this thing's marks, its like included, to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`.
          */
         put: operations["setMarks"];
         post?: never;
@@ -1438,7 +1460,10 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Like a comment */
+        /**
+         * Like a comment
+         * @description Deprecated alias for `heart` with `target.comment` and the heart (plans/61); goes after one release.
+         */
         put: operations["likeComment"];
         post?: never;
         /** Take back your like on a comment */
@@ -1483,12 +1508,36 @@ export type paths = {
         get?: never;
         /**
          * Like an item
-         * @description Needs the comment role on the collection. One like per person.
+         * @description Needs the comment role on the collection. One like per person. Deprecated alias for `heart` with `target.item` (plans/61); goes after one release.
          */
         put: operations["likeItem"];
         post?: never;
         /** Take back your like on an item */
         delete: operations["unlikeItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hearts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Heart something in a collection, or react with another emoji
+         * @description One reaction per person per target (plans/61): an item, a part of an item (a casting in a Recast, by its key from the item's `parts`), a comment, or the collection itself. Without `emoji`, or with ♥, it is the heart; any single emoji replaces the person's reaction there. Items, parts and comments need the comment role on the collection; a collection, the view role. Makers may heart their own. Answers the target's reactions.
+         */
+        put: operations["heart"];
+        post?: never;
+        /**
+         * Take back your heart or reaction on something in a collection
+         * @description Same target as heart; any emoji given is ignored. Answers the target's reactions.
+         */
+        delete: operations["unheart"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1502,7 +1551,10 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
-        /** Set or clear your reaction on an item */
+        /**
+         * Set or clear your reaction on an item
+         * @description Deprecated alias for `heart` with `target.item` and the emoji, or `unheart` when emoji is null (plans/61); goes after one release.
+         */
         put: operations["react"];
         post?: never;
         delete?: never;
@@ -2351,6 +2403,22 @@ export type components = {
             /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
             problems?: components["schemas"]["BodyProblem"][];
         };
+        EntityPeople: {
+            /** @description Shared records by the id a body names (`wikidata:Q…`, `imdb:…`). */
+            people: {
+                [key: string]: {
+                    id: components["schemas"]["Id"];
+                    /** @description The record's picture, sized for a card, or null when it has none. */
+                    preview: {
+                        /** Format: uri */
+                        url: string;
+                        hash: string | null;
+                        width: number | null;
+                        height: number | null;
+                    } | null;
+                };
+            };
+        };
         /** @description One credit on a work (plans/58): who did it, in which role, and for an actor the character's name as the source gives it. */
         Credit: {
             /** @enum {string} */
@@ -2748,6 +2816,8 @@ export type components = {
             next?: string | null;
             /** @description The order these items came in. */
             sort?: components["schemas"]["ItemSort"];
+            /** @description Hearts and reactions on the collection itself (plans/61). */
+            reactions?: components["schemas"]["Reactions"];
             /** @description With a rank sort, everyone who has ranked something here (plans/54). */
             rankers?: components["schemas"]["Person"][];
             /** @description On a first page: what the collection is missing over all its things, not just this page. Each entry counts them and names the first 100 items, so one read answers whether an import is done. */
@@ -2828,16 +2898,42 @@ export type components = {
             image?: string | null;
             /** @description Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent. */
             via?: string | null;
-            reactions?: {
-                [key: string]: number;
+            reactions?: components["schemas"]["Reactions"];
+            /** @description For a type with parts (a Recast's castings, plans/61): reactions by part key, for the parts that have any. */
+            parts?: {
+                [key: string]: components["schemas"]["Reactions"];
             };
-            /** @description Likes given on this item (plans/22, plans/25). */
+            /** @description Deprecated: reactions.total (plans/61). */
             likes?: number;
-            /** @description Whether the viewer's like is on this item. */
+            /** @description Deprecated: whether reactions.mine is set. */
             liked?: boolean;
             /** @description Comments on this item in this collection. */
             comment_count?: number;
             created_at: components["schemas"]["Timestamp"];
+        };
+        /** @description The reactions on one target (plans/61): how many of each emoji, ♥ for the heart, the total, and the viewer's own. */
+        Reactions: {
+            /** @description By emoji; ♥ is the heart. */
+            counts: {
+                [key: string]: number;
+            };
+            total: number;
+            /** @description The viewer's emoji here, ♥ for the heart; null when they haven't reacted. */
+            mine: string | null;
+        };
+        HeartInput: {
+            /** @description The collection the heart is given in. */
+            collection: components["schemas"]["Id"];
+            /** @description Exactly one of item, comment, or collection. */
+            target: {
+                item?: components["schemas"]["Id"];
+                comment?: components["schemas"]["Id"];
+                collection?: components["schemas"]["Id"];
+            };
+            /** @description With target.item: the part's key, from the item's `parts` (a casting in a Recast). */
+            part?: string;
+            /** @description One emoji grapheme, at most 16 bytes; ♥ or absent is the heart. */
+            emoji?: string | null;
         };
         Comment: {
             id: components["schemas"]["Id"];
@@ -2852,8 +2948,10 @@ export type components = {
             reply_to?: components["schemas"]["Id"] | null;
             /** @description A tombstone holding its thread open. */
             deleted?: boolean;
+            reactions?: components["schemas"]["Reactions"];
+            /** @description Deprecated: reactions.total (plans/61). */
             likes?: number;
-            /** @description Whether the viewer likes it. */
+            /** @description Deprecated: whether reactions.mine is set. */
             liked?: boolean;
             edited_at?: components["schemas"]["Timestamp"] | null;
             created_at: components["schemas"]["Timestamp"];
@@ -4128,6 +4226,29 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getEntityPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityPeople"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
     lookupRecords: {
         parameters: {
             query: {
@@ -4338,8 +4459,6 @@ export interface operations {
                     want?: boolean;
                     done?: boolean;
                     own?: boolean;
-                    like?: boolean;
-                    item_id?: components["schemas"]["Id"];
                     /** @description The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37). */
                     from_item_id?: components["schemas"]["Id"];
                     private?: boolean;
@@ -5427,6 +5546,58 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    heart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeartInput"];
+            };
+        };
+        responses: {
+            /** @description The target's reactions after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reactions"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    unheart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeartInput"];
+            };
+        };
+        responses: {
+            /** @description The target's reactions after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reactions"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     react: {
