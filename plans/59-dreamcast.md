@@ -76,6 +76,8 @@ Depends on plan 58 steps 1, 3 and 4.
 
 ## Built
 
+- **Find the film by name, import its cast.** A Dream Cast begun with no film (New, then Dream Cast) has a "Film or series" field that searches the host's lookup for both classes the type is made from (`Movie`, then `TVSeries`). Choosing a result posts `{ from: { class, sameAs } }` (new in the renderer contract, `FromRequest`); the host resolves the id (`POST /entities/resolve`, which finds a stored film by its Wikidata or IMDb id), stores it when new, and answers `params.from` with the reads the catalog's `from.with` names, here the credits. The editor redraws as if made from that film: the work with its poster, every role with its original actor. Text with no pick stays a name, as before. Lookup answers now carry the `class` they were asked for.
+
 - **Poster under the heading, at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn as a 2:3 portrait, cropped to fill, left of the three rows; the title and the director span both, above them. Wikidata bodies for works take the poster property (P3383) before the image (P18).
 - **No row labels.** The three rows carry no Original, Character, Recast labels; the order says it.
 - **No empty description.** A collection with no description draws none; its owner gets "Add a description" beside the name while editing it, the way a section's title offers one (plans/30), and in Details.

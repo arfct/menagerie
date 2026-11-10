@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, scriptFor, trustFor, type Entry, type Mode } from "@menagerie/renderers/registry";
 import type { Draft, Handle, LookupAnswer, MadeFrom, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
-import { answerLookup } from "../lib/madeFrom";
+import { answerFrom, answerLookup } from "../lib/madeFrom";
 
 // The modules run only in the browser; the server bundle leaves them out.
 const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta.env.SSR ? {} : (await import("@menagerie/renderers/index")).RENDERERS;
@@ -227,6 +227,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
             if (typeof m.resize === "number") setGrown(m.resize);
             // An editor asks for shared records by name (plans/58); the answer goes back through update.
             if (m.lookup && mode === "edit") void answerLookup(m.lookup).then((answer: LookupAnswer) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), lookup: answer }));
+            // An editor chose the thing it is made from (plans/59): the record, with its reads, goes back as `from`.
+            if (m.from && mode === "edit") void answerFrom(m.from, entity.subtype).catch(() => null).then((from) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), from }));
             message.current?.(m);
           },
         });
@@ -286,6 +288,8 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
       // A framed editor's lookup (plans/58) is answered the same way, as the next params with `lookup` set.
       const asked = (e.data as RendererMessage | null)?.lookup;
       if (asked && mode === "edit" && typeof asked.q === "string" && typeof asked.class === "string") void answerLookup({ class: asked.class, q: asked.q }).then((answer) => frame.contentWindow?.postMessage({ ...(lastText !== undefined ? { body: lastText } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline", lookup: answer }, "*"));
+      const chose = (e.data as RendererMessage | null)?.from;
+      if (chose && mode === "edit" && typeof chose.sameAs === "string" && typeof chose.class === "string") void answerFrom({ class: chose.class, sameAs: chose.sameAs }, entity.subtype).catch(() => null).then((from) => frame.contentWindow?.postMessage({ ...(lastText !== undefined ? { body: lastText } : {}), media_type: entity.media_type, subtype: entity.subtype, title: entity.title, mode, theme: resolvedTheme(), display: "inline", from }, "*"));
       message.current?.(e.data as RendererMessage);
     };
     const send = async () => {

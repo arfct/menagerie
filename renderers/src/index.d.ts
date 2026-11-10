@@ -60,7 +60,7 @@ export interface RenderParams {
   /** Where the drawing sits: `inline`, a box on a page that has its own header and chrome (the product's item view), or `full`, the whole page (an ephemeral link, a standalone frame). Absent means full. */
   display?: "inline" | "full";
   /** Edit mode, making a type from a thing (plans/58, decision 5): the thing the person chose it from, and the reads its catalog entry's `from.with` names. No `body` comes with it. */
-  from?: MadeFrom;
+  from?: MadeFrom | null;
   /** Edit mode: the host's answer to the last `lookup` the renderer posted (plans/58, decision 6). The harness hands it to the drawing without redrawing. */
   lookup?: LookupAnswer;
 }
@@ -98,6 +98,8 @@ export interface LookupResult {
 
 export interface LookupAnswer {
   q: string;
+  /** The class asked for, so an editor that asks for several can tell the answers apart. */
+  class?: string;
   results: LookupResult[];
 }
 
@@ -117,6 +119,15 @@ export interface RendererMessage {
   image?: Blob;
   /** Edit mode: ask the host for shared records by name (plans/58); the answer arrives as `update({ ...params, lookup })`. */
   lookup?: LookupRequest;
+  /** Edit mode, making a type from a thing chosen in the editor (plans/59): the host finds or makes the shared record a lookup returned, reads what the type's `from.with` names, and answers `update({ ...params, from })`, or `from: null` when it can't. */
+  from?: FromRequest;
+}
+
+/** The shared record an editor chose to make its thing from: a lookup result's class and id. */
+export interface FromRequest {
+  class: string;
+  /** `wikidata:Q…` */
+  sameAs: string;
 }
 
 export interface Port {

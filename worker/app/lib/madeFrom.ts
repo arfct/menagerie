@@ -1,7 +1,7 @@
-import { madeFrom } from "@menagerie/spec/catalog";
+import { entries, madeFrom } from "@menagerie/spec/catalog";
 import realRegistry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
-import type { Credit, MadeFrom } from "@menagerie/renderers/index";
+import type { Credit, FromRequest, MadeFrom } from "@menagerie/renderers/index";
 import type { Entity } from "./types";
 
 // Types made from things (plans/58, decision 5). A catalog entry with
@@ -60,9 +60,30 @@ export async function loadFrom(entityId: string, reads: string[], fetcher: typeo
 }
 
 /** Answers a renderer's lookup (plans/58, decision 6) from GET /lookup. */
-export async function answerLookup(req: { class: string; q: string }, fetcher: typeof fetch = fetch): Promise<{ q: string; results: { name: string; sameAs: string; image: string | null; description: string | null }[] }> {
+export async function answerLookup(req: { class: string; q: string }, fetcher: typeof fetch = fetch): Promise<{ q: string; class: string; results: { name: string; sameAs: string; image: string | null; description: string | null }[] }> {
   const res = await fetcher(`/api/lookup?${new URLSearchParams({ class: req.class, q: req.q })}`, { credentials: "same-origin" });
-  if (!res.ok) return { q: req.q, results: [] };
+  if (!res.ok) return { q: req.q, class: req.class, results: [] };
   const got = (await res.json()) as { results?: { name: string; sameAs: string; image: string | null; description: string | null }[] };
-  return { q: req.q, results: got.results ?? [] };
+  return { q: req.q, class: req.class, results: got.results ?? [] };
+}
+
+/**
+ * Answers an editor that chose what its thing is made from (plans/59): the
+ * shared record a lookup returned is found, or made from its id, and loaded
+ * as `params.from` with the reads the made type's `from.with` names. Null
+ * when the class isn't one the type is made from, or the record can't be had.
+ */
+export async function answerFrom(req: FromRequest, made: string | null | undefined, fetcher: typeof fetch = fetch): Promise<MadeFrom | null> {
+  const from = made ? (entries as Record<string, { from?: { classes: string[]; with: string[] } }>)[made]?.from : undefined;
+  if (!from || !from.classes.includes(req.class) || !/^wikidata:Q\d+$/.test(req.sameAs)) return null;
+  const json = { credentials: "same-origin" as const, headers: { "content-type": "application/json" } };
+  const resolved = await fetcher("/api/entities/resolve", { ...json, method: "POST", body: JSON.stringify({ type: LD_JSON, subtype: req.class, hint: { uri: req.sameAs } }) });
+  if (!resolved.ok) return null;
+  const [best] = ((await resolved.json()) as { candidates?: { entity_id?: string; entity_input?: unknown }[] }).candidates ?? [];
+  let id = best?.entity_id ?? null;
+  if (!id && best?.entity_input) {
+    const made = await fetcher("/api/entities", { ...json, method: "POST", body: JSON.stringify(best.entity_input) });
+    id = made.ok ? ((await made.json()) as { id?: string }).id ?? null : null;
+  }
+  return id ? loadFrom(id, from.with, fetcher) : null;
 }

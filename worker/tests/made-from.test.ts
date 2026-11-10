@@ -6,7 +6,7 @@ import { makers } from "@menagerie/renderers/registry";
 import { api } from "../src/api";
 import { putEntity } from "../src/entities/store";
 import { LD_JSON } from "../src/entities/types";
-import { answerLookup, loadFrom, makeFromPath, makesFrom } from "../app/lib/madeFrom";
+import { answerFrom, answerLookup, loadFrom, makeFromPath, makesFrom } from "../app/lib/madeFrom";
 import { makePerson } from "./helpers";
 import ropeCast from "./fixtures/cast/rope.wikitext?raw";
 import ropeFilm from "./fixtures/cast/rope-film.json";
@@ -30,14 +30,18 @@ function world(headers: Record<string, string>): typeof fetch {
     const url = String(input);
     if (url.startsWith("/api/")) {
       const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
-      return api.request(`http://localhost${url}`, { ...init, headers: { ...headers } }, env, ctx);
+      return api.request(`http://localhost${url}`, { ...init, headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}), ...headers } }, env, ctx);
     }
     const u = new URL(url);
     const p = u.searchParams;
     if (u.hostname === "www.wikidata.org" && p.get("ids")) return Response.json({ entities: Object.fromEntries(p.get("ids")!.split("|").map((id) => [id, ITEMS[id] ?? { id, missing: "" }])) });
     if (u.hostname === "www.wikidata.org" && p.get("list") === "search") return Response.json({ query: { search: [{ title: "Q109564" }] } });
     if (u.hostname === "www.wikidata.org" && p.get("action") === "wbsearchentities") return Response.json({ search: [{ id: "Q102462", label: "James Stewart" }] });
-    if (u.hostname === "query.wikidata.org") return Response.json({ results: { bindings: [{ item: { value: "http://www.wikidata.org/entity/Q102462" }, class: { value: "http://www.wikidata.org/entity/Q5" } }] } });
+    if (u.hostname === "query.wikidata.org") {
+      const q = `${p.get("query") ?? ""}${typeof init?.body === "string" ? decodeURIComponent(init.body) : ""}`;
+      if (q.includes("Q109564")) return Response.json({ results: { bindings: [{ item: { value: "http://www.wikidata.org/entity/Q109564" }, class: { value: "http://www.wikidata.org/entity/Q11424" } }] } });
+      return Response.json({ results: { bindings: [{ item: { value: "http://www.wikidata.org/entity/Q102462" }, class: { value: "http://www.wikidata.org/entity/Q5" } }] } });
+    }
     if (u.hostname === "en.wikipedia.org" && p.get("prop") === "sections") return Response.json({ parse: { sections: [{ line: "Cast", index: "2" }] } });
     if (u.hostname === "en.wikipedia.org" && p.get("prop") === "wikitext") return Response.json({ parse: { wikitext: { "*": ropeCast } } });
     throw new TypeError(`fetch failed: ${url}`);
@@ -81,6 +85,14 @@ describe("types made from things (plans/58, decision 5)", () => {
     // Without `credits` in `with`, none are read.
     expect((await loadFrom(stored.entity.id, [], fetcher))?.credits).toBeUndefined();
     // An editor's lookup is answered from GET /lookup.
-    expect(await answerLookup({ class: "Person", q: "James Stewart" }, fetcher)).toMatchObject({ q: "James Stewart", results: [{ name: "James Stewart", sameAs: "wikidata:Q102462" }] });
+    expect(await answerLookup({ class: "Person", q: "James Stewart" }, fetcher)).toMatchObject({ q: "James Stewart", class: "Person", results: [{ name: "James Stewart", sameAs: "wikidata:Q102462" }] });
+    // An editor that found the film by name (plans/59): the stored film, found by its id, with its credits.
+    const chosen = await answerFrom({ class: "Movie", sameAs: "wikidata:Q109564" }, "DreamCast", fetcher);
+    expect(chosen?.entity.id).toBe(stored.entity.id);
+    expect(chosen!.credits!.filter((c) => c.role === "actor")).toHaveLength(10);
+    // Only a class the made type is made from, and only a Wikidata id.
+    expect(await answerFrom({ class: "Book", sameAs: "wikidata:Q109564" }, "DreamCast", fetcher)).toBeNull();
+    expect(await answerFrom({ class: "Movie", sameAs: "imdb:tt0040746" }, "DreamCast", fetcher)).toBeNull();
+    expect(await answerFrom({ class: "Movie", sameAs: "wikidata:Q109564" }, "Recipe", fetcher)).toBeNull();
   });
 });
