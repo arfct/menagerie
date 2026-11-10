@@ -18,6 +18,8 @@ import { defineRenderer } from "./harness.js";
 export const CONTEXT = "https://types.artifact.com/context.jsonld";
 /** How many roles the card shows. */
 export const PREVIEW_ROLES = 4;
+/** The catalog classes a Dream Cast is made from, searched by name in that order when the editor has no work. */
+const WORK_CLASSES = ["Movie", "TVSeries"];
 
 const CSS = `
 .r-dream-cast { display: block; font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
@@ -64,7 +66,15 @@ const CSS = `
 .r-dream-cast.preview .kept-tag { font-size: 9px; padding: 1px 5px; bottom: 4px; }
 
 .r-dream-cast.edit { display: grid; gap: 12px; }
-.r-dream-cast.edit .work { display: grid; gap: 4px; font-size: 12px; opacity: 0.85; max-width: 420px; }
+.r-dream-cast.edit .work { display: grid; gap: 6px; max-width: 480px; }
+.r-dream-cast.edit .work-label { font-size: 12px; opacity: 0.85; }
+.r-dream-cast.edit .head .change { margin-top: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; opacity: 0.75; text-decoration: underline; cursor: pointer; }
+.r-dream-cast.edit .work-find { position: relative; }
+/* In the flow, not floating: under an empty table a floating list would be cut off by the host box. */
+.r-dream-cast.edit .work-find .suggest { position: static; margin-top: 4px; }
+.r-dream-cast.edit .work-find input { width: 100%; box-sizing: border-box; }
+.r-dream-cast.edit .work .note { margin: 0; font-size: 13px; opacity: 0.75; }
+.r-dream-cast.edit .suggest .poster-face img { object-position: 50% 50%; }
 .r-dream-cast.edit input { font: inherit; font-size: 14px; height: 36px; padding: 0 10px; border: 1px solid rgba(127,127,127,0.35); border-radius: 8px; background: transparent; color: inherit; box-sizing: border-box; width: 100%; min-width: 0; margin: 0; }
 .r-dream-cast.edit input:focus { outline: 2px solid var(--md-primary, #2563eb); outline-offset: -1px; }
 .r-dream-cast.edit .table { display: grid; grid-template-columns: 52px minmax(120px, 1fr) minmax(120px, 1fr) minmax(180px, 1.4fr) 32px; column-gap: 10px; row-gap: 8px; align-items: center; }
@@ -252,10 +262,11 @@ export function castBody({ about, roles, name }) {
 export function aboutFromEntity(entity) {
   if (!entity) return null;
   const b = parseBody(entity.body) ?? {};
-  const sameAs = listOf(b.sameAs).map((s) => str(s)).filter(Boolean);
+  // The thing's ids: its body's sameAs, then its stored aliases (a film made from Wikidata keeps its id as an alias only).
+  const sameAs = [...listOf(b.sameAs), ...(Array.isArray(entity.aliases) ? entity.aliases : [])].map((s) => str(s)).filter(Boolean);
   /** @type {Record<string, unknown>} */
   const node = { "@type": str(b["@type"]) || entity.subtype || "CreativeWork" };
-  const id = sameAs.find((s) => /^(imdb|wikidata):/.test(s)) ?? sameAs[0];
+  const id = sameAs.find((s) => /^imdb:tt/.test(s)) ?? sameAs.find((s) => /^(imdb|wikidata):/.test(s)) ?? sameAs[0];
   if (id) node.sameAs = id;
   node.name = str(b.name) || entity.title || "";
   const date = str(b.datePublished);
@@ -359,8 +370,40 @@ function preview(host, p) {
 
 let uid = 0;
 
-/** The editor: a row per role, a recast field each with suggestions from the host's Person lookup; every change posts the draft. */
+/**
+ * The editor. With no work yet, the work field finds a film or series by name
+ * (the host's lookup); choosing one asks the host for it with its credits
+ * (`port.post({ from })`), and the answer redraws the editor with that cast
+ * imported, as if it had been made from the film.
+ */
 function edit(host, p, port) {
+  let fromId = p.from?.entity?.id ?? null;
+  let session = null;
+  const reset = () => {
+    session.dispose();
+    fromId = null;
+    session = editor(host, { ...p, body: undefined, from: undefined, lookup: undefined }, port, reset);
+  };
+  session = editor(host, p, port, reset);
+  return {
+    update(next) {
+      if ("from" in next && next.from !== undefined && (next.from?.entity?.id ?? null) !== fromId) {
+        if (!next.from) { session.unfound?.(); return; }
+        fromId = next.from.entity.id;
+        session.dispose();
+        session = editor(host, { ...next, body: undefined, lookup: undefined }, port, reset);
+        return;
+      }
+      session.update(next);
+    },
+    dispose() {
+      session.dispose();
+    },
+  };
+}
+
+/** One drawing of the editor: a row per role, a recast field each with suggestions from the host's Person lookup; every change posts the draft. */
+function editor(host, p, port, reset) {
   const fromBody = parseBody(p.body);
   const start = fromBody ? fromBody : p.from ? draftFromCredits(p.from) : castBody({ about: "", roles: [] });
   let about = first(start.about) ?? "";
@@ -466,12 +509,64 @@ function edit(host, p, port) {
   };
 
   const add = el("button.add", { type: "button", onclick: () => { roles.push({ characterName: "", original: null, actor: null, uncredited: false, key: ++uid, fixed: false }); build(); post(); } }, "Add a role");
-  // With no work to start from, the work is a name to type.
-  const workField = !about || typeof about === "string"
-    ? el("label.work", ["Work", el("input", { type: "text", value: typeof about === "string" ? about : "", placeholder: "Film or series", oninput: (e) => { about = e.target.value.trim() ? { "@type": "Movie", name: e.target.value.trim() } : ""; post(); } })])
-    : null;
+  // With no work to start from, the work is found by name: a pick imports its cast (plans/59); text with no pick stays a name.
+  /** @type {{ q: string, results: any[], active: number } | null} */
+  let workOpen = null;
+  let workTimer = 0;
+  const workList = el("ul.suggest", { id: `${listId}-work`, role: "listbox", hidden: "" });
+  const workNote = el("p.note", { hidden: "" });
+  const closeWork = () => { workOpen = null; workList.hidden = true; workList.replaceChildren(); workInput?.setAttribute("aria-expanded", "false"); };
+  const pickWork = (r) => {
+    closeWork();
+    workInput.value = r.name ?? "";
+    about = { "@type": r.class ?? "Movie", sameAs: r.sameAs, name: r.name ?? "" };
+    post();
+    workNote.hidden = false;
+    workNote.textContent = `Importing the cast of ${r.name}…`;
+    port.post({ from: { class: r.class ?? "Movie", sameAs: r.sameAs } });
+  };
+  const drawWork = () => {
+    if (!workOpen) return;
+    const state = workOpen;
+    workList.replaceChildren(...state.results.map((r, i) => el(`li${i === state.active ? ".active" : ""}`, {
+      id: `${listId}-work-${i}`, role: "option", "aria-selected": i === state.active ? "true" : "false",
+      onmousedown: (e) => { e.preventDefault(); pickWork(r); },
+    }, [r.image ? el("div.face.poster-face", [el("img", { alt: "", src: safeSrc(r.image) ?? "", referrerpolicy: "no-referrer", loading: "lazy" })]) : el("div.face.empty"), el("div.text", [el("span", r.name ?? ""), r.description ? el("span.line", r.description) : null])])));
+    workList.hidden = state.results.length === 0;
+    workInput.setAttribute("aria-expanded", state.results.length ? "true" : "false");
+  };
+  const workInput = !about || typeof about === "string" || !first(about)?.sameAs ? el("input", {
+    type: "text", value: typeof about === "string" ? about : str(about?.name), placeholder: "Find a film or series", "aria-label": "Film or series",
+    autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": `${listId}-work`,
+    oninput: (e) => {
+      const q = e.target.value.trim();
+      about = q ? { "@type": "Movie", name: q } : "";
+      workNote.hidden = true;
+      post();
+      clearTimeout(workTimer);
+      if (!q) { closeWork(); return; }
+      workOpen ??= { q: "", results: [], active: -1 };
+      workTimer = setTimeout(() => {
+        if (!workOpen) return;
+        workOpen.q = q;
+        workOpen.results = [];
+        for (const cls of WORK_CLASSES) port.post({ lookup: { class: cls, q } });
+      }, 220);
+    },
+    onkeydown: (e) => {
+      if (!workOpen || !workOpen.results.length) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); workOpen.active = (workOpen.active + 1) % workOpen.results.length; drawWork(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); workOpen.active = (workOpen.active - 1 + workOpen.results.length) % workOpen.results.length; drawWork(); }
+      else if (e.key === "Enter" && workOpen.active >= 0) { e.preventDefault(); pickWork(workOpen.results[workOpen.active]); }
+      else if (e.key === "Escape") { e.preventDefault(); closeWork(); }
+    },
+    onblur: () => closeWork(),
+  }) : null;
+  const workField = workInput ? el("div.work", [el("span.work-label", "Film or series"), el("div.work-find", [workInput, workList]), workNote]) : null;
   const work = workOf({ about });
-  const head = workField ?? el("header.head", [el("h1", [work.name, work.year ? el("span.year", ` (${work.year})`) : null]), work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null]);
+  // A chosen work can be swapped: "Change" starts over with the search field (the roles go with the work).
+  const change = el("button.change", { type: "button", onclick: () => reset?.() }, "Change");
+  const head = workField ?? el("header.head", [el("h1", [work.name, work.year ? el("span.year", ` (${work.year})`) : null]), work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null, change]);
   host.replaceChildren(el("div.r-dream-cast.edit", [head, table, add]));
   build();
   post();
@@ -479,13 +574,28 @@ function edit(host, p, port) {
   return {
     update(next) {
       const answer = next.lookup;
+      if (answer && workOpen && answer.q === workOpen.q) {
+        // Films and series answer separately; a hit is kept once, films first.
+        const seen = new Set(workOpen.results.map((r) => r.sameAs));
+        const cls = WORK_CLASSES.includes(answer.class) ? answer.class : "Movie";
+        for (const r of Array.isArray(answer.results) ? answer.results : []) if (r?.name && r.sameAs && !seen.has(r.sameAs)) { seen.add(r.sameAs); workOpen.results.push({ ...r, class: cls }); }
+        workOpen.results = workOpen.results.sort((x, y) => WORK_CLASSES.indexOf(x.class) - WORK_CLASSES.indexOf(y.class)).slice(0, 8);
+        workOpen.active = workOpen.results.length ? 0 : -1;
+        drawWork();
+        return;
+      }
       if (!answer || !open || answer.q !== open.q) return;
       open.results = Array.isArray(answer.results) ? answer.results.filter((r) => r && r.name).slice(0, 8) : [];
       open.active = open.results.length ? 0 : -1;
       drawList();
     },
+    unfound() {
+      workNote.hidden = false;
+      workNote.textContent = "Couldn't import that cast. Add the roles by hand.";
+    },
     dispose() {
       clearTimeout(timer);
+      clearTimeout(workTimer);
     },
   };
 }
