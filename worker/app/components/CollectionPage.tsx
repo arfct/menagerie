@@ -338,7 +338,16 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       },
     );
   };
-  const moveMenu = (item: Item) => (): MenuEntry[] => {
+  // The stack's menu: the same as any thing's, with moving up and down beside Move to… where it can be reordered.
+  const stackMenu = (item: Item) => (): MenuEntry[] => {
+    const entries = menuFor(item)();
+    if (!canReorder) return entries;
+    const at = entries.findIndex((m) => typeof m === "object" && "label" in m && m.label === "Move to…");
+    const moves = moveEntries(item);
+    if (at < 0) return [...entries, "separator", ...moves];
+    return [...entries.slice(0, at + 1), ...moves, ...entries.slice(at + 1)];
+  };
+  const moveEntries = (item: Item): MenuEntry[] => {
     const order = shownItems.filter((i) => apiSection(i) === apiSection(item));
     const at = order.findIndex((i) => i.id === item.id);
     const first = at === 0;
@@ -633,7 +642,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} moveMenu={canReorder ? moveMenu : null} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -645,7 +654,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} moveMenu={canReorder ? moveMenu : null} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} menuFor={stackMenu} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -844,22 +853,22 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType, frame, moveMenu }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; moveMenu: ((item: Item) => () => MenuEntry[]) | null }) {
+function StackList({ items, itemPath, showType, frame, menuFor }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menuFor: (item: Item) => () => MenuEntry[] }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
-      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={moveMenu ? moveMenu(item) : null} />)}
+      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={menuFor(item)} />)}
     </ol>
   );
 }
 
 /**
  * One thing in the stack. A renderer doesn't take a right click yet, so the
- * item's own menu opens over it; for now that menu only moves the thing.
+ * thing's own menu, the same as in a list or grid, opens over it.
  */
-function StackItem({ item, itemPath, showType, frame, menu }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: (() => MenuEntry[]) | null }) {
-  const menuProps = useContextMenu(menu ?? (() => []));
+function StackItem({ item, itemPath, showType, frame, menu }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: () => MenuEntry[] }) {
+  const menuProps = useContextMenu(menu);
   return (
-    <li className="stack-item" {...(menu ? menuProps : {})}>
+    <li className="stack-item" {...menuProps}>
       {canRender(item.entity, "one") ? (
         <>
           {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
