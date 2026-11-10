@@ -113,6 +113,23 @@ describe("Wikidata identity (plans/58, decision 3)", () => {
     expect(c!.aliases).toContain(`imdb:${String(((ITEMS.Q102462!.claims as Json).P345 as { mainsnak: { datavalue: { value: string } } }[])[0]!.mainsnak.datavalue.value)}`);
   });
 
+  it("makes an IMDb title id of a film not yet stored a film, through Wikidata", async () => {
+    const [c] = await resolveHint(env, null, { type: LD_JSON, hint: { uri: "imdb:tt0040746" } });
+    expect(c).toMatchObject({ subtype: "Movie", title: "Rope", aliases: ["wikidata:Q109564", "imdb:tt0040746"] });
+  });
+
+  it("names a person whose only Wikidata name is the all-languages one (mul), not by its id", async () => {
+    const stewart = ITEMS.Q102462 as { labels: Record<string, { language: string; value: string }> };
+    const saved = stewart.labels;
+    stewart.labels = { mul: { language: "mul", value: "James Stewart" } };
+    try {
+      const [c] = await resolveHint(env, null, { type: LD_JSON, hint: { uri: "wikidata:Q102462" } });
+      expect(c).toMatchObject({ subtype: "Person", title: "James Stewart" });
+    } finally {
+      stewart.labels = saved;
+    }
+  });
+
   it("points a link at the film already stored under its IMDb id, which gains the Wikidata alias on save", async () => {
     const stored = await rope();
     const [c] = await resolveHint(env, null, { type: LD_JSON, hint: { uri: "wikidata:Q109564" } });

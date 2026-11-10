@@ -27,9 +27,9 @@ export function parseWikidataRef(s: string | undefined): string | null {
   }
 }
 
-/** An IMDb name id (`imdb:nm…`): a person, found on Wikidata by P345. Title ids stay with the film resolvers. */
+/** An IMDb id, a person's (`imdb:nm…`) or a title's (`imdb:tt…`), found on Wikidata by P345. */
 export function parseImdbRef(s: string | undefined): string | null {
-  return /^imdb:(nm\d{7,8})$/.exec(s?.trim() ?? "")?.[1] ?? null;
+  return /^imdb:((?:nm|tt)\d{7,8})$/.exec(s?.trim() ?? "")?.[1] ?? null;
 }
 
 /** The site ("enwiki") and title of a Wikipedia article link. */

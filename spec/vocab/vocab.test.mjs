@@ -150,11 +150,11 @@ describe("checking a body", () => {
     assert.deepEqual(checkBody("Palette", { "@type": ["CreativeWork", "artifact:Palette"], name: "x" }).map((p) => p.path), ["/colors"]);
   });
 
-  it("holds a Dream Cast to its roles: Rope fits, a role must name its character, uncredited is a boolean (plans/59)", () => {
+  it("holds a Dream Cast to its roles: the example fits, a cameo may name no character, uncredited is a boolean (plans/59)", () => {
     assert.deepEqual(checkBody("DreamCast", entries.DreamCast.example), []);
-    assert.equal(/** @type {any} */ (entries.DreamCast.example).roles.length, 10);
+    assert.equal(/** @type {any} */ (entries.DreamCast.example).roles.length, 4);
     const problems = checkBody("DreamCast", { "@type": "DreamCast", name: "x", about: "Rope", roles: [{ "@type": "Recast", uncredited: "yes" }] });
-    assert.deepEqual(problems.map((p) => p.path), ["/roles/0/characterName", "/roles/0/uncredited"]);
+    assert.deepEqual(problems.map((p) => p.path), ["/roles/0/uncredited"]);
     assert.deepEqual(checkBody("DreamCast", { "@type": "DreamCast", name: "x", about: "Rope", roles: { "@type": "Recast", characterName: "A" } }).map((p) => p.path), ["/roles"], "roles is ordered, so a list");
     assert.equal(shapeLine("DreamCast"), "name, about, roles[]: {characterName, originalActor, actor, uncredited}, description?, creator?");
   });

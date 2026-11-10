@@ -38,7 +38,8 @@ export interface Entry {
   display?: Partial<Display>;
   identity?: Identity[];
   /** What a body of the type holds (plans/43): the properties it reads, by vocabulary name, and those it must have. Bodies are checked against it and problems reported, not refused. */
-  shape?: { required?: string[]; properties: string[] };
+  /** `notes` says, per property, what the property means in this type; an agent reads it in place of the vocabulary's general comment. */
+  shape?: { required?: string[]; properties: string[]; notes?: Record<string, string> };
   /** One body that fits the shape, shown to agents. */
   example?: unknown;
   /** Wikidata classes (Q ids) whose items are things of this type (plans/58, decision 3). Not inherited. */
