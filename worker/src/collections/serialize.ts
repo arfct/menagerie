@@ -6,10 +6,11 @@ import { serializeEntity } from "../entities/routes";
 import { CARD_WIDTH, PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
-import { likeCountsQuery, marksFor, NO_MARKS, statusOf } from "../marks/store";
-import { commentCounts, reactionsFor } from "../comments/routes";
+import { marksFor, NO_MARKS, statusOf } from "../marks/store";
+import { commentCounts } from "../comments/routes";
+import { heartCounts, heartKey, noReactions, type Reactions } from "../hearts/store";
 import { firstPartyClientFor } from "../oauth/firstparty";
-import { sizedImage } from "@menagerie/spec/catalog";
+import { partsOf, resolve as resolveType, sizedImage } from "@menagerie/spec/catalog";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -290,16 +291,15 @@ export interface ItemRank { score: number | null; my_score: number | null; ranke
 export async function serializeItems(env: Env, viewer: Viewer | null, rows: RelationRow[], scores?: Map<string, ItemRank>) {
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
-  // The viewer's marks (plans/25) take the round statuses took, and like counts the round the viewer's likes took.
-  const [entities, marks, reactions, aliases, adders, vias, likes, comments] = await Promise.all([
+  // The viewer's marks (plans/25) take the round statuses took, and the hearts on items and their parts one statement (plans/61).
+  const [entities, marks, hearts, aliases, adders, vias, comments] = await Promise.all([
     entitiesById(env, entityIds),
     marksFor(env, viewer, entityIds),
-    reactionsFor(env, itemIds),
+    heartCounts(env, viewer, itemIds),
     getAliasesFor(env, entityIds),
     // The adders and the people sources credit (plans/37), in one lookup.
     peopleById(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")]),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
-    itemIds.length ? env.DB.batch<{ item_id: string; n: number }>(likeCountsQuery(env, itemIds)).then((res) => new Map(res.flatMap((x) => x.results).map((x) => [x.item_id, x.n]))) : new Map<string, number>(),
     commentCounts(env, itemIds),
   ]);
   const out = [];
@@ -307,6 +307,17 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     const e = entities.get(r.to_id!);
     if (!e) continue;
     const adder = adders.get(r.author_id);
+    const reactions = hearts.get(r.id) ?? noReactions();
+    // A type with parts (a Recast's castings) carries their reactions by key, for the parts the thing has now (plans/61, decision 3).
+    const partSpec = resolveType({ media_type: e.media_type, subtype: e.subtype }).parts;
+    let parts: Record<string, Reactions> | undefined;
+    if (partSpec) {
+      parts = {};
+      for (const p of partsOf(partSpec, e.body)) {
+        const x = hearts.get(heartKey(r.id, p.key));
+        if (x && (x.total > 0 || x.mine)) parts[p.key] = x;
+      }
+    }
     out.push({
       id: r.id,
       entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
@@ -325,10 +336,11 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       // The item's own picture, when it has one, sized as the thing's would be (plans/38).
       image: imageOf(r),
       via: vias[i] ?? null,
-      reactions: reactions.get(r.id) ?? {},
-      // A like belongs to the thing and remembers the item it was given on; the heart here is filled when it was given here.
-      likes: likes.get(r.id) ?? 0,
-      liked: Boolean(marks.get(e.id)?.like && (marks.get(e.id)!.like!.item_id ?? r.id) === r.id),
+      // A heart belongs to the thing and remembers the item it was given on; it counts, and shows as the viewer's, where it was given.
+      reactions,
+      ...(parts ? { parts } : {}),
+      likes: reactions.total,
+      liked: reactions.mine !== null,
       comment_count: comments.get(r.id) ?? 0,
       created_at: r.created_at,
     });

@@ -46,7 +46,13 @@ export interface Entry {
   wikidata?: string[];
   /** What the type is made from (plans/58, decision 5): a thing of any of `classes` (by isA) offers "New <label>"; `with` names the reads run first. Not inherited. */
   from?: MadeFrom;
+  /** The parts of a body a person can heart (plans/61, decision 3): a Recast's castings. */
+  parts?: PartsSpec;
 }
+
+import type { PartsSpec } from "./parts";
+export type { PartsSpec } from "./parts";
+export { partKey, partsOf, partValue } from "./parts";
 
 /** A type made from things of other classes (plans/58, decision 5). */
 export interface MadeFrom {
@@ -79,6 +85,8 @@ export interface Resolved {
   display: Display;
   /** Identifiers the type may carry, nearest declared first. */
   identity: Identity[];
+  /** The parts a person can heart, when the type has them (plans/61). */
+  parts: PartsSpec | null;
   /** The type and its ancestors, nearest first. */
   chain: string[];
   /** Whether the product knows the type beyond the root. */

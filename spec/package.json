@@ -13,6 +13,10 @@
       "default": "./catalog/index.js"
     },
     "./catalog/types.json": "./catalog/types.json",
+    "./catalog/parts": {
+      "types": "./catalog/parts.d.ts",
+      "default": "./catalog/parts.js"
+    },
     "./catalog/schema": {
       "types": "./catalog/schema.d.ts",
       "default": "./catalog/schema.js"

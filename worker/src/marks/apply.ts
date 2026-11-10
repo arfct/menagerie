@@ -23,7 +23,7 @@ export async function applyMarks(env: Env, viewer: Viewer, entityId: string, cha
   if (!(await memberOf(env, saved.id, entityId))) await addMembers(env, viewer, saved.id, [{ entityId, source: credit ?? null }]);
   for (const kind of result.turnedOn) {
     if (kind === "like" && item) {
-      const seq = await record(env, { resourceKind: "entity", resourceId: item.collectionId, viewer, verb: "liked", targetKind: "relation", targetId: item.id, attrs: {} });
+      const seq = await record(env, { resourceKind: "entity", resourceId: item.collectionId, viewer, verb: "liked", targetKind: "relation", targetId: item.id, attrs: change.emoji ? { emoji: change.emoji } : {} });
       await notify(env, seq, [item.authorId], viewer.personId);
     } else {
       await record(env, { resourceKind: "entity", resourceId: saved.id, viewer, verb: "marked", targetKind: "entity", targetId: entityId, attrs: { kind, private: result.marks.private } });

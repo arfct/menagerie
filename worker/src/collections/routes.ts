@@ -12,10 +12,12 @@ import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
+import { savePeople } from "../entities/recast-people";
 import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize, type ItemRank } from "./serialize";
+import { heartCounts, noReactions } from "../hearts/store";
 import { threadsFor } from "../comments/routes";
 import { allScores, everyone } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
@@ -136,19 +138,25 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
   const sort = itemSortFor(c, row);
   if (isRankSort(sort)) {
     const offset = after && "sort" in after && after.sort === sort ? Number(after.value) || 0 : 0;
-    const [summary, ranked, coverage] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, sort, offset, tag), after ? undefined : coverageOf(c, row.id)]);
+    const [summary, ranked, coverage, reactions] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, sort, offset, tag), after ? undefined : coverageOf(c, row.id), collectionReactions(c, row)]);
     const items = await serializeItems(c.env, c.var.viewer, ranked.rows, ranked.scores);
-    return { ...summary, items, next: ranked.next, sort, rankers: ranked.rankers, ...(coverage ? { coverage } : {}) };
+    return { ...summary, items, next: ranked.next, sort, rankers: ranked.rankers, reactions, ...(coverage ? { coverage } : {}) };
   }
   // The summary's batch runs alongside the items' two rounds, and the coverage with them on a first page.
-  const [summary, rows, coverage] = await Promise.all([
+  const [summary, rows, coverage, reactions] = await Promise.all([
     serializeSummary(c.env, row, role),
     members(c.env, row, { after, limit: PAGE, tag, sort }),
     after ? undefined : coverageOf(c, row.id),
+    collectionReactions(c, row),
   ]);
   const items = await serializeItems(c.env, c.var.viewer, rows);
   const next = rows.length === PAGE ? encodeCursor(rows[rows.length - 1]!, sort) : null;
-  return { ...summary, items, next, sort, ...(coverage ? { coverage } : {}) };
+  return { ...summary, items, next, sort, reactions, ...(coverage ? { coverage } : {}) };
+}
+
+/** Hearts on the collection itself (plans/61), alongside the summary's batch. */
+async function collectionReactions(c: Ctx, row: CollectionRow) {
+  return (await heartCounts(c.env, c.var.viewer, [row.id])).get(row.id) ?? noReactions();
 }
 
 /**
@@ -407,6 +415,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     try {
       const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
       schedulePreview(env, ctx, result.entity, entity.image);
+      await savePeople(env, ctx, result.entity, viewer.personId);
       schedulePage(env, ctx, result.entity, result.created ? (entity.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -429,6 +438,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
       const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
       // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
       schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
+      await savePeople(env, ctx, result.entity, viewer.personId);
       schedulePage(env, ctx, result.entity, result.created ? (best.entity_input.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -561,6 +571,7 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
     throw err;
   }
   if (stored.created) schedulePreview(c.env, c.executionCtx, stored.entity);
+  await savePeople(c.env, c.executionCtx, stored.entity, viewer.personId);
   // The same bytes and aliases are the same thing: say so, rather than answer as if it had changed.
   if (stored.entity.id === item.to_id) return c.json({ ...(await serializeItems(c.env, viewer, [item]))[0], unchanged: true });
   const already = await memberOf(c.env, r.row.id, stored.entity.id);

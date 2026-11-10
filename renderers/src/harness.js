@@ -95,7 +95,7 @@ export function defineRenderer(modes) {
       mode = p.mode;
       const gen = ++generation;
       dispose();
-      const safePort = p.readonly ? { post: (m) => { if (!("draft" in m) && !("reorder" in m)) port.post(m); }, lookup } : { post: (m) => port.post(m), lookup };
+      const safePort = p.readonly ? { post: (m) => { if (!("draft" in m) && !("reorder" in m) && !("heart" in m)) port.post(m); }, lookup } : { post: (m) => port.post(m), lookup };
       const fn = modes[p.mode] ?? modes.one;
       const done = (h) => {
         if (gen !== generation) { if (typeof h === "function") h(); else h?.dispose?.(); return; }
