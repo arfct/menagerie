@@ -1701,6 +1701,40 @@
     ]
   },
   {
+    "operationId": "getEntityPeople",
+    "method": "GET",
+    "path": "/entities/{id}/people",
+    "mount": "api",
+    "summary": "The shared records a Recast names, for drawing it",
+    "description": "Plans/60. For a Recast (DreamCast): the shared records its body's `wikidata:` and `imdb:` ids name (each actor and director, and the film or series), keyed by the id as the body writes it, each with the record's entity id and its picture (`preview`, with a ThumbHash to draw until it loads). Found by alias in one query; an id with no record is absent. The product's renderer draws these in place of the body's own image URLs and links each person to `/e/{id}`. Empty for any other thing. For an agent, the body already names everyone; this is for pictures and links. No MCP tool.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "lookupRecords",
     "method": "GET",
     "path": "/lookup",

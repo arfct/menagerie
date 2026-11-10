@@ -903,6 +903,21 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Credit" }
         "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/people:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getEntityPeople
+      x-scope: read
+      tags: [entities]
+      summary: The shared records a Recast names, for drawing it
+      description: "Plans/60. For a Recast (DreamCast): the shared records its body's `wikidata:` and `imdb:` ids name (each actor and director, and the film or series), keyed by the id as the body writes it, each with the record's entity id and its picture (`preview`, with a ThumbHash to draw until it loads). Found by alias in one query; an id with no record is absent. The product's renderer draws these in place of the body's own image URLs and links each person to `/e/{id}`. Empty for any other thing. For an agent, the body already names everyone; this is for pictures and links. No MCP tool."
+      responses:
+        "200":
+          description: The records by id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntityPeople" }
+        "404": { $ref: "#/components/responses/Error" }
   /lookup:
     get:
       operationId: lookupRecords
@@ -2911,6 +2926,29 @@ components:
         created_at: { $ref: "#/components/schemas/Timestamp" }
         warnings: { type: array, items: { type: string }, description: "On create only: what would make the thing better, such as an identifier its type declares." }
         problems: { type: array, items: { $ref: "#/components/schemas/BodyProblem" }, description: "On create only: where the body misses its type's schema (get_type_schema). Stored anyway." }
+    EntityPeople:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: object
+          description: "Shared records by the id a body names (`wikidata:Q…`, `imdb:…`)."
+          additionalProperties:
+            type: object
+            required: [id, preview]
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              preview:
+                description: "The record's picture, sized for a card, or null when it has none."
+                oneOf:
+                  - type: object
+                    required: [url, hash, width, height]
+                    properties:
+                      url: { type: string, format: uri }
+                      hash: { type: [string, "null"], maxLength: 48 }
+                      width: { type: [integer, "null"] }
+                      height: { type: [integer, "null"] }
+                  - { type: "null" }
     Credit:
       type: object
       description: "One credit on a work (plans/58): who did it, in which role, and for an actor the character's name as the source gives it."

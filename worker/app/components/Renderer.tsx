@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "@tanstack/react-router";
 import registry from "@menagerie/renderers/renderers.json";
 import { lookup, scriptFor, trustFor, type Entry, type Mode } from "@menagerie/renderers/registry";
-import type { Draft, Handle, LookupAnswer, MadeFrom, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RendererMessage } from "@menagerie/renderers/index";
+import type { Draft, Handle, LookupAnswer, MadeFrom, Mount, RenderItem, RenderPage, RenderParams, RenderPreview, RenderRecord, RendererMessage } from "@menagerie/renderers/index";
 import { answerFrom, answerLookup } from "../lib/madeFrom";
 
 // The modules run only in the browser; the server bundle leaves them out.
@@ -133,8 +134,18 @@ async function fetchBytes(id: string): Promise<ArrayBuffer> {
   return res.arrayBuffer();
 }
 
-/** What a page renderer gets of the thing: text as `body`, anything else as `bytes`, nothing when making a new thing. */
-type Payload = { body?: string; bytes?: ArrayBuffer };
+/** The shared records a Recast's ids name (plans/60), read beside its body; nothing when the read fails, so the renderer draws the body's own pictures. */
+async function fetchPeople(id: string): Promise<Record<string, RenderRecord>> {
+  try {
+    const res = await fetch(`/api/entities/${id}/people`, { credentials: "same-origin" });
+    return res.ok ? ((await res.json()) as { people?: Record<string, RenderRecord> }).people ?? {} : {};
+  } catch {
+    return {};
+  }
+}
+
+/** What a page renderer gets of the thing: text as `body`, anything else as `bytes`, nothing when making a new thing; `people` for a Recast. */
+type Payload = { body?: string; bytes?: ArrayBuffer; people?: Record<string, RenderRecord> };
 
 /** A ref that always holds the latest value, updated after render as the hooks rules ask. */
 /** The picture the product keeps for a thing, as renderers take it (plans/29). */
@@ -172,6 +183,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
 
 function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
+  const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
   const message = useLatest(onMessage);
@@ -217,6 +229,11 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
         if (needsBody(mode)) {
           if (body != null) payload = { body };
           else if (entity.id) payload = isTextType(entity.media_type) ? { body: await fetchBody(entity.id) } : { bytes: await fetchBytes(entity.id) };
+          // A Recast's people are shared records with pictures and pages (plans/60); drawn with the body, not waited on past a failure.
+          if (entity.id && entity.subtype === "DreamCast" && (mode === "one" || mode === "preview")) {
+            const people = await fetchPeople(entity.id);
+            if (Object.keys(people).length) payload = { ...payload, people };
+          }
         }
         const mod = await load();
         if (cancelled) return;
@@ -229,6 +246,8 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
             if (m.lookup && mode === "edit") void answerLookup(m.lookup).then((answer: LookupAnswer) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), lookup: answer }));
             // An editor chose the thing it is made from (plans/59): the record, with its reads, goes back as `from`.
             if (m.from && mode === "edit") void answerFrom(m.from, entity.subtype).catch(() => null).then((from) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), from }));
+            // A renderer opens a record's page (plans/60): it has no router of its own.
+            if (typeof m.open === "string" && mode === "one" && /^[0-9A-Za-z_-]{1,64}$/.test(m.open)) void router.navigate({ to: "/e/$id", params: { id: m.open } });
             message.current?.(m);
           },
         });

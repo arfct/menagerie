@@ -12,6 +12,7 @@ import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
+import { savePeople } from "../entities/recast-people";
 import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
@@ -407,6 +408,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     try {
       const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
       schedulePreview(env, ctx, result.entity, entity.image);
+      await savePeople(env, ctx, result.entity, viewer.personId);
       schedulePage(env, ctx, result.entity, result.created ? (entity.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -429,6 +431,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
       const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
       // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
       schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
+      await savePeople(env, ctx, result.entity, viewer.personId);
       schedulePage(env, ctx, result.entity, result.created ? (best.entity_input.aliases ?? []) : undefined);
       return { entityId: result.entity.id };
     } catch (err) {
@@ -561,6 +564,7 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
     throw err;
   }
   if (stored.created) schedulePreview(c.env, c.executionCtx, stored.entity);
+  await savePeople(c.env, c.executionCtx, stored.entity, viewer.personId);
   // The same bytes and aliases are the same thing: say so, rather than answer as if it had changed.
   if (stored.entity.id === item.to_id) return c.json({ ...(await serializeItems(c.env, viewer, [item]))[0], unchanged: true });
   const already = await memberOf(c.env, r.row.id, stored.entity.id);

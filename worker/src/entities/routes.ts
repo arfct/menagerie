@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { hashStored, previewOf, schedulePreview } from "./preview";
+import { peopleOf, savePeople } from "./recast-people";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
@@ -115,6 +116,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
     schedulePreview(c.env, c.executionCtx, result.entity, input.image);
+    await savePeople(c.env, c.executionCtx, result.entity, c.var.viewer!.personId);
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
@@ -170,6 +172,13 @@ entities.get("/:id", validated("getEntity"), async (c) => {
     ...(await serializeEntity(c.env, row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
     anchors: (anchors!.results as AnchorRow[]).map((a) => serializeAnchor(a, viewerId)),
   });
+});
+
+/** GET /entities/{id}/people: the shared records a Recast's ids name, for its renderer (plans/60). */
+entities.get("/:id/people", validated("getEntityPeople"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  return c.json({ people: await peopleOf(c.env, row) });
 });
 
 /**

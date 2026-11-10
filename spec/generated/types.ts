@@ -729,6 +729,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The shared records a Recast names, for drawing it
+         * @description Plans/60. For a Recast (DreamCast): the shared records its body's `wikidata:` and `imdb:` ids name (each actor and director, and the film or series), keyed by the id as the body writes it, each with the record's entity id and its picture (`preview`, with a ThumbHash to draw until it loads). Found by alias in one query; an id with no record is absent. The product's renderer draws these in place of the body's own image URLs and links each person to `/e/{id}`. Empty for any other thing. For an agent, the body already names everyone; this is for pictures and links. No MCP tool.
+         */
+        get: operations["getEntityPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lookup": {
         parameters: {
             query?: never;
@@ -2350,6 +2372,22 @@ export type components = {
             warnings?: string[];
             /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
             problems?: components["schemas"]["BodyProblem"][];
+        };
+        EntityPeople: {
+            /** @description Shared records by the id a body names (`wikidata:Q…`, `imdb:…`). */
+            people: {
+                [key: string]: {
+                    id: components["schemas"]["Id"];
+                    /** @description The record's picture, sized for a card, or null when it has none. */
+                    preview: {
+                        /** Format: uri */
+                        url: string;
+                        hash: string | null;
+                        width: number | null;
+                        height: number | null;
+                    } | null;
+                };
+            };
         };
         /** @description One credit on a work (plans/58): who did it, in which role, and for an actor the character's name as the source gives it. */
         Credit: {
@@ -4123,6 +4161,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Credit"][];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getEntityPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityPeople"];
                 };
             };
             404: components["responses"]["Error"];
