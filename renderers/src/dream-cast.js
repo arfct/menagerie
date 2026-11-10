@@ -14,12 +14,18 @@
 // toText is the plain-text export.
 import { el, safeSrc } from "./el.js";
 import { defineRenderer } from "./harness.js";
+import { cover } from "./picture.js";
+import { sizedImage } from "../../spec/catalog/index.js";
 
 export const CONTEXT = "https://types.artifact.com/context.jsonld";
 /** How many roles the card shows. */
 export const PREVIEW_ROLES = 4;
 /** The catalog classes a Dream Cast is made from, searched by name in that order when the editor has no work. */
 const WORK_CLASSES = ["Movie", "TVSeries"];
+/** Pixels asked of a source that takes a size: about twice the 104px tile (plans/60), which Wikimedia rounds to its 250 step. */
+export const PORTRAIT_WIDTH = 250;
+/** The poster is drawn 168px wide; twice that, at Wikimedia's 330 step. */
+export const POSTER_WIDTH = 336;
 
 const CSS = `
 .r-dream-cast { display: block; font-size: 15px; line-height: 1.4; color: inherit; --tile-w: 104px; --gap: 12px; }
@@ -46,6 +52,10 @@ const CSS = `
 .r-dream-cast .person { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .r-dream-cast .tile { position: relative; aspect-ratio: 4 / 5; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--tint, rgba(127,127,127,0.18)); }
 .r-dream-cast .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+.r-dream-cast .tile::before, .r-dream-cast .poster::before { content: ""; position: absolute; inset: 0; background: var(--placeholder, none) center / cover var(--placeholder-color, transparent); }
+.r-dream-cast .person.kept .tile::before { opacity: 0.4; filter: grayscale(1); }
+.r-dream-cast .hit { display: grid; gap: 6px; align-content: start; min-width: 0; color: inherit; text-decoration: none; }
+.r-dream-cast a.hit:hover .name, .r-dream-cast a.hit:focus-visible .name { text-decoration: underline; }
 .r-dream-cast .initials { font-weight: 600; font-size: 28px; letter-spacing: 0.02em; color: #fff; }
 .r-dream-cast .name { font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .r-dream-cast .person.kept .tile { background: rgba(127,127,127,0.15); }
@@ -315,41 +325,74 @@ function tint(name) {
   return `hsl(${h % 360} 32% 46%)`;
 }
 
-/** The portrait, or the initials on a tile of the same size when there is none or it fails to load. */
-function tile(tag, person, extra) {
-  const box = el(tag);
-  box.style.setProperty("--tint", tint(person?.name));
+/**
+ * What draws a person: the shared record's preview when the host gave one
+ * for their id (plans/60), else the portrait the body names, sized for the
+ * tile. `{ src, hash }`, or null with no picture at all.
+ * @param {{ sameAs?: string | null, image?: string | null } | null | undefined} person
+ * @param {Record<string, { id: string, preview?: { url: string, hash?: string | null } | null }> | undefined} people
+ */
+export function portraitOf(person, people) {
+  const record = person?.sameAs ? people?.[person.sameAs] : undefined;
+  if (record?.preview?.url) return { src: sizedImage(record.preview.url, PORTRAIT_WIDTH), hash: record.preview.hash ?? null };
+  return person?.image ? { src: sizedImage(person.image, PORTRAIT_WIDTH), hash: null } : null;
+}
+
+/** The portrait, or the initials on a tile of the same size when there is none or it fails to load (a blurred placeholder stays when the record gave a hash). */
+function tile(tag, person, extra, people) {
   const letters = el("span.initials", { "aria-hidden": "true" }, initials(person?.name));
-  const src = safeSrc(person?.image);
+  const picture = portraitOf(person, people);
+  const src = safeSrc(picture?.src);
+  /** @type {HTMLElement} */
+  let box;
   if (src) {
-    const img = el("img", { alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", src, onerror: () => { img.remove(); box.prepend(letters); } });
-    box.append(img);
-  } else box.append(letters);
+    box = cover(tag, src, picture?.hash);
+    const img = box.querySelector("img");
+    if (img) {
+      const failed = img.onerror;
+      img.onerror = (e) => { failed?.call(img, e); if (!picture?.hash) box.prepend(letters); };
+      img.setAttribute("decoding", "async");
+    }
+  } else {
+    box = el(tag);
+    box.append(letters);
+  }
+  box.style.setProperty("--tint", tint(person?.name));
   if (extra) box.append(extra);
   return box;
 }
 
-function personCell(person, { kept = false, label } = {}) {
-  return el(`div.person${kept ? ".kept" : ""}`, { "aria-label": label }, [
-    tile("div.tile", person, kept ? el("span.kept-tag", "kept") : null),
+/**
+ * One person's tile and name. With a record behind them (`env.people`) and a
+ * way to open it (`env.open`), both are one link to the record's page
+ * (plans/60); a click posts `{ open: id }` and the host navigates.
+ */
+function personCell(person, { kept = false, label } = {}, env = {}) {
+  const parts = [
+    tile("div.tile", person, kept ? el("span.kept-tag", "kept") : null, env.people),
     el("div.name", person?.name || ""),
-  ]);
+  ];
+  const id = person?.sameAs ? env.people?.[person.sameAs]?.id : null;
+  const inner = id && env.open
+    ? el("a.hit", { href: `/e/${encodeURIComponent(id)}`, onclick: (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); env.open(id); } }, parts)
+    : el("div.hit", parts);
+  return el(`div.person${kept ? ".kept" : ""}`, { "aria-label": label }, inner);
 }
 
 /** The three rows for these roles: one column each, the original over the character over the recast. Each role is a `div.role`; wide, it is `display: contents`, so its three cells sit in the rows' columns; narrow, it is its own block. */
-function rows(roles) {
+function rows(roles, env) {
   const cells = roles.map((r) => {
     const kept = !r.actor;
     return el("div.role", { role: "row" }, [
-      personCell(r.original, { label: r.original?.name ? `Originally ${r.original.name}` : undefined }),
+      personCell(r.original, { label: r.original?.name ? `Originally ${r.original.name}` : undefined }, env),
       el("div.character", [r.characterName || "", r.uncredited ? el("span.note", "uncredited") : null]),
-      personCell(kept ? r.original : r.actor, { kept, label: kept ? "Kept" : `Recast as ${r.actor?.name}` }),
+      personCell(kept ? r.original : r.actor, { kept, label: kept ? "Kept" : `Recast as ${r.actor?.name}` }, env),
     ]);
   });
   return el("div.rows", { role: "table" }, cells);
 }
 
-function one(host, p) {
+function one(host, p, port) {
   const work = workOf(p.body);
   const roles = rolesOf(p.body);
   const title = work.name || str(parseBody(p.body)?.name);
@@ -357,20 +400,31 @@ function one(host, p) {
     title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
     work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
   ]) : null;
-  const src = safeSrc(work.image);
-  const poster = src ? el("div.poster", [el("img", { alt: title ? `${title} poster` : "Poster", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer", src, onerror: (e) => e.target.parentElement?.remove() })]) : null;
+  // Links go to a record's page only where the drawing is read, not edited (plans/60).
+  const env = { people: p.people, open: p.mode === "one" ? (id) => port.post({ open: id }) : null };
+  const film = work.sameAs ? p.people?.[work.sameAs]?.preview : null;
+  const src = safeSrc(film?.url ? sizedImage(film.url, POSTER_WIDTH) : work.image ? sizedImage(work.image, POSTER_WIDTH) : null);
+  let poster = null;
+  if (src) {
+    poster = cover("div.poster", src, film?.hash ?? null);
+    const img = poster.querySelector("img");
+    img?.setAttribute("alt", title ? `${title} poster` : "Poster");
+    img?.setAttribute("decoding", "async");
+    // A poster that fails with no hash to stand in for it goes, as before.
+    if (img && !film?.hash) img.onerror = () => poster.remove();
+  }
   host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
     el(`div.layout${poster ? ".with-poster" : ""}`, [
       head,
       poster,
-      roles.length ? el("div.scroll", rows(roles)) : null,
+      roles.length ? el("div.scroll", rows(roles, env)) : null,
     ]),
   ]));
 }
 
 function preview(host, p) {
   const roles = rolesOf(p.body).slice(0, PREVIEW_ROLES);
-  host.replaceChildren(el("div.r-dream-cast.preview", roles.length ? rows(roles) : null));
+  host.replaceChildren(el("div.r-dream-cast.preview", roles.length ? rows(roles, { people: p.people, open: null }) : null));
 }
 
 // --- Editing -----------------------------------------------------------------

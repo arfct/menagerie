@@ -12,6 +12,12 @@ export interface RenderPreview {
   height: number | null;
 }
 
+/** A shared record a body names by id (plans/60). */
+export interface RenderRecord {
+  id: string;
+  preview?: RenderPreview;
+}
+
 /** One thing handed to a renderer in `many` mode. */
 export interface RenderItem {
   id: string;
@@ -48,6 +54,8 @@ export interface RenderParams {
   page?: RenderPage;
   /** The things, in collection order, in mode many. */
   items?: RenderItem[];
+  /** Shared records the body names by id (`wikidata:…`, `imdb:…`), in modes one and preview (plans/60): each record's entity id and its picture. A renderer prefers `preview` to an image the body carries and links to `/e/{id}` by posting `{ open: id }`. */
+  people?: Record<string, RenderRecord>;
   next?: string | null;
   /** Where the renderer's own assets live: the render origin. */
   base: string;
@@ -113,6 +121,8 @@ export interface RendererMessage {
   rendered?: true;
   resize?: number;
   select?: string;
+  /** Open this thing's page (plans/60): the host navigates to `/e/{id}`, as a renderer has no router of its own. */
+  open?: string;
   more?: true;
   draft?: Draft;
   reorder?: string[];
