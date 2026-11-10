@@ -76,8 +76,10 @@ Depends on plan 58 steps 1, 3 and 4.
 
 ## Built
 
-- **Poster at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn at its own aspect left of the heading and the three rows. Wikidata bodies for works take the poster property (P3383) before the image (P18).
-- **Narrow: top to bottom.** Under 600px of width (a container query, so a narrow column counts too), the poster sits small beside the heading and the roles run one per line: original, character, recast. The drawing reports its height, so the stack grows to fit and the page scrolls.
+- **Poster under the heading, at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn as a 2:3 portrait, cropped to fill, under the title and the director, left of the three rows. Wikidata bodies for works take the poster property (P3383) before the image (P18).
+- **No row labels.** The three rows carry no Original, Character, Recast labels; the order says it.
+- **No stack caption.** The renderer entry has `titled: true` (new in the registry: the drawing shows the thing's own name), and the stack view draws no caption under a titled drawing.
+- **Narrow: one role per line.** Under 600px of width (a container query, so a narrow column counts too), the heading, then the poster under it, then each role as the original and the recast side by side with the character's name below. The drawing reports its height, so the stack grows to fit and the page scrolls.
 
 - **Shown in full by default.** The catalog entry's display is `view: stack` and `frame: false`: a collection of Dream Casts draws each one whole, at full width, on the page's own background, and the card has no tinted frame. The stack view now honours the Frames setting (plans/30), so any collection can turn the box off, and Frames shows in View settings for Stack.
 

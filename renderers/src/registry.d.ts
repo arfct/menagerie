@@ -16,6 +16,8 @@ export interface RawEntry {
   make?: string;
   many?: { label: string; icon: string };
   inline?: boolean;
+  /** The drawing shows the thing's own name, so a stack draws no caption under it. */
+  titled?: boolean;
 }
 export interface Entry {
   script: string;
@@ -29,6 +31,8 @@ export interface Entry {
   make?: string;
   many?: { label: string; icon: string };
   inline?: boolean;
+  /** The drawing shows the thing's own name, so a stack draws no caption under it. */
+  titled?: boolean;
 }
 export interface Registry {
   renderers: Record<string, RawEntry>;

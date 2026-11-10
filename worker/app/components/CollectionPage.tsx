@@ -816,7 +816,7 @@ function StackList({ items, itemPath, showType, frame }: { items: Item[]; itemPa
             <>
               {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
               <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
-              <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>
+              {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
             </>
           ) : (
             <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>
