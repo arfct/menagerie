@@ -63,9 +63,10 @@
         "preview",
         "edit"
       ],
-      "label": "Dream Cast",
+      "label": "Recast",
       "make": "Recast",
-      "titled": true
+      "titled": true,
+      "bare": true
     },
     "text/vnd.menagerie.colors": {
       "script": "/r/colors.js",

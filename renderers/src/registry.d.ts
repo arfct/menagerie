@@ -18,6 +18,8 @@ export interface RawEntry {
   inline?: boolean;
   /** The drawing shows the thing's own name, so a stack draws no caption under it. */
   titled?: boolean;
+  /** The drawing is its own surface: drawn in `one` mode (a stack, its own page) it has no card behind it, whatever a collection's frame setting. */
+  bare?: boolean;
 }
 export interface Entry {
   script: string;
@@ -33,6 +35,8 @@ export interface Entry {
   inline?: boolean;
   /** The drawing shows the thing's own name, so a stack draws no caption under it. */
   titled?: boolean;
+  /** The drawing is its own surface: drawn in `one` mode (a stack, its own page) it has no card behind it, whatever a collection's frame setting. */
+  bare?: boolean;
 }
 export interface Registry {
   renderers: Record<string, RawEntry>;

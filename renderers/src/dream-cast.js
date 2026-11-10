@@ -68,6 +68,13 @@ const CSS = `
 .r-dream-cast.edit { display: grid; gap: 12px; }
 .r-dream-cast.edit .work { display: grid; gap: 6px; max-width: 480px; }
 .r-dream-cast.edit .work-label { font-size: 12px; opacity: 0.85; }
+.r-dream-cast.edit .poster-link { display: grid; gap: 6px; max-width: 480px; margin: 12px 0 16px; }
+.r-dream-cast.edit .poster-row { display: flex; gap: 12px; align-items: flex-start; }
+.r-dream-cast.edit .poster-thumb { flex: none; width: 48px; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--md-surface-variant, rgba(0,0,0,0.06)); }
+.r-dream-cast.edit .poster-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.r-dream-cast.edit .poster-input { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.r-dream-cast.edit .poster-input input { width: 100%; box-sizing: border-box; }
+.r-dream-cast.edit .poster-link .note { margin: 0; font-size: 12px; opacity: 0.7; }
 .r-dream-cast.edit .head .change { margin-top: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; opacity: 0.75; text-decoration: underline; cursor: pointer; }
 .r-dream-cast.edit .work-find { position: relative; }
 /* In the flow, not floating: under an empty table a floating list would be cut off by the host box. */
@@ -212,7 +219,7 @@ export function toText(body) {
   const b = parseBody(body);
   const title = work.name || str(b?.name) || "Untitled";
   const directors = work.directors.length > 1 ? `${work.directors.slice(0, -1).join(", ")} and ${work.directors[work.directors.length - 1]}` : work.directors[0];
-  const head = `Dream Cast recasting of ${title}${work.year ? ` (${work.year})` : ""}${directors ? `, directed by ${directors}` : ""}.`;
+  const head = `Recast of ${title}${work.year ? ` (${work.year})` : ""}${directors ? `, directed by ${directors}` : ""}.`;
   const lines = rolesOf(body).map((r) => {
     const character = `${r.characterName || "Unnamed role"}${r.uncredited ? " (uncredited)" : ""}`;
     const original = r.original?.name || "(unknown)";
@@ -255,7 +262,7 @@ export function castBody({ about, roles, name }) {
       if (actor) node.actor = actor;
       return node;
     });
-  return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Dream Cast"), about: about ?? "", roles: out };
+  return { "@context": CONTEXT, "@type": "DreamCast", name: name || (work.name ? `${work.name}, recast` : "Recast"), about: about ?? "", roles: out };
 }
 
 /** The work node a Dream Cast is about, from the thing it is made from (`params.from.entity`): its type, id, name, year, director, and poster. */
@@ -407,6 +414,8 @@ function editor(host, p, port, reset) {
   const fromBody = parseBody(p.body);
   const start = fromBody ? fromBody : p.from ? draftFromCredits(p.from) : castBody({ about: "", roles: [] });
   let about = first(start.about) ?? "";
+  /** The work's page link, carried when the work is renamed or chosen again. */
+  const posterLink = () => (about && typeof about === "object" && typeof about.url === "string" && about.url ? { url: about.url } : {});
   const name = fromBody ? str(fromBody.name) : null;
   const roles = rolesOf(start).map((r) => ({ ...r, key: ++uid }));
   const listId = `r-dream-cast-suggest-${++uid}`;
@@ -519,7 +528,7 @@ function editor(host, p, port, reset) {
   const pickWork = (r) => {
     closeWork();
     workInput.value = r.name ?? "";
-    about = { "@type": r.class ?? "Movie", sameAs: r.sameAs, name: r.name ?? "" };
+    about = { "@type": r.class ?? "Movie", sameAs: r.sameAs, name: r.name ?? "", ...posterLink() };
     post();
     workNote.hidden = false;
     workNote.textContent = `Importing the cast of ${r.name}…`;
@@ -540,7 +549,7 @@ function editor(host, p, port, reset) {
     autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": `${listId}-work`,
     oninput: (e) => {
       const q = e.target.value.trim();
-      about = q ? { "@type": "Movie", name: q } : "";
+      about = q || posterLink().url ? { "@type": "Movie", name: q, ...posterLink() } : "";
       workNote.hidden = true;
       post();
       clearTimeout(workTimer);
@@ -566,8 +575,32 @@ function editor(host, p, port, reset) {
   const work = workOf({ about });
   // A chosen work can be swapped: "Change" starts over with the search field (the roles go with the work).
   const change = el("button.change", { type: "button", onclick: () => reset?.() }, "Change");
+  // The poster from a link (plans/59): a page's preview image, or an image itself, read by the host when the Dream Cast is saved.
+  const posterThumb = el("div.poster-thumb", { hidden: "" });
+  const drawThumb = () => {
+    const src = about && typeof about === "object" ? safeSrc(imageOf(about.image)) : null;
+    posterThumb.hidden = !src;
+    posterThumb.replaceChildren(...(src ? [el("img", { alt: "", src, referrerpolicy: "no-referrer" })] : []));
+  };
+  const posterNote = el("p.note", "Paste a link to the film's page (IMDb, Wikipedia, TMDB) or to an image. The poster is read from it when you save.");
+  const posterInput = el("input", {
+    type: "url", inputmode: "url", value: posterLink().url ?? "", placeholder: "https://", "aria-label": "Poster link", autocomplete: "off", spellcheck: "false",
+    oninput: (e) => {
+      const url = e.target.value.trim();
+      const node = about && typeof about === "object" ? { ...about } : { "@type": "Movie", name: typeof about === "string" ? about : "" };
+      // A new link replaces the poster: the old image goes, and saving reads the new one.
+      delete node.image;
+      if (/^https?:\/\/\S+$/i.test(url)) node.url = url;
+      else delete node.url;
+      about = node;
+      drawThumb();
+      post();
+    },
+  });
+  const posterField = el("div.poster-link", [el("span.work-label", "Poster"), el("div.poster-row", [posterThumb, el("div.poster-input", [posterInput, posterNote])])]);
+  drawThumb();
   const head = workField ?? el("header.head", [el("h1", [work.name, work.year ? el("span.year", ` (${work.year})`) : null]), work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null, change]);
-  host.replaceChildren(el("div.r-dream-cast.edit", [head, table, add]));
+  host.replaceChildren(el("div.r-dream-cast.edit", [head, posterField, table, add]));
   build();
   post();
 

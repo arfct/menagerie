@@ -11,7 +11,7 @@ It is built as data and one renderer. The pull request that adds it touches `spe
 The requested output, for one film:
 
 ```
-Dream Cast recasting of Rope (1948), directed by Alfred Hitchcock.
+Recast of Rope (1948), directed by Alfred Hitchcock.
 
 Character — Original actor → My recast
 Rupert Cadell — James Stewart → Bradley Whitford
@@ -75,6 +75,10 @@ Depends on plan 58 steps 1, 3 and 4.
 3. **End to end.** A headless run from a saved Rope through "New Dream Cast" to a saved Dream Cast, read back through the API. The diff of steps 1 to 3 touches only the paths the summary names.
 
 ## Built
+
+- **Named Recast, drawn without a card.** The type's label is Recast (plural Recasts) in the catalog, the vocabulary, and the registry; its class stays `DreamCast` and its key `dream-cast`, so stored things and links are unchanged. The text export opens "Recast of Rope (1948), …". The registry flag `bare` (new) marks a drawing that is its own surface: in `one` mode, in a stack or on its own page, it has no card behind it, whatever the collection's frame setting.
+
+- **Set the poster with a link.** The editor has a "Poster" field under the film: paste the film's page (IMDb, Wikipedia, TMDB, a studio page) or an image link. It is stored as the work's `url`; a new link drops the old `image`. On save, fill (`worker/src/entities/fill.ts`, `posterFromLink`) reads the page through the snapshot path (`fetchSnapshot`: guarded fetch, the relay for walled pages, a 30-day cache) and takes its first https preview image (og:image, twitter:image, JSON-LD image), or the link itself when it answers as an image. A link someone gave outranks the stored film's picture and Wikidata's P3383, and works for a film typed by name with no id.
 
 - **Find the film by name, import its cast.** A Dream Cast begun with no film (New, then Dream Cast) has a "Film or series" field that searches the host's lookup for both classes the type is made from (`Movie`, then `TVSeries`). Choosing a result posts `{ from: { class, sameAs } }` (new in the renderer contract, `FromRequest`); the host resolves the id (`POST /entities/resolve`, which finds a stored film by its Wikidata or IMDb id), stores it when new, and answers `params.from` with the reads the catalog's `from.with` names, here the credits. The editor redraws as if made from that film: the work with its poster, every role with its original actor. Text with no pick stays a name, as before. Lookup answers now carry the `class` they were asked for.
 

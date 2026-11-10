@@ -12,7 +12,7 @@ import { aboutFromEntity, castBody, draftFromCredits, initials, rolesOf, toText,
 const ROPE = JSON.parse(readFileSync(new URL("./fixtures/rope-dream-cast.json", import.meta.url), "utf8"));
 const CREDITS = JSON.parse(readFileSync(new URL("./fixtures/rope-credits.json", import.meta.url), "utf8"));
 
-const EXPECTED = `Dream Cast recasting of Rope (1948), directed by Alfred Hitchcock.
+const EXPECTED = `Recast of Rope (1948), directed by Alfred Hitchcock.
 
 Character — Original actor → My recast
 Rupert Cadell — James Stewart → Bradley Whitford
@@ -41,9 +41,9 @@ test("the fixture and the catalog's example pass the DreamCast schema", () => {
 });
 
 test("the export reads a work with no year or director, and several directors", () => {
-  assert.equal(toText({ "@type": "DreamCast", about: { name: "Primer" }, roles: [] }).split("\n")[0], "Dream Cast recasting of Primer.");
+  assert.equal(toText({ "@type": "DreamCast", about: { name: "Primer" }, roles: [] }).split("\n")[0], "Recast of Primer.");
   const two = { "@type": "DreamCast", about: { name: "Fargo", datePublished: "1996-03-08", director: [{ name: "Joel Coen" }, { name: "Ethan Coen" }] }, roles: [] };
-  assert.equal(toText(two).split("\n")[0], "Dream Cast recasting of Fargo (1996), directed by Joel Coen and Ethan Coen.");
+  assert.equal(toText(two).split("\n")[0], "Recast of Fargo (1996), directed by Joel Coen and Ethan Coen.");
 });
 
 test("the first draft comes from the credits: actors only, in credit order, every role kept", () => {
