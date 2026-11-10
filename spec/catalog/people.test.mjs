@@ -37,7 +37,7 @@ describe("public people and made-from (plans/58)", () => {
   it("offers a type made from a class to everything that is one", () => {
     // Dream Cast (plans/59) is the catalog's own made-from type; the fixtures below are counted beside it.
     const others = (cls) => madeFrom(cls).filter((m) => m.type !== "DreamCast");
-    assert.deepEqual(madeFrom("Movie"), [{ type: "DreamCast", label: "Dream Cast", with: ["credits"] }]);
+    assert.deepEqual(madeFrom("Movie"), [{ type: "DreamCast", label: "Recast", with: ["credits"] }]);
     assert.deepEqual(others("Movie"), []);
     withEntry("CastSheet", { parent: "CreativeWork", label: "Cast sheet", from: { classes: ["Movie", "TVSeries"], with: ["credits"] } }, () => {
       assert.deepEqual(validate(), []);
