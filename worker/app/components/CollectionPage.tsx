@@ -37,7 +37,7 @@ import { useRoot } from "../lib/session";
 import { useReveal } from "../lib/reveal";
 import { anchorFor, arrange, dropMessage, incoming, outgoing, type Dragged, type Effect } from "../lib/drop";
 import { moveWithin, spotsOf, transfer } from "../lib/dropActions";
-import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
 
 // The collection page as a document (plans/10, Layout): centered title and
 // description, one row with the count and age at the left and the actions at
@@ -602,7 +602,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} dnd={itemDnd("vertical")} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -614,7 +614,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} dnd={itemDnd("vertical")} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -813,23 +813,38 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType, frame }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean }) {
+function StackList({ items, itemPath, showType, frame, dnd }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; dnd: ItemDndContext | null }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
-      {items.map((item) => (
-        <li key={item.id} className="stack-item">
-          {canRender(item.entity, "one") ? (
-            <>
-              {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
-              <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
-              {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
-            </>
-          ) : (
-            <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>
-          )}
-        </li>
-      ))}
+      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} dnd={dnd} />)}
     </ol>
+  );
+}
+
+/**
+ * One thing in the stack, draggable to reorder like a row or a card (plans/52).
+ * A drawn thing keeps the pointer for itself (an iframe, or a renderer's own
+ * scrolling and links): the drag starts from the grip at its top right, and
+ * while anything is dragged iframes let the pointer through (app.css) so a
+ * drop lands on the item.
+ */
+function StackItem({ item, itemPath, showType, frame, dnd }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; dnd: ItemDndContext | null }) {
+  const { ref, edge, dragging } = useItemDnd<HTMLLIElement>(item, dnd);
+  const movable = Boolean(dnd?.reorder && dnd.canEdit);
+  return (
+    <li ref={ref} className={`stack-item ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`}>
+      {movable && <span className="stack-grip" title="Drag to reorder" aria-hidden><Icon name="drag" /></span>}
+      {canRender(item.entity, "one") ? (
+        <>
+          {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
+          <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} />
+          {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
+        </>
+      ) : (
+        <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>
+      )}
+      {edge && <span className="drop-line" data-edge={edge} aria-hidden />}
+    </li>
   );
 }
 
