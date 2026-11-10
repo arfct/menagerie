@@ -51,6 +51,8 @@ export interface PutInput {
   title?: string | null;
   aliases?: string[];
   ownerId: string;
+  /** Reads Wikidata and Wikipedia to fill pictures on save; the global fetch by default. */
+  fetcher?: typeof fetch;
 }
 
 export interface PutResult {
@@ -172,7 +174,12 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
     const problem = checkAlias({ media_type: input.mediaType, subtype: input.subtype ?? null }, uri);
     if (problem) throw new InvalidEntity(problem);
   }
-  const { type, subtype, bytes } = storedForm(input.mediaType, input.subtype, input.bytes);
+  const form = storedForm(input.mediaType, input.subtype, input.bytes);
+  const { type, subtype } = form;
+  let { bytes } = form;
+  // A body naming people by id gets their missing pictures before it is stored (plans/58, decision 7, write-time fill).
+  const { FILL_TYPES, fillImages } = await import("./fill");
+  if (type.mediaType === LD_JSON && subtype && FILL_TYPES.has(subtype)) bytes = normalizeBytes(type.mediaType, await fillImages(env, bytes, input.fetcher), subtype);
   if (type.key === "person") input = { ...input, aliases: publicPersonIds(bytes, input.aliases ?? []) };
   const hash = await sha256Hex(bytes);
   const id = ulid();
