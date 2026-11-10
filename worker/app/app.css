@@ -915,15 +915,6 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .stack-render { border-radius: var(--radius-md); overflow: hidden; }
 .stack-caption { display: inline-block; margin-top: 6px; text-decoration: none; }
 .stack-caption:hover { text-decoration: underline; }
-/* A drawn thing keeps the pointer for its own scrolling, selecting, and links: its drag starts from this grip at its top right (plans/52). */
-.stack-grip { position: absolute; z-index: 2; top: 4px; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--md-on-surface-variant); background: color-mix(in srgb, var(--md-surface) 85%, transparent); cursor: grab; opacity: 0; transition: opacity 120ms; }
-.stack-item:hover > .stack-grip, .stack-grip:hover { opacity: 1; }
-@media (hover: none) { .stack-grip { opacity: 1; } }
-/* While anything is dragged, the drawn things let the pointer through, so the item under it takes the drop. */
-.is-dragging .stack-render iframe { pointer-events: none; }
-/* Half the stack's gap, so the line sits between two things. */
-.stack-item > .drop-line[data-edge="top"] { top: -13px; }
-.stack-item > .drop-line[data-edge="bottom"] { bottom: -13px; }
 /* A section's dots show as the pointer comes over it; a touch screen has no hover, so they stay. */
 .section-actions { opacity: 0; transition: opacity 150ms var(--ease-standard); }
 .section:hover .section-actions, .section:focus-within .section-actions, .section-actions:has([aria-expanded="true"]) { opacity: 1; }

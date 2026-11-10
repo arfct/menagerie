@@ -8,7 +8,7 @@ import { collectionWrite, type CollectionData } from "../server/collections";
 import { CollectionCtx, type CollectionContext, type CollectionSearch, type View } from "./modes/context";
 import { AvatarGroup } from "./Avatar";
 import { LAST_OPEN_KEY } from "./AddFlow";
-import { useMenuDeps } from "./ContextMenu";
+import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { itemEntries } from "../lib/menus";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
@@ -37,7 +37,7 @@ import { useRoot } from "../lib/session";
 import { useReveal } from "../lib/reveal";
 import { anchorFor, arrange, dropMessage, incoming, outgoing, type Dragged, type Effect } from "../lib/drop";
 import { moveWithin, spotsOf, transfer } from "../lib/dropActions";
-import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edge, type ItemDndContext } from "./ItemDnd";
 
 // The collection page as a document (plans/10, Layout): centered title and
 // description, one row with the count and age at the left and the actions at
@@ -318,6 +318,37 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           axis,
         }
       : null;
+  // Moving one thing within its section from its menu: the stack view's way to reorder, where the things drawn keep the pointer (plans/52).
+  const moveOne = (item: Item, to: "up" | "down" | "top" | "bottom") => {
+    const section = apiSection(item);
+    const order = shownItems.filter((i) => apiSection(i) === section).map((i) => i.id);
+    const at = order.indexOf(item.id);
+    const rest = order.filter((id) => id !== item.id);
+    const after = to === "top" ? null : to === "bottom" ? (rest[rest.length - 1] ?? null) : to === "up" ? (order[at - 2] ?? null) : (order[at + 1] ?? null);
+    const was = spotsOf(shownItems, [item.id], apiSection);
+    setArranged({ over: allItems, list: arrange(allItems, [item.id], after, section, (i) => apiSection(i) === section) });
+    moveWithin(c.id, [item.id], section, after, was).then(
+      (undo) => {
+        dnd?.refresh();
+        dnd?.announce(`Moved ${item.entity.title ?? "it"}`, undo);
+      },
+      (e: Error) => {
+        setArranged(null);
+        dnd?.announce(`Could not move it: ${e.message}`);
+      },
+    );
+  };
+  const moveMenu = (item: Item) => (): MenuEntry[] => {
+    const order = shownItems.filter((i) => apiSection(i) === apiSection(item));
+    const at = order.findIndex((i) => i.id === item.id);
+    const first = at === 0;
+    const last = at === order.length - 1;
+    return [
+      { label: "Move up", icon: "move-up", disabled: first, onSelect: () => moveOne(item, "up") },
+      { label: "Move down", icon: "move-down", disabled: last, onSelect: () => moveOne(item, "down") },
+      ...(order.length > 2 ? [{ label: "To the top", disabled: first, onSelect: () => moveOne(item, "top") }, { label: "To the bottom", disabled: last, onSelect: () => moveOne(item, "bottom") }] : []),
+    ];
+  };
   const listDrop = (section: string | null | undefined) => (signedIn ? { kind: "section" as const, collectionId: c.id, section, canEdit } : null);
   const onItems = ({ dragged, effect, section, overId, edge }: { dragged: Dragged; effect: Effect; section: string | null; overId: string | null; edge: Edge | null }) => {
     if (!dnd) return;
@@ -602,7 +633,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} dnd={itemDnd("vertical")} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} moveMenu={canReorder ? moveMenu : null} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -614,7 +645,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} dnd={itemDnd("vertical")} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} moveMenu={canReorder ? moveMenu : null} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -813,27 +844,22 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType, frame, dnd }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; dnd: ItemDndContext | null }) {
+function StackList({ items, itemPath, showType, frame, moveMenu }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; moveMenu: ((item: Item) => () => MenuEntry[]) | null }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
-      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} dnd={dnd} />)}
+      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={moveMenu ? moveMenu(item) : null} />)}
     </ol>
   );
 }
 
 /**
- * One thing in the stack, draggable to reorder like a row or a card (plans/52).
- * A drawn thing keeps the pointer for itself (an iframe, or a renderer's own
- * scrolling and links): the drag starts from the grip at its top right, and
- * while anything is dragged iframes let the pointer through (app.css) so a
- * drop lands on the item.
+ * One thing in the stack. A renderer doesn't take a right click yet, so the
+ * item's own menu opens over it; for now that menu only moves the thing.
  */
-function StackItem({ item, itemPath, showType, frame, dnd }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; dnd: ItemDndContext | null }) {
-  const { ref, edge, dragging } = useItemDnd<HTMLLIElement>(item, dnd);
-  const movable = Boolean(dnd?.reorder && dnd.canEdit);
+function StackItem({ item, itemPath, showType, frame, menu }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: (() => MenuEntry[]) | null }) {
+  const menuProps = useContextMenu(menu ?? (() => []));
   return (
-    <li ref={ref} className={`stack-item ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`}>
-      {movable && <span className="stack-grip" title="Drag to reorder" aria-hidden><Icon name="drag" /></span>}
+    <li className="stack-item" {...(menu ? menuProps : {})}>
       {canRender(item.entity, "one") ? (
         <>
           {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
@@ -843,7 +869,6 @@ function StackItem({ item, itemPath, showType, frame, dnd }: { item: Item; itemP
       ) : (
         <ol><ItemListRow item={item} to={itemPath(item)} showType={showType} /></ol>
       )}
-      {edge && <span className="drop-line" data-edge={edge} aria-hidden />}
     </li>
   );
 }
