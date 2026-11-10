@@ -87,16 +87,16 @@ const CSS = `
 .r-dream-cast.edit .suggest .text { display: grid; min-width: 0; }
 .r-dream-cast.edit .suggest .line { font-size: 12px; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-dream-cast.edit .add { justify-self: start; height: 36px; padding: 0 16px; border: 1px dashed rgba(127,127,127,0.5); border-radius: 9999px; background: none; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
-/* Narrow (a phone, or a narrow column): the heading, the poster under it, then one role per line: the two portraits side by side and the character under them, at the width there is. */
+/* Narrow (a phone, or a narrow column): the heading, the poster under it at the full width, then one role per line: the two portraits side by side, filling the width, and the character under them. */
 @container (max-width: 600px) {
   .r-dream-cast .layout, .r-dream-cast .layout.with-poster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "poster" "rows"; }
-  .r-dream-cast .layout > .poster { width: var(--poster-w-narrow, 160px); }
+  .r-dream-cast .layout > .poster { width: auto; }
   .r-dream-cast.full .head { padding: 16px 16px 12px; }
-  .r-dream-cast.full .poster { margin: 0 0 4px 16px; }
+  .r-dream-cast.full .poster { margin: 0 16px 4px; }
   .r-dream-cast .layout > .scroll { overflow-x: visible; }
   .r-dream-cast.full .scroll, .r-dream-cast.full .layout.with-poster > .scroll { padding: 12px 16px 16px; }
   .r-dream-cast .rows { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); width: auto; row-gap: 20px; }
-  .r-dream-cast .role { display: grid; grid-template-columns: repeat(2, minmax(0, 132px)); grid-template-areas: "original recast" "character character"; justify-content: center; column-gap: 12px; row-gap: 8px; }
+  .r-dream-cast .role { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "original recast" "character character"; column-gap: 12px; row-gap: 8px; }
   .r-dream-cast .role > .person:first-child { grid-area: original; }
   .r-dream-cast .role > .character { grid-area: character; border: 0; min-height: 0; padding: 0; font-size: 14px; }
   .r-dream-cast .role > .person:last-child { grid-area: recast; }
