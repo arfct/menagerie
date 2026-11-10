@@ -46,7 +46,6 @@ const CSS = `
 .r-dream-cast h1 { font-size: 1.5em; line-height: 1.2; margin: 0; }
 .r-dream-cast h1 .year { font-weight: 400; opacity: 0.6; }
 .r-dream-cast .by { margin: 4px 0 0; opacity: 0.75; }
-.r-dream-cast .maker { margin: 2px 0 0; opacity: 0.75; }
 /* The root is display: block (above) because the host page's .inline utility would make it inline, and an inline container has no width. */
 .r-dream-cast.full, .r-dream-cast.inline { container-type: inline-size; }
 .r-dream-cast .layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rows"; }
@@ -479,8 +478,8 @@ function one(host, p, port) {
   const maker = str(p.maker?.name) || (str(p.maker?.handle) ? `@${str(p.maker.handle)}` : "");
   const head = title || work.directors.length || maker ? el("header.head", [
     title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
-    work.directors.length ? el("p.by", `Directed by ${work.directors.join(", ")}`) : null,
-    maker ? el("p.maker", `Recast by ${maker}`) : null,
+    // The maker follows the director on the same line (plans/59).
+    work.directors.length || maker ? el("p.by", [work.directors.length ? `Directed by ${work.directors.join(", ")}` : null, work.directors.length && maker ? " · " : null, maker ? el("span.maker", `Recast by ${maker}`) : null]) : null,
   ]) : null;
   // Links go to a record's page only where the drawing is read, not edited (plans/60).
   const env = { people: p.people, open: p.mode === "one" ? (id) => port.post({ open: id }) : null };
