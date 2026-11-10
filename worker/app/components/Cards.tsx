@@ -13,6 +13,7 @@ import { Avatar } from "./Avatar";
 import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import { useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+import { HeartSummary } from "./Heart";
 
 /** Where a drop would land beside an item (plans/52): a line on that edge. */
 function DropLine({ edge }: { edge: Edge | null }) {
@@ -87,6 +88,7 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
+        <HeartSummary reactions={item.reactions} className="heart-card" />
         {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
     </>
@@ -196,6 +198,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
+        <HeartSummary reactions={item.reactions} className="heart-card" />
         {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
       </div>
       {trailing}

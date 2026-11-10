@@ -10,6 +10,7 @@ const RENDERERS: Record<string, () => Promise<{ default: Mount }>> = import.meta
 import { useRoot } from "../lib/session";
 import type { Entity } from "../lib/types";
 import { resolvedTheme } from "../lib/theme";
+import { HeartPicker, sendHeart, withMine, NO_REACTIONS, type Reactions } from "./Heart";
 
 // Draws a thing, or many, with its type's renderer (plans/13). A
 // page-trusted renderer mounts straight into a div here, as a lazy chunk;
@@ -36,6 +37,8 @@ export type RendererProps = {
   focus?: string | null;
   /** Edit mode, making a type from a thing (plans/58): the thing and its credits, as `params.from`. */
   from?: MadeFrom;
+  /** One mode, a thing shown as an item (plans/61): its parts' reactions, and whether the viewer may react. The host answers the renderer's hearts. */
+  hearts?: { collectionId: string; itemId: string; parts: Record<string, Reactions>; canReact: boolean };
 };
 
 export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
@@ -181,7 +184,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
   }, [cb]);
 }
 
-function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, entry }: RendererProps & { entry: Entry }) {
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, hearts, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
@@ -197,6 +200,10 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
   // What the renderer was last given, so a theme change can hand it back.
   const given = useRef<Payload>({});
   const script = scriptFor(entry, mode);
+  // The parts' reactions as the viewer last set them; the page's data wins once it changes (plans/61).
+  const parts = useRef<Record<string, Reactions> | null>(hearts && mode === "one" ? hearts.parts : null);
+  const partsKey = hearts && mode === "one" ? JSON.stringify(hearts.parts) : "";
+  const [picking, setPicking] = useState<{ part: string; anchor: HTMLElement; mine: string | null } | null>(null);
   const paramsOf = (payload: Payload, theme: "light" | "dark"): RenderParams => ({
     media_type: entity.media_type,
     subtype: entity.subtype ?? null,
@@ -209,10 +216,27 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(page ? { page } : {}),
     ...(items ? { items } : {}),
     ...(image ? { image: true } : {}),
-    ...(readonly ? { readonly: true } : {}),
+    ...(readonly || (parts.current && !hearts?.canReact) ? { readonly: true } : {}),
+    ...(parts.current ? { parts: parts.current } : {}),
     ...(from && mode === "edit" ? { from } : {}),
     // The product always draws a renderer inside its own page: the item view has the title and the actions.
     display: "inline",
+  });
+
+  /** Sets the viewer's reaction on a part: drawn at once, then as the API answers. */
+  const heartPart = useLatest(async (part: string, emoji: string | null) => {
+    if (!hearts || !parts.current) return;
+    const before = parts.current[part] ?? NO_REACTIONS;
+    const redraw = (r: Reactions) => {
+      parts.current = { ...parts.current, [part]: r };
+      handle.current?.update(paramsOf(given.current, resolvedTheme()));
+    };
+    redraw(withMine(before, emoji));
+    try {
+      redraw(await sendHeart(hearts.collectionId, { item: hearts.itemId }, part, emoji));
+    } catch {
+      redraw(before);
+    }
   });
 
   useEffect(() => {
@@ -248,6 +272,10 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
             if (m.from && mode === "edit") void answerFrom(m.from, entity.subtype).catch(() => null).then((from) => handle.current?.update({ ...paramsOf(given.current, resolvedTheme()), from }));
             // A renderer opens a record's page (plans/60): it has no router of its own.
             if (typeof m.open === "string" && mode === "one" && /^[0-9A-Za-z_-]{1,64}$/.test(m.open)) void router.navigate({ to: "/e/$id", params: { id: m.open } });
+            if (m.heart && parts.current) {
+              if (m.heart.pick) setPicking({ part: m.heart.part, anchor: anchorAt(m.heart.pick), mine: parts.current[m.heart.part]?.mine ?? null });
+              else if (m.heart.emoji !== undefined) void heartPart.current(m.heart.part, m.heart.emoji);
+            }
             message.current?.(m);
           },
         });
@@ -267,6 +295,15 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     handle.current?.focus?.(focus ?? null);
   }, [focus, state]);
 
+  // The page's parts changed (a reload after a write): hand them to the drawing.
+  useEffect(() => {
+    if (!hearts || mode !== "one") return;
+    parts.current = hearts.parts;
+    handle.current?.update(paramsOf(given.current, resolvedTheme()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [partsKey]);
+
+
   useTheme((theme) => {
     if (handle.current) handle.current.update(paramsOf(given.current, theme));
   });
@@ -276,8 +313,29 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     <div className={`renderer ${className}${entry.bare && mode === "one" && !/\bbare\b/.test(className) ? " bare" : ""}`} style={boxHeight !== undefined ? { height: boxHeight } : undefined} data-state={state}>
       <div ref={host} className="renderer-host" />
       {state === "error" && <p className="body-medium muted p-4">Could not load this.</p>}
+      {picking && (
+        <HeartPicker
+          anchor={picking.anchor}
+          mine={picking.mine}
+          onClose={() => { picking.anchor.remove(); setPicking(null); }}
+          onPick={(e) => {
+            picking.anchor.remove();
+            setPicking(null);
+            void heartPart.current(picking.part, e === picking.mine ? null : e);
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** A stand-in element over a box the renderer named, for the picker to sit at. */
+function anchorAt(box: { left: number; top: number; width: number; height: number }): HTMLElement {
+  const a = document.createElement("div");
+  Object.assign(a.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, pointerEvents: "none" });
+  a.setAttribute("aria-hidden", "true");
+  document.body.appendChild(a);
+  return a;
 }
 
 function FrameRenderer({ entity, body, items, mode = "one", height = 360, className = "", onMessage, entry }: RendererProps & { entry: Entry }) {

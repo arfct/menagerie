@@ -45,6 +45,7 @@ import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edg
 // parent owns the items and the selection, and hands them down as context.
 
 export type { View } from "./modes/context";
+import { Heart } from "./Heart";
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
 const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "ranked" ? "list" : v === "list" || v === "grid" || v === "many" || v === "stack" ? v : null);
 
@@ -520,9 +521,13 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             }
             add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}
             comment={!savedMode ? (
+              <>
+              {/* The collection's own heart (plans/61): anyone who can see it, makers too. */}
+              {(signedIn || (c.reactions?.total ?? 0) > 0) && <Heart collectionId={c.id} target={{ collection: c.id }} reactions={c.reactions} canReact={signedIn} variant="band" />}
               <button type="button" className="band-action band-comment" aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} title="Comments" aria-pressed={commentsOpen} onClick={() => setCommentsOpen((v) => !v)}>
                 <Icon name="comment" />{comments > 0 && <span className="band-count">{comments}</span>}
               </button>
+              </>
             ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
             shareCount={data.acl?.requests?.length ?? 0}

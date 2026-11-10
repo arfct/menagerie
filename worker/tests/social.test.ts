@@ -236,9 +236,10 @@ describe("comments and reactions", () => {
     expect((await call("PUT", "/reactions", { headers: b.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(204);
     expect((await call("PUT", "/reactions", { headers: cc.headers, body: { item_id: item.id, emoji: "☕" } })).status).toBe(403);
     const got = await call("GET", `/collections/${list.id}`, { headers: a.headers });
-    expect(items(got.json)[0]!.reactions).toEqual({ "☕": 1 });
+    expect(items(got.json)[0]!.reactions).toEqual({ counts: { "☕": 1 }, total: 1, mine: null });
     const notes = items((await call("GET", "/me/notifications", { headers: a.headers })).json).map((n) => (n.activity as Json).verb);
-    expect(notes).toEqual(["reacted", "commented", "commented"]);
+    // A reaction is a heart, logged as liked (plans/61, decision 12).
+    expect(notes).toEqual(["liked", "commented", "commented"]);
     expect(items((await call("GET", "/me/notifications", { headers: b.headers })).json).map((n) => (n.activity as Json).verb)).toContain("commented");
     // Cyd (view only) cannot delete Bob's comment; Ada (admin) can delete a reply; Bob deleting the root removes the thread.
     expect((await call("DELETE", `/comments/${root.json.id}`, { headers: cc.headers })).status).toBe(403);

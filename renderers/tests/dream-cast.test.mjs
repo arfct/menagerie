@@ -136,3 +136,20 @@ test("a portrait is asked of Wikimedia at a size; a record's preview, with its h
   // A source that takes no size is left as given.
   assert.equal(portraitOf({ name: "X", image: "https://example.org/x.jpg" }, undefined).src, "https://example.org/x.jpg");
 });
+
+test("each recast role is a casting keyed as the catalog keys it; a kept role is none (plans/61)", async () => {
+  const { castingsOf, PARTS } = await import("../src/dream-cast.js");
+  const { partKey } = await import("@menagerie/spec/catalog/parts");
+  // The renderer's parts are the catalog's, so the keys it posts are the ones the API checks.
+  assert.deepEqual(entries.DreamCast.parts, PARTS);
+  const body = { "@type": "DreamCast", roles: [
+    { characterName: "Brandon Shaw", originalActor: { name: "John Dall" }, actor: { name: "Paul Mescal", sameAs: "wikidata:Q63242040" } },
+    { characterName: "Rupert Cadell", originalActor: { name: "James Stewart" } },
+    { characterName: "Phillip Morgan", originalActor: { name: "Farley Granger" }, actor: { name: "Josh O'Connor" } },
+  ] };
+  const parts = castingsOf(body).map((r) => r.part);
+  assert.deepEqual(parts, [partKey(["Brandon Shaw", "wikidata:Q63242040"]), null, partKey(["Phillip Morgan", "Josh O'Connor"])]);
+  // Reordered, each casting keeps its key.
+  const reordered = castingsOf({ ...body, roles: [body.roles[2], body.roles[0]] }).map((r) => r.part);
+  assert.deepEqual(reordered, [parts[2], parts[0]]);
+});

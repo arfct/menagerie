@@ -1,4 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { afterWrite } from "../lib/queries";
 import { createPortal } from "react-dom";
 import type { components } from "@menagerie/spec/types";
 import { Icon } from "./Icon";
@@ -208,6 +211,8 @@ export function Heart({ collectionId, target, part, reactions, canReact, variant
   }
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const press = usePressMenu((el) => setAnchor(el));
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   const choose = async (emoji: string | null) => {
     const before = state;
@@ -216,6 +221,8 @@ export function Heart({ collectionId, target, part, reactions, canReact, variant
       const next = await sendHeart(collectionId, target, part, emoji);
       setState(next);
       onChange?.(next);
+      // The lists and the item read it back; a heart on a comment lives in its thread, which keeps its own.
+      if (!("comment" in target)) void afterWrite(queryClient, router, "status");
     } catch {
       setState(before);
     }

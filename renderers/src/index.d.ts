@@ -65,6 +65,8 @@ export interface RenderParams {
   image?: boolean;
   /** The viewer may not change anything. */
   readonly?: boolean;
+  /** A thing with parts shown as an item (plans/61): each part's reactions by its key, for those that have any. Present, even empty, means the renderer may draw its parts' hearts; readonly, without taps. */
+  parts?: Record<string, Reactions>;
   /** Where the drawing sits: `inline`, a box on a page that has its own header and chrome (the product's item view), or `full`, the whole page (an ephemeral link, a standalone frame). Absent means full. */
   display?: "inline" | "full";
   /** Edit mode, making a type from a thing (plans/58, decision 5): the thing the person chose it from, and the reads its catalog entry's `from.with` names. No `body` comes with it. */
@@ -117,6 +119,13 @@ export interface Draft {
   subtype?: string | null;
 }
 
+/** The reactions on one target (plans/61): how many of each emoji, ♥ for the heart, the total, and the viewer's own. */
+export interface Reactions {
+  counts: Record<string, number>;
+  total: number;
+  mine: string | null;
+}
+
 export interface RendererMessage {
   rendered?: true;
   resize?: number;
@@ -129,6 +138,8 @@ export interface RendererMessage {
   image?: Blob;
   /** Edit mode: ask the host for shared records by name (plans/58); the answer arrives as `update({ ...params, lookup })`. */
   lookup?: LookupRequest;
+  /** A heart on a part (plans/61): `emoji` to set (♥ for the heart) or null to take it back; or `pick`, the button's box in the renderer's viewport, for the host to open its picker there. The host answers with the next params' `parts`. */
+  heart?: { part: string; emoji?: string | null; pick?: { left: number; top: number; width: number; height: number } };
   /** Edit mode, making a type from a thing chosen in the editor (plans/59): the host finds or makes the shared record a lookup returned, reads what the type's `from.with` names, and answers `update({ ...params, from })`, or `from: null` when it can't. */
   from?: FromRequest;
 }

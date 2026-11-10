@@ -5,7 +5,7 @@ import { timeAgo } from "../lib/format";
 import { Link } from "../lib/nav";
 import { afterWrite } from "../lib/queries";
 import type { Comment } from "../lib/types";
-import { Icon } from "./Icon";
+import { Heart } from "./Heart";
 
 // A thread of comments in the margin voice (plans/22): on an item in a
 // collection, or on the collection itself. One level deep: replies sit
@@ -103,12 +103,6 @@ export function Thread({ collectionId, itemId, token, canComment, admin, viewerI
     await call("DELETE", `/comments/${c.id}`);
     await changed();
   };
-  const like = async (c: Comment) => {
-    // Shown at once; the thread catches up.
-    setComments((list) => list?.map((x) => (x.id === c.id ? { ...x, liked: !c.liked, likes: (c.likes ?? 0) + (c.liked ? -1 : 1) } : x)) ?? null);
-    await call(c.liked ? "DELETE" : "PUT", `/comments/${c.id}/like`);
-    await load();
-  };
   const startReply = (c: Comment) => {
     setEditing(null);
     setReplyTo(c);
@@ -142,9 +136,7 @@ export function Thread({ collectionId, itemId, token, canComment, admin, viewerI
       {c.deleted ? <p className="margin-note small muted">Comment removed.</p> : <p className="margin-note medium whitespace-pre-wrap">{c.body}</p>}
       {!c.deleted && (
         <div className="comment-actions">
-          <button type="button" className={`comment-like ${c.liked ? "on" : ""}`} aria-pressed={c.liked} aria-label={c.liked ? "Unlike" : "Like"} disabled={!canComment} onClick={() => void like(c)}>
-            <Icon name={c.liked ? "heart-filled" : "heart"} />{(c.likes ?? 0) > 0 && <span>{c.likes}</span>}
-          </button>
+          <Heart collectionId={collectionId} target={{ comment: c.id }} reactions={c.reactions} canReact={canComment} variant="comment" />
           {canComment && <button type="button" className="comment-action" onClick={() => startReply(c)}>Reply</button>}
           {canEdit(c) && <button type="button" className="comment-action" onClick={() => startEdit(c)}>Edit</button>}
           {canDelete(c) && <button type="button" className="comment-action" onClick={() => void remove(c)}>Delete</button>}
@@ -197,29 +189,5 @@ export function Thread({ collectionId, itemId, token, canComment, admin, viewerI
       )}
       {!canComment && comments.length === 0 && <p className="body-small muted">No comments yet.</p>}
     </div>
-  );
-}
-
-/** A star with a count, for an item (plans/22): pressed when the viewer likes it. */
-export function LikeButton({ collectionId, itemId, likes, liked, canLike }: { collectionId: string; itemId: string; likes: number; liked: boolean; canLike: boolean }) {
-  const [state, setState] = useState({ likes, liked });
-  // What the list says wins over what was shown while a write was in flight.
-  const [seen, setSeen] = useState({ likes, liked });
-  if (seen.likes !== likes || seen.liked !== liked) {
-    setSeen({ likes, liked });
-    setState({ likes, liked });
-  }
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const toggle = async () => {
-    const next = { liked: !state.liked, likes: state.likes + (state.liked ? -1 : 1) };
-    setState(next);
-    await call(state.liked ? "DELETE" : "PUT", `/collections/${collectionId}/items/${itemId}/like`);
-    void afterWrite(queryClient, router, "status");
-  };
-  return (
-    <button type="button" className={`btn item-action ${state.liked ? "on" : ""}`} aria-pressed={state.liked} aria-label={state.liked ? "Unlike" : "Like"} disabled={!canLike} onClick={() => void toggle()}>
-      <Icon name={state.liked ? "heart-filled" : "heart"} />{state.likes > 0 ? state.likes : "Like"}
-    </button>
   );
 }
