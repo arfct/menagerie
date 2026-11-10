@@ -76,8 +76,9 @@ Depends on plan 58 steps 1, 3 and 4.
 
 ## Built
 
-- **Poster under the heading, at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn as a 2:3 portrait, cropped to fill, under the title and the director, left of the three rows. Wikidata bodies for works take the poster property (P3383) before the image (P18).
+- **Poster under the heading, at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn as a 2:3 portrait, cropped to fill, left of the three rows; the title and the director span both, above them. Wikidata bodies for works take the poster property (P3383) before the image (P18).
 - **No row labels.** The three rows carry no Original, Character, Recast labels; the order says it.
+- **No empty description.** A collection with no description draws none; its owner gets "Add a description" beside the name while editing it, the way a section's title offers one (plans/30), and in Details.
 - **No stack caption.** The renderer entry has `titled: true` (new in the registry: the drawing shows the thing's own name), and the stack view draws no caption under a titled drawing.
 - **Narrow: one role per line.** Under 600px of width (a container query, so a narrow column counts too), the heading, then the poster under it, then each role as the original and the recast side by side with the character's name below. The drawing reports its height, so the stack grows to fit and the page scrolls.
 

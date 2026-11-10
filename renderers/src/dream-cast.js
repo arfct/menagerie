@@ -5,7 +5,7 @@
 // portraits, the character names, the recast actors' portraits. A kept role
 // shows the original again in the bottom row, dimmed and labelled kept; a
 // person with no portrait gets their initials on a tile of the same size.
-// The poster sits under the heading. Narrower than 600px, the roles run top
+// The heading spans the top; the poster sits under it at the left of the rows. Narrower than 600px, the roles run top
 // to bottom, one per line: both portraits side by side, the character below.
 // Preview (the card): the same rows for the first four roles, no heading.
 // Edit: a table of roles drafted from the work's credits (params.from, plans
@@ -29,12 +29,11 @@ const CSS = `
 /* The root is display: block (above) because the host page's .inline utility would make it inline, and an inline container has no width. */
 .r-dream-cast.full, .r-dream-cast.inline { container-type: inline-size; }
 .r-dream-cast .layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rows"; }
-.r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w, 168px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "head rows" "poster rows"; column-gap: 20px; }
+.r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w, 168px) minmax(0, 1fr); grid-template-rows: auto auto; grid-template-areas: "head head" "poster rows"; column-gap: 20px; }
 .r-dream-cast .layout > .head { grid-area: head; min-width: 0; }
 .r-dream-cast .layout > .poster { grid-area: poster; align-self: start; }
 .r-dream-cast .layout > .scroll { grid-area: rows; min-width: 0; }
 .r-dream-cast .layout.with-poster > .head { padding-right: 0; }
-.r-dream-cast.full .layout.with-poster > .scroll { padding-top: 16px; }
 .r-dream-cast .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: rgba(127,127,127,0.18); }
 .r-dream-cast.full .poster { margin: 0 0 16px 20px; }
 .r-dream-cast .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
