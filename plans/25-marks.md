@@ -2,6 +2,8 @@
 
 _Plan 25. 2026-10-06, revised 2026-10-07. Decided and built 2026-10-07. Replaces the per-type status of [04](04-entity-types.md) and [18](18-type-catalog.md). Takes up [08](08-design-notes-review.md) D (a person as an entity in the graph) and E (typed edges), from the owner's September design notes. Siblings: [03](03-social-fabric.md) (edges, grants, the seam), [15](15-typed-collections.md) (Saved), [17](17-fast-by-default.md) (the trip budget), [21](21-marbles-as-currency.md) (recommendations as earning), [22](22-comments.md) (likes), [24](24-pages-and-people.md) (Person as a type, Friends)._
 
+_Amended by plan [61](61-hearts.md), proposed: the like becomes the one heart for every target, including parts of a thing and collections, with a part in its unique rule._
+
 ## Summary
 
 Today a person holds one status on a thing, picked from been, want, recommend, and own. It reads oddly for three reasons. The four aren't one question: you can have been somewhere, want to go again, and recommend it, all at once. The words don't fit most types: a book you've read shows as "own", a recipe you've made as "been", a person as "want". And recommend says what the heart on an item now says.
