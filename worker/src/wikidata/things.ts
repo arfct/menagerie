@@ -2,8 +2,9 @@ import { resolve as resolveType, wikidataClasses } from "@menagerie/spec/catalog
 import type { Env } from "../../workers/env";
 import { findByAlias, putEntity, type EntityRow } from "../entities/store";
 import { LD_JSON } from "../entities/types";
+import { imagesForItems } from "./portraits";
 import type { Candidate, Resolver } from "../resolvers/types";
-import { classesOf, commonsUrl, dateValue, description, enwikiTitle, getItems, itemByStatement, itemForArticle, itemIds, label, qid, stringValue, type WikidataItem } from "./client";
+import { classesOf, commonsUrl, dateValue, description, enwikiTitle, enwikiUrl, getItems, itemByStatement, itemForArticle, itemIds, label, qid, stringValue, type WikidataItem } from "./client";
 
 // Wikidata as an identity for any type (plans/58, decisions 1 and 3). An item
 // is a thing of the catalog type whose Wikidata class its `instance of`
@@ -74,14 +75,16 @@ export function aliasesFor(type: string, item: WikidataItem): string[] {
 }
 
 /** A schema.org body for an item kept as `type`, with the people it names (`people` holds their items). */
-export function bodyFor(type: string, item: WikidataItem, people: Map<string, WikidataItem> = new Map()): Record<string, unknown> {
+export function bodyFor(type: string, item: WikidataItem, people: Map<string, WikidataItem> = new Map(), fallbackImage: string | null = null): Record<string, unknown> {
   const body: Record<string, unknown> = { "@context": "https://schema.org", "@type": type, name: label(item) ?? item.id };
   const desc = description(item);
   if (desc) body.description = desc;
-  const image = commonsUrl(stringValue(item, "P18"));
+  // A person's picture is P18, else the English article's free lead image, read by the caller (plans/58).
+  // A work's is its poster (P3383) only: its P18 and article image are stills, often of an actor.
+  const image = commonsUrl(stringValue(item, type === "Person" ? "P18" : "P3383")) ?? fallbackImage;
   if (image) body.image = image;
   const title = enwikiTitle(item);
-  if (title) body.url = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+  if (title) body.url = enwikiUrl(title);
   if (type === "Person") {
     body.sameAs = `wikidata:${item.id}`;
     const born = dateValue(item, "P569");
@@ -110,12 +113,15 @@ function peopleIds(type: string, item: WikidataItem): string[] {
 }
 
 /** The candidate an item makes as `type`. */
-export async function candidateFor(fetcher: typeof fetch, type: string, item: WikidataItem): Promise<Candidate> {
+export async function candidateFor(fetcher: typeof fetch, type: string, item: WikidataItem, env: Env | null = null): Promise<Candidate> {
   const people = new Map((await getItems(fetcher, peopleIds(type, item), "labels")).map((e) => [e.id, e]));
-  const body = bodyFor(type, item, people);
+  const fallback = (await imagesForItems(env, fetcher, [item], () => type !== "Person")).get(item.id) ?? null;
+  const body = bodyFor(type, item, people, fallback);
   const aliases = aliasesFor(type, item);
   const name = String(body.name);
-  const url = `https://www.wikidata.org/wiki/${item.id}`;
+  // A person's canonical page is its English Wikipedia article (plans/58, decision 8); anything else keeps Wikidata's.
+  const url = type === "Person" && typeof body.url === "string" ? body.url : `https://www.wikidata.org/wiki/${item.id}`;
+  const wiki = url !== `https://www.wikidata.org/wiki/${item.id}`;
   return {
     media_type: LD_JSON,
     subtype: type,
@@ -123,7 +129,7 @@ export async function candidateFor(fetcher: typeof fetch, type: string, item: Wi
     subtitle: ["Wikidata", description(item)?.slice(0, 140)].filter(Boolean).join(" · "),
     aliases,
     confidence: 0.95,
-    page: { url, domain: "wikidata.org", site_name: "Wikidata", rating: null, rating_count: null, embeddable: null },
+    page: { url, domain: wiki ? "en.wikipedia.org" : "wikidata.org", site_name: wiki ? "Wikipedia" : "Wikidata", rating: null, rating_count: null, embeddable: null },
     entity_input: { media_type: LD_JSON, subtype: type, body: JSON.stringify(body), title: name, aliases, ...(typeof body.image === "string" ? { image: body.image } : {}) },
   };
 }
@@ -150,7 +156,7 @@ export const wikidataResolver: Resolver = {
     if (!item) return [];
     const type = await catalogTypeOf(ctx.fetcher, id);
     if (!type) return [];
-    return [await candidateFor(ctx.fetcher, type, item)];
+    return [await candidateFor(ctx.fetcher, type, item, ctx.env)];
   },
 };
 
@@ -159,13 +165,13 @@ export const wikidataResolver: Resolver = {
  * stored under its `wikidata:` or `imdb:` id in scope '', or a new one made
  * from the item and owned by `ownerId`, its first writer.
  */
-export async function ensurePerson(env: Env, ownerId: string, item: WikidataItem): Promise<EntityRow> {
+export async function ensurePerson(env: Env, ownerId: string, item: WikidataItem, fallbackImage: string | null = null): Promise<EntityRow> {
   const aliases = aliasesFor("Person", item);
   for (const a of aliases) {
     const [row] = (await findByAlias(env, a, [""])).filter((r) => r.subtype === "Person");
     if (row) return row;
   }
-  const body = bodyFor("Person", item);
+  const body = bodyFor("Person", item, new Map(), fallbackImage);
   const put = await putEntity(env, { mediaType: LD_JSON, subtype: "Person", bytes: new TextEncoder().encode(JSON.stringify(body)), title: String(body.name), aliases, ownerId });
   return put.entity;
 }

@@ -76,6 +76,12 @@ Depends on plan 58 steps 1, 3 and 4.
 
 ## Built
 
+- **Poster under the heading, at the left.** `about.image` is the work's poster: copied from the film the Dream Cast is made from (its body's image, else its picture), and drawn as a 2:3 portrait, cropped to fill, left of the three rows; the title and the director span both, above them. Wikidata bodies for works take the poster property (P3383) before the image (P18).
+- **No row labels.** The three rows carry no Original, Character, Recast labels; the order says it.
+- **No empty description.** A collection with no description draws none; its owner gets "Add a description" beside the name while editing it, the way a section's title offers one (plans/30), and in Details.
+- **No stack caption.** The renderer entry has `titled: true` (new in the registry: the drawing shows the thing's own name), and the stack view draws no caption under a titled drawing.
+- **Narrow: one role per line.** Under 600px of width (a container query, so a narrow column counts too), the heading, then the poster under it at the full width, then each role as the original and the recast side by side, filling the width, with the character's name below. The drawing reports its height, so the stack grows to fit and the page scrolls.
+
 - **Shown in full by default.** The catalog entry's display is `view: stack` and `frame: false`: a collection of Dream Casts draws each one whole, at full width, on the page's own background, and the card has no tinted frame. The stack view now honours the Frames setting (plans/30), so any collection can turn the box off, and Frames shows in View settings for Stack.
 
 Steps 1 to 3. Step 3 was run on a local dev server with plan 58 merged in: a saved Rope (alias `imdb:tt0040746`) offers "New Dream Cast" in its context menu; choosing it opens the editor filled from live `credits` (9 characters from Wikipedia, the uncredited cameo from Wikidata, with portraits); a Dream Cast stored through the API draws as the card and as the three rows in the item view. Saving from the editor's own Save button was not driven; the store was exercised through the API. Steps 1 and 2 were first built before plan 58's pieces landed. What the branch holds:

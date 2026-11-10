@@ -6,6 +6,7 @@
     "@type": "Movie",
     "sameAs": "imdb:tt0040746",
     "name": "Rope",
+    "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Rope_Film_Poster.jpg",
     "datePublished": "1948",
     "director": {
       "@type": "Person",

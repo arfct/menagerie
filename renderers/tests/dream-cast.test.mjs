@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkBody } from "@menagerie/spec/catalog/schema";
 import { entries } from "@menagerie/spec/catalog";
-import { castBody, draftFromCredits, initials, rolesOf, toText, workOf } from "../src/dream-cast.js";
+import { aboutFromEntity, castBody, draftFromCredits, initials, rolesOf, toText, workOf } from "../src/dream-cast.js";
 
 // Dream Cast (plans/59): the text export is the plan's block byte for byte,
 // the first draft comes from a work's credits with every role kept, and an
@@ -61,7 +61,15 @@ test("the first draft comes from the credits: actors only, in credit order, ever
   assert.deepEqual(roles.map((r) => r.uncredited), [false, false, false, false, false, false, false, false, false, true]);
   assert.ok(body.roles.every((r) => !("actor" in r)), "a kept role has no actor");
   assert.equal(toText(body).split("\n")[3], "Rupert Cadell — James Stewart → (not recast — original kept)");
-  assert.deepEqual(workOf(body), { name: "Rope", year: "1948", directors: ["Alfred Hitchcock"], sameAs: "imdb:tt0040746", type: "Movie" });
+  assert.deepEqual(workOf(body), { name: "Rope", year: "1948", directors: ["Alfred Hitchcock"], sameAs: "imdb:tt0040746", type: "Movie", image: null });
+});
+
+test("the work's poster is its image: read from the body, and carried from the film it is made from", () => {
+  assert.equal(workOf(ROPE).image, "https://commons.wikimedia.org/wiki/Special:FilePath/Rope_Film_Poster.jpg");
+  const film = { subtype: "Movie", title: "Rope", aliases: ["imdb:tt0040746"], preview_url: null, body: JSON.stringify({ "@type": "Movie", name: "Rope", image: { "@type": "ImageObject", url: "https://example.com/rope.jpg" } }) };
+  assert.equal(aboutFromEntity(film).image, "https://example.com/rope.jpg");
+  assert.equal(aboutFromEntity({ ...film, body: JSON.stringify({ "@type": "Movie", name: "Rope" }), preview_url: "https://example.com/p.jpg" }).image, "https://example.com/p.jpg", "with no image in the body, the thing's picture");
+  assert.equal("image" in aboutFromEntity({ ...film, body: JSON.stringify({ "@type": "Movie", name: "Rope" }) }), false, "no poster, no image key");
 });
 
 test("recasting the draft's roles gives back the Rope body", () => {
