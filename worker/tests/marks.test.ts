@@ -73,14 +73,15 @@ describe("marks", () => {
     expect(items((await call("GET", `/collections/${l1.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 0, liked: false });
     expect(items((await call("GET", `/collections/${l2.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 1, liked: true });
     // A like kept private shows to its giver and counts for no one.
-    await call("PUT", `/entities/${place}/marks`, { headers: quiet.headers, body: { like: true, item_id: i1, private: true } });
+    await call("PUT", "/hearts", { headers: quiet.headers, body: { collection: l1.id, target: { item: i1 } } });
+    await call("PUT", `/entities/${place}/marks`, { headers: quiet.headers, body: { private: true } });
     expect(items((await call("GET", `/collections/${l1.id}`, { headers: quiet.headers })).json)[0]).toMatchObject({ likes: 0, liked: true });
     // Unliking clears it wherever it was given.
     expect((await call("DELETE", `/collections/${l2.id}/items/${i2}/like`, { headers: fan.headers })).status).toBe(204);
     expect(items((await call("GET", `/collections/${l2.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 0, liked: false });
-    // A like on an item not holding the thing is refused.
+    // A like is a heart, given in a collection (plans/61): marks no longer take one.
     const other = await thing(fan.headers, "Place", "Elsewhere");
-    expect((await call("PUT", `/entities/${other}/marks`, { headers: fan.headers, body: { like: true, item_id: i1 } })).status).toBe(404);
+    expect((await call("PUT", `/entities/${other}/marks`, { headers: fan.headers, body: { like: true, item_id: i1 } })).status).toBe(400);
   });
 
   it("shows marks to friends who may see the thing, and never private ones or to strangers", async () => {
@@ -92,8 +93,9 @@ describe("marks", () => {
     const place = await thing(a.headers, "Place", "Canlis");
     // Places are global things anyone may see; an event is kept in its maker's own scope.
     const hidden = await thing(a.headers, "Event", "A private party");
-    await call("POST", `/collections/${list.id}/items`, { headers: a.headers, body: { items: [{ entity_id: place }] } });
-    await call("PUT", `/entities/${place}/marks`, { headers: a.headers, body: { done: true, like: true } });
+    const added = await call("POST", `/collections/${list.id}/items`, { headers: a.headers, body: { items: [{ entity_id: place }] } });
+    await call("PUT", `/entities/${place}/marks`, { headers: a.headers, body: { done: true } });
+    await call("PUT", "/hearts", { headers: a.headers, body: { collection: list.id, target: { item: (added.json.added as Json[])[0]!.id } } });
     await call("PUT", `/entities/${hidden}/marks`, { headers: a.headers, body: { want: true } });
 
     // A friend on the thing's page sees how their friend marked it; a stranger sees no one.
@@ -101,9 +103,9 @@ describe("marks", () => {
     expect((seen.json.friends as Json[]).map((f) => [(f.person as Json).handle, (f.kinds as string[]).sort()])).toEqual([[a.handle, ["done", "like"]]]);
     expect((await call("GET", `/entities/${place}/marks`, { headers: c.headers })).json.friends).toEqual([]);
 
-    // The feed tells the friend about the mark on a thing they can reach, and not about one they can't.
+    // The feed tells the friend about the mark on a thing they can reach, and not about one they can't; the heart is logged on its collection (plans/61).
     const feed = items((await call("GET", "/me/feed", { headers: b.headers })).json).filter((x) => x.verb === "marked");
-    expect(feed.map((x) => [(x.target as Json).id, (x.attrs as Json).kind]).sort()).toEqual([[place, "done"], [place, "like"]]);
+    expect(feed.map((x) => [(x.target as Json).id, (x.attrs as Json).kind]).sort()).toEqual([[place, "done"]]);
 
     // Private for one thing: gone from the friend's view.
     await call("PUT", `/entities/${place}/marks`, { headers: a.headers, body: { private: true } });

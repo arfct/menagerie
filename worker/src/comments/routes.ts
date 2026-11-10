@@ -8,17 +8,19 @@ import { requireScope, type Viewer } from "../auth/viewer";
 import { clientName, peopleById } from "../collections/serialize";
 import { collectionRole, getCollection, type CollectionRow, type RelationRow } from "../collections/store";
 import { chunked } from "../db/d1";
-import { applyMarks } from "../marks/apply";
 import { nowIso, ulid } from "../db/ids";
 import { getEntity } from "../entities/store";
 import { friendsOf } from "../social/edges";
 import { granteesOf, notify } from "../social/notify";
+import { giveHeart, resolveHeart, takeHeart } from "../hearts/routes";
+import { dropHeart, heartCounts, noReactions, putHeart } from "../hearts/store";
+import { readEmoji } from "../hearts/emoji";
 
 // Comments and likes (plans/22). A comment sits on an item in a collection
 // or on the collection itself and needs the comment role there; a comment
 // on a bare entity is visible to the author's friends. Threads are one
 // level deep: a reply to a reply joins the same thread and records what it
-// answered. Likes are one per person, on items and on comments. Rate
+// answered. Hearts are one per person per target (plans/61). Rate
 // limit: 60 comments an hour per person.
 
 export const comments = new Hono<ApiEnv>();
@@ -27,25 +29,24 @@ export const reactions = new Hono<ApiEnv>();
 const COMMENTS_PER_HOUR = 60;
 /** How long a comment's author may change it. */
 const EDIT_WINDOW_MS = 15 * 60_000;
-const LIKE = "like";
 
 interface CommentAttrs { body: string; parent_id?: string; reply_to?: string; tombstoned?: boolean; edited_at?: string }
 
 const attrsOf = (r: RelationRow) => JSON.parse(r.attrs ?? "{}") as CommentAttrs;
 const viaOf = (viewer: Viewer) => (viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId);
 
-/** Comments in a fixed number of trips however many there are: authors, likes, and the viewer's likes together. */
+/** Comments in a fixed number of trips however many there are: authors, and the hearts with the viewer's own in one statement (plans/61). */
 export async function serializeComments(env: ApiEnv["Bindings"], viewer: Viewer | null, rows: RelationRow[]) {
   const ids = rows.map((r) => r.id);
-  const [people, likes, mine, vias] = await Promise.all([
+  const [people, hearts, vias] = await Promise.all([
     peopleById(env, rows.filter((r) => !attrsOf(r).tombstoned).map((r) => r.author_id)),
-    reactionsFor(env, ids),
-    likedBy(env, viewer, ids),
+    heartCounts(env, viewer, ids),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
   ]);
   return rows.map((r, i) => {
     const a = attrsOf(r);
     const author = a.tombstoned ? null : people.get(r.author_id);
+    const reactions = hearts.get(r.id) ?? noReactions();
     return {
       id: r.id,
       author: a.tombstoned ? null : author ? serializePerson(author) : { id: r.author_id, handle: "deleted", display_name: "Deleted person" },
@@ -54,8 +55,9 @@ export async function serializeComments(env: ApiEnv["Bindings"], viewer: Viewer 
       parent_id: a.parent_id ?? null,
       reply_to: a.reply_to ?? null,
       deleted: Boolean(a.tombstoned),
-      likes: likes.get(r.id)?.[LIKE] ?? 0,
-      liked: mine.has(r.id),
+      reactions,
+      likes: reactions.total,
+      liked: reactions.mine !== null,
       edited_at: a.edited_at ?? null,
       created_at: r.created_at,
     };
@@ -169,31 +171,13 @@ comments.delete("/:id", validated("deleteComment"), requireScope("write:social")
     const a = attrsOf(row);
     await c.env.DB.batch([
       c.env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(JSON.stringify({ parent_id: a.parent_id, reply_to: a.reply_to, body: "", tombstoned: true }), nowIso(), row.id),
-      c.env.DB.prepare("DELETE FROM relation WHERE kind = 'reaction' AND from_id = ?").bind(row.id),
+      c.env.DB.prepare("DELETE FROM relation WHERE kind = 'like' AND to_kind = 'relation' AND to_id = ?").bind(row.id),
     ]);
   } else {
-    await c.env.DB.batch([c.env.DB.prepare("DELETE FROM relation WHERE kind = 'reaction' AND from_id = ?").bind(row.id), c.env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(row.id)]);
+    await c.env.DB.batch([c.env.DB.prepare("DELETE FROM relation WHERE kind = 'like' AND to_kind = 'relation' AND to_id = ?").bind(row.id), c.env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(row.id)]);
   }
   return c.body(null, 204);
 });
-
-/** Sets or clears one person's reaction on a target; returns whether a reaction was added. */
-async function setReaction(env: ApiEnv["Bindings"], viewer: Viewer, targetId: string, emoji: string | null): Promise<boolean> {
-  const existing = await env.DB.prepare("SELECT id FROM relation WHERE kind = 'reaction' AND from_id = ? AND author_id = ?").bind(targetId, viewer.personId).first<{ id: string }>();
-  const now = nowIso();
-  if (!emoji) {
-    if (existing) await env.DB.prepare("DELETE FROM relation WHERE id = ?").bind(existing.id).run();
-    return false;
-  }
-  if (existing) {
-    await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(JSON.stringify({ emoji }), now, existing.id).run();
-    return false;
-  }
-  await env.DB.prepare("INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'reaction', ?, NULL, 'relation', ?, ?, ?, 'inherit', ?, ?)")
-    .bind(ulid(), targetId, viewer.personId, viaOf(viewer), JSON.stringify({ emoji }), now, now)
-    .run();
-  return true;
-}
 
 /** The item and its collection, when the viewer holds at least `needed` there. */
 async function itemFor(c: Context<ApiEnv>, itemId: string, needed: Role): Promise<{ item: RelationRow; collection: CollectionRow } | Response> {
@@ -207,20 +191,24 @@ async function itemFor(c: Context<ApiEnv>, itemId: string, needed: Role): Promis
   return { item, collection };
 }
 
+// The old like and reaction routes, kept for one release as aliases of
+// /hearts on the same rows (plans/61, decision 9).
+
 reactions.put("/", validated("react"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer!;
   const { item_id, emoji } = c.var.validated.body as { item_id: string; emoji: string | null };
-  const r = await itemFor(c, item_id, "comment");
+  const read = readEmoji(emoji);
+  if (!read.ok) return c.json({ error: "invalid", message: read.message }, 400);
+  const r = await itemFor(c, item_id, emoji === null ? "view" : "comment");
   if (r instanceof Response) return r;
-  const added = await setReaction(c.env, viewer, r.item.id, emoji);
-  if (added) {
-    const seq = await record(c.env, { resourceKind: "entity", resourceId: r.collection.id, viewer, verb: emoji === LIKE ? "liked" : "reacted", targetKind: "relation", targetId: r.item.id, attrs: { emoji } });
-    await notify(c.env, seq, [r.item.author_id], viewer.personId);
-  }
+  const h = await resolveHeart(c.env, viewer, { collection: r.collection.id, target: { item: r.item.id } }, emoji === null);
+  if ("status" in h) return c.json({ error: h.error }, h.status);
+  if (emoji === null) await takeHeart(c.env, viewer, h);
+  else await giveHeart(c.env, viewer, h, read.emoji);
   return c.body(null, 204);
 });
 
-/** Likes on an item: the one fixed reaction (plans/22). */
+/** Likes on an item: the heart (plans/22, plans/61). */
 export const itemLikes = new Hono<ApiEnv>();
 
 itemLikes.put("/:id/items/:item_id/like", validated("likeItem"), requireScope("write:social"), async (c) => {
@@ -228,14 +216,18 @@ itemLikes.put("/:id/items/:item_id/like", validated("likeItem"), requireScope("w
   const r = await itemFor(c, c.var.validated.params.item_id!, "comment");
   if (r instanceof Response) return r;
   if (r.item.from_id !== c.var.validated.params.id) return c.json({ error: "not_found" }, 404);
-  await applyMarks(c.env, viewer, r.item.to_id!, { like: true }, { id: r.item.id, collectionId: r.collection.id, authorId: r.item.author_id });
+  const h = await resolveHeart(c.env, viewer, { collection: r.collection.id, target: { item: r.item.id } });
+  if ("status" in h) return c.json({ error: h.error }, h.status);
+  await giveHeart(c.env, viewer, h, null);
   return c.body(null, 204);
 });
 
 itemLikes.delete("/:id/items/:item_id/like", validated("unlikeItem"), requireScope("write:social"), async (c) => {
   const r = await itemFor(c, c.var.validated.params.item_id!, "view");
   if (r instanceof Response) return r;
-  await applyMarks(c.env, c.var.viewer!, r.item.to_id!, { like: false });
+  const h = await resolveHeart(c.env, c.var.viewer!, { collection: r.collection.id, target: { item: r.item.id } }, true);
+  if ("status" in h) return c.json({ error: h.error }, h.status);
+  await takeHeart(c.env, c.var.viewer!, h);
   return c.body(null, 204);
 });
 
@@ -245,15 +237,12 @@ comments.put("/:id/like", validated("likeComment"), requireScope("write:social")
   if (!row || attrsOf(row).tombstoned) return c.json({ error: "not_found" }, 404);
   const collection = await collectionOfComment(c.env, row);
   if (collection) {
-    const role = await collectionRole(c.env, viewer, collection);
-    if (!role) return c.json({ error: "not_found" }, 404);
-    if (!roleAtLeast(role, "comment")) return c.json({ error: "forbidden", message: "Needs the comment role" }, 403);
-  }
-  if (await setReaction(c.env, viewer, row.id, LIKE)) {
-    if (collection) {
-      const seq = await record(c.env, { resourceKind: "entity", resourceId: collection.id, viewer, verb: "liked", targetKind: "relation", targetId: row.id, attrs: { comment_id: row.id } });
-      await notify(c.env, seq, [row.author_id], viewer.personId);
-    }
+    const h = await resolveHeart(c.env, viewer, { collection: collection.id, target: { comment: row.id } });
+    if ("status" in h) return c.json({ error: h.error, ...(h.message ? { message: h.message } : {}) }, h.status);
+    await giveHeart(c.env, viewer, h, null);
+  } else {
+    // A comment on a thing on its own, seen by the author's friends: the heart stays, with no collection to log it on.
+    await putHeart(c.env, viewer, { toKind: "relation", toId: row.id, attrs: {} }, null);
   }
   return c.body(null, 204);
 });
@@ -261,7 +250,7 @@ comments.put("/:id/like", validated("likeComment"), requireScope("write:social")
 comments.delete("/:id/like", validated("unlikeComment"), requireScope("write:social"), async (c) => {
   const row = await c.env.DB.prepare("SELECT * FROM relation WHERE kind = 'comment' AND id = ?").bind(c.var.validated.params.id!).first<RelationRow>();
   if (!row) return c.json({ error: "not_found" }, 404);
-  await setReaction(c.env, c.var.viewer!, row.id, null);
+  await dropHeart(c.env, c.var.viewer!, { toKind: "relation", toId: row.id, attrs: {} });
   return c.body(null, 204);
 });
 
@@ -294,26 +283,6 @@ async function inLists<T>(env: ApiEnv["Bindings"], ids: string[], extra: unknown
   const stmts = chunked(ids, 1 + extra.length).map((c) => env.DB.prepare(sql(c.map(() => "?").join(", "))).bind(...extra, ...c));
   const res = await env.DB.batch<T>(stmts);
   return res.flatMap((r) => r.results);
-}
-
-/** Reaction counts per emoji for a set of items or comments. */
-export async function reactionsFor(env: ApiEnv["Bindings"], ids: string[]): Promise<Map<string, Record<string, number>>> {
-  const out = new Map<string, Record<string, number>>();
-  if (ids.length === 0) return out;
-  const rows = await inLists<{ from_id: string; emoji: string; n: number }>(env, ids, [], (list) => `SELECT from_id, json_extract(attrs, '$.emoji') AS emoji, count(*) AS n FROM relation WHERE kind = 'reaction' AND from_id IN (${list}) GROUP BY from_id, emoji`);
-  for (const r of rows) {
-    const m = out.get(r.from_id) ?? {};
-    m[r.emoji] = r.n;
-    out.set(r.from_id, m);
-  }
-  return out;
-}
-
-/** Which of the ids the viewer has reacted to. */
-export async function likedBy(env: ApiEnv["Bindings"], viewer: Viewer | null, ids: string[]): Promise<Set<string>> {
-  if (!viewer || ids.length === 0) return new Set();
-  const rows = await inLists<{ from_id: string }>(env, ids, [viewer.personId], (list) => `SELECT from_id FROM relation WHERE kind = 'reaction' AND author_id = ? AND from_id IN (${list})`);
-  return new Set(rows.map((r) => r.from_id));
 }
 
 /** Comments per item, for the items' summaries. */

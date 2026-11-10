@@ -18,7 +18,8 @@ export interface Marks {
   want: boolean;
   done: { times: number; last_at: string } | null;
   own: boolean;
-  like: { item_id: string | null } | null;
+  /** The heart (plans/61): the item it was given on, and its emoji when it isn't the heart. */
+  like: { item_id: string | null; emoji?: string } | null;
   private: boolean;
 }
 
@@ -30,11 +31,11 @@ function fold(rows: MarkRow[]): Map<string, Marks> {
   const out = new Map<string, Marks>();
   for (const r of rows) {
     const m = out.get(r.to_id) ?? { ...NO_MARKS };
-    const a = r.attrs ? (JSON.parse(r.attrs) as { times?: number; last_at?: string; item_id?: string }) : {};
+    const a = r.attrs ? (JSON.parse(r.attrs) as { times?: number; last_at?: string; item_id?: string; emoji?: string }) : {};
     if (r.kind === "want") m.want = true;
     if (r.kind === "own") m.own = true;
     if (r.kind === "done") m.done = { times: a.times ?? 1, last_at: a.last_at ?? "" };
-    if (r.kind === "like") m.like = { item_id: a.item_id ?? null };
+    if (r.kind === "like") m.like = { item_id: a.item_id ?? null, ...(a.emoji ? { emoji: a.emoji } : {}) };
     if (r.visibility === "me") m.private = true;
     out.set(r.to_id, m);
   }
@@ -53,13 +54,6 @@ export async function marksFor(env: Env, viewer: Viewer | null, entityIds: strin
   if (!viewer || entityIds.length === 0) return new Map();
   const res = await env.DB.batch<MarkRow>(marksQuery(env, viewer.personId, [...new Set(entityIds)]));
   return fold(res.flatMap((r) => r.results));
-}
-
-/** Likes given on each item that the viewer may count: a like kept private doesn't count (plans/25, Privacy 3). */
-export function likeCountsQuery(env: Env, itemIds: string[]): D1PreparedStatement[] {
-  return chunked(itemIds, 1).map((c) =>
-    env.DB.prepare(`SELECT json_extract(attrs, '$.item_id') AS item_id, count(*) AS n FROM relation WHERE kind = 'like' AND visibility = 'inherit' AND json_extract(attrs, '$.item_id') IN (${c.map(() => "?").join(", ")}) GROUP BY json_extract(attrs, '$.item_id')`).bind(...c),
-  );
 }
 
 /** The old one-of-four status the marks stand for, for the release that keeps it (plans/25). */
@@ -88,6 +82,8 @@ export interface MarkChange {
   own?: boolean;
   like?: boolean;
   item_id?: string | null;
+  /** With like: the emoji, null for the heart (plans/61). */
+  emoji?: string | null;
   private?: boolean;
 }
 
@@ -110,10 +106,10 @@ export async function setMarks(env: Env, viewer: Viewer, entityId: string, chang
     stmts.push(
       env.DB.prepare(
         `INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, 'entity', ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (from_id, to_id, kind) WHERE kind IN ('want', 'done', 'own', 'like') DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
+         ON CONFLICT (from_id, to_id, kind, coalesce(json_extract(attrs, '$.part'), '')) WHERE kind IN ('want', 'done', 'own', 'like') DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
       ).bind(ulid(), kind, viewer.personId, entityId, viewer.personId, via, JSON.stringify(attrs), visibility, now, now),
     );
-  const drop = (kind: MarkKind) => stmts.push(env.DB.prepare("DELETE FROM relation WHERE from_id = ? AND to_id = ? AND kind = ?").bind(viewer.personId, entityId, kind));
+  const drop = (kind: MarkKind) => stmts.push(env.DB.prepare("DELETE FROM relation WHERE from_id = ? AND to_id = ? AND kind = ? AND to_kind = 'entity'").bind(viewer.personId, entityId, kind));
   const turnedOn: MarkKind[] = [];
 
   if (change.done === true) {
@@ -131,7 +127,8 @@ export async function setMarks(env: Env, viewer: Viewer, entityId: string, chang
   } else if (change.own === false && before.own) drop("own");
   if (change.like === true) {
     const itemId = change.item_id ?? before.like?.item_id ?? null;
-    if (!before.like || before.like.item_id !== itemId) put("like", { item_id: itemId });
+    const emoji = change.emoji === undefined ? (before.like?.emoji ?? null) : change.emoji;
+    if (!before.like || before.like.item_id !== itemId || (before.like.emoji ?? null) !== emoji) put("like", { item_id: itemId, ...(emoji ? { emoji } : {}) });
     if (!before.like) turnedOn.push("like");
   } else if (change.like === false && before.like) drop("like");
   // Privacy alone: every mark on the thing follows.

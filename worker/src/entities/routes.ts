@@ -343,6 +343,8 @@ entities.put("/:id/marks", validated("setMarks"), requireScope("write:collection
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const { from_item_id: from, ...change } = c.var.validated.body as MarkChange & { from_item_id?: string };
+  // A like is a heart, given in a collection (plans/61, decision 2); privacy still covers it.
+  if (change.like === true || change.item_id !== undefined) return c.json({ error: "invalid", message: "A like is a heart: give it on an item with heart (PUT /hearts)" }, 400);
   // A like given on an item names it; the item must hold this thing and be one the viewer may comment on.
   let item: { id: string; collectionId: string; authorId: string } | null = null;
   if (change.item_id) {

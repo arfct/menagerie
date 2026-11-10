@@ -1079,7 +1079,7 @@ paths:
       x-scope: write:collections
       tags: [annotations]
       summary: Set or clear the viewer's marks on a thing
-      description: "Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. `item_id` names the collection item a like was given on. `private` keeps this thing's marks to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`."
+      description: "Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Done set again counts another time. Setting done clears want unless want is set in the same call; want can be set again after. A like is a heart, given in a collection with `heart` (plans/61), not here. `private` keeps this thing's marks, its like included, to the viewer. A thing the viewer marks is kept in their Saved. Answers the marks, and the type's words for them in `words`."
       requestBody:
         required: true
         content:
@@ -1090,8 +1090,6 @@ paths:
                 want: { type: boolean }
                 done: { type: boolean }
                 own: { type: boolean }
-                like: { type: boolean }
-                item_id: { $ref: "#/components/schemas/Id" }
                 from_item_id: { $ref: "#/components/schemas/Id", description: "The item the thing was marked from. When marking keeps it in Saved, the saved item credits whoever added that item (plans/37)." }
                 private: { type: boolean }
       responses:
@@ -1868,6 +1866,7 @@ paths:
       x-scope: write:social
       tags: [annotations]
       summary: Like a comment
+      description: "Deprecated alias for `heart` with `target.comment` and the heart (plans/61); goes after one release."
       responses:
         "204": { description: Liked. }
     delete:
@@ -1912,7 +1911,7 @@ paths:
       x-scope: write:social
       tags: [annotations]
       summary: Like an item
-      description: Needs the comment role on the collection. One like per person.
+      description: "Needs the comment role on the collection. One like per person. Deprecated alias for `heart` with `target.item` (plans/61); goes after one release."
       responses:
         "204": { description: Liked. }
         "403": { $ref: "#/components/responses/Error" }
@@ -1924,6 +1923,47 @@ paths:
       summary: Take back your like on an item
       responses:
         "204": { description: Unliked. }
+  /hearts:
+    put:
+      operationId: heart
+      x-mcp-tool: heart
+      x-scope: write:social
+      tags: [annotations]
+      summary: Heart something in a collection, or react with another emoji
+      description: "One reaction per person per target (plans/61): an item, a part of an item (a casting in a Recast, by its key from the item's `parts`), a comment, or the collection itself. Without `emoji`, or with ♥, it is the heart; any single emoji replaces the person's reaction there. Items, parts and comments need the comment role on the collection; a collection, the view role. Makers may heart their own. Answers the target's reactions."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HeartInput" }
+      responses:
+        "200":
+          description: The target's reactions after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reactions" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: unheart
+      x-mcp-tool: unheart
+      x-scope: write:social
+      tags: [annotations]
+      summary: Take back your heart or reaction on something in a collection
+      description: Same target as heart; any emoji given is ignored. Answers the target's reactions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HeartInput" }
+      responses:
+        "200":
+          description: The target's reactions after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reactions" }
+        "404": { $ref: "#/components/responses/Error" }
   /reactions:
     put:
       operationId: react
@@ -1931,6 +1971,7 @@ paths:
       x-scope: write:social
       tags: [annotations]
       summary: Set or clear your reaction on an item
+      description: "Deprecated alias for `heart` with `target.item` and the emoji, or `unheart` when emoji is null (plans/61); goes after one release."
       requestBody:
         required: true
         content:
@@ -3256,6 +3297,7 @@ components:
             items: { type: array, items: { $ref: "#/components/schemas/Item" } }
             next: { type: [string, "null"] }
             sort: { $ref: "#/components/schemas/ItemSort", description: The order these items came in. }
+            reactions: { $ref: "#/components/schemas/Reactions", description: "Hearts and reactions on the collection itself (plans/61)." }
             rankers: { type: array, items: { $ref: "#/components/schemas/Person" }, description: "With a rank sort, everyone who has ranked something here (plans/54)." }
             coverage:
               type: object
@@ -3333,11 +3375,34 @@ components:
           description: Where the thing came from, when the item records it.
         image: { type: [string, "null"], description: "The item's own picture, sized for a card, when one was set for it (plans/38); show it in place of entity.preview_url." }
         via: { type: [string, "null"], description: "Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent." }
-        reactions: { type: object, additionalProperties: { type: integer } }
-        likes: { type: integer, description: "Likes given on this item (plans/22, plans/25)." }
-        liked: { type: boolean, description: "Whether the viewer's like is on this item." }
+        reactions: { $ref: "#/components/schemas/Reactions" }
+        parts: { type: object, additionalProperties: { $ref: "#/components/schemas/Reactions" }, description: "For a type with parts (a Recast's castings, plans/61): reactions by part key, for the parts that have any." }
+        likes: { type: integer, description: "Deprecated: reactions.total (plans/61)." }
+        liked: { type: boolean, description: "Deprecated: whether reactions.mine is set." }
         comment_count: { type: integer, description: Comments on this item in this collection. }
         created_at: { $ref: "#/components/schemas/Timestamp" }
+    Reactions:
+      type: object
+      description: "The reactions on one target (plans/61): how many of each emoji, ♥ for the heart, the total, and the viewer's own."
+      required: [counts, total, mine]
+      properties:
+        counts: { type: object, additionalProperties: { type: integer }, description: "By emoji; ♥ is the heart." }
+        total: { type: integer }
+        mine: { type: [string, "null"], description: "The viewer's emoji here, ♥ for the heart; null when they haven't reacted." }
+    HeartInput:
+      type: object
+      required: [collection, target]
+      properties:
+        collection: { $ref: "#/components/schemas/Id", description: The collection the heart is given in. }
+        target:
+          type: object
+          description: Exactly one of item, comment, or collection.
+          properties:
+            item: { $ref: "#/components/schemas/Id" }
+            comment: { $ref: "#/components/schemas/Id" }
+            collection: { $ref: "#/components/schemas/Id" }
+        part: { type: string, maxLength: 64, description: "With target.item: the part's key, from the item's `parts` (a casting in a Recast)." }
+        emoji: { type: [string, "null"], maxLength: 32, description: "One emoji grapheme, at most 16 bytes; ♥ or absent is the heart." }
     Comment:
       type: object
       required: [id, author, body, created_at]
@@ -3349,8 +3414,9 @@ components:
         parent_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The thread's first comment, when this is a reply. }
         reply_to: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The comment this answered, when that was itself a reply. }
         deleted: { type: boolean, description: A tombstone holding its thread open. }
-        likes: { type: integer }
-        liked: { type: boolean, description: Whether the viewer likes it. }
+        reactions: { $ref: "#/components/schemas/Reactions" }
+        likes: { type: integer, description: "Deprecated: reactions.total (plans/61)." }
+        liked: { type: boolean, description: "Deprecated: whether reactions.mine is set." }
         edited_at: { oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }] }
         created_at: { $ref: "#/components/schemas/Timestamp" }
     GrantInput:

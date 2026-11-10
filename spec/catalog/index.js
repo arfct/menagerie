@@ -5,6 +5,7 @@
 import catalog from "./types.json" with { type: "json" };
 
 export { sizedImage } from "./images.js";
+export { partKey, partsOf, partValue } from "./parts.js";
 
 /** @typedef {import("./index.d.ts").Entry} Entry */
 /** @typedef {import("./index.d.ts").Identity} Identity */
@@ -126,6 +127,8 @@ export function resolve(ref) {
     ranked: merged.ranked ?? false,
     display: /** @type {import("./index.d.ts").Display} */ ({ ...DEFAULT_DISPLAY, ...display }),
     identity,
+    // Heartable parts (plans/61): the nearest entry that names them; not merged.
+    parts: types.map((t) => entries[t]?.parts).find(Boolean) ?? null,
     chain: types,
     known: ld && subtype ? isKnown(subtype) : (mediaType in entries && !entries[mediaType].abstract) || wildcard(mediaType) !== null,
   };
@@ -283,6 +286,11 @@ export function validate() {
         for (const c of f.classes) if (typeof c !== "string" || (!entries[c] && !parents[c])) problems.push(`${t}: from class ${c} is unknown`);
         for (const w of f.with) if (!FROM_READS.includes(w)) problems.push(`${t}: from.with names ${w}; the reads are ${FROM_READS.join(", ")}`);
       }
+    }
+    if (e.parts !== undefined) {
+      const ps = e.parts;
+      if (!ps || typeof ps.path !== "string" || !Array.isArray(ps.key) || ps.key.length === 0 || ps.key.some((k) => typeof k !== "string")) problems.push(`${t}: parts must be { path: string, key: string[], needs?: string[] }`);
+      else if (e.shape && !e.shape.properties.includes(ps.path)) problems.push(`${t}: parts.path ${ps.path} is not in its shape`);
     }
     const p = e.parent ?? parents[t];
     if (t !== "Thing" && !p) problems.push(`${t}: no parent`);
