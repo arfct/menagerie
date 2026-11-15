@@ -947,6 +947,42 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/imports/google-maps-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a shared Google Maps list into a collection, from its link
+         * @description Give the link a Google Maps list is shared by (maps.app.goo.gl/…,
+         *     google.com/maps/@/data=…!11m…, or google.com/maps/placelists/list/…).
+         *     The list's public page is read on the server, and each place in it is
+         *     resolved the way add_items resolves a place (plans/32, plans/38): by
+         *     its name, address, and point, proven by its Maps customer id. The
+         *     places go into a new collection titled as the list (or `title`), in
+         *     the list's order, each with the list's note and the list as its
+         *     source; or into `collection_id`, appended. The list's owner is not
+         *     recorded. At most 100 places are read (`truncated` says the list had
+         *     more) and about 25 seconds are spent resolving; places not reached
+         *     come back `not_reached`, and sending the same link with the
+         *     `collection_id` the first call made picks them up, the places already
+         *     there coming back `already`. Places that could not be settled come
+         *     back `unresolved` with their candidates: add the right one with
+         *     add_items. Only a list its owner shared by link or made public can be
+         *     read; any other answers 404. Counts against the hourly budget as one
+         *     write per place.
+         */
+        post: operations["importGoogleMapsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/collections/{id}": {
         parameters: {
             query?: never;
@@ -4600,6 +4636,67 @@ export interface operations {
         responses: {
             201: components["responses"]["Collection"];
             400: components["responses"]["Error"];
+        };
+    };
+    importGoogleMapsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The list's share link. */
+                    url: string;
+                    /** @description Add to this collection, which the caller can edit, instead of making a new one. */
+                    collection_id?: components["schemas"]["Id"];
+                    /** @description The new collection's title; the list's own title when omitted. */
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The collection and what happened to each place, in the list's order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        collection_id: components["schemas"]["Id"];
+                        list: {
+                            title: string;
+                            description?: string;
+                            /** @description How many places Google says the list has. */
+                            count: number;
+                            /** @description How many were read: at most 100. */
+                            read: number;
+                            truncated: boolean;
+                            /** @description The list's own page, kept as each item's source. */
+                            url: string;
+                        };
+                        results: {
+                            index: number;
+                            name: string;
+                            address?: string;
+                            /** @enum {string} */
+                            status: "added" | "already" | "duplicate" | "unresolved" | "not_reached";
+                            entity_id?: components["schemas"]["Id"];
+                            item_id?: components["schemas"]["Id"] | null;
+                            /** @description With duplicate: the earlier place's index. */
+                            same_as?: number;
+                            /** @description With unresolved: what the place might be. */
+                            candidates?: components["schemas"]["Candidate"][];
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
         };
     };
     getCollection: {

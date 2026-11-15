@@ -17,6 +17,7 @@ import { feed, notifications, reports } from "../feed/routes";
 import { webhooks } from "../webhooks";
 import { bySlug, collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
+import { imports } from "../imports/routes";
 import { ranking } from "../ranking/routes";
 import { invites, sharing } from "../sharing/routes";
 import { unsubscribe } from "../email/unsubscribe";
@@ -83,6 +84,7 @@ api.route("/collections", sharing);
 api.route("/invites", invites);
 api.route("/unsubscribe", unsubscribe);
 api.route("/collections", collections);
+api.route("/imports", imports);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
 api.onError((err, c) => {
