@@ -7,7 +7,8 @@ import { LD_JSON } from "../entities/types";
 // Marks (plans/25): what a person has with a thing, as edges in the graph.
 // A mark is a relation row from the person (whose profile entity has the
 // person's id) to the thing, kind want, done, own, or like, at most one of
-// each per person and thing (relation_mark_unique). `visibility` is inherit
+// each per person and thing (relation_mark_unique, on the mark_key column
+// that migration 0028 generates from the row). `visibility` is inherit
 // (the person's setting decides) or me (only them). done keeps how often and
 // when; like keeps the item it was given on, for that item's count.
 
@@ -42,7 +43,8 @@ function fold(rows: MarkRow[]): Map<string, Marks> {
   return out;
 }
 
-const KINDS_SQL = "kind IN ('want', 'done', 'own', 'like')";
+/** The four mark kinds: exactly the rows with a mark key (migration 0028), so reads find them through relation_mark_unique. */
+const KINDS_SQL = "mark_key IS NOT NULL";
 
 /** The statement for one person's marks on up to a list of things; callers batch them with their other reads. */
 export function marksQuery(env: Env, personId: string, entityIds: string[]): D1PreparedStatement[] {
@@ -106,7 +108,7 @@ export async function setMarks(env: Env, viewer: Viewer, entityId: string, chang
     stmts.push(
       env.DB.prepare(
         `INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, 'entity', ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (from_id, to_id, kind, coalesce(json_extract(attrs, '$.part'), '')) WHERE kind IN ('want', 'done', 'own', 'like') DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
+         ON CONFLICT (from_id, to_id, kind, mark_key) WHERE mark_key IS NOT NULL DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
       ).bind(ulid(), kind, viewer.personId, entityId, viewer.personId, via, JSON.stringify(attrs), visibility, now, now),
     );
   const drop = (kind: MarkKind) => stmts.push(env.DB.prepare("DELETE FROM relation WHERE from_id = ? AND to_id = ? AND kind = ? AND to_kind = 'entity'").bind(viewer.personId, entityId, kind));
