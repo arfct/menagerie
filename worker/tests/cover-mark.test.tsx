@@ -10,7 +10,7 @@ import { render } from "./render";
 
 const LD = "application/ld+json";
 const book = (name: string) => ({ entity: { media_type: LD, subtype: "Book", body: JSON.stringify({ "@context": "https://schema.org", "@type": "Book", name }) } });
-const MARK = /class="cover-mark[^"]*"/g;
+const MARK = /class="cover-mark(?: [^"]*)?"/g;
 
 describe("the cover mark", () => {
   it("marks the chosen item, and only it, in the list and the grid", async () => {
