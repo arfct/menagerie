@@ -643,9 +643,13 @@ export async function updateMember(env: Env, item: RelationRow, change: { note?:
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
-/** Points an item at a different entity, keeping its note, status, and position (plans/13, Edit). */
-export async function replaceEntity(env: Env, item: RelationRow, entityId: string): Promise<RelationRow> {
-  await env.DB.prepare("UPDATE relation SET to_id = ?, updated_at = ? WHERE id = ?").bind(entityId, nowIso(), item.id).run();
+/**
+ * Points an item at a different entity, keeping its note, status, and
+ * position (plans/13, Edit); `carry` (entities/carry.ts) runs in the same
+ * batch, so the edges come along with the repoint or not at all (#229).
+ */
+export async function replaceEntity(env: Env, item: RelationRow, entityId: string, carry: D1PreparedStatement[] = []): Promise<RelationRow> {
+  await env.DB.batch([env.DB.prepare("UPDATE relation SET to_id = ?, updated_at = ? WHERE id = ?").bind(entityId, nowIso(), item.id), ...carry]);
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
