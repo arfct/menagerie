@@ -1,5 +1,7 @@
 # Social fabric: people, edges, grants, agents
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): passkeys were not selected ([07](07-implementation.md), decision 6); the follow edge was removed ([26](26-friends-and-notifications.md)) and a friend is now one person's act with no request ([48](48-friends-as-a-group.md))._
+
 _As built (#226): a collection's link key is stored as a SHA-256 hash with a sealed copy for the owner's share sheet (migration 0024), and a magic link opens a page whose button posts; a GET uses nothing up._
 
 _Plan 03 of 06. 2026-09-21, amended 2026-09-22: notifications are written in the request, not by a Person Durable Object ([07](07-implementation.md), decision 7). Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Source: distillation, "Social infrastructure" and "Auth and ACL for agents"._
