@@ -111,7 +111,7 @@ function sentence(r: Run, meId: string | null): string {
 }
 
 function Friends() {
-  const { friends, sharesWithYou, known, invites, activity, collections, sharedByYou } = Route.useLoaderData();
+  const { friends, sharesWithYou, known, invites, activity, collections, sharedByYou, firstRequest } = Route.useLoaderData();
   const tab: Tab = Route.useSearch().tab ?? "friends";
   const byTab: Record<Tab, typeof collections> = {
     friends: sharedByYou.filter((c) => c.visibility === "friends"),
@@ -145,6 +145,8 @@ function Friends() {
       {sharesWithYou.length > 0 && (
         <section className="mb-10">
           <h2 className="type-label mb-3">Shares with you</h2>
+          {/* Once, the first time someone adds you (#127): what adding back means. */}
+          {firstRequest && <p className="body-medium mb-3 max-w-xl">Adding someone back lets them see what you share with Friends.</p>}
           <ul className="flex flex-col gap-2">{sharesWithYou.map((p) => <li key={p.id}><PersonRow person={p} note={p.new ? "added you · new" : "added you"} action="Add back" /></li>)}</ul>
         </section>
       )}

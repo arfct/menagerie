@@ -12,6 +12,8 @@ import { fetchSnapshot } from "../pages/snapshot";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
+import { previewPaste } from "../resolvers/preview";
+import { limitPreview } from "../auth/ratelimit";
 import type { Hint } from "../resolvers/types";
 import { carriesBody, isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
@@ -191,6 +193,16 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
   const { type, subtype, hint } = c.var.validated.body as ResolveInput;
   const candidates = await resolveHint(c.env, c.var.viewer, { type, subtype: subtype ?? null, hint }, { memberCheck: viaCollection(c.env) });
   return c.json({ candidates });
+});
+
+/** The signed-out paste (#126): public, limited per address, reads no store, spends no paid lookup, writes nothing. */
+entities.post("/preview", validated("previewEntity"), async (c) => {
+  if (!c.var.viewer) {
+    const limited = await limitPreview(c);
+    if (limited) return limited;
+  }
+  const { text } = c.var.validated.body as { text: string };
+  return c.json({ candidates: await previewPaste(c.env, text) });
 });
 
 entities.get("/:id", validated("getEntity"), async (c) => {

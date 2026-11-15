@@ -8,6 +8,7 @@ import { useAction } from "../lib/action";
 import { saveCollectionsSort, type CollectionSort } from "../server/collections";
 import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
+import { SaveAnywhere } from "../components/SaveAnywhere";
 import { plural } from "../lib/format";
 import { titleHead } from "../lib/meta";
 import { Link } from "../lib/nav";
@@ -63,6 +64,7 @@ function Collections() {
           } />
         }
       />
+      <SaveAnywhere className="mb-8 max-w-md" />
       {own.length === 0 ? (
         <div className="flex flex-col items-start gap-3 pt-12">
           <p className="body-large">No collections yet.</p>

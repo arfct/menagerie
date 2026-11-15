@@ -600,6 +600,8 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
    column's sizes, and the field fogs under it and the band as on the
    Gallery. On a phone the text comes first and the field follows as a strip. */
 .about-aside { position: relative; z-index: 10; padding-bottom: 24px; }
+.paste-field { display: flex; align-items: center; gap: 4px; }
+.paste-field .field { flex: 1 1 auto; min-width: 0; }
 @media (min-width: 640px) {
   /* The column scrolls with the page, band and all; when the window is tall
      enough it fills it, steps and action at its foot. */
