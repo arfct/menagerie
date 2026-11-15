@@ -66,6 +66,8 @@ The canonical URL carries `og:title`, `og:description`, `og:image` for every use
 
 Added 2026-09-28. Every resource has a revision: the highest `activity.seq` written against it. Responses carry it as `revision` and as the `ETag`; collection writes honor `If-Match`; `create_collection`, `comment`, and `invite` accept an `Idempotency-Key` so a retrying agent cannot double-write. Derived artifacts (exports, previews, OG cards, enrichment results) record the revision they were made from and are stale by definition when it moves. Public and link-shared pages are cached at the edge keyed on revision; everything narrower is `private`. Reads are cheap because writes do the work.
 
+_As built 2026-11-15 ([62](62-review-and-next-steps.md), decision 8): `Idempotency-Key` is honored on every create (collections, items, comments, invites, entities), declared in the spec and taken by MCP tools as `idempotency_key`; a retry from the same person within 24 hours returns the first answer. Revisions, `ETag`, `If-Match`, and revision-keyed edge caching are not built._
+
 ## Queues
 
 Added 2026-09-28, replacing the exclusion below. One Cloudflare Queue with its consumer in the same Worker carries webhook delivery with retry, export generation, OG card rasterization, and URL enrichment. A message names the source and its revision; the consumer drops a message whose revision is behind the row. A Queues consumer is a Worker, not a process, so the no-upkeep rule holds.
