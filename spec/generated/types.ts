@@ -564,7 +564,7 @@ export type paths = {
         put?: never;
         /**
          * Start a browser session from a first-party client's token
-         * @description The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token.
+         * @description The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token. `client` names the one first-party client the token must belong to: the share page framed by a Safari web extension sends `extension`, so only a token from Menagerie's own extension lets it act (plans/41, #224). When the request already carries a session for another person, nothing changes and the answer is 409.
          */
         post: operations["authSession"];
         delete?: never;
@@ -4046,9 +4046,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The first-party client the token must belong to.
+                     * @enum {string}
+                     */
+                    client?: "extension" | "ios" | "android";
+                };
+            };
+        };
         responses: {
-            /** @description Session cookie set. */
+            /** @description Session cookie set */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4057,6 +4067,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     resolveEntity: {

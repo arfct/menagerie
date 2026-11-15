@@ -713,11 +713,21 @@ paths:
       operationId: authSession
       tags: [auth]
       summary: Start a browser session from a first-party client's token
-      description: "The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token."
+      description: "The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token. `client` names the one first-party client the token must belong to: the share page framed by a Safari web extension sends `extension`, so only a token from Menagerie's own extension lets it act (plans/41, #224). When the request already carries a session for another person, nothing changes and the answer is 409."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                client: { type: string, enum: [extension, ios, android], description: The first-party client the token must belong to. }
       responses:
-        "204": { description: Session cookie set. }
+        "204": { description: Session cookie set, or the request's session is already this person's. }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   # ---------------------------------------------------------------- entities
   /entities/resolve:

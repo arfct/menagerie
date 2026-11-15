@@ -8,7 +8,7 @@ import { sign, verify } from "./crypto";
 import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginTokenUsable, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
 import { changeHandle, findOrCreatePerson } from "./people";
 import { authorizeUrl, exchangeCode, providerConfig, type Provider } from "./providers";
-import { clearSessionCookie, createSession, deleteSession, readSessionCookie, writeSessionCookie } from "./session";
+import { clearSessionCookie, createSession, deleteSession, readSessionCookie, viewerFromSession, writeSessionCookie } from "./session";
 
 // /api/auth: start and finish sign-in, magic links, logout. These are the
 // operations the spec tags `auth`; they redirect rather than return JSON
@@ -194,7 +194,16 @@ export function authRoutes(deps: AuthDeps = {}) {
   auth.post("/session", validated("authSession"), async (c) => {
     const viewer = c.var.viewer;
     if (!viewer || !viewer.tokenId) return c.json({ error: "unauthenticated", message: "A bearer token is required" }, 401);
-    if (!firstPartyClientFor(c.env, viewer.clientId)) return c.json({ error: "forbidden", message: "Only the product's own apps may start a session from a token" }, 403);
+    const client = firstPartyClientFor(c.env, viewer.clientId);
+    if (!client) return c.json({ error: "forbidden", message: "Only the product's own apps may start a session from a token" }, 403);
+    // The Safari share page asks for its own extension's token and no other (plans/41, #224).
+    const want = (c.var.validated.body as { client?: string } | undefined)?.client;
+    if (want && want !== client) return c.json({ error: "forbidden", message: `This token is not from Menagerie's ${want} client` }, 403);
+    // A session already in the frame stays when it is the token's person; another person's is not replaced.
+    const cookie = readSessionCookie(c);
+    const current = cookie ? await viewerFromSession(c.env.DB, cookie) : null;
+    if (current && current.personId !== viewer.personId) return c.json({ error: "conflict", message: "Signed in here as someone else" }, 409);
+    if (current) return c.body(null, 204);
     const session = await createSession(c.env.DB, viewer.personId);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
     return c.body(null, 204);

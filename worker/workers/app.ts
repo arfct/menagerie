@@ -34,7 +34,9 @@ const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi", "www.men
  * (plans/41). The popup frames the share sheet; the side panel frames /panel
  * and whatever page of the site the person opens from it. Only the bridge
  * pages (/share, /panel) listen to their frame, and only to these origins.
- * Safari's extension origins carry a per-install id, so its scheme stands in.
+ * Safari's extension origins carry a per-install id, so its scheme stands
+ * in, and a Safari frame's payload is acted on only with the extension's own
+ * token (app/lib/hostAuth.ts, #224).
  */
 function frameAncestors(): string {
   return `frame-ancestors chrome-extension://${APP_IDS.chromeExtension} safari-web-extension:`;
