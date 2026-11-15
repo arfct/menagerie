@@ -2,6 +2,8 @@
 
 Status: built 2026-11-07 (web, iOS, Android).
 
+As built 2026-11-15 (#228): plan 50 holds over this plan's alias rule. An added or upgraded link no longer adds the identifier it names to the thing's aliases; the link is kept and listed, and a shared record's identity comes only from its first writer and the server's resolvers.
+
 Builds on plans/50 (anchors) and plans/55 (link previews). The sites whose links an anchor keeps in a canonical form are rows in the `link_source` table, not code. Any web link can be added to a thing; a link no source recognizes is kept, shown to everyone marked **Unrecognized**, and upgraded once a source recognizes it. Adding a site needs no deploy.
 
 ## Why

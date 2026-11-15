@@ -394,6 +394,74 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recently deleted
+         * @description Collections deleted and items removed in the last 30 days, newest first: those you deleted, and those anyone removed from a collection you own. Nothing here shows anywhere else, to anyone. `restore` puts one back; after 30 days it goes for good.
+         */
+        get: operations["listDeleted"];
+        put?: never;
+        post?: never;
+        /**
+         * Empty Recently deleted, for good
+         * @description Purges every entry the person could restore. It cannot be undone, so it is done in the web app: no MCP tool, and a token other than a signed-in browser's is refused (plans/62, decision 4).
+         */
+        delete: operations["emptyDeleted"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/deleted/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one entry of Recently deleted for good
+         * @description A collection takes the items removed from it with it. Web app only, as emptyDeleted.
+         */
+        delete: operations["purgeDeleted"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/deleted/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore from Recently deleted
+         * @description Give the id from list_deleted: a collection's id puts it back with its items, sharing, and link (under a new address if its own was taken meanwhile); an item's id puts it back in its collection, with its note, comments, and hearts. An item whose collection is also deleted needs the collection restored first.
+         */
+        post: operations["restoreDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/{provider}": {
         parameters: {
             query?: never;
@@ -453,10 +521,17 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Magic link target */
+        /**
+         * Magic link target
+         * @description Answers a page whose button posts the token; opening the link uses nothing up, so a mail scanner that follows it cannot spend it.
+         */
         get: operations["authEmailVerify"];
         put?: never;
-        post?: never;
+        /**
+         * Use a magic link and sign in
+         * @description The page's button. Uses the token once, sets the session cookie, and redirects to where sign-in was headed. A post from another origin is refused.
+         */
+        post: operations["authEmailVerifyPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -557,7 +632,7 @@ export type paths = {
         put?: never;
         /**
          * Start a browser session from a first-party client's token
-         * @description The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token.
+         * @description The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token. `client` names the one first-party client the token must belong to: the share page framed by a Safari web extension sends `extension`, so only a token from Menagerie's own extension lets it act (plans/41, #224). When the request already carries a session for another person, nothing changes and the answer is 409.
          */
         post: operations["authSession"];
         delete?: never;
@@ -610,7 +685,8 @@ export type paths = {
          *     rather than adding it.
          *
          *     A candidate not stored yet carries `entity_input`, with `image` when
-         *     a picture was found (a page's og:image; for a place, its website's);
+         *     a picture was found (a page's og:image; for a place, its Google Maps
+         *     photo when one was read, else its website's og:image);
          *     adding it, or `add_items` with `resolve`, keeps that image as the
          *     preview.
          */
@@ -632,7 +708,7 @@ export type paths = {
         put?: never;
         /**
          * Store typed bytes, idempotent on (media type, content hash)
-         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class.
+         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them.
          */
         post: operations["createEntity"];
         delete?: never;
@@ -694,7 +770,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.
+         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing.
          */
         post: operations["addAnchor"];
         /**
@@ -718,7 +794,7 @@ export type paths = {
         };
         /**
          * Who did what on a creative work, cast with the characters they played first
-         * @description Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.
+         * @description Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, named by `person.sameAs`: a read that may create shared records. It finds them, or creates up to 30 per read as the service (no person owns them); past that a person is credited by name and id without a record. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.
          */
         get: operations["getCredits"];
         put?: never;
@@ -782,7 +858,7 @@ export type paths = {
         };
         /**
          * The preview image, when the entity has one
-         * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.
+         * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).
          */
         get: operations["getEntityPreview"];
         /**
@@ -808,7 +884,7 @@ export type paths = {
         };
         /**
          * The bytes, as an attachment with nosniff
-         * @description Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route.
+         * @description Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).
          */
         get: operations["getEntityBytes"];
         put?: never;
@@ -828,7 +904,10 @@ export type paths = {
             };
             cookie?: never;
         };
-        /** The entity in a portable format, including the ephemeral link */
+        /**
+         * The entity in a portable format, including the ephemeral link
+         * @description `text` is the type's own plain-text export, for a type whose renderer has one (a Recast's is a line naming the film and one line per role); other types answer 400.
+         */
         get: operations["exportEntity"];
         put?: never;
         post?: never;
@@ -848,7 +927,7 @@ export type paths = {
         get?: never;
         /**
          * Set or clear the viewer's marks on many things
-         * @description The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.
+         * @description The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. It takes no like (a body with like answers 400): a heart is given on an item in a collection, with heart (plans/62 decision 6).
          */
         put: operations["markThings"];
         post?: never;
@@ -903,6 +982,28 @@ export type paths = {
          * @description Kept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set.
          */
         put: operations["setStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The viewer's own title for a shared record, seen by no one else
+         * @description For a shared record (a place, film, or book everyone who saved it sees) whose title is wrong for the viewer: the title given here is what the viewer sees on the thing and in their lists; everyone else keeps the record's. Null takes it back. 400 for a thing of the viewer's own, which is edited instead (replace_item_entity). No MCP tool.
+         */
+        put: operations["setEntityOverride"];
         post?: never;
         delete?: never;
         options?: never;
@@ -996,7 +1097,10 @@ export type paths = {
         get: operations["getCollection"];
         put?: never;
         post?: never;
-        /** Delete a collection and its items */
+        /**
+         * Delete a collection and its items
+         * @description The collection, its items, its sharing, and its link move to Recently deleted for 30 days and vanish for everyone who could see it. `restore` brings it all back; after 30 days it goes for good.
+         */
         delete: operations["deleteCollection"];
         options?: never;
         head?: never;
@@ -1017,7 +1121,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`; one missing an identifier its type declares carries `warnings`.
          */
         post: operations["addItems"];
         delete?: never;
@@ -1083,7 +1187,7 @@ export type paths = {
         put?: never;
         /**
          * Remove many items
-         * @description The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.
+         * @description The bulk form of remove_item; one activity row. Each item goes to Recently deleted for 30 days, where `restore` puts it back.
          */
         post: operations["removeItems"];
         delete?: never;
@@ -1129,7 +1233,7 @@ export type paths = {
         post?: never;
         /**
          * Remove an item
-         * @description Confirmation is required when the collection has grants beyond the owner (plans/06, Share).
+         * @description The item, with its note, comments, and hearts, goes to Recently deleted for 30 days, where `restore` puts it back (plans/62). The thing stays in Saved and in any other collection.
          */
         delete: operations["removeItem"];
         options?: never;
@@ -1631,12 +1735,12 @@ export type paths = {
         put?: never;
         /**
          * Add or change a grant
-         * @description Confirmation is required when the principal is `public` (plans/06, Share).
+         * @description A `public` grant shows the collection to anyone, search engines included; taking it away hides it again, though what was seen while public stays seen (plans/62, decision 4).
          */
         post: operations["grant"];
         /**
          * Remove one grant, or all of them
-         * @description Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.
+         * @description Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group. `all: true` removes every grant and the link, which ends the old link for good, so it is done in the web app: the MCP tool does not take it, and a token other than a signed-in browser's is refused.
          */
         delete: operations["revoke"];
         options?: never;
@@ -2046,7 +2150,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Report a person or a collection */
+        /**
+         * Report a person, a collection, or an item in a collection
+         * @description An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.
+         */
         post: operations["report"];
         delete?: never;
         options?: never;
@@ -2197,6 +2304,32 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /** @description An entry of Recently deleted. */
+        Deleted: {
+            /** @description The collection's id or the item's; pass it to restore. */
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "collection" | "item";
+            /** @description The collection's title, or the thing's. */
+            title: string | null;
+            /** @description The item's thing. */
+            entity_id: string | null;
+            collection: {
+                id: components["schemas"]["Id"];
+                title: string | null;
+                /** @description True when the collection itself is deleted. */
+                deleted: boolean;
+            };
+            /** @description A collection's items. */
+            count: number | null;
+            /** Format: date-time */
+            deleted_at: string;
+            /**
+             * Format: date-time
+             * @description When it goes for good.
+             */
+            purge_at: string;
+        };
         /** @description ULID. */
         Id: string;
         Handle: string;
@@ -2309,7 +2442,7 @@ export type components = {
             } | null;
             own: boolean;
             like: {
-                /** @description The collection item it was given on. */
+                /** @description An item the viewer hearted the thing on, the newest, in a collection they can open; a heart belongs to its item, so the same thing in two collections has two (plans/62 decision 6). */
                 item_id: components["schemas"]["Id"] | null;
             } | null;
             /** @description Only the person sees these marks. */
@@ -2570,6 +2703,7 @@ export type components = {
             entity_input?: components["schemas"]["EntityInput"];
         };
         CollectionInput: {
+            /** @description At most 80 characters (plans/10). */
             title: string;
             /** @description Defaults to a slug made from the title */
             slug?: components["schemas"]["Slug"];
@@ -2577,6 +2711,7 @@ export type components = {
             default_sort?: components["schemas"]["ItemSort"];
             /** @default list */
             kind: components["schemas"]["CollectionKind"];
+            /** @description At most 280 characters (plans/10). */
             description?: string;
             cover_entity_id?: components["schemas"]["Id"];
             region?: string;
@@ -2597,6 +2732,7 @@ export type components = {
             visibility?: "private" | "link" | "friends" | "public";
         };
         CollectionPatch: {
+            /** @description At most 80 characters (plans/10). */
             title?: string;
             /** @description The old slug keeps redirecting. */
             slug?: components["schemas"]["Slug"];
@@ -2611,6 +2747,7 @@ export type components = {
             };
             default_view?: components["schemas"]["View"] | null;
             default_sort?: components["schemas"]["ItemSort"] | null;
+            /** @description At most 280 characters (plans/10). */
             description?: string | null;
             /** @description The thing in this collection whose picture is the collection's (plans/51); null returns to the mosaic. update_item's cover does the same by item. */
             cover_entity_id?: components["schemas"]["Id"] | null;
@@ -3041,7 +3178,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */
@@ -3054,6 +3191,11 @@ export type components = {
             activity: components["schemas"]["Activity"];
             read: boolean;
             created_at: components["schemas"]["Timestamp"];
+            /** @description For a heart notice (activity verb liked), the day's tally in this collection (plans/62 decision 7a): how many people hearted what the person made and how many hearts; the activity is the newest. Null for any other notice. */
+            hearts?: {
+                people: number;
+                hearts: number;
+            } | null;
         };
         Webhook: {
             id: components["schemas"]["Id"];
@@ -3139,6 +3281,8 @@ export type components = {
         };
     };
     parameters: {
+        /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+        idempotencyKey: string;
         id: components["schemas"]["Id"];
         handle: components["schemas"]["Handle"];
         /** @description Opaque page cursor from a previous response's `next`. */
@@ -3449,7 +3593,7 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
-                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs. */
+                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, requests for access to theirs, and the day's hearts on what they made in a collection, one notice per collection per day (plans/62 decision 7a). */
                 attention?: boolean;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
@@ -3643,7 +3787,10 @@ export interface operations {
     inviteFriend: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -3806,6 +3953,98 @@ export interface operations {
             };
         };
     };
+    listDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Deleted"][];
+                    };
+                };
+            };
+        };
+    };
+    emptyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Emptied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    purgeDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Purged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    restoreDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "collection" | "item";
+                        collection_id: components["schemas"]["Id"];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     authStart: {
         parameters: {
             query?: {
@@ -3907,6 +4146,41 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The page with the sign-in button. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description The link has expired or was already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    authEmailVerifyPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
             /** @description Session cookie set; redirect to next. */
             302: {
                 headers: {
@@ -3915,6 +4189,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     authInvite: {
@@ -4039,9 +4314,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The first-party client the token must belong to.
+                     * @enum {string}
+                     */
+                    client?: "extension" | "ios" | "android";
+                };
+            };
+        };
         responses: {
-            /** @description Session cookie set. */
+            /** @description Session cookie set */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4050,6 +4335,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     resolveEntity: {
@@ -4111,7 +4397,10 @@ export interface operations {
     createEntity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4316,7 +4605,10 @@ export interface operations {
     };
     getEntityPreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A collection's link token; opens only the things in that collection. */
+                token?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];
@@ -4369,7 +4661,10 @@ export interface operations {
     };
     getEntityBytes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A collection's link token; opens only the things in that collection. */
+                token?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];
@@ -4393,7 +4688,7 @@ export interface operations {
     exportEntity: {
         parameters: {
             query: {
-                format: "link" | "json" | "native";
+                format: "link" | "json" | "native" | "text";
             };
             header?: never;
             path: {
@@ -4403,7 +4698,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description For `link`, a JSON body with the URL; otherwise the bytes. */
+            /** @description For `link`, a JSON body with the URL; for `text`, UTF-8 plain text; otherwise the bytes. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4432,7 +4727,6 @@ export interface operations {
                     want?: boolean;
                     done?: boolean;
                     own?: boolean;
-                    like?: boolean;
                     private?: boolean;
                 };
             };
@@ -4571,6 +4865,28 @@ export interface operations {
             };
         };
     };
+    setEntityOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string | null;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Entity"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     annotate: {
         parameters: {
             query?: never;
@@ -4624,7 +4940,10 @@ export interface operations {
     createCollection: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4768,7 +5087,10 @@ export interface operations {
     addItems: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };
@@ -4810,8 +5132,10 @@ export interface operations {
                             item_id?: components["schemas"]["Id"] | null;
                             /** @description With duplicate: the earlier input's index. */
                             same_as?: number;
-                            /** @description For an input given as `entity`: where its body misses its type's schema (get_type_schema). Added anyway. */
+                            /** @description For an input given as `entity`, as `body` or `bytes_base64`: where its body misses its type's schema (get_type_schema). Added anyway. */
                             problems?: components["schemas"]["BodyProblem"][];
+                            /** @description For an input given as `entity`: what would make the thing better, such as an identifier its type declares, as create_entity reports. */
+                            warnings?: string[];
                         }[];
                     };
                 };
@@ -5142,7 +5466,10 @@ export interface operations {
     duplicateCollection: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };
@@ -5452,7 +5779,10 @@ export interface operations {
     comment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -5462,6 +5792,7 @@ export interface operations {
                     /** @enum {string} */
                     target_kind: "collection" | "item" | "entity";
                     target_id: components["schemas"]["Id"];
+                    /** @description At most 2,000 characters (plans/22). */
                     body: string;
                     /** @description The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered. */
                     parent_id?: components["schemas"]["Id"];
@@ -5513,6 +5844,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description At most 2,000 characters (plans/22). */
                     body: string;
                 };
             };
@@ -5955,7 +6287,10 @@ export interface operations {
     invite: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };
@@ -6520,7 +6855,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    target_kind: "person" | "collection";
+                    target_kind: "person" | "collection" | "item";
                     target_id: string;
                     reason: string;
                 };

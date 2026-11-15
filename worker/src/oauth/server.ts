@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import type { Env } from "../../workers/env";
 import { sign, verify, pkceChallenge } from "../auth/crypto";
 import { getPerson } from "../auth/people";
+import { sessionSecret } from "../auth/secret";
 import { authenticate, type Scope } from "../auth/viewer";
 import { nowIso, secret, sha256Hex } from "../db/ids";
 import { loadClient, redirectAllowed, registerClient, type ClientRow } from "./clients";
@@ -214,8 +215,10 @@ export function oauthApp(deps: OAuthDeps = {}) {
       const back = new URL(c.req.url);
       return c.redirect(`/login?next=${encodeURIComponent(back.pathname + back.search)}`, 302);
     }
+    // Fail closed (#226): no consent form is signed without the secret.
+    if (!c.env.SESSION_SECRET) return oauthError(c, 500, "server_error", "The server is not configured to sign in agents");
     const person = await getPerson(c.env, viewer.personId);
-    const csrf = await sign(c.env.SESSION_SECRET ?? "unset", JSON.stringify({ p: viewer.personId, c: v.client.id, r: v.params.redirect_uri, s: v.scopes, st: v.params.state ?? "", cc: v.params.code_challenge, res: v.params.resource, exp: Date.now() + 10 * 60_000 }));
+    const csrf = await sign(sessionSecret(c.env), JSON.stringify({ p: viewer.personId, c: v.client.id, r: v.params.redirect_uri, s: v.scopes, st: v.params.state ?? "", cc: v.params.code_challenge, res: v.params.resource, exp: Date.now() + 10 * 60_000 }));
     const clientLine = `${escape(v.client.name)}${v.client.origin ? ` <span class="muted">(${escape(v.client.origin)})</span>` : ""}`;
     return c.html(
       html(
@@ -233,7 +236,8 @@ export function oauthApp(deps: OAuthDeps = {}) {
     const form = await c.req.parseBody();
     const viewer = c.var.viewer;
     if (!viewer || viewer.clientId !== "session") return oauthError(c, 401, "access_denied", "Sign in first");
-    const payload = await verify(c.env.SESSION_SECRET ?? "unset", String(form.csrf ?? ""));
+    if (!c.env.SESSION_SECRET) return oauthError(c, 500, "server_error", "The server is not configured to sign in agents");
+    const payload = await verify(sessionSecret(c.env), String(form.csrf ?? ""));
     if (!payload) return oauthError(c, 400, "invalid_request", "The consent form expired; start again from the client");
     const saved = JSON.parse(payload) as { p: string; c: string; r: string; s: Scope[]; st: string; cc: string; res: string; exp: number };
     if (saved.p !== viewer.personId || saved.exp < Date.now()) return oauthError(c, 400, "invalid_request", "The consent form expired; start again from the client");

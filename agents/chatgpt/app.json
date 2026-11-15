@@ -20,7 +20,7 @@
       "open_world_justification": "Turns a URL, a name, or an identifier into candidate things. For a URL it fetches that public page once to read its structured data; it writes nothing and stores nothing until the person adds a candidate to a list."
     },
     "delete_collection": {
-      "destructive_justification": "Deletes a collection the person owns. The server returns input_required first and the tool only completes after the person confirms; items in other collections are untouched."
+      "destructive_justification": "Moves a collection the person owns to Recently deleted, where the person or the restore tool brings it back for 30 days; items in other collections are untouched. Deleting it for good is the web app's alone."
     },
     "grant": {
       "destructive_justification": "Changes who can see a collection. A grant to the public is confirmed by the person before it completes; every other grant is to a named person or group."

@@ -1,6 +1,6 @@
 # Technical decisions: one schema, three stores, renderers by type
 
-_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Amended 2026-09-28 from the design notes review ([08](08-design-notes-review.md)): Queues are in, a revision per resource is named, deletion verbs and the search rule are stated. Amended 2026-10-03 from [10](10-urls-layout-structure.md): a `slug` column on collection entities and a `slug_redirect` table; link grants exchanged from a `?key=` query for a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as one row per person with the `saved` subtype; the page snapshot, image candidates, canonicalization, fetch order, and address guard under "Fetching a URL" there. Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Amended 2026-09-28 from the design notes review ([08](08-design-notes-review.md)): Queues are in, a revision per resource is named, deletion verbs and the search rule are stated. Amended 2026-10-03 from [10](10-urls-layout-structure.md): a `slug` column on collection entities and a `slug_redirect` table; link grants exchanged from a `?key=` query for a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as one row per person with the `saved` subtype; the page snapshot, image candidates, canonicalization, fetch order, and address guard under "Fetching a URL" there. Workers, D1, R2, and Durable Objects are given. Amended 2026-11-15 from [62](62-review-and-next-steps.md) decision 8: the Queue, revisions with `ETag` and `If-Match`, and `same_as` and merge are struck until something needs them; webhooks stay at one attempt; `Idempotency-Key` is built. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -40,6 +40,8 @@ The render origin is a separate registrable domain, not a subdomain. A subdomain
 
 `SELECT MAX(role)` over grants matching the viewer (person, group membership, `friends` via a friend edge, `link` via the current token, `public`), then a block check in either direction that overrides to none. The owner is admin. Every read, including bytes, passes through this one function.
 
+As built (plan 62, 1.4 and 2.4): a personal-scope thing is seen through a collection only where its owner owns the collection or added the item, and adding someone else's personal-scope thing to a collection of yours stores your own copy (`derived_from` the original), never a reference; a profile cannot be added by anyone but its owner; the bytes and preview routes take a collection's link key (the `lk_` cookie or `?token=`), which opens only that collection's things.
+
 ## Durable Objects
 
 Each call is a billable request and SQLite storage is billed on the D1 schedule (since January 2026), so an object exists only where one writer is required, writes through to D1, and keeps nothing D1 has.
@@ -54,6 +56,8 @@ No object per MCP session. The MCP specification dated 2026-07-28 removed protoc
 
 One OpenAPI 3.1 document generates routes, validation, the UI client, and the MCP tool list. The MCP server runs in the same Worker over Streamable HTTP. Agent registration uses a Client ID Metadata Document as primary path; `/oauth/register` (RFC 7591, deprecated in 2026-07-28) stays for compatibility. PKCE with S256, RFC 9728 protected resource metadata, and RFC 8707 resource indicators are required by the spec. Scopes are `read`, `write:collections`, `write:social`, `share`. High-blast-radius tools return the spec's `input_required` result and complete on retry with `requestState`, adopted over a custom nonce because hosts implement that retry once for every server. Detail in [06](06-agents-and-mcp.md).
 
+As built (2026-11-15): plan 62 decision 4 removes the `input_required` confirmation, with `requestState` and `confirm: true` (done on branch `plan-62-phases-1-2`; main still has the gate until that merges). Permanent operations (emptying Recently deleted, deleting the account, revoking all access) are done in the web app only and have no MCP tool; `delete_comment`, `delete_group` and `revoke_link` stay as MCP tools by the owner's decision.
+
 ## Resolvers and registry mode
 
 `resolve_entity(type, hint)` is an endpoint and a tool, not a step inside `add_item`, because an importer needs candidates and confidence before committing. Per type: places by Google Place ID, then OSM id, then name within 50 m; products by canonical URL with GTIN or ASIN when the page yields one, OpenGraph fetched from a Worker and cached under `cache/og/`, with the client as fallback for sites that refuse datacenter fetches; recipes by canonical URL plus a hash of the normalized ingredient list, extracted client-side from JSON-LD, then microdata, then heuristics; colors by a hash of the ordered colors in CSS Color 4 syntax with the color space explicit. Registry mode per type is `global`, `global_override`, or `personal`; assignments in [04](04-entity-types.md).
@@ -64,15 +68,21 @@ The canonical URL carries `og:title`, `og:description`, `og:image` for every use
 
 ## Revision, concurrency, and caching
 
+_Amended 2026-11-15 (plan 62, decision 8): the `revision` field, `ETag`, and `If-Match` below are struck until a feature needs them (exports stay keyed on `activity.seq`, as built); `Idempotency-Key` stays and is built._
+
 Added 2026-09-28. Every resource has a revision: the highest `activity.seq` written against it. Responses carry it as `revision` and as the `ETag`; collection writes honor `If-Match`; `create_collection`, `comment`, and `invite` accept an `Idempotency-Key` so a retrying agent cannot double-write. Derived artifacts (exports, previews, OG cards, enrichment results) record the revision they were made from and are stale by definition when it moves. Public and link-shared pages are cached at the edge keyed on revision; everything narrower is `private`. Reads are cheap because writes do the work.
 
+_As built 2026-11-15 ([62](62-review-and-next-steps.md), decision 8): `Idempotency-Key` is honored on every create (collections, items, comments, invites, entities), declared in the spec and taken by MCP tools as `idempotency_key`; a retry from the same person within 24 hours returns the first answer. Revisions, `ETag`, `If-Match`, and revision-keyed edge caching are not built._
+
 ## Queues
+
+_Amended 2026-11-15 (plan 62, decision 8): struck. No Queue is built; webhooks stay at one attempt with no retry, and exports, OG cards, and enrichment run inline or under `waitUntil` until something needs a queue._
 
 Added 2026-09-28, replacing the exclusion below. One Cloudflare Queue with its consumer in the same Worker carries webhook delivery with retry, export generation, OG card rasterization, and URL enrichment. A message names the source and its revision; the consumer drops a message whose revision is behind the row. A Queues consumer is a Worker, not a process, so the no-upkeep rule holds.
 
 ## Deletion
 
-Added 2026-09-28. Five verbs, each its own operation: `remove_item` (the member row goes, the entity stays), `revoke` (a grant goes), unpublish (the `public` and `link` grants go, the resource stays), detach (an alias or `same_as` goes), and delete (`deleted_at` on the row; comments by a deleted person tombstone). Every read of a derived object under `preview/`, `export/`, or `cache/og/` passes through `roleFor` on its source, so a deleted or unpublished source makes its artifacts unreachable at once; the bytes follow by lifecycle rule.
+Added 2026-09-28. Five verbs, each its own operation: `remove_item` (the member row goes, the entity stays), `revoke` (a grant goes), unpublish (the `public` and `link` grants go, the resource stays), detach (an alias or `same_as` goes), and delete (`deleted_at` on the row; comments by a deleted person tombstone). Every read of a derived object under `preview/`, `export/`, or `cache/og/` passes through `roleFor` on its source, so a deleted or unpublished source makes its artifacts unreachable at once; the bytes follow by lifecycle rule. As built (plan 62, 1.7): deleting an account deletes its personal-scope entities, their R2 bytes and drawn covers, and the items elsewhere that held them; shared records it stored stay, ownerless.
 
 ## No upkeep
 

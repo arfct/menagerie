@@ -4,7 +4,7 @@ import { typeFor } from "../src/entities/types";
 import { call, makePerson, type Json } from "./helpers";
 
 // Text types (plans/42): prompts, configs, keyboards, mail filters, and
-// searches store as global things by their hash. The Add flow offers only
+// searches store by their hash, in the writer's own scope (plans/62, 1.7). The Add flow offers only
 // what a person writes or keeps as a document (plans/43, step 6): a config
 // or any other text file it drops is plain text, and fonts and routes are
 // links, not files.
@@ -29,13 +29,13 @@ describe("dropped files find their type", () => {
 });
 
 describe("text types store globally by hash", () => {
-  it("each new media type is a global record", () => {
+  it("each new media type is the writer's own", () => {
     for (const mt of ["text/vnd.menagerie.prompt", "text/x-shellscript", "application/toml", "application/yaml", "text/css", "application/vnd.menagerie.keyboard+json", "application/atom+xml", "application/opensearchdescription+xml"]) {
-      expect(typeFor(mt).mode, mt).toBe("global");
+      expect(typeFor(mt).mode, mt).toBe("personal");
     }
   });
 
-  it("the same prompt pasted by two people is one thing, listed under its own type", async () => {
+  it("the same prompt pasted by two people is two things, each listed under its own type", async () => {
     const a = await makePerson("one");
     const b = await makePerson("two");
     const body = "---\nname: Editor\nkind: system\n---\nYou are an editor.";
@@ -46,9 +46,12 @@ describe("text types store globally by hash", () => {
     expect(first.status).toBe(200);
     const ea = ((first.json.added as Json[])[0]!.entity as Json).id;
     const eb = ((second.json.added as Json[])[0]!.entity as Json).id;
-    expect(ea).toBe(eb);
+    expect(ea).not.toBe(eb);
+    expect(second.json.results).toMatchObject([{ status: "added" }]);
+    // B cannot read A's copy; each reads their own.
+    expect((await call("GET", `/entities/${ea}/bytes`, { headers: b.headers })).status).toBe(404);
     // Written as the former prompt type, it is stored as a JSON-LD Prompt (plans/43).
-    const bytes = await call("GET", `/entities/${ea}/bytes`, { headers: b.headers });
+    const bytes = await call("GET", `/entities/${eb}/bytes`, { headers: b.headers });
     expect(bytes.status).toBe(200);
     expect(JSON.parse(bytes.text)).toEqual({ "@context": "https://types.artifact.com/context.jsonld", "@type": "Prompt", name: "Editor", promptKind: "SystemPrompt", text: "You are an editor." });
     const list = await call("GET", `/collections/${ca.id}`, { headers: a.headers });

@@ -152,7 +152,7 @@ function Rail({ pathname, me, nav, collapsed = false }: { pathname: string; me: 
       {me && nav.length > 0 && (
         <ul className="rail-collections" aria-label="Your collections">
           {nav.slice(0, RAIL_LIMIT).map((c) => <RailCollection key={c.id} c={c} me={me} collapsed={collapsed} current={pathname.startsWith(navPath(c, me))} />)}
-          {nav.length > RAIL_LIMIT && <li><Link to="/collections" className="rail-row muted" prefetch="intent"><Icon name="more" /><span className="rail-label">All {nav.length}</span></Link></li>}
+          {nav.length > RAIL_LIMIT && <RailAll count={nav.length} />}
         </ul>
       )}
     </>
@@ -190,6 +190,19 @@ function RailPlus() {
 }
 
 const RAIL_LIMIT = 8;
+
+/** "All N", past the rail's collections. A drag held over it opens the Collections page, where each collection takes the drop (plans/52). */
+function RailAll({ count }: { count: number }) {
+  const { ref, over } = useRailTarget({ kind: "open", path: "/collections" });
+  return (
+    <li>
+      <Link ref={ref} to="/collections" className={`rail-row muted ${over ? "drop-over" : ""}`} prefetch="intent">
+        <Icon name="more" />
+        <span className="rail-label">All {count}</span>
+      </Link>
+    </li>
+  );
+}
 
 /** A collection's address from the rail's light record: its readable path when it has a slug, its id otherwise. */
 function navPath(c: NavCollection, me: Person | null): string {
@@ -310,6 +323,7 @@ function AccountMenu({ me }: { me: Person }) {
       </div>
       <MenuLink icon="person" to={personPath(me.handle)}>Profile</MenuLink>
       <MenuLink icon="tune" to="/settings">Settings</MenuLink>
+      <MenuLink icon="delete" to="/deleted">Recently deleted</MenuLink>
       <MenuItem icon="agent" onClick={connectAgent}>Connect an agent</MenuItem>
       <MenuLink icon="help" to="/support">Support</MenuLink>
       <MenuSeparator />

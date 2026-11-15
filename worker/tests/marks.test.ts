@@ -48,12 +48,12 @@ describe("marks", () => {
     expect((await call("GET", `/entities/${place}/marks`, { headers: a.headers })).json).toMatchObject({ done: { times: 1 }, want: false });
     expect((await call("GET", `/entities/${place}/status`, { headers: a.headers })).json).toEqual({ status: "been" });
     await call("PUT", `/entities/${place}/status`, { headers: a.headers, body: { status: "recommend" } });
-    expect((await call("GET", `/entities/${place}/marks`, { headers: a.headers })).json).toMatchObject({ like: { item_id: null } });
+    expect((await call("GET", `/entities/${place}/marks`, { headers: a.headers })).json).toMatchObject({ like: { item_id: expect.any(String) } });
     await call("PUT", `/entities/${place}/status`, { headers: a.headers, body: { status: null } });
     expect((await call("GET", `/entities/${place}/marks`, { headers: a.headers })).json).toMatchObject({ want: false, done: null, own: false, like: null });
   });
 
-  it("counts a like on the item it was given on, moves it with the heart, and leaves private likes out", async () => {
+  it("counts a like on the item it was given on, one per item, and leaves private likes out", async () => {
     const owner = await makePerson("lister");
     const fan = await makePerson("fan");
     const quiet = await makePerson("quiet");
@@ -68,17 +68,18 @@ describe("marks", () => {
     expect((await call("PUT", `/collections/${l1.id}/items/${i1}/like`, { headers: fan.headers })).status).toBe(204);
     const one = items((await call("GET", `/collections/${l1.id}`, { headers: fan.headers })).json)[0]!;
     expect(one).toMatchObject({ likes: 1, liked: true, marks: { like: { item_id: i1 } } });
-    // The same heart given on the other list moves there: one like per thing.
+    // A heart given on the other list is a second heart (plans/62 decision 6): the first stays.
     await call("PUT", `/collections/${l2.id}/items/${i2}/like`, { headers: fan.headers });
-    expect(items((await call("GET", `/collections/${l1.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 0, liked: false });
+    expect(items((await call("GET", `/collections/${l1.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 1, liked: true });
     expect(items((await call("GET", `/collections/${l2.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 1, liked: true });
-    // A like kept private shows to its giver and counts for no one.
+    // A like kept private shows to its giver and counts for no one: the one counted is the fan's.
     await call("PUT", "/hearts", { headers: quiet.headers, body: { collection: l1.id, target: { item: i1 } } });
     await call("PUT", `/entities/${place}/marks`, { headers: quiet.headers, body: { private: true } });
-    expect(items((await call("GET", `/collections/${l1.id}`, { headers: quiet.headers })).json)[0]).toMatchObject({ likes: 0, liked: true });
-    // Unliking clears it wherever it was given.
+    expect(items((await call("GET", `/collections/${l1.id}`, { headers: quiet.headers })).json)[0]).toMatchObject({ likes: 1, liked: true });
+    // Unliking takes back the heart on that item only.
     expect((await call("DELETE", `/collections/${l2.id}/items/${i2}/like`, { headers: fan.headers })).status).toBe(204);
     expect(items((await call("GET", `/collections/${l2.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 0, liked: false });
+    expect(items((await call("GET", `/collections/${l1.id}`, { headers: fan.headers })).json)[0]).toMatchObject({ likes: 1, liked: true });
     // A like is a heart, given in a collection (plans/61): marks no longer take one.
     const other = await thing(fan.headers, "Place", "Elsewhere");
     expect((await call("PUT", `/entities/${other}/marks`, { headers: fan.headers, body: { like: true, item_id: i1 } })).status).toBe(400);

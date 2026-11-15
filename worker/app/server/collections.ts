@@ -377,6 +377,8 @@ export const collectionWrite = createServerFn({ method: "POST" })
           json.item_subtype = type?.subtype ?? null;
         }
         if (form.has("rank_tier")) json.rank_tier = String(form.get("rank_tier") ?? "") || null;
+        // "Use mosaic" in the collection's settings clears a chosen cover (plans/51).
+        if (form.has("use_mosaic")) json.cover_entity_id = null;
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};

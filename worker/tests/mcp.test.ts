@@ -7,8 +7,9 @@ import { LD_JSON } from "../src/entities/types";
 import { call, makeAgentToken, makePerson, type Json } from "./helpers";
 
 // Step 6's exit test: a host connects, calls resolve_entity then add_items,
-// and the activity log shows the write "via" the client. Plus confirmation,
-// scopes, resources, prompts, and a listen stream that reports a change.
+// and the activity log shows the write "via" the client. Plus scopes,
+// resources, prompts, and a listen stream that reports a change. No tool asks
+// for confirmation any more: tests/mcp-confirm.test.ts (plans/62, decision 4).
 
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
 const withSecret = { ...env, SESSION_SECRET: "mcp-test" };
@@ -80,53 +81,6 @@ describe("MCP server", () => {
     expect((attempt.body.result!.content as Json[])[0]!.text).toMatch(/write:collections/);
   });
 
-  it("returns input_required for a public grant and completes on retry with requestState", async () => {
-    const p = await makePerson("sharer");
-    const agent = await makeAgentToken(p.id, "Sharer", "read write:collections share");
-    const collection = (await rpc(agent.headers, "tools/call", { name: "create_collection", arguments: { title: "Soon public" } })).body.result!.structuredContent as Json;
-    const first = await rpc(agent.headers, "tools/call", { name: "grant", arguments: { id: collection.id, principal_kind: "public", role: "view" } });
-    expect(first.body.result!.status).toBe("input_required");
-    const state = first.body.result!.requestState as string;
-    expect(typeof state).toBe("string");
-    // Nothing changed yet.
-    expect((await call("GET", `/collections/${collection.id}`)).status).toBe(404);
-    // A tampered or mismatched state is refused again.
-    const tampered = await rpc(agent.headers, "tools/call", { name: "grant", arguments: { id: collection.id, principal_kind: "public", role: "edit", requestState: state } });
-    expect(tampered.body.result!.status).toBe("input_required");
-    const second = await rpc(agent.headers, "tools/call", { name: "grant", arguments: { id: collection.id, principal_kind: "public", role: "view", requestState: state } });
-    expect(second.body.result!.status).toBeUndefined();
-    expect(second.body.result!.structuredContent).toMatchObject({ principal_kind: "public", role: "view" });
-    expect((await call("GET", `/collections/${collection.id}`)).status).toBe(200);
-    // A friends grant needs no confirmation; delete_collection always does.
-    const friends = await rpc(agent.headers, "tools/call", { name: "grant", arguments: { id: collection.id, principal_kind: "friends", role: "comment" } });
-    expect(friends.body.result!.status).toBeUndefined();
-    const del = await rpc(agent.headers, "tools/call", { name: "delete_collection", arguments: { id: collection.id } });
-    expect(del.body.result!.status).toBe("input_required");
-    const revokeAll = await rpc(agent.headers, "tools/call", { name: "revoke", arguments: { id: collection.id, all: true } });
-    expect(revokeAll.body.result!.status).toBe("input_required");
-    const revokeOne = await rpc(agent.headers, "tools/call", { name: "revoke", arguments: { id: collection.id, principal_kind: "friends" } });
-    expect(revokeOne.body.result!.status).toBeUndefined();
-  });
-
-  it("asks before removing an item from a shared collection but not a private one", async () => {
-    const p = await makePerson("remover");
-    const agent = await makeAgentToken(p.id, "Remover", "read write:collections share");
-    const mk = async (title: string) => (await rpc(agent.headers, "tools/call", { name: "create_collection", arguments: { title } })).body.result!.structuredContent as Json;
-    const priv = await mk("Private");
-    const shared = await mk("Shared");
-    await rpc(agent.headers, "tools/call", { name: "create_link", arguments: { id: shared.id } });
-    const place = (await call("POST", "/entities", { headers: p.headers, body: { media_type: LD_JSON, subtype: "Place", body: '{"name":"Rm"}', title: "Rm" } })).json.id;
-    const a1 = ((await rpc(agent.headers, "tools/call", { name: "add_items", arguments: { id: priv.id, items: [{ entity_id: place }] } })).body.result!.structuredContent as Json).added as Json[];
-    const a2 = ((await rpc(agent.headers, "tools/call", { name: "add_items", arguments: { id: shared.id, items: [{ entity_id: place }] } })).body.result!.structuredContent as Json).added as Json[];
-    expect((await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: priv.id, item_id: a1[0]!.id } })).body.result!.status).toBeUndefined();
-    expect((await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: shared.id, item_id: a2[0]!.id } })).body.result!.status).toBe("input_required");
-    // A host without elicitation passes the person's agreement as confirm: true.
-    const confirmed = await rpc(agent.headers, "tools/call", { name: "remove_item", arguments: { id: shared.id, item_id: a2[0]!.id, confirm: true } });
-    expect(confirmed.body.result!.status).toBeUndefined();
-    expect(confirmed.body.result!.isError).toBeFalsy();
-    expect(((await call("GET", `/collections/${shared.id}`, { headers: p.headers })).json.items as Json[]).length).toBe(0);
-  });
-
   it("revokes a person's grant by handle through the tool, with flat arguments", async () => {
     const p = await makePerson("granter");
     const other = await makePerson("grantee");
@@ -144,23 +98,29 @@ describe("MCP server", () => {
   });
 
   it("maps resource URIs and reads them through the API", async () => {
-    expect(pathForUri("collections://me/saved")).toBe("/me/saved");
-    expect(pathForUri("collections://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
-    expect(pathForUri("collections://person/ada")).toBe("/people/ada");
+    expect(pathForUri("menagerie://me/saved")).toBe("/me/saved");
+    expect(pathForUri("menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
+    expect(pathForUri("menagerie://person/ada")).toBe("/people/ada");
     expect(pathForUri("https://example.com/x")).toBeNull();
+    // The scheme before it followed the domain is still read (plans/06).
+    expect(pathForUri("collections://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
+    expect(pathForUri("collections://types")).toBe("/types");
     const p = await makePerson("reader");
     const c = (await call("POST", "/collections", { headers: p.headers, body: { title: "Readable" } })).json;
     const list = await rpc(p.headers, "resources/list");
     const uris = (list.body.result!.resources as Json[]).map((r) => r.uri);
-    expect(uris).toContain("collections://me/saved");
-    expect(uris).toContain(`collections://collection/${c.id}`);
-    const read = await rpc(p.headers, "resources/read", { uri: `collections://collection/${c.id}` });
+    expect(uris).toContain("menagerie://me/saved");
+    expect(uris).toContain(`menagerie://collection/${c.id}`);
+    const read = await rpc(p.headers, "resources/read", { uri: `menagerie://collection/${c.id}` });
     const contents = (read.body.result!.contents as Json[])[0]!;
     expect(JSON.parse(contents.text as string).title).toBe("Readable");
-    const missing = await rpc(p.headers, "resources/read", { uri: "collections://collection/01J8Z3A9K7QWERTYASDFGH1234" });
+    expect(uris.every((u) => String(u).startsWith("menagerie://"))).toBe(true);
+    const old = await rpc(p.headers, "resources/read", { uri: `collections://collection/${c.id}` });
+    expect(JSON.parse(((old.body.result!.contents as Json[])[0]!).text as string).title).toBe("Readable");
+    const missing = await rpc(p.headers, "resources/read", { uri: "menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234" });
     expect(missing.body.error!.code).toBe(-32002);
     const templates = await rpc(p.headers, "resources/templates/list");
-    expect((templates.body.result!.resourceTemplates as { uriTemplate: string }[]).map((t) => t.uriTemplate)).toEqual(["collections://collection/{id}", "collections://entity/{id}", "collections://person/{handle}", "collections://types/{type}"]);
+    expect((templates.body.result!.resourceTemplates as { uriTemplate: string }[]).map((t) => t.uriTemplate)).toEqual(["menagerie://collection/{id}", "menagerie://entity/{id}", "menagerie://person/{handle}", "menagerie://types/{type}"]);
     expect((await rpc(p.headers, "resources/subscribe", { uri: "x" })).body.error!.code).toBe(-32601);
   });
 
@@ -179,7 +139,7 @@ describe("MCP server", () => {
     const res = await mcp.request("http://x/", {
       method: "POST",
       headers: { ...p.headers, "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "subscriptions/listen", params: { uris: [`collections://collection/${c.id}`, "collections://collection/01J8Z3A9K7QWERTYASDFGH1234"] } }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "subscriptions/listen", params: { uris: [`menagerie://collection/${c.id}`, "menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234"] } }),
     }, withSecret, ctx);
     expect(res.headers.get("content-type")).toBe("text/event-stream");
     const reader = res.body!.getReader();
@@ -195,10 +155,10 @@ describe("MCP server", () => {
       return pattern.test(buffer);
     };
     expect(await readUntil(/"id":99/)).toBe(true);
-    expect(buffer).toContain(`"subscriptions":[{"uri":"collections://collection/${c.id}"}]`);
+    expect(buffer).toContain(`"subscriptions":[{"uri":"menagerie://collection/${c.id}"}]`);
     await call("PATCH", `/collections/${c.id}`, { headers: p.headers, body: { title: "Watched, renamed" } });
     expect(await readUntil(/notifications\/resources\/updated/)).toBe(true);
-    expect(buffer).toContain(`"uri":"collections://collection/${c.id}"`);
+    expect(buffer).toContain(`"uri":"menagerie://collection/${c.id}"`);
     await reader.cancel();
   });
 

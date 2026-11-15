@@ -20,8 +20,14 @@
   // by src/vocab/site.ts before anything else; it redirects http to https,
   // since the artifact.com zone does not force it.
   "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "www.menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }, { "pattern": "types.artifact.com", "custom_domain": true }],
-  "workers_dev": true,
-  "preview_urls": true,
+  // Only the zone's hosts answer (#226): the workers.dev address and its
+  // preview URLs sit outside the zone's rules. The render origin is a
+  // separate Worker and keeps its own workers.dev host.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Daily at 04:17 UTC (src/cron/daily.ts): purge Recently deleted past 30
+  // days, and expired sessions, sign-in tokens, and OAuth codes (plans/62, 6.2).
+  "triggers": { "crons": ["17 4 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
