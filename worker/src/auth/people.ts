@@ -19,6 +19,8 @@ export interface PersonRow {
   collections_sort?: "added" | "updated" | "name" | null;
   /** Who sees a new collection its maker doesn't say about (plans/48). */
   default_visibility?: "private" | "friends";
+  /** The one-time lines and cards seen, as a JSON array (migration 0032; #127, #128). */
+  seen?: string;
   /** Unused: adding a friend sends no email (decided 2026-10-17). The column stays from migration 0016. */
   friend_emails?: number;
   sharing_seen_at?: string | null;

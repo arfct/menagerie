@@ -358,6 +358,34 @@ paths:
       description: Clears Sharing's count of new adds (plans/48).
       responses:
         "204": { description: Marked. }
+  /me/seen:
+    post:
+      operationId: markSeen
+      x-scope: read
+      tags: [me]
+      summary: Record that a one-time line or card has been seen
+      description: "The onboarding lines (plans/38, item 3; #127) show once per account, and the Save from anywhere card (#128) until it is dismissed. GET /me lists what has been seen as `seen`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [line]
+              properties:
+                line: { $ref: "#/components/schemas/SeenLine" }
+      responses:
+        "200":
+          description: Everything seen so far.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [seen]
+                properties:
+                  seen: { type: array, items: { $ref: "#/components/schemas/SeenLine" } }
+        "400": { $ref: "#/components/responses/Error" }
   /me/known:
     get:
       operationId: listKnownPeople
@@ -822,6 +850,48 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Candidate" }
         "400": { $ref: "#/components/responses/Error" }
+  /entities/preview:
+    post:
+      operationId: previewEntity
+      x-scope: read
+      tags: [entities]
+      security: [{}, { session: [] }, { bearer: [] }]
+      summary: What pasted text or a link would be saved as, for someone not signed in yet
+      description: |
+        The paste field on the signed-out Gallery (plans/62, decision 5;
+        #126). Public on purpose, and narrow: it reads only what was pasted
+        and, for a link, the page itself, with no paid lookup (no Google
+        Places call), no search of what anyone has saved, and no write of
+        any kind, the page cache included. A Maps link becomes a place from
+        the link alone; an address becomes a place by its words; colors
+        become a palette; JSON-LD keeps its type; anything else is a note.
+        Limited per address to 10 a minute and 100 a day. Signed in, use
+        resolveEntity, which does all of this and more.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 2000, description: "What was pasted: a link, an address, colors, JSON-LD, or text." }
+      responses:
+        "200":
+          description: At most one candidate, never with an entity_id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidates]
+                properties:
+                  candidates:
+                    type: array
+                    maxItems: 1
+                    items: { $ref: "#/components/schemas/Candidate" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /entities:
     post:
       operationId: createEntity
@@ -2944,6 +3014,11 @@ components:
         marks_visibility: { type: string, enum: [friends, me], description: "Yours only: who sees your marks, friends (the default) or only you (plans/25)." }
         default_visibility: { type: string, enum: [private, friends], description: "Yours only: who sees a new collection when you don't say, only you (the default) or your Friends (plans/48)." }
         collections_sort: { oneOf: [{ $ref: "#/components/schemas/CollectionSort" }, { type: "null" }], description: "Yours only: the order your Collections page opens in, when you saved one." }
+        seen: { type: array, items: { $ref: "#/components/schemas/SeenLine" }, description: "Yours only: the one-time lines and cards already seen (POST /me/seen)." }
+    SeenLine:
+      type: string
+      enum: [first_save, first_collection, first_friend_request, save_anywhere]
+      description: "A one-time line: at the first save, the first collection, and the first person to add you to their Friends; save_anywhere is the Save from anywhere card, dismissed."
     Relationship:
       type: object
       description: "Where you and a person stand (plans/48)."
