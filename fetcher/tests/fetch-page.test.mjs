@@ -98,6 +98,15 @@ describe("fetchPage", () => {
     assert.equal(got.title, null);
   });
 
+  it("passes a JSON answer on as text only when the body is asked for (a Maps list, issue #107)", async () => {
+    const json = { "/l": { status: 200, body: ")]}'\n[[[\"abc\"]]]", headers: { "Content-Type": "application/json; charset=UTF-8" } } };
+    const asked = await viaLocal(json, "https://www.google.com/l", { includeHtml: true });
+    assert.equal(asked.text, ")]}'\n[[[\"abc\"]]]");
+    assert.equal(asked.content_type, "application/json");
+    const unasked = await viaLocal(json, "https://www.google.com/l");
+    assert.equal(unasked.text, undefined);
+  });
+
   it("reads a page as far as the byte cap", async () => {
     const big = PAGE.replace("<body></body>", `<body>${"x".repeat(50_000)}</body>`);
     const got = await viaLocal({ "/": { status: 200, body: big, headers: { "Content-Type": "text/html" } } }, "https://big.example/", { maxBytes: 4096 });
