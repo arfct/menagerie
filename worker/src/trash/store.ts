@@ -120,9 +120,10 @@ export async function trashItems(env: Env, viewer: Viewer, collection: Collectio
       await snapshot(env, "relation", "id", members, [collection.id, ...batch]),
       await snapshot(env, "relation", "to_id", `to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE ${members})`, [collection.id, ...batch]),
       env.DB.prepare(`DELETE FROM relation WHERE to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE ${members})`).bind(collection.id, ...batch),
-      env.DB.prepare(`DELETE FROM relation WHERE ${members}`).bind(collection.id, ...batch),
+      env.DB.prepare(`DELETE FROM relation WHERE ${members} RETURNING id`).bind(collection.id, ...batch),
     ]);
-    removed += res[4]?.meta.changes ?? 0;
+    // Counted from RETURNING: D1's meta.changes includes the search index's trigger writes (migration 0030).
+    removed += res[4]?.results.length ?? 0;
   }
   if (removed) await touch(env, collection.id);
   return removed;

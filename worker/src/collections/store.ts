@@ -837,6 +837,15 @@ export async function moveSectionMembers(env: Env, collectionId: string, from: s
   return i;
 }
 
+/** Removes the members of a section; for removing a section with its things (plans/30). */
+export async function removeSectionMembers(env: Env, collectionId: string, section: string | null): Promise<number> {
+  // Counted from RETURNING: D1's meta.changes includes the search index's trigger writes (migration 0030).
+  const r = await env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)} RETURNING id`).bind(collectionId, ...sectionBinds(section)).all();
+  const n = r.results.length;
+  if (n) await touch(env, collectionId);
+  return n;
+}
+
 /** The ids of a section's members; removing a section with its things moves them to Recently deleted (plans/30, plans/62). */
 export async function sectionMemberIds(env: Env, collectionId: string, section: string | null): Promise<string[]> {
   const r = await env.DB.prepare(`SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).all<{ id: string }>();
@@ -852,9 +861,10 @@ export async function removeMembers(env: Env, collectionId: string, itemIds: str
     const marks = batch.map(() => "?").join(", ");
     const res = await env.DB.batch([
       env.DB.prepare(`DELETE FROM relation WHERE to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks}))`).bind(collectionId, ...batch),
-      env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks})`).bind(collectionId, ...batch),
+      env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND id IN (${marks}) RETURNING id`).bind(collectionId, ...batch),
     ]);
-    removed += res[1]?.meta.changes ?? 0;
+    // Counted from RETURNING: D1's meta.changes includes the search index's trigger writes (migration 0030).
+    removed += res[1]?.results.length ?? 0;
   }
   await touch(env, collectionId);
   return removed;
