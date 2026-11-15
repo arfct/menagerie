@@ -1,5 +1,7 @@
 # Intent and strategy: typed things, collected and shared
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the `status` annotation was replaced by marks ([25](25-marks.md)) and the reaction by the heart ([61](61-hearts.md))._
+
 _Plan 01 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Siblings: [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md). Hosting, positioning, social scope, v1 types, and the entity model are the owner's decisions. The success definition is a proposal._
 
 ## Summary

@@ -1,5 +1,7 @@
 # Tags, type subtitles, and type display
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): fonts became `Typeface` links ([43](43-vocabulary.md)); the display fields gained `ratio` ([24](24-pages-and-people.md)) and `pane` ([53](53-responsive-shell.md))._
+
 _Plan 20. 2026-10-05. Decided and built. Siblings: [15](15-typed-collections.md) (typed collections), [18](18-type-catalog.md) (the type catalog), [17](17-fast-by-default.md) (reads in fixed trips)._
 
 ## Summary

@@ -1,5 +1,7 @@
 # Hearts across the product
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): steps 1 to 5 are built. A heart on a thing is stored per person and thing, not per item as decision 2 says; [62](62-review-and-next-steps.md) lists it._
+
 _Plan 61. 2026-11-10. Proposed, not built; revised the same day: hearts are given in a collection only, a Recast takes one per casting, and the heart is the default reaction with other emoji a switch away. Generalizes the like of [25](25-marks.md) (the heart is the like mark) and [22](22-comments.md) (likes on comments) into one heart for everything a person can point at, including parts of a thing's body. The first new case is a role in a Recast ([59](59-dreamcast.md), [60](60-recast-pictures-and-hearts.md)). Siblings: [21](21-marbles-as-currency.md) (credit to whoever added), [49](49-the-bell.md) (what the bell holds), [17](17-fast-by-default.md) (the trip budget)._
 
 ## Summary

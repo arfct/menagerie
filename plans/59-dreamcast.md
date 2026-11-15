@@ -1,5 +1,7 @@
 # Dream Cast: a film's cast, recast
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the Summary's "touches nothing else in `worker/`" no longer holds; the Worker code the type needed is listed under "Built" here and in [60](60-recast-pictures-and-hearts.md)._
+
 _Plan 59. 2026-11-09. Settled for building the same day: the name is Dream Cast, and the view is three rows (original portraits, character names, replacement portraits). The first type built only on plan [58](58-public-people-and-credits.md)'s pieces; it absorbs the first draft of plan 58 (Dream Cast), whose platform parts moved there. Siblings: [43](43-vocabulary.md) (Artifact types), [13](13-editors-and-renderers.md) (renderer modes). Built (steps 1 and 2) on branch `dream-cast-type` the same day: the type and the renderer, ahead of plan 58's platform pieces; see Built below for what differs from this plan._
 
 ## Summary

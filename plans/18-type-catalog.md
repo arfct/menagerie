@@ -1,5 +1,7 @@
 # The type catalog: lightweight types, inherited, with their identifiers
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): per-type statuses were replaced by marks ([25](25-marks.md)); fonts became `Typeface` links ([43](43-vocabulary.md)); the catalog now holds many more types ([42](42-every-type-in-the-gallery.md), [43](43-vocabulary.md), [58](58-public-people-and-credits.md), [59](59-dreamcast.md))._
+
 _Plan 18. 2026-10-06. Decided with the owner on 2026-10-06, prompted by an agent adding Game Boy Advance games that the product did not know: they rendered as raw JSON, carried no identifier, and could not type a collection. Siblings: [04](04-entity-types.md) (the inventory and rubric), [06](06-agents-and-mcp.md) (what an agent reads), [13](13-editors-and-renderers.md) (the registry), [15](15-typed-collections.md) (what a type means for a collection)._
 
 ## Summary

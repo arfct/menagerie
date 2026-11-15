@@ -1,5 +1,7 @@
 # Sections
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): this is plan 30; the header below says 29, which is [29](29-image-previews.md). Steps 1 to 6 are built._
+
 _Plan 29. 2026-10-07. Proposed. Takes up what [04](04-entity-types.md) left as the breaking case ("a setup needs structure an item list cannot hold") and what [13](13-editors-and-renderers.md) and [27](27-recipes.md) made drawable (a thing at natural height, inline). Siblings: [15](15-typed-collections.md) (a collection's type), [20](20-tags-and-type-display.md) (display settings), [24](24-pages-and-people.md) (the member cursor), [28](28-renderer-harness.md) (`resize`)._
 
 ## Summary

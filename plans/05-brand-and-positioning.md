@@ -1,5 +1,7 @@
 # Brand, domain, and positioning
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the homepage is [11](11-brand-and-shell.md)'s, with no interactive example. The refusals below no longer match what is built (a feed, a bell, hearts, a shared rank); [62](62-review-and-next-steps.md) asks the owner to rewrite them._
+
 _Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md)): homepage shape, visual rules, and "a wiki of things" as a candidate line. Amended 2026-10-04 by [11](11-brand-and-shell.md): the identity, the three typefaces, open canvas, and the "collect anything" homepage. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [06](06-agents-and-mcp.md)._
 
 ## Summary

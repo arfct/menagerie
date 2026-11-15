@@ -1,5 +1,7 @@
 # Anchors: the links that define a thing
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): any web link can be added and is kept as not canonical, and the sources are rows in `link_source`, not a fixed list ([56](56-link-sources.md)); how anchors are shown is [55](55-link-previews.md)'s._
+
 _Plan 50. 2026-10-21. Builds on [38](38-canonical-pages.md) (one canonical page per shared thing), [39](39-page-fetcher.md) (the page fetcher), [29](29-image-previews.md) (pictures referenced at their source), and [18](18-type-catalog.md) (identifiers). Source notes: [Google share links](../docs/sources/google-share-links.md)._
 
 ## Why
