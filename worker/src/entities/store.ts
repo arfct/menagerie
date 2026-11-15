@@ -53,6 +53,12 @@ export interface PutInput {
   ownerId: string;
   /** Reads Wikidata and Wikipedia to fill pictures on save; the global fetch by default. */
   fetcher?: typeof fetch;
+  /**
+   * The aliases come from the server's own resolvers (a Wikidata read, a
+   * resolve_entity candidate), not from what a caller sent. Only these are
+   * added to a shared row that already exists (#228).
+   */
+  serverAliases?: boolean;
 }
 
 export interface PutResult {
@@ -60,6 +66,8 @@ export interface PutResult {
   created: boolean;
   /** Aliases that already named a different entity and were left alone. */
   aliasConflicts: string[];
+  /** Aliases the caller sent that a shared row someone else defined did not take (#228). */
+  aliasesNotAdded: string[];
 }
 
 export class EntityTooLarge extends Error {
@@ -141,6 +149,13 @@ export function publicPersonIds(bytes: Uint8Array, aliases: string[]): string[] 
   return all;
 }
 
+/**
+ * The owner of a shared record the server wrote on its own, with no person
+ * behind it: the Person rows the credits read finds or makes (#228). No
+ * person has this id, so no one's account owns or deletes the row.
+ */
+export const SYSTEM_OWNER = "system";
+
 export function scopeFor(type: EntityType, ownerId: string, id: string): string {
   switch (type.mode) {
     case "global":
@@ -190,20 +205,14 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
   )
     .bind(type.mediaType, hash, scope)
     .first<EntityRow>();
-  if (existing) {
-    const aliasConflicts = await addAliases(env, existing.id, scope, input.aliases ?? []);
-    return { entity: existing, created: false, aliasConflicts };
-  }
+  if (existing) return { entity: existing, created: false, ...(await joinAliases(env, existing, input)) };
   // An identifier names the thing (plans/18): the same product code or place
   // id already stored, in this scope and of this type, is the same record,
   // whatever the bytes say. Canonical URLs are not identifiers for this.
   for (const uri of input.aliases ?? []) {
     if (/^https?:\/\//i.test(uri)) continue;
     const named = (await findByAlias(env, uri, [scope])).find((r) => r.media_type === type.mediaType);
-    if (named) {
-      const aliasConflicts = await addAliases(env, named.id, scope, input.aliases ?? []);
-      return { entity: named, created: false, aliasConflicts };
-    }
+    if (named) return { entity: named, created: false, ...(await joinAliases(env, named, input)) };
   }
 
   // Small bytes live in the row's text column only when they are text: a
@@ -246,11 +255,32 @@ export async function putEntity(env: Env, input: PutInput): Promise<PutResult> {
       .bind(type.mediaType, hash, scope)
       .first<EntityRow>();
     if (!winner) throw err;
-    const aliasConflicts = await addAliases(env, winner.id, scope, input.aliases ?? []);
-    return { entity: winner, created: false, aliasConflicts };
+    return { entity: winner, created: false, ...(await joinAliases(env, winner, input)) };
   }
   const aliasConflicts = await addAliases(env, id, scope, input.aliases ?? []);
-  return { entity: row, created: true, aliasConflicts };
+  return { entity: row, created: true, aliasConflicts, aliasesNotAdded: [] };
+}
+
+/**
+ * A later writer's aliases on a row that already exists (#228). A shared
+ * row (scope '') is defined by its first writer and by the server's own
+ * resolvers: aliases a caller sends are not added to it, and come back as
+ * not added, so one person cannot change what a public record answers to
+ * for everyone. A row in the writer's own scope takes them as before.
+ */
+async function joinAliases(env: Env, row: EntityRow, input: PutInput): Promise<{ aliasConflicts: string[]; aliasesNotAdded: string[] }> {
+  const sent = input.aliases ?? [];
+  if (row.scope !== "" || input.serverAliases) return { aliasConflicts: await addAliases(env, row.id, row.scope, sent), aliasesNotAdded: [] };
+  const uris = [...new Set(sent.map(normalizeAlias).filter(Boolean))] as string[];
+  if (uris.length === 0) return { aliasConflicts: [], aliasesNotAdded: [] };
+  const held = await env.DB.prepare(`SELECT uri, entity_id FROM entity_alias WHERE scope = '' AND uri IN (${uris.map(() => "?").join(", ")})`)
+    .bind(...uris)
+    .all<{ uri: string; entity_id: string }>();
+  const owner = new Map(held.results.map((r) => [r.uri, r.entity_id]));
+  return {
+    aliasConflicts: uris.filter((u) => owner.has(u) && owner.get(u) !== row.id),
+    aliasesNotAdded: uris.filter((u) => !owner.has(u)),
+  };
 }
 
 /** A note for the client when a thing of a type with identifiers arrives without one (plans/18). */

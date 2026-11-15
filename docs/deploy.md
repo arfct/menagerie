@@ -35,6 +35,15 @@ cd .. && npm run deploy
 
 Run the migration as its own step and read its output: piped or chained, a failed migration can let the deploy run anyway. A deploy from a branch is overwritten by the next push to `main`, so merge it soon after.
 
+A migration that changes or deletes rows follows plan 07's migration rule. Before merging it, from `worker/`:
+
+```
+npx wrangler d1 time-travel info collections --remote          # the bookmark; paste it in the PR
+npx wrangler d1 execute collections --remote --json --command "select count(*) from relation where kind = 'like'"   # each count the migration changes, one statement per call
+```
+
+After the deploy, run the same counts and put both in the PR. To undo the migration's data change: `npx wrangler d1 time-travel restore collections --bookmark=<bookmark> --remote` (it restores the whole database, so later writes are lost too).
+
 The first deploy of the product Worker runs the Durable Object migrations: `TokenRateLimiter` (v2), and the removal of `CollectionCoordinator` (v3, 2026-10-22), whose live updates were dropped in plan 02.
 
 ## Checks after deploy

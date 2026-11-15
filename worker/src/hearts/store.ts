@@ -96,7 +96,7 @@ export interface HeartTarget {
  */
 export async function putHeart(env: Env, viewer: Viewer, t: HeartTarget, emoji: string | null, visibility: "inherit" | "me" = "inherit"): Promise<boolean> {
   const part = t.attrs.part ?? null;
-  const existing = await env.DB.prepare("SELECT id FROM relation WHERE kind = 'like' AND from_id = ? AND to_id = ? AND coalesce(json_extract(attrs, '$.part'), '') = ?").bind(viewer.personId, t.toId, part ?? "").first<{ id: string }>();
+  const existing = await env.DB.prepare("SELECT id FROM relation WHERE kind = 'like' AND from_id = ? AND to_id = ? AND mark_key = ?").bind(viewer.personId, t.toId, part ?? "").first<{ id: string }>();
   const now = nowIso();
   const attrs = JSON.stringify({ ...t.attrs, ...(emoji ? { emoji } : {}) });
   const via = viewer.clientId === "session" || viewer.clientId === "personal" ? null : viewer.clientId;
@@ -106,7 +106,7 @@ export async function putHeart(env: Env, viewer: Viewer, t: HeartTarget, emoji: 
   }
   await env.DB.prepare(
     `INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, 'like', ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (from_id, to_id, kind, coalesce(json_extract(attrs, '$.part'), '')) WHERE kind IN ('want', 'done', 'own', 'like') DO UPDATE SET attrs = excluded.attrs, updated_at = excluded.updated_at`,
+     ON CONFLICT (from_id, to_id, kind, mark_key) WHERE mark_key IS NOT NULL DO UPDATE SET attrs = excluded.attrs, updated_at = excluded.updated_at`,
   )
     .bind(ulid(), viewer.personId, t.toId, t.toKind, viewer.personId, via, attrs, visibility, now, now)
     .run();
@@ -115,5 +115,5 @@ export async function putHeart(env: Env, viewer: Viewer, t: HeartTarget, emoji: 
 
 /** Takes back one person's reaction on a target. */
 export async function dropHeart(env: Env, viewer: Viewer, t: HeartTarget): Promise<void> {
-  await env.DB.prepare("DELETE FROM relation WHERE kind = 'like' AND from_id = ? AND to_id = ? AND coalesce(json_extract(attrs, '$.part'), '') = ?").bind(viewer.personId, t.toId, t.attrs.part ?? "").run();
+  await env.DB.prepare("DELETE FROM relation WHERE kind = 'like' AND from_id = ? AND to_id = ? AND mark_key = ?").bind(viewer.personId, t.toId, t.attrs.part ?? "").run();
 }

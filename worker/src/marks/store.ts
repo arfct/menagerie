@@ -8,7 +8,8 @@ import { LD_JSON } from "../entities/types";
 // Marks (plans/25): what a person has with a thing, as edges in the graph.
 // A mark is a relation row from the person (whose profile entity has the
 // person's id) to the thing, kind want, done, or own, at most one of each per
-// person and thing (relation_mark_unique). `visibility` is inherit (the
+// person and thing (relation_mark_unique, on the mark_key column that
+// migration 0028 generates from the row). `visibility` is inherit (the
 // person's setting decides) or me (only them). done keeps how often and when.
 // The fourth, like, is the heart (plans/61, plans/62 decision 6): a row from
 // the person to the item it was given on, so the same thing in two
@@ -31,7 +32,8 @@ export const NO_MARKS: Marks = { want: false, done: null, own: false, like: null
 
 interface MarkRow { to_id: string; kind: MarkKind; attrs: string | null; visibility: string }
 
-function fold(rows: MarkRow[]): Map<string, Marks> {
+/** Folds marksQuery's rows into marks by thing. */
+export function foldMarks(rows: MarkRow[]): Map<string, Marks> {
   const out = new Map<string, Marks>();
   for (const r of rows) {
     const m = out.get(r.to_id) ?? { ...NO_MARKS };
@@ -47,7 +49,13 @@ function fold(rows: MarkRow[]): Map<string, Marks> {
   return out;
 }
 
-const ENTITY_KINDS_SQL = "kind IN ('want', 'done', 'own')";
+/**
+ * The three marks on a thing itself: rows with a mark key (migration 0028),
+ * so reads find them through relation_mark_unique, less like. A heart is on
+ * the item, not the thing (0026); a like row still pointing at a thing is one
+ * 0026 left in place for want of an item, and counts nowhere.
+ */
+const ENTITY_KINDS_SQL = "mark_key IS NOT NULL AND kind IN ('want', 'done', 'own')";
 
 /**
  * A heart on a thing on an item, joined to its item `m` (whose to_id is the
@@ -84,7 +92,7 @@ export function marksQuery(env: Env, personId: string, entityIds: string[]): D1P
 export async function marksFor(env: Env, viewer: Viewer | null, entityIds: string[]): Promise<Map<string, Marks>> {
   if (!viewer || entityIds.length === 0) return new Map();
   const res = await env.DB.batch<MarkRow>(marksQuery(env, viewer.personId, [...new Set(entityIds)]));
-  return fold(res.flatMap((r) => r.results));
+  return foldMarks(res.flatMap((r) => r.results));
 }
 
 /** The old one-of-four status the marks stand for, for the release that keeps it (plans/25). */
@@ -136,7 +144,7 @@ export async function setMarks(env: Env, viewer: Viewer, entityId: string, chang
     stmts.push(
       env.DB.prepare(
         `INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, via_client_id, attrs, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, 'entity', ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (from_id, to_id, kind, coalesce(json_extract(attrs, '$.part'), '')) WHERE kind IN ('want', 'done', 'own', 'like') DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
+         ON CONFLICT (from_id, to_id, kind, mark_key) WHERE mark_key IS NOT NULL DO UPDATE SET attrs = excluded.attrs, via_client_id = excluded.via_client_id, visibility = excluded.visibility, updated_at = excluded.updated_at`,
       ).bind(ulid(), kind, viewer.personId, entityId, viewer.personId, via, JSON.stringify(attrs), visibility, now, now),
     );
   const drop = (kind: MarkKind) => stmts.push(env.DB.prepare("DELETE FROM relation WHERE from_id = ? AND to_id = ? AND kind = ? AND to_kind = 'entity'").bind(viewer.personId, entityId, kind));
