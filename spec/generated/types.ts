@@ -685,7 +685,8 @@ export type paths = {
          *     rather than adding it.
          *
          *     A candidate not stored yet carries `entity_input`, with `image` when
-         *     a picture was found (a page's og:image; for a place, its website's);
+         *     a picture was found (a page's og:image; for a place, its Google Maps
+         *     photo when one was read, else its website's og:image);
          *     adding it, or `add_items` with `resolve`, keeps that image as the
          *     preview.
          */
@@ -903,7 +904,10 @@ export type paths = {
             };
             cookie?: never;
         };
-        /** The entity in a portable format, including the ephemeral link */
+        /**
+         * The entity in a portable format, including the ephemeral link
+         * @description `text` is the type's own plain-text export, for a type whose renderer has one (a Recast's is a line naming the film and one line per role); other types answer 400.
+         */
         get: operations["exportEntity"];
         put?: never;
         post?: never;
@@ -4648,7 +4652,7 @@ export interface operations {
     exportEntity: {
         parameters: {
             query: {
-                format: "link" | "json" | "native";
+                format: "link" | "json" | "native" | "text";
             };
             header?: never;
             path: {
@@ -4658,7 +4662,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description For `link`, a JSON body with the URL; otherwise the bytes. */
+            /** @description For `link`, a JSON body with the URL; for `text`, UTF-8 plain text; otherwise the bytes. */
             200: {
                 headers: {
                     [name: string]: unknown;

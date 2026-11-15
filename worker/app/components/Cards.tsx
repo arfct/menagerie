@@ -12,12 +12,23 @@ import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
-import { useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+import { useItemDnd, useRailTarget, type Edge, type ItemDndContext } from "./ItemDnd";
 import { HeartSummary } from "./Heart";
 
 /** Where a drop would land beside an item (plans/52): a line on that edge. */
 function DropLine({ edge }: { edge: Edge | null }) {
   return edge ? <span className="drop-line" data-edge={edge} aria-hidden /> : null;
+}
+
+/** The mark on the item chosen as the collection's picture (plans/51), read from `cover_item_id`. */
+function CoverMark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`cover-mark ${className}`} title="The collection's thumbnail">
+      <Icon name="image" />
+      <span className="cover-mark-word" aria-hidden>Thumbnail</span>
+      <span className="sr-only">The collection's thumbnail</span>
+    </span>
+  );
 }
 
 /** A collection in a grid: a square cover, its count as a label, its title in italic (plans/11). */
@@ -32,9 +43,12 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   const path = collectionPath(c, own);
   const entries = () => collectionEntries({ c, path, admin: c.role === "admin", signedIn: Boolean(viewerId), here: "" }, deps);
   const menu = useContextMenu(entries);
+  // A collection the viewer can add to takes drops here as it does in the rail (plans/52), so a drag that opened this page from "All N" carries on.
+  const canAdd = Boolean(viewerId) && (c.role === "admin" || c.role === "edit");
+  const { ref, over } = useRailTarget(canAdd ? { kind: "collection", collectionId: c.kind === "saved" ? null : c.id, canEdit: true, title: c.kind === "saved" ? "Saved" : c.title, path, saved: c.kind === "saved" } : null);
   return (
-    <div className="group relative">
-      <Link to={path} className="block" viewTransition prefetch="intent" {...menu}>
+    <div className={`collection-card group relative ${over ? "drop-over" : ""}`}>
+      <Link ref={ref} to={path} className="block" viewTransition prefetch="intent" {...menu}>
         <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
         <div className="mt-2.5 flex items-start gap-2">
           <div className="min-w-0 grow">
@@ -49,7 +63,7 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
 }
 
 /** An item as a card, for the Grid view. `showType` is false in a single-type list, where the header says the type once (plans/35). */
-export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true, dnd = null }: { item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean; /** Dragging and dropping beside it (plans/52); null when it can't move. */ dnd?: ItemDndContext | null }) {
+export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, display = DEFAULT_DISPLAY, showType = true, dnd = null, cover = false }: { item: Item; to: string; /** This item is the collection's picture (plans/51). */ cover?: boolean; selected?: boolean; onSelect?: () => void; selecting?: boolean; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none"; display?: Display; showType?: boolean; /** Dragging and dropping beside it (plans/52); null when it can't move. */ dnd?: ItemDndContext | null }) {
   const e = shownEntity(item);
   const { ref: dragRef, edge, dragging } = useItemDnd<HTMLDivElement>(item, dnd);
   const me = useRoot()?.me;
@@ -78,18 +92,20 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
             <EntityImage entity={e} mine={Boolean(me && item.added_by.id === me.id)} />
           )}
           {tick}
+          {cover && <CoverMark />}
         </div>
       )}
       <div className={`${display.preview === "none" ? "relative" : "mt-2"} ${display.caption === "center" ? "text-center" : ""}`} style={display.preview === "none" ? heroStyle : undefined}>
         {display.preview === "none" && tick}
+        {display.preview === "none" && cover && <CoverMark className="inline" />}
         <div className="type-label truncate">{typeLine(item, showType)}</div>
-        <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
-        {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
+        <div className="p-name title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && display.preview !== "text" && <div className="p-summary body-small muted line-clamp-1">{words.subtitle}</div>}
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
+        {item.note && <p className="e-content margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
     </>
   );
@@ -105,9 +121,9 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   }
   // The context menu answers a right click or a long press; nothing sits on the picture.
   return (
-    <div ref={dragRef} className={`group relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
+    <div ref={dragRef} className={`h-entry group relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
       {/* The item opens as a dialog over the list, so the list keeps its place. The card drags, not the link (plans/52). */}
-      <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>
+      <Link to={to} className="u-url block" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>
         {body}
       </Link>
       <DropLine edge={edge} />
@@ -164,13 +180,15 @@ function iconFor(e: Item["entity"]): IconName {
  * the type line leaves the type out (plans/35) but keeps its height, so the
  * handle, the tick, and the rank stay level with the name.
  */
-export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint, showType = true, dnd = null }: {
+export function ItemListRow({ item, to, selected, onSelect, selecting, trailing, draggable, position, menu, hero, onPoint, showType = true, dnd = null, cover = false }: {
   item: Item; to: string; selected?: boolean; onSelect?: () => void; selecting?: boolean; trailing?: React.ReactNode; draggable?: boolean; position?: number; menu?: () => MenuEntry[]; hero?: "auto" | "hero" | "none";
   /** Called as the pointer comes onto the row, and with null as it leaves (the side map follows it). */
   onPoint?: (id: string | null) => void;
   showType?: boolean;
   /** Dragging and dropping beside it (plans/52); null when it can't move. */
   dnd?: ItemDndContext | null;
+  /** This item is the collection's picture (plans/51). */
+  cover?: boolean;
 }) {
   const e = shownEntity(item);
   const { ref: dragRef, edge, dragging } = useItemDnd<HTMLLIElement>(item, dnd);
@@ -188,18 +206,19 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
       )}
       {draggable && <Icon name="drag" className="muted mt-4 cursor-grab" />}
       {typeof position === "number" && <span className="title-medium tabular muted w-6 pt-5 text-right">{position}</span>}
-      <span className="flex-none" style={hero === "hero" ? { viewTransitionName: "item-hero" } : undefined}>
+      <span className="relative flex-none" style={hero === "hero" ? { viewTransitionName: "item-hero" } : undefined}>
         <Thumb entity={e} size={56} rounded="rounded-squircle-md" mine={Boolean(me && item.added_by.id === me.id)} />
+        {cover && <CoverMark className="small" />}
       </span>
       <div className="min-w-0 grow">
         <div className="type-label truncate">{typeLine(item, showType)}</div>
-        <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
-        {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
+        <div className="p-name title-medium truncate">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && <div className="p-summary body-small muted truncate">{words.subtitle}</div>}
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
+        {item.note && <p className="e-content margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
       </div>
       {trailing}
     </>
@@ -214,7 +233,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   }
   return (
     <li ref={dragRef} className={`h-entry relative ${dndClass}`} data-item-id={item.id} onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
-      <Link to={to} className="row-item specimen" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>{content}</Link>
+      <Link to={to} className="u-url row-item specimen" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>{content}</Link>
       <DropLine edge={edge} />
     </li>
   );

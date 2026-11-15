@@ -20,6 +20,8 @@ export interface RawEntry {
   titled?: boolean;
   /** The drawing is its own surface: drawn in `one` mode (a stack, its own page) it has no card behind it, whatever a collection's frame setting. */
   bare?: boolean;
+  /** The script exports `toText(body)`, the type's plain-text export, served as `format=text` (src/text-export.js). */
+  text?: boolean;
 }
 export interface Entry {
   script: string;
@@ -37,6 +39,8 @@ export interface Entry {
   titled?: boolean;
   /** The drawing is its own surface: drawn in `one` mode (a stack, its own page) it has no card behind it, whatever a collection's frame setting. */
   bare?: boolean;
+  /** The script exports `toText(body)`, the type's plain-text export, served as `format=text` (src/text-export.js). */
+  text?: boolean;
 }
 export interface Registry {
   renderers: Record<string, RawEntry>;

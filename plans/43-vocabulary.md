@@ -87,10 +87,10 @@ Not classes of their own: keyboard layouts, mail filters, and search description
 
 ## Agents: what types exist, and the schema of one
 
-Today `list_types` (`GET /types`, `collections://types`) returns each type's name, ancestors, card fields, and identifier schemes. It says nothing about the shape of a body, so an agent learns a palette's format from a failed write. Two additions:
+Today `list_types` (`GET /types`, `menagerie://types`) returns each type's name, ancestors, card fields, and identifier schemes. It says nothing about the shape of a body, so an agent learns a palette's format from a failed write. Two additions:
 
 - **`list_types` lists each type once with both names**: `class` (`artifact:Palette`, `schema:Recipe`), the `media_types` it is stored as (`application/ld+json;<Subtype>` for JSON-LD types), `makeable` (whether the product can make one), `schema_url` (its `types.artifact.com` or schema.org page), and a one-line `shape` ("name, colors[]: {colorValue, name}"). Enough to choose a type and see roughly what it takes, in one call.
-- **`get_type_schema`** (`GET /types/{type}`, MCP tool `get_type_schema`, resource template `collections://types/{type}`) takes either name: `Recipe`, `Palette`, `artifact:Palette`, `text/markdown`, `application/ld+json;Palette`, or a former media type. It answers for any type in the catalog, ours or schema.org's:
+- **`get_type_schema`** (`GET /types/{type}`, MCP tool `get_type_schema`, resource template `menagerie://types/{type}`) takes either name: `Recipe`, `Palette`, `artifact:Palette`, `text/markdown`, `application/ld+json;Palette`, or a former media type. It answers for any type in the catalog, ours or schema.org's:
   - `class`, `media_types`, `former_media_types`, the class chain (`Palette → CreativeWork → Thing`), and the identifier schemes from the catalog;
   - `properties`: for each property the type reads, its `name`, `label`, `comment`, `range` (with enumeration members inline), `source` (`artifact` or `schema.org`), and whether it is `required` or `recommended` (the catalog's `card` fields are recommended; a type's own shape names what is required);
   - `json_schema`: the same as a JSON Schema (draft 2020-12), so an agent's client can check a body before writing it, and the server checks with the same document;
