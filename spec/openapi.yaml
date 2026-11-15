@@ -813,6 +813,57 @@ paths:
         - $ref: "#/components/parameters/cursor"
       responses:
         "200": { $ref: "#/components/responses/EntityPage" }
+  /search:
+    get:
+      operationId: search
+      x-mcp-tool: search
+      x-scope: read
+      tags: [entities]
+      summary: Search the things, notes, and collections you keep
+      description: "Issue #120. Words in titles, in descriptions and text, in the notes on items, and in collection titles and headers, over the collections the viewer reaches: their own, those shared with them by name, group, or Friends, and public ones they follow. Every word must match, each as a prefix. Ranked: a title equal to the query, then one that starts with it, then by relevance. Without `in`, the collections and one section per type (in order of each type's best match) with the first five each and a total; with `in` (a type key such as place, or collections), that section alone, 50 at a time, paged by `cursor`. Needs sign-in."
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: in, in: query, description: "One section: a type key (place, book, ...) or collections.", schema: { type: string, pattern: "^[a-z][a-z0-9-]{0,39}$" } }
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: The matches, in sections.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [q, collections, sections]
+                properties:
+                  q: { type: string }
+                  collections:
+                    description: Null when `in` names a type.
+                    oneOf:
+                      - type: "null"
+                      - type: object
+                        required: [items, total, next]
+                        properties:
+                          items: { type: array, items: { $ref: "#/components/schemas/CollectionSummary" } }
+                          total: { type: integer }
+                          next: { type: [string, "null"] }
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      required: [type, total, next, items]
+                      properties:
+                        type: { type: string, description: The catalog type key the section holds. }
+                        total: { type: integer }
+                        next: { type: [string, "null"], description: "The cursor for the section's next page; only with `in`." }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [entity, note, collection_id]
+                            properties:
+                              entity: { $ref: "#/components/schemas/Entity" }
+                              note: { type: [string, "null"], description: The note on the item that matched, when a note did. }
+                              collection_id: { $ref: "#/components/schemas/Id" }
+        "401": { $ref: "#/components/responses/Error" }
   /entities/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

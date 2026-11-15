@@ -1502,6 +1502,59 @@
     ]
   },
   {
+    "operationId": "search",
+    "method": "GET",
+    "path": "/search",
+    "mount": "api",
+    "summary": "Search the things, notes, and collections you keep",
+    "description": "Issue #120. Words in titles, in descriptions and text, in the notes on items, and in collection titles and headers, over the collections the viewer reaches: their own, those shared with them by name, group, or Friends, and public ones they follow. Every word must match, each as a prefix. Ranked: a title equal to the query, then one that starts with it, then by relevance. Without `in`, the collections and one section per type (in order of each type's best match) with the first five each and a total; with `in` (a type key such as place, or collections), that section alone, 50 at a time, paged by `cursor`. Needs sign-in.",
+    "tags": [
+      "entities"
+    ],
+    "tool": "search",
+    "scope": "read",
+    "confirm": null,
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "q",
+        "in": "query",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      {
+        "name": "in",
+        "in": "query",
+        "required": false,
+        "description": "One section: a type key (place, book, ...) or collections.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque page cursor from a previous response's `next`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "401"
+    ]
+  },
+  {
     "operationId": "getEntity",
     "method": "GET",
     "path": "/entities/{id}",

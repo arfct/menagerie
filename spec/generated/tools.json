@@ -682,6 +682,50 @@
     ]
   },
   {
+    "name": "search",
+    "operationId": "search",
+    "description": "Search the things, notes, and collections you keep\n\nIssue #120. Words in titles, in descriptions and text, in the notes on items, and in collection titles and headers, over the collections the viewer reaches: their own, those shared with them by name, group, or Friends, and public ones they follow. Every word must match, each as a prefix. Ranked: a title equal to the query, then one that starts with it, then by relevance. Without `in`, the collections and one section per type (in order of each type's best match) with the first five each and a total; with `in` (a type key such as place, or collections), that section alone, 50 at a time, paged by `cursor`. Needs sign-in.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "in": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,39}$",
+          "description": "One section: a type key (place, book, ...) or collections."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque page cursor from a previous response's `next`."
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "confirm": null,
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
+  },
+  {
     "name": "get_entity",
     "operationId": "getEntity",
     "description": "An entity's record without its bytes",

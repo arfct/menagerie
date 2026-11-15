@@ -658,6 +658,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the things, notes, and collections you keep
+         * @description Issue #120. Words in titles, in descriptions and text, in the notes on items, and in collection titles and headers, over the collections the viewer reaches: their own, those shared with them by name, group, or Friends, and public ones they follow. Every word must match, each as a prefix. Ranked: a title equal to the query, then one that starts with it, then by relevance. Without `in`, the collections and one section per type (in order of each type's best match) with the first five each and a total; with `in` (a type key such as place, or collections), that section alone, 50 at a time, paged by `cursor`. Needs sign-in.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{id}": {
         parameters: {
             query?: never;
@@ -4106,6 +4126,54 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["EntityPage"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description One section: a type key (place, book, ...) or collections. */
+                in?: string;
+                /** @description Opaque page cursor from a previous response's `next`. */
+                cursor?: components["parameters"]["cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matches, in sections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        q: string;
+                        /** @description Null when `in` names a type. */
+                        collections: null | {
+                            items: components["schemas"]["CollectionSummary"][];
+                            total: number;
+                            next: string | null;
+                        };
+                        sections: {
+                            /** @description The catalog type key the section holds. */
+                            type: string;
+                            total: number;
+                            /** @description The cursor for the section's next page; only with `in`. */
+                            next: string | null;
+                            items: {
+                                entity: components["schemas"]["Entity"];
+                                /** @description The note on the item that matched */
+                                note: string | null;
+                                collection_id: components["schemas"]["Id"];
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     getEntity: {
