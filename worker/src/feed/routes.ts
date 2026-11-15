@@ -10,7 +10,7 @@ import { visibleThroughCollection } from "../collections/store";
 import { nowIso, ulid } from "../db/ids";
 import { previewOf } from "../entities/preview";
 import { LIST_MEDIA_TYPE } from "../entities/types";
-import { NEEDS_ATTENTION } from "../social/notify";
+import { NEEDS_ATTENTION, type HeartBatch } from "../social/notify";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
 // feed is a reverse-chronological read of activity by your friends
@@ -138,11 +138,17 @@ notifications.get("/", validated("notifications"), requireScope("read"), async (
     conds.push("n.id < ?");
     binds.push(cursor);
   }
-  const rows = await c.env.DB.prepare(`SELECT n.id, n.read_at, n.created_at, a.* FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE ${conds.join(" AND ")} ORDER BY n.id DESC LIMIT ?`)
+  const rows = await c.env.DB.prepare(`SELECT a.*, n.id, n.read_at, n.created_at, n.attrs AS batch FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE ${conds.join(" AND ")} ORDER BY n.id DESC LIMIT ?`)
     .bind(...binds, PAGE)
-    .all<ActivityRow & { id: string; read_at: string | null; created_at: string }>();
+    .all<ActivityRow & { id: string; read_at: string | null; created_at: string; batch: string | null }>();
   const activities = await serializeActivities(c.env, viewer, rows.results);
-  const items = rows.results.map((r, i) => ({ id: r.id, activity: activities[i]!, read: r.read_at !== null, created_at: r.created_at }));
+  // A heart notice carries the day's tally (plans/62 decision 7a).
+  const hearts = (r: { batch: string | null }) => {
+    if (!r.batch) return null;
+    const b = JSON.parse(r.batch) as HeartBatch;
+    return { people: b.people_count, hearts: b.hearts };
+  };
+  const items = rows.results.map((r, i) => ({ id: r.id, activity: activities[i]!, read: r.read_at !== null, created_at: r.created_at, hearts: hearts(r) }));
   return c.json({ items, next: rows.results.length === PAGE ? rows.results[rows.results.length - 1]!.id : null });
 });
 
