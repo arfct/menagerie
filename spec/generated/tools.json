@@ -769,7 +769,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,

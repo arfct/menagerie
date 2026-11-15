@@ -1696,7 +1696,7 @@
     ],
     "tool": "search",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
