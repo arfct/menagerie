@@ -57,6 +57,28 @@ describe("private writing and account deletion", () => {
     expect(still.text).toBe(long);
   });
 
+  it("clears Recently deleted of their own entries and of removed items holding their personal things", async () => {
+    const a = await makePerson("ada");
+    const b = await makePerson("bob");
+    const note = (await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/markdown", body: `# Mine ${ulid()}`, title: "Mine" } })).json.id as string;
+    const bobs = (await call("POST", "/collections", { headers: b.headers, body: { title: "Bob's" } })).json.id as string;
+    await call("POST", `/collections/${bobs}/grants`, { headers: b.headers, body: { principal_kind: "person", principal_id: a.handle, role: "edit" } });
+    const item = ((await call("POST", `/collections/${bobs}/items`, { headers: a.headers, body: { items: [{ entity_id: note }] } })).json.added as { id: string }[])[0]!.id;
+    // Bob removes A's note from his collection; A deletes a collection of their own.
+    expect((await call("DELETE", `/collections/${bobs}/items/${item}`, { headers: b.headers })).status).toBe(204);
+    const adas = (await call("POST", "/collections", { headers: a.headers, body: { title: "Ada's" } })).json.id as string;
+    expect((await call("DELETE", `/collections/${adas}`, { headers: a.headers })).status).toBe(204);
+    const trash = async () => (await env.DB.prepare("SELECT id FROM trash WHERE id IN (?, ?)").bind(item, adas).all<{ id: string }>()).results.map((r) => r.id).sort();
+    expect(await trash()).toEqual([item, adas].sort());
+
+    const s = await createSession(env.DB, a.id);
+    expect((await call("DELETE", "/me", { headers: { cookie: `session=${s.cookieValue}` } })).status).toBe(204);
+    expect(await trash()).toEqual([]);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM trash_row WHERE trash_id IN (?, ?)").bind(item, adas).first<{ n: number }>())!.n).toBe(0);
+    // The note is gone with A, so Bob has nothing to restore.
+    expect((await call("POST", `/me/deleted/${item}/restore`, { headers: b.headers })).status).toBe(404);
+  });
+
   it("does not tell a second writer that someone else stored the same prompt", async () => {
     const a = await makePerson("ada");
     const b = await makePerson("bob");

@@ -314,8 +314,13 @@ export async function savedFor(env: Env, viewer: Viewer): Promise<CollectionRow>
 }
 
 /** The rows a collection takes with it; Recently deleted snapshots the same rows first (src/trash/store.ts). */
+/** A collection's item rows, for `relation` subqueries binding the collection id once. */
+export const ITEMS_OF = "kind = 'member' AND from_id = ?";
+
 export function deleteCollectionStatements(env: Env, id: string): D1PreparedStatement[] {
   return [
+    // What hangs off its items (hearts since 0026, and comments) goes with them, before the items do.
+    env.DB.prepare(`DELETE FROM relation WHERE to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE ${ITEMS_OF})`).bind(id),
     env.DB.prepare("DELETE FROM relation WHERE from_id = ? OR (to_id = ? AND to_kind = 'entity')").bind(id, id),
     env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
     env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),

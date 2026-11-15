@@ -132,6 +132,27 @@ describe("Recently deleted", () => {
     expect(n!.n).toBe(0);
   });
 
+  it("takes the hearts on a deleted collection's items with it, brings them back on restore, and leaves none behind on purge", async () => {
+    const { owner, viewer, c, items } = await setup("Hearted");
+    const item = items[0]!.id as string;
+    expect((await call("PUT", "/hearts", { headers: viewer.headers, body: { collection: c.id, target: { item } } })).status).toBe(200);
+    const hearts = async () => (await env.DB.prepare("SELECT count(*) AS n FROM relation WHERE kind = 'like' AND to_kind = 'relation' AND to_id = ?").bind(item).first<{ n: number }>())!.n;
+    expect(await hearts()).toBe(1);
+
+    expect((await call("DELETE", `/collections/${c.id}`, { headers: owner.headers })).status).toBe(204);
+    expect(await hearts()).toBe(0);
+    expect((await call("POST", `/me/deleted/${c.id}/restore`, { headers: owner.headers })).status).toBe(200);
+    expect(await hearts()).toBe(1);
+    const back = (await call("GET", `/collections/${c.id}`, { headers: viewer.headers })).json.items as Json[];
+    expect(back.find((x) => x.id === item)).toMatchObject({ reactions: { total: 1 } });
+
+    expect((await call("DELETE", `/collections/${c.id}`, { headers: owner.headers })).status).toBe(204);
+    expect((await call("DELETE", `/me/deleted/${c.id}`, { headers: await session(owner.id) })).status).toBe(204);
+    // The item is gone for good, and no heart is left pointing at it.
+    expect(await hearts()).toBe(0);
+    expect(await env.DB.prepare("SELECT 1 AS x FROM relation WHERE id = ?").bind(item).first()).toBeNull();
+  });
+
   it("empties Recently deleted from a session", async () => {
     const { owner, c } = await setup("Emptied");
     await call("DELETE", `/collections/${c.id}`, { headers: owner.headers });

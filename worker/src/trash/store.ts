@@ -1,7 +1,7 @@
 import type { Env } from "../../workers/env";
 import { roleAtLeast } from "../access/roleFor";
 import type { Viewer } from "../auth/viewer";
-import { collectionRole, deleteCollectionStatements, getCollection, parseBody, sectionsOf, touch, uniqueSlug, type CollectionRow } from "../collections/store";
+import { collectionRole, deleteCollectionStatements, getCollection, ITEMS_OF, parseBody, sectionsOf, touch, uniqueSlug, type CollectionRow } from "../collections/store";
 import { nowIso } from "../db/ids";
 
 // Recently deleted (plans/62, decision 4): deleting a collection or removing
@@ -91,6 +91,8 @@ export async function trashCollection(env: Env, viewer: Viewer, row: CollectionR
     ),
     await snapshot(env, "entity", "?", "id = ?", [id, id]),
     await snapshot(env, "relation", "?", "from_id = ? OR (to_id = ? AND to_kind = 'entity')", [id, id, id]),
+    // Hearts on its items (0026) and comments on them, which deleteCollectionStatements drops.
+    await snapshot(env, "relation", "?", `to_kind = 'relation' AND to_id IN (SELECT id FROM relation WHERE ${ITEMS_OF})`, [id, id]),
     await snapshot(env, "access_grant", "?", resource, [id, id]),
     await snapshot(env, "link_token", "?", resource, [id, id]),
     await snapshot(env, "pending_grant", "?", resource, [id, id]),
@@ -235,9 +237,16 @@ export async function emptyTrash(env: Env, viewer: Viewer): Promise<void> {
   ]);
 }
 
-/** Every entry naming the person; for account deletion. */
+/**
+ * Every entry naming the person, and every removed item holding one of their
+ * personal-scope things, which goes with the account (plans/62, 1.7) and so
+ * could not come back; for account deletion, before the things go.
+ */
 export function purgePersonStatements(env: Env, personId: string): D1PreparedStatement[] {
-  return purgeStatements(env, "person_id = ? OR owner_id = ?", [personId, personId]);
+  return [
+    ...purgeStatements(env, "kind = 'item' AND entity_id IN (SELECT id FROM entity WHERE scope = ?)", [personId]),
+    ...purgeStatements(env, "person_id = ? OR owner_id = ?", [personId, personId]),
+  ];
 }
 
 /** The cron's part (plans/62, item 6.2): entries past the window, and items whose collection is gone for good. */
