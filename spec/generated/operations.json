@@ -2967,7 +2967,7 @@
     ],
     "tool": "import_google_maps_list",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [],

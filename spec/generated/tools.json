@@ -1658,7 +1658,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
