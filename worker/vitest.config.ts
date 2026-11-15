@@ -14,8 +14,18 @@ export default defineConfig(async () => {
         miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
       }),
     ],
+    // App components import server functions; the Start plugin that
+    // resolves them is not loaded here, so tests that render a component
+    // get a stand-in (tests/stubs/react-start.ts).
+    resolve: {
+      alias: [
+        { find: /^@tanstack\/react-start(\/server)?$/, replacement: path.join(import.meta.dirname, "tests/stubs/react-start.ts") },
+      ],
+    },
     test: {
-      include: ["tests/**/*.test.ts"],
+      include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+      // CSS imports are emptied in tests unless named here; the contrast test reads the token file as text.
+      css: { include: [/app\.css/] },
       setupFiles: ["./tests/setup.ts"],
       // The default 5s has been observed to trip on an unrelated test when
       // the CI runner is under load (two workflow runs racing on one

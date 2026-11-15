@@ -83,13 +83,13 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
       <div className={`${display.preview === "none" ? "relative" : "mt-2"} ${display.caption === "center" ? "text-center" : ""}`} style={display.preview === "none" ? heroStyle : undefined}>
         {display.preview === "none" && tick}
         <div className="type-label truncate">{typeLine(item, showType)}</div>
-        <div className="title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
-        {words.subtitle && display.preview !== "text" && <div className="body-small muted line-clamp-1">{words.subtitle}</div>}
+        <div className="p-name title-medium line-clamp-2">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && display.preview !== "text" && <div className="p-summary body-small muted line-clamp-1">{words.subtitle}</div>}
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="margin-note small mt-1 line-clamp-3">{item.note}</p>}
+        {item.note && <p className="e-content margin-note small mt-1 line-clamp-3">{item.note}</p>}
       </div>
     </>
   );
@@ -105,9 +105,9 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   }
   // The context menu answers a right click or a long press; nothing sits on the picture.
   return (
-    <div ref={dragRef} className={`group relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
+    <div ref={dragRef} className={`h-entry group relative ${dnd ? "dnd-item" : ""} ${dragging ? "dnd-dragging" : ""}`} data-item-id={item.id}>
       {/* The item opens as a dialog over the list, so the list keeps its place. The card drags, not the link (plans/52). */}
-      <Link to={to} className="block" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>
+      <Link to={to} className="u-url block" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>
         {body}
       </Link>
       <DropLine edge={edge} />
@@ -193,13 +193,13 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
       </span>
       <div className="min-w-0 grow">
         <div className="type-label truncate">{typeLine(item, showType)}</div>
-        <div className="title-medium truncate">{words.title ?? typeLabel(e)}</div>
-        {words.subtitle && <div className="body-small muted truncate">{words.subtitle}</div>}
+        <div className="p-name title-medium truncate">{words.title ?? typeLabel(e)}</div>
+        {words.subtitle && <div className="p-summary body-small muted truncate">{words.subtitle}</div>}
         <PageLine page={e.page} />
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
+        {item.note && <p className="e-content margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
       </div>
       {trailing}
     </>
@@ -214,7 +214,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
   }
   return (
     <li ref={dragRef} className={`h-entry relative ${dndClass}`} data-item-id={item.id} onMouseEnter={onPoint ? () => onPoint(e.id) : undefined} onMouseLeave={onPoint ? () => onPoint(null) : undefined}>
-      <Link to={to} className="row-item specimen" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>{content}</Link>
+      <Link to={to} className="u-url row-item specimen" viewTransition preventScrollReset prefetch="intent" draggable={dnd ? false : undefined} {...menuProps} onClick={mark}>{content}</Link>
       <DropLine edge={edge} />
     </li>
   );

@@ -404,7 +404,7 @@ function FrameRenderer({ entity, body, items, mode = "one", height = 360, classN
   void entry;
   return (
     <div className={`renderer frame ${className}`} data-state={state} style={{ height: height === "auto" ? (grown ?? 360) : height }}>
-      <iframe ref={ref} src={`${renderOrigin}/`} sandbox="allow-scripts allow-forms allow-popups" referrerPolicy="no-referrer" title={entity.title ?? "Preview"} className="h-full w-full border-0" loading="lazy" />
+      <iframe ref={ref} src={`${renderOrigin}/`} sandbox="allow-scripts allow-forms allow-popups" referrerPolicy="no-referrer" title={entity.title ?? "Preview"} className="size-full border-0" loading="lazy" />
       {state === "loading" && <div className="renderer-loading"><span className="body-small muted">Loading preview</span></div>}
       {state === "error" && <div className="renderer-loading"><span className="body-small muted">Could not load this.</span></div>}
     </div>

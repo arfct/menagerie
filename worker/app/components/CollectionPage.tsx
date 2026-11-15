@@ -672,7 +672,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className={`many-split ${manySide ? "side" : "top"}${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
                 <div className="many-pane" ref={pane}>
-                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="[height:100%]" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
                   {/* Wider beside the list, taller above it (plans/34): one button, neutral words. */}
                   <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Smaller map" : "Bigger map"} title={mapExpanded ? "Smaller map" : "Bigger map"} onClick={toggleMap}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>

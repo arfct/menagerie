@@ -82,7 +82,7 @@ export function TypeTile({ entity, className = "" }: { entity: Pick<Entity, "med
 /** An item's picture in a card: its stored preview, its renderer's preview drawn in place, or its type's tile. */
 export function EntityImage({ entity, mine }: { entity: Drawable; mine?: boolean }) {
   if (entity.preview_url) return <PreviewImage src={entity.preview_url} hash={entity.preview_hash} />;
-  if (drawable(entity)) return <DrawnPreview entity={entity} mine={mine} className="h-full w-full" />;
+  if (drawable(entity)) return <DrawnPreview entity={entity} mine={mine} className="size-full" />;
   return <TypeTile entity={entity} />;
 }
 
@@ -90,7 +90,7 @@ export function Thumb({ entity, size = 56, rounded = "rounded-squircle-sm", mine
   return entity.preview_url ? (
     <PreviewImage src={entity.preview_url} hash={entity.preview_hash} width={size} height={size} className={`${rounded} flex-none`} style={{ width: size, height: size }} />
   ) : entity.id && drawable({ media_type: entity.media_type, subtype: entity.subtype, body: entity.body ?? null }) ? (
-    <div className={`${rounded} flex-none overflow-hidden`} style={{ width: size, height: size }}><DrawnPreview entity={{ id: entity.id, media_type: entity.media_type, subtype: entity.subtype, preview_url: entity.preview_url, body: entity.body ?? null }} mine={mine} className="h-full w-full" /></div>
+    <div className={`${rounded} flex-none overflow-hidden`} style={{ width: size, height: size }}><DrawnPreview entity={{ id: entity.id, media_type: entity.media_type, subtype: entity.subtype, preview_url: entity.preview_url, body: entity.body ?? null }} mine={mine} className="size-full" /></div>
   ) : (
     <div className={`tile ${rounded} flex-none`} style={{ width: size, height: size }} aria-hidden>
       <Icon name={typeMeta(entity).icon} className="!w-[40%] !h-[40%]" />
