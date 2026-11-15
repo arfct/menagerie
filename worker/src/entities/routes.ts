@@ -82,6 +82,16 @@ interface EntityInput {
   image?: string;
 }
 
+/**
+ * The body as text, for checking it against its type's schema (plans/43):
+ * what was sent as `body`, or `bytes_base64` decoded when the type is JSON.
+ * Bytes of any other type are not read as text.
+ */
+export function bodyText(input: EntityInput, bytes: Uint8Array): string | undefined {
+  if (input.body !== undefined) return input.body;
+  return isJsonMediaType(input.media_type) ? new TextDecoder().decode(bytes) : undefined;
+}
+
 export function bytesFromInput(input: EntityInput): Uint8Array | null {
   if ((input.body === undefined) === (input.bytes_base64 === undefined)) return null;
   return input.body !== undefined ? new TextEncoder().encode(input.body) : decodeBase64(input.bytes_base64!);
@@ -122,7 +132,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
     // Reported, not refused (plans/43): the thing is stored, and the answer says where it misses its type's schema.
-    const problems = bodyProblems(input.media_type, input.subtype ?? null, input.body);
+    const problems = bodyProblems(input.media_type, input.subtype ?? null, bodyText(input, bytes));
     return c.json({ ...body, ...(warning ? { warnings: [warning] } : {}), ...(problems.length ? { problems } : {}) }, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);

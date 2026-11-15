@@ -10,10 +10,10 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
-import { bytesFromInput } from "../entities/routes";
+import { bodyText, bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
 import { savePeople } from "../entities/recast-people";
-import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
+import { getEntity, identityWarning, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize, type ItemRank } from "./serialize";
@@ -499,12 +499,15 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
   const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
   const firstAt = new Map<string, number>();
-  // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
+  // Where an input's own body misses its type's schema (plans/43), and what would make it better, as create_entity says: added anyway, reported per input.
   const problemsAt = (index: number) => {
     const e = items[index]!.entity;
-    const written = e ? contactInput(e) : null;
-    const problems = written ? bodyProblems(written.media_type, written.subtype ?? null, written.body) : [];
-    return problems.length ? { problems } : {};
+    if (!e) return {};
+    const written = contactInput(e);
+    const bytes = bytesFromInput(written);
+    const problems = bytes ? bodyProblems(written.media_type, written.subtype ?? null, bodyText(written, bytes)) : [];
+    const warning = identityWarning(written.media_type, written.subtype ?? null, written.aliases ?? []);
+    return { ...(problems.length ? { problems } : {}), ...(warning ? { warnings: [warning] } : {}) };
   };
   const results = items.map((_, index) => {
     const entityId = entityAt.get(index);

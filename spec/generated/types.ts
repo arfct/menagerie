@@ -981,7 +981,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`; one missing an identifier its type declares carries `warnings`.
          */
         post: operations["addItems"];
         delete?: never;
@@ -2534,6 +2534,7 @@ export type components = {
             entity_input?: components["schemas"]["EntityInput"];
         };
         CollectionInput: {
+            /** @description At most 80 characters (plans/10). */
             title: string;
             /** @description Defaults to a slug made from the title */
             slug?: components["schemas"]["Slug"];
@@ -2541,6 +2542,7 @@ export type components = {
             default_sort?: components["schemas"]["ItemSort"];
             /** @default list */
             kind: components["schemas"]["CollectionKind"];
+            /** @description At most 280 characters (plans/10). */
             description?: string;
             cover_entity_id?: components["schemas"]["Id"];
             region?: string;
@@ -2561,6 +2563,7 @@ export type components = {
             visibility?: "private" | "link" | "friends" | "public";
         };
         CollectionPatch: {
+            /** @description At most 80 characters (plans/10). */
             title?: string;
             /** @description The old slug keeps redirecting. */
             slug?: components["schemas"]["Slug"];
@@ -2575,6 +2578,7 @@ export type components = {
             };
             default_view?: components["schemas"]["View"] | null;
             default_sort?: components["schemas"]["ItemSort"] | null;
+            /** @description At most 280 characters (plans/10). */
             description?: string | null;
             /** @description The thing in this collection whose picture is the collection's (plans/51); null returns to the mosaic. update_item's cover does the same by item. */
             cover_entity_id?: components["schemas"]["Id"] | null;
@@ -3103,6 +3107,8 @@ export type components = {
         };
     };
     parameters: {
+        /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+        idempotencyKey: string;
         id: components["schemas"]["Id"];
         handle: components["schemas"]["Handle"];
         /** @description Opaque page cursor from a previous response's `next`. */
@@ -3607,7 +3613,10 @@ export interface operations {
     inviteFriend: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4075,7 +4084,10 @@ export interface operations {
     createEntity: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4588,7 +4600,10 @@ export interface operations {
     createCollection: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -4671,7 +4686,10 @@ export interface operations {
     addItems: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };
@@ -4713,8 +4731,10 @@ export interface operations {
                             item_id?: components["schemas"]["Id"] | null;
                             /** @description With duplicate: the earlier input's index. */
                             same_as?: number;
-                            /** @description For an input given as `entity`: where its body misses its type's schema (get_type_schema). Added anyway. */
+                            /** @description For an input given as `entity`, as `body` or `bytes_base64`: where its body misses its type's schema (get_type_schema). Added anyway. */
                             problems?: components["schemas"]["BodyProblem"][];
+                            /** @description For an input given as `entity`: what would make the thing better, such as an identifier its type declares, as create_entity reports. */
+                            warnings?: string[];
                         }[];
                     };
                 };
@@ -5045,7 +5065,10 @@ export interface operations {
     duplicateCollection: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };
@@ -5355,7 +5378,10 @@ export interface operations {
     comment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -5365,6 +5391,7 @@ export interface operations {
                     /** @enum {string} */
                     target_kind: "collection" | "item" | "entity";
                     target_id: components["schemas"]["Id"];
+                    /** @description At most 2,000 characters (plans/22). */
                     body: string;
                     /** @description The comment this answers. A reply to a reply joins the same thread, one level deep, and records which comment it answered. */
                     parent_id?: components["schemas"]["Id"];
@@ -5416,6 +5443,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description At most 2,000 characters (plans/22). */
                     body: string;
                 };
             };
@@ -5858,7 +5886,10 @@ export interface operations {
     invite: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409. */
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 id: components["parameters"]["id"];
             };

@@ -77,6 +77,7 @@ export function operations(doc) {
           required: Boolean(prm.required),
           description: prm.description ?? "",
           schema: prm.schema ?? {},
+          ...(prm["x-mcp-argument"] ? { argument: prm["x-mcp-argument"] } : {}),
         })),
         body: jsonBody ? { required: Boolean(op.requestBody.required), schema: deref(doc, jsonBody) } : null,
         responses: Object.keys(op.responses ?? {}),
@@ -91,8 +92,11 @@ export function toolFor(op) {
   const properties = {};
   const required = [];
   for (const prm of op.params) {
-    properties[prm.name] = { ...prm.schema, ...(prm.description ? { description: prm.description } : {}) };
-    if (prm.required) required.push(prm.name);
+    // A header reaches a tool under its x-mcp-argument name (Idempotency-Key as idempotency_key); a header without one is not a tool argument.
+    if (prm.in === "header" && !prm.argument) continue;
+    const name = prm.argument ?? prm.name;
+    properties[name] = { ...prm.schema, ...(prm.description ? { description: prm.description } : {}) };
+    if (prm.required) required.push(name);
   }
   if (op.body) {
     const s = op.body.schema;
