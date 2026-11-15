@@ -105,13 +105,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
   if (magic) {
     return api.fetch(new Request(new URL(`/api/auth/email/verify?token=${magic[1]}`, request.url), request), env, ctx);
   }
-<<<<<<< HEAD
-=======
   // Email sign-in without JavaScript (plans/23): the login form's plain post.
   if (isLoginFormPost(request, pathname)) {
     return loginFormPost(request, env.PUBLIC_ORIGIN, (r) => Promise.resolve(api.fetch(r, env, ctx)));
   }
->>>>>>> origin/main
+ origin/main
   if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
     return oauth.fetch(request, env, ctx);
   }

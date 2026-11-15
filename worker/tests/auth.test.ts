@@ -135,8 +135,6 @@ describe("magic link", () => {
   // The link's page posts the token; the post is what signs in (#226).
   const useLink = (a: ReturnType<typeof app>, token: string) =>
     a.request("http://x/api/auth/email/verify", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `token=${encodeURIComponent(token)}` }, withSecret, ctx);
-<<<<<<< HEAD
-=======
   it("sends the link from a plain form post, without JavaScript (plans/23)", async () => {
     const sent: { to: string; text: string }[] = [];
     const a = app(sent);
@@ -161,7 +159,7 @@ describe("magic link", () => {
     expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("error")).toMatch(/email address/);
     expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("next")).toBeNull();
   });
->>>>>>> origin/main
+ origin/main
 
   it("sends a single-use link that signs the person in", async () => {
     const sent: { to: string; text: string }[] = [];

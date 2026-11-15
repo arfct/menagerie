@@ -25,12 +25,7 @@ export const LIMITS = {
   dailyThings: 20_000,
   /** Signed-out calls per minute per address (plans/62, decision 5); a page of images is many calls. */
   anonymousCalls: 600,
-<<<<<<< HEAD
-  /** Signed-out paste previews per address (#126): a minute's and a day's. */
-  previewMinute: 10,
-  previewDay: 100,
-=======
->>>>>>> origin/main
+ origin/main
 };
 
 const MINUTE = 60_000;
@@ -156,27 +151,7 @@ export async function limitAnonymous(c: Context<ApiEnv>): Promise<Response | nul
   return c.json({ error: "rate_limited", message: `Too many requests this minute; try again in ${seconds} seconds, or sign in.`, retry_after_seconds: seconds, limit: "minute" }, 429);
 }
 
-<<<<<<< HEAD
-/**
- * The signed-out paste preview's own limit (plans/62, decision 5; #126): a
- * few a minute and a day's worth per address, since each may fetch a page.
- * A request with no address shares one count with every other such request,
- * so a missing header is never a way past the limit.
- */
-export async function limitPreview(c: Context<ApiEnv>): Promise<Response | null> {
-  const address = c.req.header("cf-connecting-ip") ?? "unknown";
-  for (const [window, limit, ms] of [["minute", LIMITS.previewMinute, MINUTE], ["day", LIMITS.previewDay, 24 * HOUR]] as const) {
-    const r = await hit(c.env, `preview-${window}:${address}`, limit, ms);
-    if (r.allowed) continue;
-    const seconds = Math.ceil((r.retryAfterMs ?? ms) / 1000);
-    c.header("Retry-After", String(seconds));
-    return c.json({ error: "rate_limited", message: window === "minute" ? `Too many previews this minute; try again in ${seconds} seconds, or sign in.` : "That's the day's previews from here. Sign in to keep adding.", retry_after_seconds: seconds, limit: window }, 429);
-  }
-  return null;
-}
-
-=======
->>>>>>> origin/main
+ origin/main
 const inMinutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));
 
 /** Applies the write limits to non-GET API requests from a known viewer: the burst limit for everyone, the budget for tokens. */
