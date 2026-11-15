@@ -32,6 +32,7 @@ MCP agents get `cover` on `update_item` from the spec.
 - Item menu: "Use as thumbnail" / "Remove as thumbnail", for admins. Built on the web 2026-11-02; iOS and Android still to do.
 - A small mark on the cover item in the list and grid views, read from `cover_item_id`.
 - Collection settings: the current cover with "Use mosaic" to clear.
+- As built on the web (2026-11-15): the list and grid views mark the cover item with a small "Thumbnail" badge on its picture, read from `cover_item_id`; the collection's Details dialog shows the current thumbnail and, while one is chosen, "Use mosaic", which sets `cover_entity_id` to null.
 
 ## What would reopen it
 

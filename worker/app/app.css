@@ -569,6 +569,13 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .tile { display: grid; place-items: center; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); overflow: hidden; }
 .tile .icon { width: 28%; height: 28%; opacity: 0.7; }
 /* Quarters: every cell square, and no picture's own size may stretch its row. */
+/* The mark on the item chosen as the collection's picture (plans/51): a small primary badge on the item's picture, with its word where there is room. */
+.cover-mark { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px 0 6px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); box-shadow: var(--md-shadow-1); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; pointer-events: none; }
+.cover-mark .icon { width: 16px; height: 16px; }
+.cover-mark.small { top: auto; right: -5px; bottom: -5px; width: 22px; height: 22px; padding: 0; justify-content: center; }
+.cover-mark.small .icon { width: 14px; height: 14px; }
+.cover-mark.small .cover-mark-word { display: none; }
+.cover-mark.inline { position: static; float: right; box-shadow: none; }
 .cover.mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 .cover.mosaic > * { min-width: 0; min-height: 0; aspect-ratio: 1 / 1; width: 100%; height: 100%; }
 .cover .align-top-left > img { object-position: left top; }

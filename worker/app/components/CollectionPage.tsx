@@ -14,6 +14,7 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { CoverMosaic } from "./Cover";
 import { LoadMore } from "./LoadMore";
 import { AgentInvite } from "./AgentInvite";
 import { Thread } from "./Comments";
@@ -30,7 +31,7 @@ import { plural, timeAgo } from "../lib/format";
 import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type Collection, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, describeEntity, typeKey, typeMeta, type Activity, type Collection, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
 import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
@@ -488,6 +489,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     { value: "stack", label: "Stack", icon: "text" },
     ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All", icon: (many.many?.icon ?? "grid") as IconName }] : []),
   ];
+  // The chosen cover's name for the collection's settings (plans/51); null while the mosaic stands.
+  const coverItem = c.cover_item_id ? items.find((i) => i.id === c.cover_item_id) : undefined;
+  const coverName = c.cover_item_id ? ((coverItem && describeEntity(coverItem.entity).title) ?? "The chosen item") : null;
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
     // One person's ranking isn't a default; the owner's is what it stands for.
@@ -645,14 +649,14 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                     {list.length === 0 ? null : secView === "grid" ? (
                       <ItemGrid className="mt-4" size={secDisplay.size}>
                         {list.map((item) => (
-                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
+                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
                       <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} />
                     ) : (
                       <ol className="mt-2 flex flex-col">
-                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
+                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
                       </ol>
                     )}
                   </DropSection>
@@ -665,7 +669,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
               ))}
             </ItemGrid>
           ) : showsMany ? (
@@ -679,14 +683,14 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               </div>
               <div className="many-list min-w-0">
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} dnd={itemDnd("vertical")} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} dnd={itemDnd("vertical")} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {items.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={ranking && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={ranking && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
               ))}
             </ol>
           )}
@@ -708,6 +712,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 
       {editing && (
         <Dialog title="Collection details" onClose={() => setEditing(false)}>
+          {c.kind !== "saved" && (
+            <CoverSetting collection={c} chosen={coverName}>
+              {c.cover_item_id && (
+                <act.Form onSubmit={() => setEditing(false)}>
+                  <input type="hidden" name="intent" value="edit" />
+                  <input type="hidden" name="use_mosaic" value="1" />
+                  <button type="submit" className="btn btn-outlined" disabled={act.busy}>Use mosaic</button>
+                </act.Form>
+              )}
+            </CoverSetting>
+          )}
           <act.Form className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
@@ -754,6 +769,24 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
         </Dialog>
       )}
     </main>
+  );
+}
+
+/**
+ * The collection's picture in its settings (plans/51): the current cover, and
+ * "Use mosaic" to clear a chosen one. Choosing one is the item menu's "Use as
+ * thumbnail".
+ */
+function CoverSetting({ collection: c, chosen, children }: { collection: Collection; /** The chosen item's name, or null for the mosaic. */ chosen: string | null; children: ReactNode }) {
+  return (
+    <div className="cover-setting mb-4">
+      <span className="field-label">Thumbnail</span>
+      <div className="flex items-center gap-3">
+        <CoverMosaic previews={c.previews} className="w-16 flex-none" />
+        <p className="body-medium grow">{chosen !== null ? <><span className="font-medium">{chosen}</span>, chosen from its menu.</> : "A mosaic of the first things with pictures. Choose one from an item\u2019s menu with \u201cUse as thumbnail\u201d."}</p>
+        {children}
+      </div>
+    </div>
   );
 }
 

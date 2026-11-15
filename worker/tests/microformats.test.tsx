@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { renderToString } from "react-dom/server";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mf2 } from "microformats-parser";
-import type { ReactNode } from "react";
 import { ItemCard, ItemListRow } from "../app/components/Cards";
 import type { Item } from "../app/lib/types";
 import { call, makePerson } from "./helpers";
+import { ORIGIN, render } from "./render";
 
 // Plan 05, decided 2026-09-21: h-feed and h-entry on every public and
 // link-shared collection page, "with a parser test in the build". The list
@@ -15,19 +12,6 @@ import { call, makePerson } from "./helpers";
 // reads it back.
 
 const LD = "application/ld+json";
-const ORIGIN = "https://menagerie.fyi/";
-
-/** Server-renders a component inside a router and a query client, as the page is. */
-async function render(node: () => ReactNode): Promise<string> {
-  const root = createRootRoute({ loader: () => ({ me: null, origin: ORIGIN }), component: node });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
-  await router.load();
-  return renderToString(
-    <QueryClientProvider client={new QueryClient()}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  );
-}
 
 async function books(): Promise<Item[]> {
   const a = await makePerson("mf");
