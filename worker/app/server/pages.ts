@@ -12,25 +12,36 @@ export const getHome = createServerFn().handler(async () => {
   return { signedIn: true as const, types: types.ok ? types.data.types : [] };
 });
 
+export type SearchHit = { entity: Entity; note: string | null; collection_id: string };
+export type SearchSection = { type: string; total: number; next: string | null; items: SearchHit[] };
+type SearchAnswer = { collections: { items: CollectionSummary[]; total: number; next: string | null } | null; sections: SearchSection[] };
+
+/**
+ * Search (issue #120): the API's sections of what the viewer keeps, plus
+ * people. `within` narrows to one section (a type key, collections, or
+ * people), a page at a time from `cursor`.
+ */
 export const search = createServerFn()
-  .validator((d: { q: string }) => d)
+  .validator((d: { q: string; within?: string; cursor?: string }) => d)
   .handler(async ({ data }) => {
     const q = data.q.trim();
+    const within = data.within && /^[a-z][a-z0-9-]{0,39}$/.test(data.within) ? data.within : undefined;
     const me = await apiCall("/me");
     if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(`/search?q=${q}`)}` });
-    if (!q) return { q, lists: [] as CollectionSummary[], entities: [] as Entity[], people: [] as Person[] };
-    const [mine, entities, people] = await Promise.all([
-      apiCall<{ items: CollectionSummary[] }>("/collections"),
-      apiCall<{ items: Entity[] }>(`/entities/search?q=${encodeURIComponent(q)}`),
-      apiCall<{ items: Person[] }>(`/people?q=${encodeURIComponent(q)}`),
+    const none = { q, within, collections: null as SearchAnswer["collections"], sections: [] as SearchSection[], people: [] as Person[] };
+    if (!q) return none;
+    const params = new URLSearchParams({ q });
+    if (within && within !== "people") params.set("in", within);
+    if (within && data.cursor) params.set("cursor", data.cursor);
+    const [found, people] = await Promise.all([
+      within === "people" ? Promise.resolve(null) : apiCall<SearchAnswer>(`/search?${params}`),
+      within && within !== "people" ? Promise.resolve(null) : apiCall<{ items: Person[] }>(`/people?q=${encodeURIComponent(q)}`),
     ]);
-    const needle = q.toLowerCase();
     return {
-      q,
-      lists: mine.ok ? mine.data.items.filter((c) => c.title.toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)) : [],
-      // Collections have their own section above; leave them out of the things.
-      entities: entities.ok ? entities.data.items.filter((e) => e.media_type !== "application/vnd.menagerie+json") : [],
-      people: people.ok ? people.data.items : [],
+      ...none,
+      collections: found?.ok ? found.data.collections : null,
+      sections: found?.ok ? found.data.sections : [],
+      people: people?.ok ? people.data.items : [],
     };
   });
 
