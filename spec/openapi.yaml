@@ -999,11 +999,12 @@ paths:
       x-scope: read
       tags: [entities]
       summary: The entity in a portable format, including the ephemeral link
+      description: "`text` is the type's own plain-text export, for a type whose renderer has one (a Recast's is a line naming the film and one line per role); other types answer 400."
       parameters:
-        - { name: format, in: query, required: true, schema: { type: string, enum: [link, json, native] } }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [link, json, native, text] } }
       responses:
         "200":
-          description: For `link`, a JSON body with the URL; otherwise the bytes.
+          description: For `link`, a JSON body with the URL; for `text`, UTF-8 plain text; otherwise the bytes.
           content:
             application/json:
               schema:

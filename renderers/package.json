@@ -26,6 +26,10 @@
     "./palette": "./src/palette/body.ts",
     "./prompt": "./src/prompt/body.ts",
     "./marble-scene": "./src/marble/scene.ts",
+    "./text-export": {
+      "types": "./src/text-export.d.ts",
+      "default": "./src/text-export.js"
+    },
     "./vcard": {
       "types": "./src/vcard.d.ts",
       "default": "./src/vcard.js"

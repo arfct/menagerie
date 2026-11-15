@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeLink, textOf } from "@menagerie/renderers/link";
+import { TEXT_EXPORTS } from "@menagerie/renderers/text-export";
+import ROPE from "../../renderers/tests/fixtures/rope-dream-cast.json";
 import { LD_JSON } from "../src/entities/types";
 import { call, makePerson } from "./helpers";
 
@@ -36,5 +38,28 @@ describe("GET /entities/{id}/export", () => {
     expect(native.text).toBe(palette);
     expect((await call("GET", `/entities/${created.json.id}/export?format=link`, { headers: b.headers })).status).toBe(404);
     expect((await call("GET", `/entities/${created.json.id}/export?format=pdf`, { headers: a.headers })).status).toBe(400);
+  });
+
+  it("serves a Recast's plain-text export, the type's own, and refuses text for a type without one (plans/59)", async () => {
+    const a = await makePerson("recaster");
+    const b = await makePerson("stranger");
+    const created = await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "DreamCast", body: JSON.stringify(ROPE), title: "Rope, recast" } });
+    expect(created.status).toBe(201);
+    const text = await call("GET", `/entities/${created.json.id}/export?format=text`, { headers: a.headers });
+    expect(text.status).toBe(200);
+    expect(text.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(text.headers.get("content-disposition")).toBe('attachment; filename="Rope_recast.txt"');
+    const lines = text.text.split("\n");
+    expect(lines.slice(0, 4)).toEqual(["Recast of Rope (1948), directed by Alfred Hitchcock.", "", "Character \u2014 Original actor \u2192 My recast", "Rupert Cadell \u2014 James Stewart \u2192 Bradley Whitford"]);
+    expect(lines.at(-1)).toBe("Man Walking in Street (uncredited) \u2014 Alfred Hitchcock \u2192 (not recast \u2014 original kept)");
+    // The same bytes the renderer's own toText gives for what was stored.
+    const native = await call("GET", `/entities/${created.json.id}/export?format=native`, { headers: a.headers });
+    expect(text.text).toBe(TEXT_EXPORTS["/r/dream-cast.js"]!(native.text));
+    expect((await call("GET", `/entities/${created.json.id}/export?format=text`, { headers: b.headers })).status).toBe(404);
+
+    const recipe = await call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Recipe", body: JSON.stringify({ "@type": "Recipe", name: "Toast" }), title: "Toast" } });
+    const refused = await call("GET", `/entities/${recipe.json.id}/export?format=text`, { headers: a.headers });
+    expect(refused.status).toBe(400);
+    expect(refused.json.message).toBe("This type has no text export");
   });
 });

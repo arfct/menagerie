@@ -911,7 +911,7 @@
   {
     "name": "export_entity",
     "operationId": "exportEntity",
-    "description": "The entity in a portable format, including the ephemeral link",
+    "description": "The entity in a portable format, including the ephemeral link\n\n`text` is the type's own plain-text export, for a type whose renderer has one (a Recast's is a line naming the film and one line per role); other types answer 400.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -925,7 +925,8 @@
           "enum": [
             "link",
             "json",
-            "native"
+            "native",
+            "text"
           ]
         }
       },
