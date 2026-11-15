@@ -12,7 +12,7 @@ import { collectionPath } from "../lib/urls";
 import { Avatar } from "./Avatar";
 import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
-import { useItemDnd, type Edge, type ItemDndContext } from "./ItemDnd";
+import { useItemDnd, useRailTarget, type Edge, type ItemDndContext } from "./ItemDnd";
 import { HeartSummary } from "./Heart";
 
 /** Where a drop would land beside an item (plans/52): a line on that edge. */
@@ -43,9 +43,12 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
   const path = collectionPath(c, own);
   const entries = () => collectionEntries({ c, path, admin: c.role === "admin", signedIn: Boolean(viewerId), here: "" }, deps);
   const menu = useContextMenu(entries);
+  // A collection the viewer can add to takes drops here as it does in the rail (plans/52), so a drag that opened this page from "All N" carries on.
+  const canAdd = Boolean(viewerId) && (c.role === "admin" || c.role === "edit");
+  const { ref, over } = useRailTarget(canAdd ? { kind: "collection", collectionId: c.kind === "saved" ? null : c.id, canEdit: true, title: c.kind === "saved" ? "Saved" : c.title, path, saved: c.kind === "saved" } : null);
   return (
-    <div className="group relative">
-      <Link to={path} className="block" viewTransition prefetch="intent" {...menu}>
+    <div className={`collection-card group relative ${over ? "drop-over" : ""}`}>
+      <Link ref={ref} to={path} className="block" viewTransition prefetch="intent" {...menu}>
         <CoverMosaic previews={c.previews} className="transition-transform duration-200 group-hover:scale-[1.01]" />
         <div className="mt-2.5 flex items-start gap-2">
           <div className="min-w-0 grow">
