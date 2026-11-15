@@ -51,8 +51,8 @@ describe("republish by reference", () => {
     const derived = await env.DB.prepare("SELECT to_id FROM relation WHERE kind = 'derived_from' AND from_id = ?").bind(copyId).first<{ to_id: string }>();
     expect(derived?.to_id).toBe(secretNote);
 
-    // A revokes Bob.
-    expect((await call("DELETE", `/collections/${shared}/grants`, { headers: a.headers, body: { all: true } })).status).toBe(204);
+    // A revokes Bob. (Removing all access at once is the web app's alone, plans/62 decision 4.)
+    expect((await call("DELETE", `/collections/${shared}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.id } })).status).toBe(204);
     // Signed out: Bob's public collection shows his copy, never A's row, and A's id and bytes are closed.
     const pub = await call("GET", `/collections/${mine}`);
     expect(pub.status).toBe(200);
