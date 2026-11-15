@@ -3,7 +3,6 @@ import type { Env } from "../../workers/env";
 import { api } from "../api";
 import { honoPath, operationById } from "../api/spec";
 import type { Scope } from "../auth/viewer";
- origin/main
 
 // MCP tools are the operations tagged x-mcp-tool, dispatched to the API in
 // process with the caller's bearer token. No tool has a path the API does
@@ -44,7 +43,6 @@ export interface CallResult {
   [k: string]: unknown;
 }
 
- origin/main
 /** The arguments a tool doesn't take; a call naming one is refused rather than run without it. */
 export function unknownArguments(t: Tool, args: Record<string, unknown>): string[] {
   const allowed = new Set(Object.keys(t.inputSchema.properties ?? {}));

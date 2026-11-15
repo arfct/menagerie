@@ -109,7 +109,6 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
   if (isLoginFormPost(request, pathname)) {
     return loginFormPost(request, env.PUBLIC_ORIGIN, (r) => Promise.resolve(api.fetch(r, env, ctx)));
   }
- origin/main
   if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
     return oauth.fetch(request, env, ctx);
   }

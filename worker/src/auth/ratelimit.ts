@@ -25,7 +25,6 @@ export const LIMITS = {
   dailyThings: 20_000,
   /** Signed-out calls per minute per address (plans/62, decision 5); a page of images is many calls. */
   anonymousCalls: 600,
- origin/main
 };
 
 const MINUTE = 60_000;
@@ -151,7 +150,6 @@ export async function limitAnonymous(c: Context<ApiEnv>): Promise<Response | nul
   return c.json({ error: "rate_limited", message: `Too many requests this minute; try again in ${seconds} seconds, or sign in.`, retry_after_seconds: seconds, limit: "minute" }, 429);
 }
 
- origin/main
 const inMinutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));
 
 /** Applies the write limits to non-GET API requests from a known viewer: the burst limit for everyone, the budget for tokens. */

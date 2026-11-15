@@ -159,7 +159,6 @@ describe("magic link", () => {
     expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("error")).toMatch(/email address/);
     expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("next")).toBeNull();
   });
- origin/main
 
   it("sends a single-use link that signs the person in", async () => {
     const sent: { to: string; text: string }[] = [];

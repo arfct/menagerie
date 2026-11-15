@@ -4,7 +4,6 @@ import operationsJson from "@menagerie/spec/operations.json";
 import type { ApiEnv } from "./index";
 import { limitAnonymous } from "../auth/ratelimit";
 import { idempotent, takesIdempotencyKey } from "./idempotency";
- origin/main
 
 // The generated operations and a middleware that validates a request against
 // its operation. Every route in src/api mounts `validated("<operationId>")`;
