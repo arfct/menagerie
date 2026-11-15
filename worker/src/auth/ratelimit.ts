@@ -23,6 +23,8 @@ export const LIMITS = {
   hourlyThings: 5_000,
   /** Things a token's writes may change in a rolling day. */
   dailyThings: 20_000,
+  /** Signed-out calls per minute per address (plans/62, decision 5); a page of images is many calls. */
+  anonymousCalls: 600,
 };
 
 const MINUTE = 60_000;
@@ -130,6 +132,22 @@ export async function writeCost(c: Context<ApiEnv>): Promise<number> {
   if (!body || typeof body !== "object") return 1;
   const counted = BULK_FIELDS.map((k) => (Array.isArray(body[k]) ? (body[k] as unknown[]).length : 0)).reduce((a, b) => a + b, 0);
   return Math.max(1, counted);
+}
+
+/**
+ * The limit on signed-out calls, keyed by the caller's address. Called from
+ * validated() for public operations when there is no viewer. A request with
+ * no address (a test, or a page render that did not pass one on) is not
+ * limited here; Cloudflare sets the header on every request from outside.
+ */
+export async function limitAnonymous(c: Context<ApiEnv>): Promise<Response | null> {
+  const address = c.req.header("cf-connecting-ip");
+  if (!address) return null;
+  const r = await hit(c.env, `addr:${address}`, LIMITS.anonymousCalls);
+  if (r.allowed) return null;
+  const seconds = Math.ceil((r.retryAfterMs ?? 60_000) / 1000);
+  c.header("Retry-After", String(seconds));
+  return c.json({ error: "rate_limited", message: `Too many requests this minute; try again in ${seconds} seconds, or sign in.`, retry_after_seconds: seconds, limit: "minute" }, 429);
 }
 
 const inMinutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));

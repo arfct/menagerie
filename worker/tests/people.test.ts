@@ -197,14 +197,15 @@ describe("credits (plans/58, decision 4)", () => {
 
 describe("lookup (plans/58, decision 6)", () => {
   it("finds people by name, kept to the class", async () => {
-    const res = await call("GET", "/lookup?class=Person&q=James%20Stewart");
+    const { headers } = await makePerson("looker");
+    const res = await call("GET", "/lookup?class=Person&q=James%20Stewart", { headers });
     expect(res.status).toBe(200);
     expect(res.json.q).toBe("James Stewart");
     const results = res.json.results as Json[];
     expect(results.map((r) => r.sameAs)).toEqual(["wikidata:Q102462"]);
     expect(results[0]).toMatchObject({ name: "James Stewart" });
     expect(String(results[0]!.image)).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//);
-    expect((await call("GET", "/lookup?class=Movie&q=Rope")).json.results).toMatchObject([{ sameAs: "wikidata:Q109564" }]);
-    expect((await call("GET", "/lookup?class=Recipe&q=Rope")).status).toBe(400);
+    expect((await call("GET", "/lookup?class=Movie&q=Rope", { headers })).json.results).toMatchObject([{ sameAs: "wikidata:Q109564" }]);
+    expect((await call("GET", "/lookup?class=Recipe&q=Rope", { headers })).status).toBe(400);
   });
 });

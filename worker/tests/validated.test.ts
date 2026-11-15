@@ -5,7 +5,12 @@ import type { ApiEnv } from "../src/api";
 import { validated } from "../src/api/spec";
 
 // Exercises the middleware against real operations in the spec.
+// A signed-in session, since validated() turns signed-out callers away from non-public operations.
 const app = new Hono<ApiEnv>();
+app.use("*", async (c, next) => {
+  c.set("viewer", { personId: "p", clientId: "session", via: null, scopes: [], tokenId: null });
+  await next();
+});
 app.post("/entities/resolve", validated("resolveEntity"), (c) => c.json(c.var.validated.body));
 app.get("/entities/search", validated("searchEntities"), (c) => c.json(c.var.validated.query));
 app.get("/collections/:id", validated("getCollection"), (c) => c.json(c.var.validated.params));

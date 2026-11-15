@@ -149,16 +149,16 @@ describe("colors", () => {
     const two = await call("POST", "/entities", { headers: b.headers, body: { media_type: COLORS_MEDIA_TYPE, body: "ff0000, 00ff00" } });
     expect(two.status).toBe(200);
     expect(two.json.id).toBe(one.json.id);
-    const resolved = await call("POST", "/entities/resolve", { body: { type: COLORS_MEDIA_TYPE, hint: { body: "#ff0000\n#00ff00" } } });
+    const resolved = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: COLORS_MEDIA_TYPE, hint: { body: "#ff0000\n#00ff00" } } });
     expect((resolved.json.candidates as Json[])[0]).toMatchObject({ entity_id: one.json.id, confidence: 1 });
     // Pasted colors resolve to a JSON-LD Palette (plans/43), asked for by either name.
-    const fresh = await call("POST", "/entities/resolve", { body: { type: COLORS_MEDIA_TYPE, hint: { text: "123456 abcdef" } } });
+    const fresh = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: COLORS_MEDIA_TYPE, hint: { text: "123456 abcdef" } } });
     const candidate = (fresh.json.candidates as Json[])[0]!;
     expect(candidate).toMatchObject({ media_type: LD_JSON, subtype: "Palette", confidence: 0.9, title: "Two colors" });
     const input = candidate.entity_input as { body: string };
     expect(JSON.parse(input.body)).toEqual({ "@context": "https://types.artifact.com/context.jsonld", "@type": "Palette", name: "Two colors", colors: [{ "@type": "Color", colorValue: "#123456" }, { "@type": "Color", colorValue: "#abcdef" }] });
     expect(checkBody("Palette", JSON.parse(input.body))).toEqual([]);
-    const byClass = await call("POST", "/entities/resolve", { body: { type: LD_JSON, subtype: "Palette", hint: { text: "123456 abcdef" } } });
+    const byClass = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, subtype: "Palette", hint: { text: "123456 abcdef" } } });
     expect((byClass.json.candidates as Json[])[0]).toMatchObject({ subtype: "Palette", title: "Two colors" });
   });
 });

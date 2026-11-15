@@ -14,7 +14,15 @@ info:
     The web UI, the MCP server, and any other client are generated or thin
     clients over this document (plans/02).
 
-    Limits. Reads are not limited. Writes (POST, PUT, PATCH, DELETE) are, per
+    Sign-in. An operation is public when its `security` is empty or lists
+    the empty requirement `{}`; a signed-out caller may call only those, and
+    reads one collection or thing that a grant, a link, or a public page
+    opens. Every other operation answers a signed-out caller 401, before it
+    validates anything, and a token without its `x-scope` 403. Search,
+    people search, resolve, and lookup need sign-in (plans/62, decision 5).
+
+    Limits. Signed-out calls are limited per address: 600 a minute. Signed-in
+    reads are not limited. Writes (POST, PUT, PATCH, DELETE) are, per
     token: 360 a minute, and 5,000 things written an hour and 20,000 a day,
     where a write costs the number of things in its `items`, `item_ids`,
     `entity_ids`, or `members` (else 1). MCP requests are 360 a minute per
@@ -155,6 +163,7 @@ paths:
   /renderers:
     get:
       operationId: getRenderers
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [entities]
       summary: The renderer registry, with script URLs made absolute
       description: "Which renderer draws each media type and what it can do: modes one, many, preview, and edit; trust page or frame (plans/13). Public, so any client can draw what the product draws."
@@ -674,6 +683,7 @@ paths:
   /auth/logout:
     post:
       operationId: logout
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [auth]
       summary: End the session
       responses:
@@ -817,6 +827,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getEntity
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: get_entity
       x-scope: read
       tags: [entities]
@@ -828,6 +839,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: listAnchors
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: list_anchors
       x-scope: read
       tags: [entities]
@@ -907,6 +919,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getEntityPeople
+      security: [{}, { session: [] }, { bearer: [] }]
       x-scope: read
       tags: [entities]
       summary: The shared records a Recast names, for drawing it
@@ -946,6 +959,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getEntityPreview
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [entities]
       summary: The preview image, when the entity has one
       description: "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none."
@@ -981,6 +995,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getEntityBytes
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [entities]
       summary: The bytes, as an attachment with nosniff
       description: "Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route."
@@ -994,6 +1009,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: exportEntity
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: export_entity
       x-scope: read
       tags: [entities]
@@ -1170,6 +1186,7 @@ paths:
   /collections:
     get:
       operationId: listCollections
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: list_collections
       x-scope: read
       tags: [collections]
@@ -1201,6 +1218,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: getCollection
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: get_collection
       x-scope: read
       tags: [collections]
@@ -1602,6 +1620,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: exportCollection
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: export_collection
       x-scope: read
       tags: [collections]
@@ -1622,6 +1641,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: collectionOgImage
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [collections]
       summary: The OpenGraph image, a stored cover or a synthesized card
       parameters:
@@ -1637,6 +1657,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: collectionActivity
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: collection_activity
       x-scope: read
       tags: [collections]
@@ -1881,6 +1902,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       operationId: listComments
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: list_comments
       x-scope: read
       tags: [annotations]
@@ -2208,6 +2230,7 @@ paths:
       - { name: token, in: path, required: true, schema: { type: string, minLength: 8, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" } }
     get:
       operationId: peekInvite
+      security: [{}, { session: [] }, { bearer: [] }]
       tags: [sharing]
       summary: What an invite link is for, without opening it
       description: "The person whose friend link it is, the collection it invites to, or, for an emailed invite's own link (kind `email`, plans/44), what it invites to and who sent it, so a page can say who is asking before the opener acts (plans/26). The invited address is never part of it. Nothing changes; opening an emailed invite never spends it."
@@ -2336,6 +2359,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/handle" }]
     get:
       operationId: getPerson
+      security: [{}, { session: [] }, { bearer: [] }]
       x-mcp-tool: get_person
       x-scope: read
       tags: [people]
@@ -2353,6 +2377,7 @@ paths:
       - { name: slug, in: path, required: true, schema: { $ref: "#/components/schemas/Slug" } }
     get:
       operationId: getCollectionBySlug
+      security: [{}, { session: [] }, { bearer: [] }]
       x-scope: read
       tags: [collections]
       summary: A collection by its owner's handle and its slug

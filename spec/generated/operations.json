@@ -223,7 +223,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [],
     "body": null,
     "responses": [
@@ -1199,7 +1199,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [],
     "body": null,
     "responses": [
@@ -1515,7 +1515,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1549,7 +1549,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1714,7 +1714,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1793,7 +1793,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1880,7 +1880,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1914,7 +1914,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -2254,7 +2254,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "owner",
@@ -2702,7 +2702,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4307,7 +4307,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4357,7 +4357,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4408,7 +4408,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4945,7 +4945,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -5763,7 +5763,7 @@
     "scope": null,
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "token",
@@ -6017,7 +6017,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "handle",
@@ -6050,7 +6050,7 @@
     "scope": "read",
     "confirm": null,
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "handle",

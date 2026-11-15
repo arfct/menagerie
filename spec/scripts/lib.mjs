@@ -70,7 +70,9 @@ export function operations(doc) {
         scope: op["x-scope"] ?? null,
         confirm: op["x-confirm"] ?? null,
         openWorld: Boolean(op["x-open-world"]),
-        public: Array.isArray(security) && security.length === 0,
+        // Public: callable signed out. `security: []` (no auth at all) or a
+        // list holding an empty requirement `{}` (auth optional) marks it.
+        public: Array.isArray(security) && (security.length === 0 || security.some((s) => Object.keys(s ?? {}).length === 0)),
         params: params.map((prm) => ({
           name: prm.name,
           in: prm.in,
