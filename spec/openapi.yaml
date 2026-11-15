@@ -1338,6 +1338,82 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/Collection" }
         "400": { $ref: "#/components/responses/Error" }
+  /imports/google-maps-list:
+    post:
+      operationId: importGoogleMapsList
+      x-mcp-tool: import_google_maps_list
+      x-open-world: true
+      x-scope: write:collections
+      tags: [collections]
+      summary: Turn a shared Google Maps list into a collection, from its link
+      description: |
+        Give the link a Google Maps list is shared by (maps.app.goo.gl/…,
+        google.com/maps/@/data=…!11m…, or google.com/maps/placelists/list/…).
+        The list's public page is read on the server, and each place in it is
+        resolved the way add_items resolves a place (plans/32, plans/38): by
+        its name, address, and point, proven by its Maps customer id. The
+        places go into a new collection titled as the list (or `title`), in
+        the list's order, each with the list's note and the list as its
+        source; or into `collection_id`, appended. The list's owner is not
+        recorded. At most 100 places are read (`truncated` says the list had
+        more) and about 25 seconds are spent resolving; places not reached
+        come back `not_reached`, and sending the same link with the
+        `collection_id` the first call made picks them up, the places already
+        there coming back `already`. Places that could not be settled come
+        back `unresolved` with their candidates: add the right one with
+        add_items. Only a list its owner shared by link or made public can be
+        read; any other answers 404. Counts against the hourly budget as one
+        write per place.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              additionalProperties: false
+              properties:
+                url: { type: string, maxLength: 2000, description: "The list's share link." }
+                collection_id: { $ref: "#/components/schemas/Id", description: "Add to this collection, which the caller can edit, instead of making a new one." }
+                title: { type: string, minLength: 1, maxLength: 200, description: "The new collection's title; the list's own title when omitted." }
+      responses:
+        "200":
+          description: The collection and what happened to each place, in the list's order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collection_id, list, results]
+                properties:
+                  collection_id: { $ref: "#/components/schemas/Id" }
+                  list:
+                    type: object
+                    required: [title, count, read, truncated, url]
+                    properties:
+                      title: { type: string }
+                      description: { type: string }
+                      count: { type: integer, description: "How many places Google says the list has." }
+                      read: { type: integer, description: "How many were read: at most 100." }
+                      truncated: { type: boolean }
+                      url: { type: string, description: "The list's own page, kept as each item's source." }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [index, name, status]
+                      properties:
+                        index: { type: integer }
+                        name: { type: string }
+                        address: { type: string }
+                        status: { type: string, enum: [added, already, duplicate, unresolved, not_reached] }
+                        entity_id: { $ref: "#/components/schemas/Id" }
+                        item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }] }
+                        same_as: { type: integer, description: "With duplicate: the earlier place's index." }
+                        candidates: { type: array, items: { $ref: "#/components/schemas/Candidate" }, description: "With unresolved: what the place might be." }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /collections/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:

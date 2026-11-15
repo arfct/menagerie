@@ -344,6 +344,18 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "import_google_maps_list": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Fetches a public URL the person supplied.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "get_collection": {
       "annotations": {
         "readOnlyHint": true,

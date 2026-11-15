@@ -14,7 +14,7 @@ An entity is typed bytes: a media type, with schema.org `@type` as sub-type for 
 
 | Type | Identity | Form | Preview | Import | Sent because |
 | --- | --- | --- | --- | --- | --- |
-| place | Google Place ID; OSM id; name + coordinates | ld+json Place | map pin | Takeout CSV; Apple Guides link | trip lists |
+| place | Google Place ID; OSM id; name + coordinates | ld+json Place | map pin | Takeout CSV; a Google Maps shared list link (as built, #107); Apple Guides link | trip lists |
 | restaurant | a place with a category | as place | map pin | as place | dinner recs |
 | trail | OSM relation id; geometry hash | GPX | map line | AllTrails GPX | trip hikes |
 | film | IMDb id | JSON | poster card | Letterboxd, IMDb CSV | year-end lists |
