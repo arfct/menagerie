@@ -178,12 +178,24 @@ describe("shared bytes stay visible to everyone who stored them", () => {
   it("adds a re-stored entity to the second person's Saved", async () => {
     const a = await makePerson("first");
     const b = await makePerson("second");
-    const one = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/plain", body: "shared dotfile", title: "dotfile" } });
-    const two = await call("POST", "/entities", { headers: b.headers, body: { media_type: "text/plain", body: "shared dotfile" } });
+    // A shared record (a font's file is one thing, plans/42); what a person writes is theirs alone (plans/62, 1.7).
+    const font = btoa("wOF2 shared font bytes");
+    const one = await call("POST", "/entities", { headers: a.headers, body: { media_type: "font/woff2", bytes_base64: font, title: "font" } });
+    const two = await call("POST", "/entities", { headers: b.headers, body: { media_type: "font/woff2", bytes_base64: font } });
     expect(two.json.id).toBe(one.json.id);
     expect((await call("GET", `/entities/${one.json.id}`, { headers: b.headers })).status).toBe(200);
     expect((await call("GET", `/entities/${one.json.id}/bytes`, { headers: b.headers })).status).toBe(200);
     const saved = await call("GET", "/me/saved", { headers: b.headers });
     expect((saved.json.items as Json[]).map((i) => (i.entity as Json).id)).toContain(one.json.id);
+  });
+
+  it("keeps two people's identical text apart", async () => {
+    const a = await makePerson("first");
+    const b = await makePerson("second");
+    const one = await call("POST", "/entities", { headers: a.headers, body: { media_type: "text/plain", body: "shared dotfile", title: "dotfile" } });
+    const two = await call("POST", "/entities", { headers: b.headers, body: { media_type: "text/plain", body: "shared dotfile" } });
+    expect([one.status, two.status]).toEqual([201, 201]);
+    expect(two.json.id).not.toBe(one.json.id);
+    expect((await call("GET", `/entities/${one.json.id}`, { headers: b.headers })).status).toBe(404);
   });
 });

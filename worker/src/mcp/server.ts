@@ -9,7 +9,7 @@ import { listenStream, resolveSubscriptions, type ListenOptions } from "./listen
 import { promptMessages, prompts } from "./prompts";
 import { ERR, fail, isRequest, negotiate, ok, PROTOCOL_LATEST, type JsonRpcRequest, type JsonRpcResponse } from "./protocol";
 import { listResources, readResource, templates } from "./resources";
-import { describeTool, dispatch, needsConfirmation, requestStateFor, requestStateValid, toolByName, tools } from "./tools";
+import { describeTool, dispatch, toolByName, tools } from "./tools";
 
 // The MCP server: Streamable HTTP at /mcp, stateless, bearer auth. Each POST
 // carries one JSON-RPC message or a batch; the response is JSON, or an SSE
@@ -92,7 +92,7 @@ async function handle(env: Env, ctx: ExecutionContext, viewer: Viewer, authoriza
           serverInfo: SERVER_INFO,
           instructions:
             "You act as the connected person: you see and change exactly what they can. Use resolve_entity before add_items; ask when confidence is low. " +
-            "Tools that widen an audience or delete return input_required; show the message and retry with requestState once the person agrees. " +
+            "Deleting a collection or removing items moves them to Recently deleted for 30 days; list_deleted and restore bring them back. Emptying it, revoking all access, and deleting the account are done in the web app. " +
             "Limits, per token: 360 requests and 360 writes a minute, and 5,000 things written an hour and 20,000 a day (a write costs the number of things in it). " +
             "Use the bulk tools (add_items, update_items, move_items, copy_items, remove_items, set_order, mark_things) rather than one call per thing; on a 429, wait as its message says. " +
             "A Person is a public figure found by a wikidata: or imdb: id (someone the person knows is a Contact); credits answers who did what on a film, series, book, or album. " +
@@ -110,19 +110,7 @@ async function handle(env: Env, ctx: ExecutionContext, viewer: Viewer, authoriza
         if (viewer.clientId !== "session" && !viewer.scopes.includes(t.scope)) {
           return ok(id, { content: [{ type: "text", text: `This token lacks the ${t.scope} scope; reconnect with it to use ${name}.` }], isError: true });
         }
-        // Agreement arrives as the requestState handed out, or as confirm: true from a host without elicitation.
-        const { requestState, confirm, ...rest } = args;
-        const reason = await needsConfirmation(env, t, rest);
-        if (reason && confirm !== true && !(await requestStateValid(env, viewer, t, rest, requestState))) {
-          const state = await requestStateFor(env, viewer, t, rest);
-          return ok(id, {
-            status: "input_required",
-            requestState: state,
-            content: [{ type: "text", text: `${reason} Ask the person, and once they agree call ${name} again with the same arguments plus confirm: true.` }],
-            input: { type: "confirmation", message: reason, tool: name, arguments: rest },
-          });
-        }
-        return ok(id, await dispatch(env, ctx, authorization, t, rest));
+        return ok(id, await dispatch(env, ctx, authorization, t, args));
       }
       case "resources/list":
         return ok(id, { resources: await listResources(env, viewer) });

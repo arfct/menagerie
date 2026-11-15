@@ -6,7 +6,10 @@ import { LIST_MEDIA_TYPE } from "../entities/types";
 // Resources are GET routes under a URI scheme (plans/06). Reads go through
 // the API in process, so roleFor decides what comes back.
 
-export const SCHEME = "collections";
+/** The scheme follows the domain, menagerie.fyi (plans/05, 06). */
+export const SCHEME = "menagerie";
+/** The scheme resources had before; still read, so an agent that kept a URI keeps working. */
+export const OLD_SCHEME = "collections";
 
 export const templates = [
   { uriTemplate: `${SCHEME}://collection/{id}`, name: "Collection", description: "A collection with its items.", mimeType: "application/json" },
@@ -19,7 +22,7 @@ export const fixed = [
   { uri: `${SCHEME}://me`, name: "Me", description: "The connected person.", mimeType: "application/json" },
   { uri: `${SCHEME}://me/saved`, name: "Saved", description: "Everything you have saved, with your marks on each (want, done, own, like).", mimeType: "application/json" },
   { uri: `${SCHEME}://me/feed`, name: "Feed", description: "Activity from the people you added to Friends.", mimeType: "application/json" },
-  { uri: `${SCHEME}://types`, name: "Types", description: "Every type by both of its names, its class and its media types: what to write, the shape of a body, card fields, ancestors, and the identifiers it may carry. collections://types/{type} has one type's full schema.", mimeType: "application/json" },
+  { uri: `${SCHEME}://types`, name: "Types", description: `Every type by both of its names, its class and its media types: what to write, the shape of a body, card fields, ancestors, and the identifiers it may carry. ${SCHEME}://types/{type} has one type's full schema.`, mimeType: "application/json" },
 ];
 
 /** Maps a resource URI to an API path, or null. */
@@ -30,7 +33,7 @@ export function pathForUri(uri: string): string | null {
   } catch {
     return null;
   }
-  if (u.protocol !== `${SCHEME}:`) return null;
+  if (u.protocol !== `${SCHEME}:` && u.protocol !== `${OLD_SCHEME}:`) return null;
   const host = u.hostname || u.pathname.split("/")[0];
   const rest = (u.hostname ? u.pathname : u.pathname.slice(host.length)).replace(/^\/+/, "").split("/").filter(Boolean);
   switch (host) {
@@ -60,7 +63,7 @@ export function pathForUri(uri: string): string | null {
 
 /** The collection id a URI names, for subscriptions. */
 export function collectionIdOf(uri: string): string | null {
-  const m = /^collections:\/\/collection\/([0-9A-Z]{26})$/.exec(uri);
+  const m = /^(?:menagerie|collections):\/\/collection\/([0-9A-Z]{26})$/.exec(uri);
   return m ? m[1]! : null;
 }
 

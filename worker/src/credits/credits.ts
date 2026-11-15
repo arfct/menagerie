@@ -1,5 +1,5 @@
 import type { Env } from "../../workers/env";
-import { addAliases, getAliases, type EntityRow } from "../entities/store";
+import { SYSTEM_OWNER, addAliases, getAliases, type EntityRow } from "../entities/store";
 import { articleKey, articleSection, cached, enwikiTitle, getItems, itemByStatement, itemsForArticles, label, statements, type WikidataItem } from "../wikidata/client";
 import { imagesForItems } from "../wikidata/portraits";
 import { ensurePerson } from "../wikidata/things";
@@ -32,6 +32,14 @@ export const ROLE_PROPERTIES: [CreditRole, string][] = [
 ];
 
 export const CREDITS_TTL_MS = 30 * 86_400_000;
+
+/**
+ * How many shared Person rows one credits read may create (#228): the read
+ * is `x-scope: read`, so what it writes is bounded and written as the
+ * system. People past the budget are still credited by name and Wikidata
+ * id, without a record; a later save that names them makes theirs.
+ */
+export const CREDIT_PEOPLE_BUDGET = 30;
 
 const wikidataUrl = (id: string, property?: string) => `https://www.wikidata.org/wiki/${id}${property ? `#${property}` : ""}`;
 const articleUrl = (title: string) => `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}#Cast`;
@@ -121,10 +129,11 @@ export async function workItem(env: Env, row: EntityRow, fetcher: typeof fetch):
 
 /**
  * The credits of a stored work, cached per Wikidata item for 30 days. Each
- * person with an item gets a shared Person (made by `ownerId` if new) on the
- * read that fills the cache.
+ * person with an item gets a shared Person on the read that fills the
+ * cache, found, or made by the system (no person owns it) while the
+ * per-read budget lasts (#228).
  */
-export async function getCredits(env: Env, row: EntityRow, ownerId: string, fetcher: typeof fetch = fetch): Promise<Credit[]> {
+export async function getCredits(env: Env, row: EntityRow, fetcher: typeof fetch = fetch, budget = CREDIT_PEOPLE_BUDGET): Promise<Credit[]> {
   const id = await workItem(env, row, fetcher);
   if (!id) return [];
   const got = await cached<Credit[]>(env, "credits", `credits/v1/${id}`, CREDITS_TTL_MS, async () => {
@@ -135,15 +144,17 @@ export async function getCredits(env: Env, row: EntityRow, ownerId: string, fetc
     const fallback = await imagesForItems(env, fetcher, [...people.values()]);
     const orders = new Map<CreditRole, number>();
     const out: Credit[] = [];
+    let left = budget;
     for (const d of drafts) {
       const order = (orders.get(d.role) ?? 0) + 1;
       orders.set(d.role, order);
       const item = d.item ? people.get(d.item) : undefined;
       let image: string | null = null;
       if (item) {
-        const person = await ensurePerson(env, ownerId, item, fallback.get(item.id) ?? null);
+        const person = await ensurePerson(env, SYSTEM_OWNER, item, fallback.get(item.id) ?? null, left > 0);
+        if (person?.created) left--;
         try {
-          image = ((JSON.parse(person.body ?? "{}") as { image?: unknown }).image as string | undefined) ?? null;
+          image = ((JSON.parse(person?.entity.body ?? "{}") as { image?: unknown }).image as string | undefined) ?? null;
         } catch {
           image = null;
         }

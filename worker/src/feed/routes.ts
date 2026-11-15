@@ -10,7 +10,7 @@ import { visibleThroughCollection } from "../collections/store";
 import { nowIso, ulid } from "../db/ids";
 import { previewOf } from "../entities/preview";
 import { LIST_MEDIA_TYPE } from "../entities/types";
-import { NEEDS_ATTENTION } from "../social/notify";
+import { NEEDS_ATTENTION, type HeartBatch } from "../social/notify";
 
 // Feed and notifications (plans/03, Sharing, activity, notifications): the
 // feed is a reverse-chronological read of activity by your friends
@@ -138,11 +138,17 @@ notifications.get("/", validated("notifications"), requireScope("read"), async (
     conds.push("n.id < ?");
     binds.push(cursor);
   }
-  const rows = await c.env.DB.prepare(`SELECT n.id, n.read_at, n.created_at, a.* FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE ${conds.join(" AND ")} ORDER BY n.id DESC LIMIT ?`)
+  const rows = await c.env.DB.prepare(`SELECT a.*, n.id, n.read_at, n.created_at, n.attrs AS batch FROM notification n JOIN activity a ON a.seq = n.activity_seq WHERE ${conds.join(" AND ")} ORDER BY n.id DESC LIMIT ?`)
     .bind(...binds, PAGE)
-    .all<ActivityRow & { id: string; read_at: string | null; created_at: string }>();
+    .all<ActivityRow & { id: string; read_at: string | null; created_at: string; batch: string | null }>();
   const activities = await serializeActivities(c.env, viewer, rows.results);
-  const items = rows.results.map((r, i) => ({ id: r.id, activity: activities[i]!, read: r.read_at !== null, created_at: r.created_at }));
+  // A heart notice carries the day's tally (plans/62 decision 7a).
+  const hearts = (r: { batch: string | null }) => {
+    if (!r.batch) return null;
+    const b = JSON.parse(r.batch) as HeartBatch;
+    return { people: b.people_count, hearts: b.hearts };
+  };
+  const items = rows.results.map((r, i) => ({ id: r.id, activity: activities[i]!, read: r.read_at !== null, created_at: r.created_at, hearts: hearts(r) }));
   return c.json({ items, next: rows.results.length === PAGE ? rows.results[rows.results.length - 1]!.id : null });
 });
 
@@ -162,11 +168,17 @@ export const reports = new Hono<ApiEnv>();
 
 reports.post("/", validated("report"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer!;
-  const { target_kind, target_id, reason } = c.var.validated.body as { target_kind: "person" | "collection"; target_id: string; reason: string };
+  const { target_kind, target_id, reason } = c.var.validated.body as { target_kind: "person" | "collection" | "item"; target_id: string; reason: string };
   if (target_kind === "collection") {
     const row = await getCollection(c.env, target_id);
     if (!row || row.media_type !== LIST_MEDIA_TYPE) return c.json({ error: "not_found" }, 404);
+  } else if (target_kind === "item") {
+    // An item from its collection's menu (plans/10), reportable only by someone who can see the collection.
+    const item = await c.env.DB.prepare("SELECT from_id FROM relation WHERE kind = 'member' AND id = ?").bind(target_id).first<{ from_id: string }>();
+    const collection = item ? await getCollection(c.env, item.from_id) : null;
+    if (!collection || !(await collectionRole(c.env, viewer, collection))) return c.json({ error: "not_found" }, 404);
   } else if (!(await getPerson(c.env, target_id))) return c.json({ error: "not_found" }, 404);
-  await c.env.DB.prepare("INSERT INTO report (id, reporter_id, target_kind, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(ulid(), viewer.personId, target_kind === "collection" ? "entity" : "person", target_id, reason, nowIso()).run();
+  const kind = target_kind === "collection" ? "entity" : target_kind === "item" ? "relation" : "person";
+  await c.env.DB.prepare("INSERT INTO report (id, reporter_id, target_kind, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(ulid(), viewer.personId, kind, target_id, reason, nowIso()).run();
   return c.body(null, 202);
 });

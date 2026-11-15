@@ -20,6 +20,8 @@ Plan 38 left places pasted on the web, added by agents, or never shared from a p
 
 **Places.** For each place, in order: a preview the phone sent (checked as plan 38 checks it), one remembered within the week, then, for the top candidate only (one fetch per resolve), its Maps page through the fetcher, asked for with the share parameters, which counts only when it names the place; then an older remembered one, then the website picture. A place stored or added again with nothing read this week is brought up to its Maps page the same way. A server-read preview needs no signed-in sender.
 
+**As built, 2026-11-15 (issue #107).** A JSON answer, asked for with `html`, comes back as `text`: the Google Maps list import asks the fetcher for Google's list call when Google refuses the Worker. Not live until the fetcher is redeployed.
+
 **Secrets.** The token is the Netlify secret `FETCH_TOKEN` and the Worker secret `OG_FETCHER_TOKEN`; `OG_FETCHER_URL` is a var. Unset, the Worker fetches every page itself, as tests do.
 
 ## Not done

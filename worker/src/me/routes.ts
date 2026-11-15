@@ -99,6 +99,8 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 me.put("/marks", validated("markThings"), requireScope("write:collections"), async (c) => {
   const viewer = c.var.viewer!;
   const { entity_ids, ...change } = c.var.validated.body as MarkChange & { entity_ids: string[] };
+  // A like is a heart, given on an item in a collection (plans/62 decision 6): this takes none.
+  if ("like" in change) return c.json({ error: "invalid", message: "mark_things takes no like: a heart is given on an item in a collection, with heart (PUT /hearts)" }, 400);
   const rows = await entitiesById(c.env, entity_ids);
   const visible: string[] = [];
   const skipped: string[] = [];

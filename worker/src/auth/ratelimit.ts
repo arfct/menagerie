@@ -25,9 +25,12 @@ export const LIMITS = {
   dailyThings: 20_000,
   /** Signed-out calls per minute per address (plans/62, decision 5); a page of images is many calls. */
   anonymousCalls: 600,
+<<<<<<< HEAD
   /** Signed-out paste previews per address (#126): a minute's and a day's. */
   previewMinute: 10,
   previewDay: 100,
+=======
+>>>>>>> origin/main
 };
 
 const MINUTE = 60_000;
@@ -153,6 +156,7 @@ export async function limitAnonymous(c: Context<ApiEnv>): Promise<Response | nul
   return c.json({ error: "rate_limited", message: `Too many requests this minute; try again in ${seconds} seconds, or sign in.`, retry_after_seconds: seconds, limit: "minute" }, 429);
 }
 
+<<<<<<< HEAD
 /**
  * The signed-out paste preview's own limit (plans/62, decision 5; #126): a
  * few a minute and a day's worth per address, since each may fetch a page.
@@ -171,6 +175,8 @@ export async function limitPreview(c: Context<ApiEnv>): Promise<Response | null>
   return null;
 }
 
+=======
+>>>>>>> origin/main
 const inMinutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));
 
 /** Applies the write limits to non-GET API requests from a known viewer: the burst limit for everyone, the budget for tokens. */

@@ -17,9 +17,11 @@ import { feed, notifications, reports } from "../feed/routes";
 import { webhooks } from "../webhooks";
 import { bySlug, collections, saved } from "../collections/routes";
 import { entities } from "../entities/routes";
+import { imports } from "../imports/routes";
 import { ranking } from "../ranking/routes";
 import { invites, sharing } from "../sharing/routes";
 import { unsubscribe } from "../email/unsubscribe";
+import { deleted } from "../trash/routes";
 import { validated } from "./spec";
 import { ulid } from "../db/ids";
 import { renderersFor } from "../renderers";
@@ -67,6 +69,7 @@ api.get("/lookup", validated("lookupRecords"), async (c) => {
 api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);
+api.route("/me/deleted", deleted);
 api.route("/entities", entities);
 api.route("/people", people);
 api.route("/people", bySlug);
@@ -84,6 +87,7 @@ api.route("/collections", sharing);
 api.route("/invites", invites);
 api.route("/unsubscribe", unsubscribe);
 api.route("/collections", collections);
+api.route("/imports", imports);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
 // A 500 says nothing about the cause (#226): the message and stack go to

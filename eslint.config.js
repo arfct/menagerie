@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/build/**", "**/dist/**", "**/.react-router/**", "**/routeTree.gen.ts", "**/worker-configuration.d.ts", "**/.wrangler/**", "renderers/vendor/**", "renderers/src/generated/**", "render/public/**", "apple/**", "android/**"] },
+  { ignores: [".worktrees/**", "**/node_modules/**", "**/build/**", "**/dist/**", "**/.react-router/**", "**/routeTree.gen.ts", "**/worker-configuration.d.ts", "**/.wrangler/**", "renderers/vendor/**", "renderers/src/generated/**", "render/public/**", "apple/**", "android/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

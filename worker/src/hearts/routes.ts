@@ -6,19 +6,20 @@ import { record } from "../activity/log";
 import { requireScope, type Viewer } from "../auth/viewer";
 import { collectionRole, getCollection, type CollectionRow, type RelationRow } from "../collections/store";
 import { getEntity } from "../entities/store";
-import { applyMarks } from "../marks/apply";
-import { notify } from "../social/notify";
+import { heartThing, unheartThing } from "../marks/apply";
+import { notifyHeart } from "../social/notify";
 import { partsOf, resolve as resolveType } from "@menagerie/spec/catalog";
 import { readEmoji } from "./emoji";
 import { dropHeart, heartCounts, heartKey, noReactions, putHeart, type HeartTarget, type Reactions } from "./store";
 
 // PUT and DELETE /hearts (plans/61, decision 9): one heart for everything a
-// person can point at in a collection. A heart on a thing on an item is the
-// like mark (plans/25), set through marks so it keeps the thing in Saved; a
-// heart on a part, a comment, or the collection is a like row to it. Each new
-// heart is logged on the collection as `liked`, with its emoji, and tells
-// whoever added the item, wrote the comment, or owns the collection, unless
-// that is the person who hearted (decision 12).
+// person can point at in a collection. A heart on a thing on an item is a
+// like row to the item (plans/62 decision 6), given through marks so it keeps
+// the thing in Saved; a heart on a part, a comment, or the collection is a
+// like row to it. Each new heart is logged on the collection as `liked`, with
+// its emoji, and tells whoever added the item, wrote the comment, or owns the
+// collection, unless that is the person who hearted (decision 12), in one
+// notice per collection per day (plans/62 decision 7a).
 
 export const hearts = new Hono<ApiEnv>();
 
@@ -89,18 +90,18 @@ export async function resolveHeart(env: ApiEnv["Bindings"], viewer: Viewer, body
 /** Sets the viewer's reaction on a resolved target; logs and tells when it is new. */
 export async function giveHeart(env: ApiEnv["Bindings"], viewer: Viewer, r: Resolved, emoji: string | null): Promise<void> {
   if (r.thing) {
-    // The like mark: applyMarks logs and tells for a new one.
-    await applyMarks(env, viewer, r.thing.entityId, { like: true, emoji }, { id: r.thing.item.id, collectionId: r.collection.id, authorId: r.thing.item.author_id });
+    // heartThing logs and tells for a new one.
+    await heartThing(env, viewer, r.thing.item, emoji);
     return;
   }
   if (await putHeart(env, viewer, r.row!, emoji)) {
     const seq = await record(env, { resourceKind: "entity", resourceId: r.collection.id, viewer, verb: "liked", targetKind: r.targetKind, targetId: r.targetId, attrs: { ...r.attrs, ...(emoji ? { emoji } : {}) } });
-    await notify(env, seq, [r.tell], viewer.personId);
+    await notifyHeart(env, seq, r.collection.id, r.tell, viewer.personId);
   }
 }
 
 export async function takeHeart(env: ApiEnv["Bindings"], viewer: Viewer, r: Resolved): Promise<void> {
-  if (r.thing) await applyMarks(env, viewer, r.thing.entityId, { like: false });
+  if (r.thing) await unheartThing(env, viewer, r.thing.item);
   else await dropHeart(env, viewer, r.row!);
 }
 

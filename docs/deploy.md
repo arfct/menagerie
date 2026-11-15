@@ -35,6 +35,15 @@ cd .. && npm run deploy
 
 Run the migration as its own step and read its output: piped or chained, a failed migration can let the deploy run anyway. A deploy from a branch is overwritten by the next push to `main`, so merge it soon after.
 
+A migration that changes or deletes rows follows plan 07's migration rule. Before merging it, from `worker/`:
+
+```
+npx wrangler d1 time-travel info collections --remote          # the bookmark; paste it in the PR
+npx wrangler d1 execute collections --remote --json --command "select count(*) from relation where kind = 'like'"   # each count the migration changes, one statement per call
+```
+
+After the deploy, run the same counts and put both in the PR. To undo the migration's data change: `npx wrangler d1 time-travel restore collections --bookmark=<bookmark> --remote` (it restores the whole database, so later writes are lost too).
+
 The first deploy of the product Worker runs the Durable Object migrations: `TokenRateLimiter` (v2), and the removal of `CollectionCoordinator` (v3, 2026-10-22), whose live updates were dropped in plan 02.
 
 ## Checks after deploy
@@ -47,6 +56,24 @@ The first deploy of the product Worker runs the Durable Object migrations: `Toke
 - `/clients/ios.json` answers with the app's client metadata, and `/oauth/userinfo` answers a bearer token with `sub` and `email`.
 - `/llms.txt`, `/skill.md`, and `/openapi.yaml` answer with the production origin in their text, and `/mcp` opened in a browser shows the guide.
 - Settings lists connected clients; revoking one makes its next tool call fail.
+
+## The 5xx alert
+
+One alert on the Worker's 5xx rate. It cannot be set up in code: `wrangler.jsonc` has no field for an alert, Cloudflare's per-zone "Origin Error Rate" notification does not see responses the Worker itself makes, and there is no built-in Workers error-rate notification. A monitor in the dashboard is the supported route, and the account owner makes it once:
+
+1. Cloudflare dashboard, Artifact account, Observability, Alerts, Monitors, Create a Monitor.
+2. Detection method: Threshold. Dataset: the Workers invocations or HTTP requests dataset the picker offers for this account. Filter to the `collections` Worker (or the host `menagerie.fyi`) and to response status 500 and above.
+3. Condition: more than 5 server errors in 5 minutes. The site is small, so a fixed count beats a ratio, and a ratio alerts on any single error at low traffic. Tighten the count after a month of data.
+4. Destination: the owner's email. Repeat notification interval: 1 hour.
+5. Name it "menagerie 5xx" and save. Use the monitor's preview to confirm it would have fired on a known past error; if there was none, note here that it is untested.
+
+If the picker has no Workers dataset, use Notifications, Add, "Advanced Error Rate" for the `menagerie.fyi` zone, status codes 500 to 599, no grouping, which covers errors Cloudflare sees at the edge.
+
+The steps are tracked in a GitHub issue labeled `user-action`. This page is the procedure; once the monitor exists, add its name and date here.
+
+## Caching
+
+Hashed build files under `/assets/` are served with `Cache-Control: public, max-age=31536000, immutable`, set by `worker/public/_headers` (Workers Assets copies it into the build). Pages and the unhashed files in `public/` keep the platform default and revalidate. `npm run build` fails if the rule is missing from the build or an asset has no content hash; `worker/tests/assets-headers.test.ts` pins the rule.
 
 ## What is logged
 

@@ -157,6 +157,8 @@ Written in `worker/app/components/`, each a Material 3 component by name: `TopBa
 
 Text contrast 4.5:1 and component contrast 3:1 in both palettes, checked by a test over the token file. Hit targets 48 by 48. Focus visible on every interactive element as a 2-pixel `primary` ring with 2-pixel offset. The grid is a list to assistive technology; the view switcher is a radio group; the side sheet traps focus when modal and returns it on close. Every renderer frame has a title.
 
+As built (2026-11-15): `worker/tests/contrast.test.ts` reads the `--md-*` roles from `app/app.css` for the light palette, the chosen dark palette, and the system dark palette (which must match the chosen one), and holds each on-role to 4.5:1 over its role and over every surface, and outline, primary, and error to 3:1 over the page.
+
 ## Build order
 
 One pull request per step, stacked, as plan 07 did.
