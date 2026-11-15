@@ -22,6 +22,7 @@ export type Relationship = { you_share: boolean; shares_with_you: boolean; frien
 /** One of the viewer's addresses and how it signs in (plans/44). */
 export type EmailAddress = { email: string; sign_in: ("google" | "apple" | "email")[]; removable: boolean };
 export type Token = components["schemas"]["Token"];
+export type Deleted = components["schemas"]["Deleted"];
 export type Activity = components["schemas"]["Activity"];
 export type Comment = components["schemas"]["Comment"];
 export type Status = components["schemas"]["Status"];

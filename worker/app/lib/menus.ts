@@ -185,7 +185,8 @@ export function itemEntries(o: {
         deps.snack(`Removed from ${where}`, {
           label: "Undo",
           onClick: async () => {
-            await call("POST", `/collections/${collection.id}/items`, { items: [{ entity_id: e.id, ...(item.note ? { note: item.note } : {}) }] });
+            // From Recently deleted, with its place, note, comments, and hearts (plans/62).
+            await call("POST", `/me/deleted/${item.id}/restore`, {});
             deps.revalidate();
           },
         });
@@ -234,14 +235,19 @@ export function collectionEntries(o: { c: Pick<CollectionSummary, "id" | "title"
       label: "Delete",
       icon: "delete",
       danger: true,
+      // It goes to Recently deleted, so it needs no prompt (plans/62, decision 4).
       onSelect: async () => {
-        const sure = await deps.ask.confirm({ title: `Delete ${c.title}?`, body: "The collection and its notes go for everyone who can see it. The things in it stay in Saved and in any other collection.", confirm: "Delete", danger: true });
-        if (!sure) return;
         const res = await call("DELETE", `/collections/${c.id}`);
         if (!res.ok) return failed(deps, "delete it", res);
         if (here.startsWith(path)) deps.navigate("/collections");
         deps.revalidate();
-        deps.snack(`Deleted ${c.title}`);
+        deps.snack(`Moved ${c.title} to Recently deleted`, {
+          label: "Undo",
+          onClick: async () => {
+            await call("POST", `/me/deleted/${c.id}/restore`, {});
+            deps.revalidate();
+          },
+        });
       },
     });
   }

@@ -1,8 +1,5 @@
-import { useState } from "react";
 import { useAction } from "../../lib/action";
-import { plural } from "../../lib/format";
 import { collectionWrite } from "../../server/collections";
-import { Dialog } from "../Dialog";
 import { Icon } from "../Icon";
 import { Menu, MenuItem } from "../Menu";
 import { useCollectionContext } from "./context";
@@ -11,7 +8,6 @@ import { useCollectionContext } from "./context";
 export function SelectMode() {
   const ctx = useCollectionContext();
   const act = useAction(collectionWrite, { extra: { collection_id: ctx.data.collection.id }, scope: "items" });
-  const [confirmRemove, setConfirmRemove] = useState(false);
   const { selected, setSelected, items, data } = ctx;
   const all = selected.size === items.length && items.length > 0;
   const targets = ctx.collections.filter((c) => (c.role === "admin" || c.role === "edit") && c.id !== data.collection.id);
@@ -36,17 +32,8 @@ export function SelectMode() {
           {targets.map((c) => <MenuItem key={c.id} icon="bookmarks" disabled={!selected.size} onClick={() => submit({ intent: "move_to", to: c.id, item_id: ids })}>{c.title}</MenuItem>)}
         </Menu>
       )}
-      <button type="button" className="btn btn-icon" aria-label="Remove" disabled={!selected.size} onClick={() => setConfirmRemove(true)}><Icon name="delete" /></button>
-      {confirmRemove && (
-        <Dialog title={`Remove ${plural(selected.size, "item")}?`} onClose={() => setConfirmRemove(false)} actions={
-          <>
-            <button type="button" className="btn btn-text" onClick={() => setConfirmRemove(false)}>Cancel</button>
-            <button type="button" className="btn btn-error" onClick={() => { submit({ intent: "remove", item_id: ids }); setConfirmRemove(false); }}>Remove</button>
-          </>
-        }>
-          <p className="body-large">They leave this collection. The things themselves stay wherever else they are.</p>
-        </Dialog>
-      )}
+      {/* Removed items go to Recently deleted, so removing needs no prompt (plans/62, decision 4). */}
+      <button type="button" className="btn btn-icon" aria-label="Remove" disabled={!selected.size} onClick={() => submit({ intent: "remove", item_id: ids })}><Icon name="delete" /></button>
     </div>
   );
 }
