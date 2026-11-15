@@ -11,21 +11,31 @@ import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 
 // The bell (plans/49): only what asks for the person's attention, a
-// collection shared with them or handed to them, or someone asking to see one
-// of theirs. Friends'
+// collection shared with them or handed to them, someone asking to see one
+// of theirs, or the day's hearts on what they made in a collection, one line
+// per collection per day (plans/62 decision 7a). Friends'
 // news stays on Sharing, comments on the collection. A dot, not a count, and
 // nothing urgent (plans/05): opening it marks what it shows read.
 
-interface Note { id: string; activity: Activity; read: boolean; created_at: string }
+interface Note { id: string; activity: Activity; read: boolean; created_at: string; hearts?: { people: number; hearts: number } | null }
 
 const nameOf = (p: Person | null | undefined) => (p ? p.display_name || `@${p.handle}` : "Someone");
 
-/** What happened, in words, and where to go about it; null for anything the bell doesn't tell. */
-export function toldOf(a: Activity): { text: string; to: string } | null {
+/**
+ * What happened, in words, and where to go about it; null for anything the
+ * bell doesn't tell. `who` is false when the line names a count of people
+ * rather than the actor.
+ */
+export function toldOf(a: Activity, hearts?: Note["hearts"]): { text: string; to: string; who?: false } | null {
   const c = a.collection;
   if (!c) return null;
   const attrs = (a.attrs ?? {}) as { role?: string; by_request?: boolean };
   const title = c.title || "a collection";
+  if (a.verb === "liked") {
+    if (!hearts) return null;
+    if (hearts.people > 1) return { text: `${hearts.people} people hearted things in ${title}`, to: collectionPath(c, false), who: false };
+    return { text: `hearted ${hearts.hearts > 1 ? `${hearts.hearts} things` : "something"} in ${title}`, to: collectionPath(c, false) };
+  }
   if (a.verb === "granted") {
     if (attrs.by_request) return { text: `let you into ${title}`, to: collectionPath(c, false) };
     if (attrs.role === "edit" || attrs.role === "admin") return { text: `invited you to edit ${title}`, to: collectionPath(c, false) };
@@ -74,7 +84,7 @@ export function Bell({ unread, variant, tooltip }: { unread: number; variant: "r
       {dot && <span className="bell-dot" aria-hidden />}
     </span>
   );
-  const shown = (notes ?? []).map((n) => ({ n, told: toldOf(n.activity) })).filter((x) => x.told);
+  const shown = (notes ?? []).map((n) => ({ n, told: toldOf(n.activity, n.hearts) })).filter((x) => x.told);
   return (
     <Popover
       trigger={variant === "rail" ? <>{glyph}<span className="rail-hint">Notifications</span></> : glyph}
@@ -102,7 +112,7 @@ export function Bell({ unread, variant, tooltip }: { unread: number; variant: "r
                   {n.activity.actor ? <Avatar person={n.activity.actor} size={32} /> : <span className="tile h-8 w-8 rounded-full" />}
                   <span className="min-w-0 grow">
                     <span className={`body-medium block ${n.read ? "" : "font-medium"}`}>
-                      <b className="font-medium">{nameOf(n.activity.actor)}</b> {told!.text}
+                      {told!.who === false ? told!.text : <><b className="font-medium">{nameOf(n.activity.actor)}</b> {told!.text}</>}
                     </span>
                     <span className="label-small muted">{timeAgo(n.created_at)}</span>
                   </span>

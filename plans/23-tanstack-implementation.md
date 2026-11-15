@@ -20,7 +20,7 @@ The web app moves from React Router 7 in framework mode to TanStack Start, with 
 
 **View transitions keep working.** The thumbnail of the item being opened or closed carries the shared name. A small store records which item is in motion, set before the navigation starts, so the name is on exactly one element in each snapshot.
 
-**Forms become calls.** Form submissions become calls to server functions with the form's data, through one small hook that submits, invalidates, and reports errors. Sign-in keeps a plain form that posts straight to its server function, so it works before JavaScript loads.
+**Forms become calls.** Form submissions become calls to server functions with the form's data, through one small hook that submits, invalidates, and reports errors. Sign-in keeps a plain form that posts straight to its server function, so it works before JavaScript loads. (As built 2026-11-15: without JavaScript the form posts to `/login`, which the Worker answers itself (`src/auth/loginForm.ts`) and redirects back with the result.)
 
 ## What changes for people
 

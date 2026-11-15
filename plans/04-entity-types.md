@@ -39,7 +39,7 @@ An entity is typed bytes: a media type, with schema.org `@type` as sub-type for 
 | Gmail filter | hash | XML | text | XML export | kept, not sent |
 | Chrome search | URL template | JSON | text | none | none observed |
 
-Registry mode by identity: global for public identifiers and exact hashes (place, film, music, palette, HTML site, prompt, terminal, keyboard, workout); global with per-person override where identifiers split or match fuzzily (book, trail, product, app, recipe, wine, font, link); personal where nothing is sent (Gmail filter, Chrome search, contact).
+Registry mode by identity: global for public identifiers and exact hashes (place, film, music, palette, HTML site, prompt, terminal, keyboard, workout); global with per-person override where identifiers split or match fuzzily (book, trail, product, app, recipe, wine, font, link); personal where nothing is sent (Gmail filter, Chrome search, contact). As built (plan 62, 1.7): what a person writes (markdown, plain text, HTML, prompts, and the config types) is personal, so two people's identical bytes are two rows; migration 0027 moved existing rows.
 
 ## Setups are a collection kind
 

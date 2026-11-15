@@ -126,7 +126,7 @@ describe("add_items with two same-name places", () => {
 
   it("resolve_entity carries same_name to the caller", async () => {
     stubPlaces([GRAHAM, SUNSET]);
-    const r = await call("POST", "/entities/resolve", { env: withKey, body: { type: LD_JSON, hint: { text: "Win Son", neighborhood: "Brooklyn" } } });
+    const r = await call("POST", "/entities/resolve", { headers: (await makePerson("resolver")).headers, env: withKey, body: { type: LD_JSON, hint: { text: "Win Son", neighborhood: "Brooklyn" } } });
     expect(r.status).toBe(200);
     expect((r.json.candidates as Json[]).map((x) => x.same_name)).toEqual([2, 2]);
   });

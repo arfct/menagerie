@@ -13,8 +13,8 @@ import { nowIso, secret } from "../db/ids";
 import { acceptEmailInvite, describeEmailInvite, findEmailInvite, inviteFootnote, newInviteToken, personWithEmail } from "./emailInvites";
 
 // Grants, links, and the ACL view on a collection. Invites and access
-// requests arrive in step 11. Confirmation for public grants and revoke-all
-// is the MCP layer's (step 6); the API performs what a session asks.
+// requests arrive in step 11. Revoking all access is permanent, so it is the
+// web app's: an agent's token is refused it (plans/62, decision 4).
 
 export const sharing = new Hono<ApiEnv>();
 
@@ -121,6 +121,8 @@ sharing.delete("/:id/grants", validated("revoke"), requireScope("share"), async 
   if (r instanceof Response) return r;
   const body = c.var.validated.body as { principal_kind?: GrantRow["principal_kind"]; principal_id?: string; all?: true };
   if (body.all) {
+    // It ends the old link for good, so it is done in the web app; the MCP tool does not take `all` (plans/62, decision 4).
+    if (c.var.viewer!.clientId !== "session") return c.json({ error: "forbidden", message: "Removing all access is done in the web app" }, 403);
     await dropAllGrants(c.env, r.row.id);
     await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "revoked", attrs: { all: true } });
     return c.body(null, 204);

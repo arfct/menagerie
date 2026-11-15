@@ -2,6 +2,8 @@
 
 _Plan 61. 2026-11-10. Proposed, not built; revised the same day: hearts are given in a collection only, a Recast takes one per casting, and the heart is the default reaction with other emoji a switch away. Generalizes the like of [25](25-marks.md) (the heart is the like mark) and [22](22-comments.md) (likes on comments) into one heart for everything a person can point at, including parts of a thing's body. The first new case is a role in a Recast ([59](59-dreamcast.md), [60](60-recast-pictures-and-hearts.md)). Siblings: [21](21-marbles-as-currency.md) (credit to whoever added), [49](49-the-bell.md) (what the bell holds), [17](17-fast-by-default.md) (the trip budget)._
 
+_As built 2026-11-15 ([62](62-review-and-next-steps.md) decisions 6 and 7a, #227, #223): decision 2 now holds for things too. A heart on a thing is a `like` row to the item (to_kind relation, to_id the item), so the same thing in two collections has two hearts; migration 0026 re-keys the old rows. A thing's like is read through items in collections the viewer can open, counts leave out people whose marks are Only me, `mark_things` takes no like, and the maker hears of a day's hearts in a collection as one bell line._
+
 ## Summary
 
 The product has three hearts today, stored three ways. A heart on a thing is a `like` mark from the person to the entity, remembering the item it was given on. A heart on a comment is a `reaction` row with the fixed emoji `like`. An old `/reactions` call still sets any emoji on an item. Nothing else can be hearted: not a collection, not a person, not a part of a thing such as one role in a Recast.

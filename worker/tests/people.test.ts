@@ -6,54 +6,13 @@ import { resolveHint } from "../src/resolvers";
 import { parseWikidataRef, parseWikipediaUrl } from "../src/wikidata/things";
 import { WIKIMEDIA_UA } from "../src/wikidata/client";
 import { call, makePerson, type Json } from "./helpers";
-import ropeCast from "./fixtures/cast/rope.wikitext?raw";
-import ropeFilm from "./fixtures/cast/rope-film.json";
-import ropePeople from "./fixtures/cast/rope-people.json";
+import { ITEMS, wikimedia } from "./wikimedia";
 
 // Plan 58, steps 1 to 3: a Person is a public figure, one shared record per
 // Wikidata or IMDb id; Wikidata and Wikipedia links make things of the
 // catalog type their item is; credits reads Rope from Wikidata and its
 // article. Every Wikimedia request is answered here from fixtures read from
 // Wikidata and Wikipedia; nothing reaches the network.
-
-type Entities = Record<string, Record<string, unknown>>;
-const ITEMS: Entities = { ...(ropeFilm as { entities: Entities }).entities, ...(ropePeople as { entities: Entities }).entities };
-/** Which catalog classes each item reaches by P31/P279*, as the query service answers. */
-const CLASSES: Record<string, string[]> = { Q109564: ["Q11424"], ...Object.fromEntries(Object.keys((ropePeople as { entities: Entities }).entities).map((q) => [q, ["Q5"]])) };
-
-/** Wikidata's and Wikipedia's APIs over the fixtures; anything else refused. Logs each URL and its User-Agent. */
-function wikimedia(log: { url: string; ua: string | null }[] = []): typeof fetch {
-  return async (input, init) => {
-    const url = new URL(String(input));
-    log.push({ url: url.toString(), ua: new Headers(init?.headers).get("user-agent") });
-    const p = url.searchParams;
-    if (url.hostname === "www.wikidata.org" && p.get("action") === "wbgetentities" && p.get("ids")) {
-      return Response.json({ entities: Object.fromEntries(p.get("ids")!.split("|").map((id) => [id, ITEMS[id] ?? { id, missing: "" }])) });
-    }
-    if (url.hostname === "www.wikidata.org" && p.get("action") === "wbgetentities" && p.get("sites") === "enwiki") {
-      const titles = p.get("titles")!.split("|");
-      const found = Object.values(ITEMS).filter((e) => titles.includes((e.sitelinks as Record<string, { title: string }> | undefined)?.enwiki?.title ?? ""));
-      return Response.json({ entities: Object.fromEntries(found.length ? found.map((e) => [e.id, e]) : [["-1", { missing: "" }]]) });
-    }
-    if (url.hostname === "www.wikidata.org" && p.get("list") === "search") {
-      return Response.json({ query: { search: p.get("srsearch") === "haswbstatement:P345=tt0040746" ? [{ title: "Q109564" }] : [] } });
-    }
-    if (url.hostname === "www.wikidata.org" && p.get("action") === "wbsearchentities") {
-      return Response.json({ search: [{ id: "Q109564", label: "Rope", description: "1948 film by Alfred Hitchcock" }, { id: "Q102462", label: "James Stewart", description: "American actor (1908–1997)" }] });
-    }
-    if (url.hostname === "query.wikidata.org") {
-      const query = new URLSearchParams(String(init?.body)).get("query") ?? "";
-      const items = [...query.matchAll(/wd:(Q\d+)/g)].map((m) => m[1]!);
-      const bindings = items.flatMap((i) => (CLASSES[i] ?? []).filter((c) => query.includes(`wd:${c} `) || query.includes(`wd:${c} }`)).map((c) => ({ item: { value: `http://www.wikidata.org/entity/${i}` }, class: { value: `http://www.wikidata.org/entity/${c}` } })));
-      return Response.json({ results: { bindings } });
-    }
-    if (url.hostname === "en.wikipedia.org" && p.get("page") === "Rope (film)") {
-      if (p.get("prop") === "sections") return Response.json({ parse: { sections: [{ line: "Plot", index: "1" }, { line: "Cast", index: "2" }, { line: "Production", index: "3" }] } });
-      if (p.get("prop") === "wikitext" && p.get("section") === "2") return Response.json({ parse: { wikitext: { "*": ropeCast } } });
-    }
-    throw new TypeError(`fetch failed: ${url}`);
-  };
-}
 
 let films = 0;
 const rope = () =>
@@ -130,11 +89,11 @@ describe("Wikidata identity (plans/58, decision 3)", () => {
     }
   });
 
-  it("points a link at the film already stored under its IMDb id, which gains the Wikidata alias on save", async () => {
+  it("points a link at the film already stored under its IMDb id, which gains the Wikidata alias when the server saves it (#228)", async () => {
     const stored = await rope();
     const [c] = await resolveHint(env, null, { type: LD_JSON, hint: { uri: "wikidata:Q109564" } });
     expect(c!.entity_id).toBe(stored.entity.id);
-    const again = await putEntity(env, { mediaType: LD_JSON, subtype: "Movie", bytes: new TextEncoder().encode(JSON.stringify({ "@type": "Movie", name: "Rope", x: films })), aliases: ["wikidata:Q109564", "imdb:tt0040746"], ownerId: "other" });
+    const again = await putEntity(env, { mediaType: LD_JSON, subtype: "Movie", bytes: new TextEncoder().encode(JSON.stringify({ "@type": "Movie", name: "Rope", x: films })), aliases: ["wikidata:Q109564", "imdb:tt0040746"], ownerId: "other", serverAliases: true });
     expect(again.entity.id).toBe(stored.entity.id);
     expect(await getAliases(env, stored.entity.id)).toContain("wikidata:Q109564");
   });
@@ -197,14 +156,15 @@ describe("credits (plans/58, decision 4)", () => {
 
 describe("lookup (plans/58, decision 6)", () => {
   it("finds people by name, kept to the class", async () => {
-    const res = await call("GET", "/lookup?class=Person&q=James%20Stewart");
+    const { headers } = await makePerson("looker");
+    const res = await call("GET", "/lookup?class=Person&q=James%20Stewart", { headers });
     expect(res.status).toBe(200);
     expect(res.json.q).toBe("James Stewart");
     const results = res.json.results as Json[];
     expect(results.map((r) => r.sameAs)).toEqual(["wikidata:Q102462"]);
     expect(results[0]).toMatchObject({ name: "James Stewart" });
     expect(String(results[0]!.image)).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\//);
-    expect((await call("GET", "/lookup?class=Movie&q=Rope")).json.results).toMatchObject([{ sameAs: "wikidata:Q109564" }]);
-    expect((await call("GET", "/lookup?class=Recipe&q=Rope")).status).toBe(400);
+    expect((await call("GET", "/lookup?class=Movie&q=Rope", { headers })).json.results).toMatchObject([{ sameAs: "wikidata:Q109564" }]);
+    expect((await call("GET", "/lookup?class=Recipe&q=Rope", { headers })).status).toBe(400);
   });
 });

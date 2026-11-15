@@ -6,8 +6,7 @@ import { stripTags } from "../resolvers/html";
 import { nowIso } from "../db/ids";
 import { googleComposite } from "../images/collage";
 import { applyCanonicalPage, canonicalPage, recallMapsPreview } from "./page";
-import { addAliases, type EntityRow } from "./store";
-import { checkAlias } from "@menagerie/spec/catalog";
+import type { EntityRow } from "./store";
 import { loadSources, matchLink, sourceOf, WEB_ABOUT_RANK } from "./link-sources";
 
 // Anchors (plans/50): the links that define a thing and supply its data, a
@@ -15,9 +14,9 @@ import { loadSources, matchLink, sourceOf, WEB_ABOUT_RANK } from "./link-sources
 // Wikipedia article, the thing's own page. Each keeps what its link
 // preview said when it was last read, and the thing's page shows each the
 // way iOS shows a link preview, so the picture and the words read as the
-// source's, linked to the source. An anchor is not identity, though its
-// canonical URL is kept as an alias, so resolving the link again finds the
-// thing. A Knowledge Graph id is kept only inside its URL, never as an
+// source's, linked to the source. An anchor is not identity: a link someone
+// adds never becomes an alias, so it cannot change what a shared record
+// answers to (plans/50; #228). A Knowledge Graph id is kept only inside its URL, never as an
 // identifier of its own.
 
 /** A link_source kind (plans/56), or "web" for a thing's own page and for links no source recognizes. */
@@ -351,8 +350,9 @@ const stale = (a: Pick<AnchorRow, "fetched_at">) => !a.fetched_at || Date.now() 
  * (after redirects, and its rel=canonical). The row takes the canonical URL,
  * the source's kind, and is read again; it is dropped when the thing already
  * has that link, and left as it is when another thing does. The identifier
- * the link names joins the thing's aliases. Returns the canonical URL, or
- * null when nothing changed.
+ * the link names does not join the thing's aliases: a link someone added is
+ * not identity (#228). Returns the canonical URL, or null when nothing
+ * changed.
  */
 export async function upgradeAnchor(env: Env, row: Pick<EntityRow, "id" | "media_type" | "subtype" | "scope">, a: Pick<AnchorRow, "url" | "canonical">, snap: Pick<PageSnapshot, "final_url" | "canonical_url"> | null = null): Promise<string | null> {
   if (a.canonical !== 0) return null;
@@ -375,7 +375,6 @@ export async function upgradeAnchor(env: Env, row: Pick<EntityRow, "id" | "media
       .bind(m.url, m.kind, m.site.slice(0, 100), row.id, a.url)
       .run();
   }
-  if (m.alias && !checkAlias({ media_type: row.media_type, subtype: row.subtype }, m.alias)) await addAliases(env, row.id, row.scope, [m.alias]).catch(() => []);
   return m.url;
 }
 

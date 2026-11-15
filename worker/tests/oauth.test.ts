@@ -140,9 +140,9 @@ describe("OAuth 2.1", () => {
     const collection = created.body.result!.structuredContent as Json;
     const activity = await call("GET", `/collections/${collection.id}/activity`, { headers: p.headers });
     expect((activity.json.items as Json[])[0]).toMatchObject({ verb: "created", via: "Host Assistant" });
-    // The wide-audience tool still asks.
+    // Making it public does not ask (plans/62, decision 4).
     const pub = await rpc(tokens.access_token, "tools/call", { name: "grant", arguments: { id: collection.id, principal_kind: "public", role: "view" } });
-    expect(pub.body.result!.status).toBe("input_required");
+    expect(pub.body.result!.status).toBeUndefined();
     // Settings lists the connected client.
     const list = await call("GET", "/me/tokens", { headers: { cookie } });
     expect((list.json.items as Json[]).some((t) => t.client_name === "Host Assistant")).toBe(true);

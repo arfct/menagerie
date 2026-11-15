@@ -63,14 +63,15 @@ describe("entity store", () => {
   it("resolves an alias and reports one that names another entity", async () => {
     const a = await makePerson("ada");
     const one = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: enc('{"name":"One"}'), ownerId: a.id, aliases: ["google-place:AAA", "https://example.com/one?utm_source=x#frag"] });
-    // The same place id names the same place, whatever the bytes say (plans/18): the second save is the first record, and brings its other alias along.
+    // The same place id names the same place, whatever the bytes say (plans/18): the second save is the first record. A shared record's aliases are its first writer's and the server's (#228), so the other alias is reported, not added.
     const two = await putEntity(env, { mediaType: LD_JSON, subtype: "Place", bytes: enc('{"name":"Two"}'), ownerId: a.id, aliases: ["google-place:AAA", "osm:node/1"] });
     expect(two.created).toBe(false);
     expect(two.entity.id).toBe(one.entity.id);
     expect(two.aliasConflicts).toEqual([]);
+    expect(two.aliasesNotAdded).toEqual(["osm:node/1"]);
     expect((await findByAlias(env, "GOOGLE-PLACE:AAA", [""])).map((r) => r.id)).toEqual([one.entity.id]);
     expect((await findByAlias(env, "https://EXAMPLE.com/one", [""])).map((r) => r.id)).toEqual([one.entity.id]);
-    expect((await findByAlias(env, "osm:node/1", [""])).map((r) => r.id)).toEqual([one.entity.id]);
+    expect(await findByAlias(env, "osm:node/1", [""])).toEqual([]);
   });
 
   it("canonicalizes JSON and normalizes URLs", () => {
@@ -142,7 +143,7 @@ describe("/api/entities", () => {
     expect((asBob.json.items as Json[]).map((i) => i.title)).toEqual(["Devoción Coffee"]);
     const asAda = await call("GET", "/entities/search?q=devoci", { headers: a.headers });
     expect((asAda.json.items as Json[]).map((i) => i.title).sort()).toEqual(["Devoción Coffee", "Devoción notes"]);
-    const byAlias = await call("GET", "/entities/search?q=google-place:DEVO");
+    const byAlias = await call("GET", "/entities/search?q=google-place:DEVO", { headers: b.headers });
     expect((byAlias.json.items as Json[]).map((i) => i.title)).toEqual(["Devoción Coffee"]);
   });
 
@@ -150,15 +151,15 @@ describe("/api/entities", () => {
     const a = await makePerson("ada");
     const created = await call("POST", "/entities", { body: { media_type: LD_JSON, subtype: "Place", body: '{"name":"Variety"}', title: "Variety Coffee", aliases: ["google-place:VARIETY", "https://maps.example/variety"] }, headers: a.headers });
     const id = created.json.id;
-    const byUri = await call("POST", "/entities/resolve", { body: { type: LD_JSON, hint: { uri: "google-place:VARIETY" } } });
+    const byUri = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, hint: { uri: "google-place:VARIETY" } } });
     expect((byUri.json.candidates as Json[])[0]).toMatchObject({ entity_id: id, confidence: 1 });
-    const byUrl = await call("POST", "/entities/resolve", { body: { type: LD_JSON, hint: { url: "https://maps.example/variety?utm_source=chat" } } });
+    const byUrl = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, hint: { url: "https://maps.example/variety?utm_source=chat" } } });
     expect((byUrl.json.candidates as Json[])[0]).toMatchObject({ entity_id: id });
-    const byBody = await call("POST", "/entities/resolve", { body: { type: LD_JSON, hint: { body: '{ "name" : "Variety" }' } } });
+    const byBody = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, hint: { body: '{ "name" : "Variety" }' } } });
     expect((byBody.json.candidates as Json[])[0]).toMatchObject({ entity_id: id, confidence: 1 });
-    const byText = await call("POST", "/entities/resolve", { body: { type: LD_JSON, hint: { text: "variety coffee" } } });
+    const byText = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, hint: { text: "variety coffee" } } });
     expect((byText.json.candidates as Json[])[0]).toMatchObject({ entity_id: id, confidence: 0.9 });
-    const none = await call("POST", "/entities/resolve", { body: { type: LD_JSON, hint: { text: "nothing here" } } });
+    const none = await call("POST", "/entities/resolve", { headers: a.headers, body: { type: LD_JSON, hint: { text: "nothing here" } } });
     expect(none.json.candidates).toEqual([]);
   });
 

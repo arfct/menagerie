@@ -6,7 +6,7 @@ import { step, startFollowing, type FollowEvent, type FollowState } from "./foll
 import { SignedOut } from "./http";
 import { platform } from "./platform";
 import type { Tab } from "./platform/types";
-import { pageMessage, payloadFor, type SharePayload } from "./share";
+import { deliverable, pageMessage, payloadFor, type SharePayload } from "./share";
 import { tokenStore, TOKENS_KEY } from "./tokens";
 import type { PageData } from "./types";
 
@@ -135,7 +135,7 @@ window.addEventListener("message", (e) => {
     case "ready":
       showing = m.page;
       if (m.page === "panel") void tellTab();
-      else if (sharing) post(sharing);
+      else if (sharing) void deliverable(sharing, () => api.accessToken()).then((fresh) => (fresh ? post(fresh) : void boot()), (e: unknown) => (notice.textContent = errorText(e)));
       return;
     case "save":
       void share();

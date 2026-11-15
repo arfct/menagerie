@@ -20,6 +20,10 @@ export async function apiCall<T = unknown>(path: string, init: RequestInit & { j
   if (cookie) headers.set("cookie", cookie);
   const auth = request.headers.get("authorization");
   if (auth) headers.set("authorization", auth);
+  // The visitor's address, so a signed-out page render counts against the
+  // same per-address limit as a direct call (plans/62, decision 5).
+  const address = request.headers.get("cf-connecting-ip");
+  if (address) headers.set("cf-connecting-ip", address);
   headers.set("accept", "application/json");
   let body = init.body;
   if (init.json !== undefined) {

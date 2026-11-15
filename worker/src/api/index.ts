@@ -20,7 +20,9 @@ import { entities } from "../entities/routes";
 import { ranking } from "../ranking/routes";
 import { invites, sharing } from "../sharing/routes";
 import { unsubscribe } from "../email/unsubscribe";
+import { deleted } from "../trash/routes";
 import { validated } from "./spec";
+import { ulid } from "../db/ids";
 import { renderersFor } from "../renderers";
 
 // The API. Every route is one operation in spec/openapi.yaml and, where the
@@ -66,6 +68,7 @@ api.get("/lookup", validated("lookupRecords"), async (c) => {
 api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);
+api.route("/me/deleted", deleted);
 api.route("/entities", entities);
 api.route("/people", people);
 api.route("/people", bySlug);
@@ -85,7 +88,10 @@ api.route("/unsubscribe", unsubscribe);
 api.route("/collections", collections);
 
 api.notFound((c) => c.json({ error: "not_found" }, 404));
+// A 500 says nothing about the cause (#226): the message and stack go to
+// the log under an id, and the caller gets the id to quote.
 api.onError((err, c) => {
-  console.error(err);
-  return c.json({ error: "internal", message: err.message }, 500);
+  const id = ulid();
+  console.error(JSON.stringify({ kind: "error", id, method: c.req.method, path: new URL(c.req.url).pathname, name: err.name, message: err.message, stack: err.stack }));
+  return c.json({ error: "internal", message: `Something went wrong. If it keeps happening, quote ${id}.`, id }, 500);
 });

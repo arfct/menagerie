@@ -310,6 +310,7 @@ function AccountMenu({ me }: { me: Person }) {
       </div>
       <MenuLink icon="person" to={personPath(me.handle)}>Profile</MenuLink>
       <MenuLink icon="tune" to="/settings">Settings</MenuLink>
+      <MenuLink icon="delete" to="/deleted">Recently deleted</MenuLink>
       <MenuItem icon="agent" onClick={connectAgent}>Connect an agent</MenuItem>
       <MenuLink icon="help" to="/support">Support</MenuLink>
       <MenuSeparator />
