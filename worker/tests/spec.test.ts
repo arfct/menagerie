@@ -30,6 +30,11 @@ describe("spec/openapi.yaml", () => {
     expect(unserved).toEqual([]);
   });
 
+  it("tells agents a place's picture is its Maps photo first, its website's only without one (plans/38, 39)", () => {
+    const resolve = tools.find((t) => t.name === "resolve_entity")!;
+    expect(resolve.description).toMatch(/for a place, its Google Maps\s+photo when one was read, else its website's/);
+  });
+
   it("gives every tool a scope and a flat input object", () => {
     for (const t of tools) {
       expect(t.scope, t.name).toMatch(/^(read|write:collections|write:social|share)$/);

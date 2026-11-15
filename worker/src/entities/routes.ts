@@ -439,7 +439,7 @@ entities.put("/:id/note", validated("annotate"), requireScope("write:collections
 entities.get("/:id/export", validated("exportEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  const { format } = c.var.validated.query as { format: "link" | "json" | "native" };
+  const { format } = c.var.validated.query as { format: "link" | "json" | "native" | "text" };
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   if (format === "link") {
@@ -449,6 +449,19 @@ entities.get("/:id/export", validated("exportEntity"), async (c) => {
   }
   if (format === "json") {
     return c.json({ ...(await serializeEntity(c.env, row)), body: new TextDecoder().decode(bytes) });
+  }
+  if (format === "text") {
+    // The type's own plain-text export, where its renderer has one (plans/59).
+    const { textExport } = await import("@menagerie/renderers/text-export");
+    const text = textExport(registry, row.media_type, row.subtype, new TextDecoder().decode(bytes));
+    if (text === null) return c.json({ error: "invalid", message: "This type has no text export" }, 400);
+    return new Response(text, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${(row.title ?? row.id).replace(/[^\w.-]+/g, "_")}.txt"`,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   const type = typeFor(row.media_type, row.subtype);
   return new Response(bytes as BodyInit, {

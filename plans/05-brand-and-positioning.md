@@ -63,6 +63,8 @@ The API and MCP server live on subdomains of `menagerie.fyi`. User content rende
 
 Decided 2026-09-21: h-feed and h-entry on every public and link-shared collection page, with a parser test in the build. View-source on a collection returns the collection.
 
+As built (2026-11-15): the list row and the grid card each carry `h-entry` with `p-name`, `u-url`, `p-summary`, and the note as `e-content`, inside the page's `h-feed`; `worker/tests/microformats.test.tsx` server-renders them and reads them back with a microformats2 parser, and fails on any other `h-*` root (a utility class such as `h-full` reads as one, so the app uses `size-full`). The stack view's items are not yet entries.
+
 ## Copy rules
 
 1. Name the object, not the feeling. Save, Add to list, Copy link. No praise, no exclamation marks.

@@ -11,7 +11,7 @@ import { Avatar } from "./Avatar";
 import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
-import { canRender, DraftDrawing, drawsMap, Renderer } from "./Renderer";
+import { canRender, DraftDrawing, drawsMap, entryFor, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
@@ -57,6 +57,7 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
       {standalone && <MenuLink icon="open" to={`/e/${e.id}`}>Open on its own</MenuLink>}
       {source && <MenuLink icon="link" href={source}>Open source</MenuLink>}
       <MenuLink icon="download" href={`/api/entities/${e.id}/export?format=native`}>Export</MenuLink>
+      {entryFor(e).text && <MenuLink icon="text" href={`/api/entities/${e.id}/export?format=text`}>Export as text</MenuLink>}
       {makesFrom(e).map((m) => <MenuLink key={m.type} icon="add" to={makeFromPath(m, e.id)}>{m.label}</MenuLink>)}
       {onRemove && <MenuItem icon="delete" danger onClick={onRemove}>Remove from this collection</MenuItem>}
     </>

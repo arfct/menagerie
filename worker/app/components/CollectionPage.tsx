@@ -14,6 +14,7 @@ import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
 import { ItemCard, ItemListRow } from "./Cards";
+import { CoverMosaic } from "./Cover";
 import { LoadMore } from "./LoadMore";
 import { AgentInvite } from "./AgentInvite";
 import { Thread } from "./Comments";
@@ -25,12 +26,13 @@ import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink, MenuRadio, MenuSeparator, Submenu } from "./Menu";
 import { canRender, entryFor, Renderer } from "./Renderer";
+import { manyEntryFor } from "../lib/many";
 import { Markdown } from "../lib/markdown";
 import { plural, timeAgo } from "../lib/format";
 import { collectionPagesQuery } from "../lib/queries";
 import { rememberItems } from "../lib/known";
 import { placeFeatures } from "../lib/geo";
-import { TYPE_OPTIONS, countOf, typeKey, typeMeta, type Activity, type Collection, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
+import { TYPE_OPTIONS, countOf, describeEntity, typeKey, typeMeta, type Activity, type Collection, type CollectionSummary, type Display, type IconName, type Item, type Section, displayFor } from "../lib/types";
 import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
@@ -57,7 +59,10 @@ export function sectionsOf(c: Pick<CollectionSummary, "sections" | "description"
 const anchorOf = (sec: Section) => (sec.id ? (sec.id.startsWith("s-") ? sec.id : `s-${sec.id}`) : "s-default");
 /** The id of the section an item is in. */
 const sectionOf = (i: Item, sections: Section[]) => (i.section && sections.some((s) => s.id === i.section) ? i.section : sections[0]!.id);
-const SECTION_VIEWS: { value: "list" | "grid" | "stack"; label: string; icon: IconName }[] = [{ value: "list", label: "List", icon: "list" }, { value: "grid", label: "Grid", icon: "grid" }, { value: "stack", label: "Stack", icon: "text" }];
+type SectionView = "list" | "grid" | "stack" | "many";
+const SECTION_VIEWS: { value: SectionView; label: string; icon: IconName }[] = [{ value: "list", label: "List", icon: "list" }, { value: "grid", label: "Grid", icon: "grid" }, { value: "stack", label: "Stack", icon: "text" }];
+/** A section's views: the three every section has, and its own many view (a map, a wall) when its things share a type that has one (plans/30). */
+const sectionViews = (many: Entry | null) => (many ? [...SECTION_VIEWS, { value: "many" as const, label: many.many?.label ?? "All", icon: (many.many?.icon ?? "grid") as IconName }] : SECTION_VIEWS);
 export type Mode = "item" | "select" | "reorder" | "add" | "share" | null;
 
 /** The mode a child route puts the page in, read from the deepest match's route id. */
@@ -69,15 +74,6 @@ export function modeOf(matches: { routeId: string }[]): Mode {
   if (last.endsWith("/add")) return "add";
   if (last.endsWith("/share")) return "share";
   return null;
-}
-
-/** The renderer that shows every item at once, when all the items share a type whose renderer has a many mode. */
-function manyEntryFor(items: Item[]): Entry | null {
-  const withBytes = items.filter((i) => i.entity.body);
-  if (withBytes.length === 0) return null;
-  const first = entryFor(withBytes[0]!.entity);
-  if (!first.modes.includes("many") || first.trust !== "page") return null;
-  return withBytes.every((i) => entryFor(i.entity).script === first.script) ? first : null;
 }
 
 /** The orders a collection's items come in, as View settings names them. */
@@ -207,7 +203,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
   const renderItems = useMemo(() => items.filter((i) => i.entity.body).map((i) => ({ id: i.entity.id, body: i.entity.body!, title: i.entity.title ?? null, media_type: i.entity.media_type, subtype: i.entity.subtype ?? null, ...(i.entity.preview_url ? { preview: { url: i.entity.preview_url, hash: i.entity.preview_hash ?? null, width: i.entity.preview_width ?? null, height: i.entity.preview_height ?? null } } : {}) })), [items]);
-  const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items) : null), [items, root?.renderOrigin]);
+  // The declared type decides first (plans/42): an empty Places collection opens on a map.
+  const many = useMemo(() => (root?.renderOrigin ? manyEntryFor(items, { item_type: c.item_type, item_subtype: c.item_subtype }) : null), [items, root?.renderOrigin, c.item_type, c.item_subtype]);
   const view: View = asView(params.view) ?? defaultView(c, many, display);
   const canEdit = c.role === "edit" || c.role === "admin";
   const admin = c.role === "admin";
@@ -471,7 +468,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   }, [signedIn, dnd, c.id, c.kind]);
   // What was cut stays dimmed until it's pasted elsewhere (and the list reloads without it) or Esc.
   const cutShown = cutIds.filter((id) => items.some((i) => i.id === id));
-  const showsMany = view === "many" && many !== null && items.length > 0 && !reordering;
+  const showsMany = view === "many" && many !== null && (items.length > 0 || Boolean(c.item_type)) && !reordering && !sectioned;
   // Wide screens: the map stands at the page's right edge the full height of the window, and the band's buttons move over for it;
   // or, when the collection says so, above the list as on a phone (plans/53).
   const manySide = showsMany && display.pane !== "top";
@@ -489,6 +486,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     { value: "stack", label: "Stack", icon: "text" },
     ...(many ? [{ value: "many" as const, label: many.many?.label ?? "All", icon: (many.many?.icon ?? "grid") as IconName }] : []),
   ];
+  // The chosen cover's name for the collection's settings (plans/51); null while the mosaic stands.
+  const coverItem = c.cover_item_id ? items.find((i) => i.id === c.cover_item_id) : undefined;
+  const coverName = c.cover_item_id ? ((coverItem && describeEntity(coverItem.entity).title) ?? "The chosen item") : null;
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
     // One person's ranking isn't a default; the owner's is what it stands for.
@@ -590,7 +590,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       <div className="mt-6">
         {/* Without sections, the whole list takes drops at its end (plans/52). */}
         <DropSection as="div" className="min-w-0 grow" data={!sectioned && !reordering ? listDrop(sections.length > 1 ? undefined : null) : null}>
-          {items.length === 0 && !sectioned ? (
+          {items.length === 0 && !sectioned && !showsMany ? (
             <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />
           ) : reordering ? (
             <ReorderList key={items.map((i) => i.id).join(",")} items={items} collectionId={c.id} sections={sectioned ? sections : null} />
@@ -601,7 +601,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                 // The default section with nothing in it and nothing to say steps aside for the real ones. In hand order its things come
                 // first, so an empty first page means empty; in another order its things may be on a page not yet loaded, so only all of them can tell.
                 if (idx === 0 && list.length === 0 && !sec.header?.trim() && (sort === "position" || !hasMore)) return null;
-                const secView = (asView(sec.view) ?? view) === "stack" ? "stack" : (asView(sec.view) ?? view) === "grid" ? "grid" : "list";
+                // The section's own many (plans/30): decided from its things, under its declared type or the collection's.
+                const secMany = root?.renderOrigin ? manyEntryFor(list, sec.item_type ? sec : c) : null;
+                // Its own view, else the one chosen for the page, else its many when it has one, as the page's is.
+                const want = asView(sec.view) ?? (asView(params.view) ? view : secMany ? "many" : view);
+                const secView: SectionView = want === "many" ? (secMany ? "many" : "list") : want === "stack" || want === "grid" ? want : "list";
                 const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
                 // A section is its own list (plans/35): one type across it is said once under the header, and its rows leave it out.
                 const secShared = sharedType(list.map((i) => i.entity));
@@ -627,7 +631,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                           admin ? (
                             <>
                               <MenuSeparator />
-                              <MenuRadio label="View" value={secView} options={SECTION_VIEWS.map((v) => ({ value: v.value, label: v.label, icon: v.icon, hint: secView === v.value && !sec.view ? "page's" : undefined }))} onChange={setSecView} />
+                              <MenuRadio label="View" value={secView} options={sectionViews(secMany).map((v) => ({ value: v.value, label: v.label, icon: v.icon, hint: secView === v.value && !sec.view ? "page's" : undefined }))} onChange={setSecView} />
                               <MenuSeparator />
                               <MenuItem icon="add" onClick={() => addSection(idx)}>Add a section below</MenuItem>
                               <Submenu icon="move" label="Move">
@@ -646,14 +650,24 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                     {list.length === 0 ? null : secView === "grid" ? (
                       <ItemGrid className="mt-4" size={secDisplay.size}>
                         {list.map((item) => (
-                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
+                          <li key={item.id}><ItemCard item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
                       <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} />
+                    ) : secView === "many" ? (
+                      <div className="section-many mt-4">
+                        {/* A map keeps the page's box for it; a wall or a tray of cards is as tall as it draws. */}
+                        <div className={secMany!.script === "/r/map.js" ? "many-pane" : "many-flow"}>
+                          <Renderer entity={{ id: c.id, media_type: list[0]!.entity.media_type, subtype: list[0]!.entity.subtype ?? null, title: sec.header ?? c.title }} mode="many" items={renderItems.filter((r) => list.some((i) => i.entity.id === r.id))} height={secMany!.script === "/r/map.js" ? "100%" : undefined} className={secMany!.script === "/r/map.js" ? "[height:100%]" : ""} focus={list.some((i) => i.entity.id === pointed) ? pointed : null} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
+                        </div>
+                        <ol className="mt-2 flex flex-col">
+                          {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!secShared} dnd={itemDnd("vertical")} />)}
+                        </ol>
+                      </div>
                     ) : (
                       <ol className="mt-2 flex flex-col">
-                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
+                        {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
                       </ol>
                     )}
                   </DropSection>
@@ -666,28 +680,29 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
-                <li key={item.id}><ItemCard item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
+                <li key={item.id}><ItemCard item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={display} showType={!shared} dnd={itemDnd("horizontal")} /></li>
               ))}
             </ItemGrid>
           ) : showsMany ? (
             <div className={`many-split ${manySide ? "side" : "top"}${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
                 <div className="many-pane" ref={pane}>
-                  <Renderer entity={{ id: c.id, media_type: renderItems[0]!.media_type, subtype: renderItems[0]!.subtype, title: c.title }} mode="many" items={renderItems} height="100%" className="h-full" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]?.media_type ?? c.item_type!, subtype: renderItems[0]?.subtype ?? c.item_subtype ?? null, title: c.title }} mode="many" items={renderItems} height="100%" className="[height:100%]" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
                   {/* Wider beside the list, taller above it (plans/34): one button, neutral words. */}
                   <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Smaller map" : "Bigger map"} title={mapExpanded ? "Smaller map" : "Bigger map"} onClick={toggleMap}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>
               </div>
               <div className="many-list min-w-0">
+                {items.length === 0 && <EmptyState savedMode={savedMode} canEdit={canEdit} basePath={basePath} />}
                 <ol className="flex flex-col">
-                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} dnd={itemDnd("vertical")} />)}
+                {items.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!shared} dnd={itemDnd("vertical")} />)}
               </ol>
               </div>
             </div>
           ) : (
             <ol className="flex flex-col">
               {items.map((item, i) => (
-                <ItemListRow key={item.id} item={item} to={itemPath(item)} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={ranking && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
+                <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} position={ranking && item.score != null ? i + 1 : undefined} menu={menuFor(item)} hero={heroFor(item)} showType={!shared} dnd={itemDnd("vertical")} />
               ))}
             </ol>
           )}
@@ -709,6 +724,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
 
       {editing && (
         <Dialog title="Collection details" onClose={() => setEditing(false)}>
+          {c.kind !== "saved" && (
+            <CoverSetting collection={c} chosen={coverName}>
+              {c.cover_item_id && (
+                <act.Form onSubmit={() => setEditing(false)}>
+                  <input type="hidden" name="intent" value="edit" />
+                  <input type="hidden" name="use_mosaic" value="1" />
+                  <button type="submit" className="btn btn-outlined" disabled={act.busy}>Use mosaic</button>
+                </act.Form>
+              )}
+            </CoverSetting>
+          )}
           <act.Form className="flex flex-col gap-4" onSubmit={() => setEditing(false)}>
             <input type="hidden" name="intent" value="edit" />
             <input type="hidden" name="was_slug" value={c.slug} />
@@ -745,6 +771,24 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
         <RemoveSectionDialog section={removing} sections={sections} count={(bySection.get(removing.id) ?? []).length} onClose={() => setRemoving(null)} onChoose={(things, to) => { setRemoving(null); void writeSections(sections.filter((x) => x.id !== removing.id), { id: removing.id, things, to }); }} />
       )}
     </main>
+  );
+}
+
+/**
+ * The collection's picture in its settings (plans/51): the current cover, and
+ * "Use mosaic" to clear a chosen one. Choosing one is the item menu's "Use as
+ * thumbnail".
+ */
+function CoverSetting({ collection: c, chosen, children }: { collection: Collection; /** The chosen item's name, or null for the mosaic. */ chosen: string | null; children: ReactNode }) {
+  return (
+    <div className="cover-setting mb-4">
+      <span className="field-label">Thumbnail</span>
+      <div className="flex items-center gap-3">
+        <CoverMosaic previews={c.previews} className="w-16 flex-none" />
+        <p className="body-medium grow">{chosen !== null ? <><span className="font-medium">{chosen}</span>, chosen from its menu.</> : "A mosaic of the first things with pictures. Choose one from an item\u2019s menu with \u201cUse as thumbnail\u201d."}</p>
+        {children}
+      </div>
+    </div>
   );
 }
 
