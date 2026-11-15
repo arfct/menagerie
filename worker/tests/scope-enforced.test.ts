@@ -59,7 +59,7 @@ describe("scope is enforced from the spec", () => {
   });
 
   it("limits signed-out calls by address", async () => {
-    const small = { ...env, RATE_LIMIT_SCALE: "0.005" }; // 600 a minute becomes 3
+    const small = { ...env, RATE_LIMIT_SCALE: "0.005" } as unknown as typeof env; // 600 a minute becomes 3
     const headers = { "cf-connecting-ip": `203.0.113.${Math.floor(Math.random() * 200)}` };
     const statuses: number[] = [];
     for (let i = 0; i < 4; i++) statuses.push((await call("GET", "/types", { headers, env: small })).status);
