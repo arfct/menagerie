@@ -231,6 +231,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a one-time line or card has been seen
+         * @description The onboarding lines (plans/38, item 3; #127) show once per account, and the Save from anywhere card (#128) until it is dismissed. GET /me lists what has been seen as `seen`.
+         */
+        post: operations["markSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/known": {
         parameters: {
             query?: never;
@@ -691,6 +711,34 @@ export type paths = {
          *     preview.
          */
         post: operations["resolveEntity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What pasted text or a link would be saved as, for someone not signed in yet
+         * @description The paste field on the signed-out Gallery (plans/62, decision 5;
+         *     #126). Public on purpose, and narrow: it reads only what was pasted
+         *     and, for a link, the page itself, with no paid lookup (no Google
+         *     Places call), no search of what anyone has saved, and no write of
+         *     any kind, the page cache included. A Maps link becomes a place from
+         *     the link alone; an address becomes a place by its words; colors
+         *     become a palette; JSON-LD keeps its type; anything else is a note.
+         *     Limited per address to 10 a minute and 100 a day. Signed in, use
+         *     resolveEntity, which does all of this and more.
+         */
+        post: operations["previewEntity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2482,7 +2530,14 @@ export type components = {
             default_visibility?: "private" | "friends";
             /** @description Yours only: the order your Collections page opens in, when you saved one. */
             collections_sort?: components["schemas"]["CollectionSort"] | null;
+            /** @description Yours only: the one-time lines and cards already seen (POST /me/seen). */
+            seen?: components["schemas"]["SeenLine"][];
         };
+        /**
+         * @description A one-time line: at the first save, the first collection, and the first person to add you to their Friends; save_anywhere is the Save from anywhere card, dismissed.
+         * @enum {string}
+         */
+        SeenLine: "first_save" | "first_collection" | "first_friend_request" | "save_anywhere";
         /** @description Where you and a person stand (plans/48). */
         Relationship: {
             /** @description You added them to your Friends; they see what you share with friends. */
@@ -3689,6 +3744,35 @@ export interface operations {
             };
         };
     };
+    markSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    line: components["schemas"]["SeenLine"];
+                };
+            };
+        };
+        responses: {
+            /** @description Everything seen so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        seen: components["schemas"]["SeenLine"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
     listKnownPeople: {
         parameters: {
             query?: never;
@@ -4392,6 +4476,37 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+        };
+    };
+    previewEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What was pasted: a link, an address, colors, JSON-LD, or text. */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description At most one candidate, never with an entity_id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        candidates: components["schemas"]["Candidate"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     createEntity: {
