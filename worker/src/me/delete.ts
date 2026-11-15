@@ -43,6 +43,7 @@ export async function deleteAccount(env: Env, personId: string): Promise<void> {
     env.DB.prepare("DELETE FROM access_request WHERE requester_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM report WHERE reporter_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM webhook WHERE person_id = ?").bind(personId),
+    env.DB.prepare("DELETE FROM idempotency_key WHERE person_id = ?").bind(personId),
     env.DB.prepare("UPDATE activity SET actor_id = '' WHERE actor_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM activity WHERE target_kind = 'person' AND target_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM handle_redirect WHERE person_id = ?").bind(personId),

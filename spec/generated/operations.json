@@ -687,7 +687,21 @@
     "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -1547,7 +1561,21 @@
     "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -2567,7 +2595,21 @@
     "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -2579,7 +2621,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80,
+            "description": "At most 80 characters (plans/10)."
           },
           "slug": {
             "type": "string",
@@ -2626,7 +2669,8 @@
           },
           "description": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 280,
+            "description": "At most 280 characters (plans/10)."
           },
           "cover_entity_id": {
             "type": "string",
@@ -3039,7 +3083,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80,
+            "description": "At most 80 characters (plans/10)."
           },
           "slug": {
             "type": "string",
@@ -3271,7 +3316,8 @@
               "string",
               "null"
             ],
-            "maxLength": 5000
+            "maxLength": 280,
+            "description": "At most 280 characters (plans/10)."
           },
           "cover_entity_id": {
             "oneOf": [
@@ -3471,7 +3517,7 @@
     "path": "/collections/{id}/items",
     "mount": "api",
     "summary": "Add one or many entities, resolving hints inline",
-    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.",
+    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`; one missing an identifier its type declares carries `warnings`.",
     "tags": [
       "items"
     ],
@@ -3491,6 +3537,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -4431,6 +4490,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -4440,7 +4512,7 @@
         "properties": {
           "title": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 80
           }
         }
       }
@@ -4963,7 +5035,21 @@
     "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -4990,7 +5076,8 @@
           "body": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 5000
+            "maxLength": 2000,
+            "description": "At most 2,000 characters (plans/22)."
           },
           "parent_id": {
             "type": "string",
@@ -5044,7 +5131,8 @@
           "body": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 5000
+            "maxLength": 2000,
+            "description": "At most 2,000 characters (plans/22)."
           }
         }
       }
@@ -5888,6 +5976,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -6767,8 +6868,8 @@
     "method": "POST",
     "path": "/reports",
     "mount": "api",
-    "summary": "Report a person or a collection",
-    "description": "",
+    "summary": "Report a person, a collection, or an item in a collection",
+    "description": "An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.",
     "tags": [
       "people"
     ],
@@ -6792,7 +6893,8 @@
             "type": "string",
             "enum": [
               "person",
-              "collection"
+              "collection",
+              "item"
             ]
           },
           "target_id": {

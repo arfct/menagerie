@@ -270,7 +270,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return s ? `?${s}` : "";
   })();
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
-  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null }, menuDeps);
+  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   // Rank (plans/54) needs one type across the collection; anyone who can comment ranks it for themselves, and sorting by rank asks this or that.

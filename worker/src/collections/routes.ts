@@ -10,10 +10,10 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
-import { bytesFromInput } from "../entities/routes";
+import { bodyText, bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
 import { savePeople } from "../entities/recast-people";
-import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
+import { getEntity, identityWarning, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { carryStatements } from "../entities/carry";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
@@ -381,7 +381,9 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     }
   }
   row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
-  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
+  const onlyCover = Object.keys(patch).length === 1 && "cover_entity_id" in patch && !slug;
+  if (onlyCover) await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "changed_cover", attrs: { cover_entity_id: patch.cover_entity_id ?? null } });
+  else await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });
 
@@ -512,12 +514,15 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
   const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
   const firstAt = new Map<string, number>();
-  // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
+  // Where an input's own body misses its type's schema (plans/43), and what would make it better, as create_entity says: added anyway, reported per input.
   const problemsAt = (index: number) => {
     const e = items[index]!.entity;
-    const written = e ? contactInput(e) : null;
-    const problems = written ? bodyProblems(written.media_type, written.subtype ?? null, written.body) : [];
-    return problems.length ? { problems } : {};
+    if (!e) return {};
+    const written = contactInput(e);
+    const bytes = bytesFromInput(written);
+    const problems = bytes ? bodyProblems(written.media_type, written.subtype ?? null, bodyText(written, bytes)) : [];
+    const warning = identityWarning(written.media_type, written.subtype ?? null, written.aliases ?? []);
+    return { ...(problems.length ? { problems } : {}), ...(warning ? { warnings: [warning] } : {}) };
   };
   const results = items.map((_, index) => {
     const entityId = entityAt.get(index);
@@ -558,7 +563,8 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
     const next = body.cover ? item.to_id! : current === item.to_id ? null : current;
     if (next !== current) {
       await updateCollectionBody(c.env, r.row, { cover_entity_id: next });
-      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "renamed", attrs: { from: parseBody(r.row).title, to: parseBody(r.row).title, fields: ["cover_entity_id"] } });
+      // Its own verb, so the activity log doesn't call a new picture a rename (plans/51).
+      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed_cover", targetKind: next ? "entity" : undefined, targetId: next ?? undefined, attrs: { cover_entity_id: next } });
     }
   }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });

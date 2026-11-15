@@ -64,16 +64,19 @@ export async function dispatch(env: Env, ctx: ExecutionContext, authorization: s
   const query = new URLSearchParams();
   const body: Record<string, unknown> = {};
   const used = new Set<string>();
+  const headers: Record<string, string> = { authorization, accept: "application/json" };
   for (const p of op.params) {
-    const v = args[p.name];
+    const arg = p.argument ?? p.name;
+    const v = args[arg];
     if (v === undefined) continue;
-    used.add(p.name);
+    used.add(arg);
     if (p.in === "path") path = path.replace(`:${p.name}`, encodeURIComponent(String(v)));
     else if (p.in === "query") query.set(p.name, String(v));
+    else if (p.in === "header") headers[p.name] = String(v);
   }
   for (const [k, v] of Object.entries(args)) if (!used.has(k)) body[k] = v;
   const url = `http://mcp.internal/api${path}${query.size ? `?${query}` : ""}`;
-  const init: RequestInit = { method: op.method, headers: { authorization, accept: "application/json" } };
+  const init: RequestInit = { method: op.method, headers };
   if (op.body && Object.keys(body).length) {
     (init.headers as Record<string, string>)["content-type"] = "application/json";
     init.body = JSON.stringify(body);

@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import operationsJson from "@menagerie/spec/operations.json";
 import type { ApiEnv } from "./index";
 import { limitAnonymous } from "../auth/ratelimit";
+import { idempotent, takesIdempotencyKey } from "./idempotency";
 
 // The generated operations and a middleware that validates a request against
 // its operation. Every route in src/api mounts `validated("<operationId>")`;
@@ -15,6 +16,8 @@ export interface Param {
   required: boolean;
   description: string;
   schema: Schema;
+  /** The MCP tool's name for a header parameter (x-mcp-argument), when it has one. */
+  argument?: string;
 }
 
 export interface Operation {
@@ -116,6 +119,7 @@ export function validated(operationId: string): MiddlewareHandler<ApiEnv> {
   const pathSchema = paramsSchema(op.params, "path");
   const querySchema = paramsSchema(op.params, "query");
   const queryParams = op.params.filter((p) => p.in === "query");
+  const idempotencyKeyed = takesIdempotencyKey(op);
 
   return async (c, next) => {
     const viewer = c.var.viewer ?? null;
@@ -160,6 +164,7 @@ export function validated(operationId: string): MiddlewareHandler<ApiEnv> {
     }
 
     c.set("validated", { operation: op, params, query, body });
+    if (idempotencyKeyed) return idempotent(c, op, { params, query, body }, next);
     await next();
   };
 }

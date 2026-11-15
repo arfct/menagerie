@@ -65,6 +65,8 @@ export function itemEntries(o: {
   admin?: boolean;
   /** The viewer can rank here and has placed this thing (plans/54). */
   canRerank?: boolean;
+  /** The signed-in person's id: Report is offered on items someone else added (plans/10). */
+  viewerId?: string | null;
 }, deps: MenuDeps): MenuEntry[] {
   const { item, collection, to, canEdit, signedIn, collections } = o;
   const e = item.entity;
@@ -172,6 +174,18 @@ export function itemEntries(o: {
     });
   }
   out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${to.split("?")[0]}`, deps) });
+  if (signedIn && o.viewerId && item.added_by.id !== o.viewerId)
+    out.push({
+      label: "Report",
+      icon: "policy",
+      onSelect: async () => {
+        const reason = await deps.ask.prompt({ title: `Report ${e.title ?? "this item"}`, label: "What is wrong with it? A person reads every report.", multiline: true, confirm: "Report" });
+        if (!reason?.trim()) return;
+        const res = await call("POST", "/reports", { target_kind: "item", target_id: item.id, reason: reason.trim().slice(0, 2000) });
+        if (!res.ok) return failed(deps, "send the report", res);
+        deps.snack("Reported. Thank you.");
+      },
+    });
   if (canEdit) {
     out.push("separator");
     out.push({
