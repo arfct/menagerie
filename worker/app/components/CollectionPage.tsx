@@ -156,7 +156,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     if (editing || params.edit !== "1") return;
     void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, edit: undefined }), replace: true, resetScroll: false } as never);
   }, [editing, params.edit, setSearch]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
   // On a phone the pane grows in the page, so a bigger map scrolls up under the band; the fixed side pane on a wide screen stays where it is.
@@ -548,7 +547,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             </Submenu>
             {admin && !savedMode && c.kind !== "ranked" && <MenuItem icon="reorder" onClick={() => addSection(sections.length - 1)}>Add a section</MenuItem>}
             {admin && !savedMode && <MenuItem icon="tune" onClick={() => setEditing(true)}>Details</MenuItem>}
-            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => void act.submit({ intent: "delete" })}>Delete collection</MenuItem>}
           </PageActions>
         }
       />
@@ -742,16 +741,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       )}
       {removing && (
         <RemoveSectionDialog section={removing} sections={sections} count={(bySection.get(removing.id) ?? []).length} onClose={() => setRemoving(null)} onChoose={(things, to) => { setRemoving(null); void writeSections(sections.filter((x) => x.id !== removing.id), { id: removing.id, things, to }); }} />
-      )}
-      {confirmDelete && (
-        <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
-          <>
-            <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
-            <act.Form><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></act.Form>
-          </>
-        }>
-          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other collections.</p>
-        </Dialog>
       )}
     </main>
   );

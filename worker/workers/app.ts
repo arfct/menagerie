@@ -5,6 +5,7 @@ import { ADMIN_PREFIX, adminApp } from "../src/admin/routes";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
+import { scheduled } from "../src/cron/daily";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 import { isWorkersDevHost, withHsts, workersDevResponse } from "../src/hosts";
 
@@ -84,6 +85,8 @@ export default {
     if (isWorkersDevHost(url.hostname)) return workersDevResponse();
     return withHsts(await route(request, env, ctx, url), url);
   },
+  // The daily cron (wrangler.jsonc triggers.crons): Recently deleted past 30 days, expired sign-in rows.
+  scheduled,
 } satisfies ExportedHandler<Env>;
 
 async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {

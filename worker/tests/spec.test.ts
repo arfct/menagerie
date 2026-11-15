@@ -37,9 +37,12 @@ describe("spec/openapi.yaml", () => {
     }
   });
 
-  it("marks the wide-audience and destructive tools for confirmation", () => {
-    const confirm = Object.fromEntries(tools.filter((t) => t.confirm).map((t) => [t.name, t.confirm]));
-    expect(confirm).toEqual({ delete_collection: true, remove_item: "shared", remove_items: "shared", grant: "public", revoke: "all" });
+  it("gives no tool a confirmation argument (plans/62, decision 4)", () => {
+    for (const t of tools) {
+      const props = Object.keys((t.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
+      expect(props, t.name).not.toContain("confirm");
+      expect(props, t.name).not.toContain("requestState");
+    }
   });
 });
 

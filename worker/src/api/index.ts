@@ -20,6 +20,7 @@ import { entities } from "../entities/routes";
 import { ranking } from "../ranking/routes";
 import { invites, sharing } from "../sharing/routes";
 import { unsubscribe } from "../email/unsubscribe";
+import { deleted } from "../trash/routes";
 import { validated } from "./spec";
 import { ulid } from "../db/ids";
 import { renderersFor } from "../renderers";
@@ -67,6 +68,7 @@ api.get("/lookup", validated("lookupRecords"), async (c) => {
 api.route("/auth", authRoutes());
 api.route("/me", me);
 api.route("/me/saved", saved);
+api.route("/me/deleted", deleted);
 api.route("/entities", entities);
 api.route("/people", people);
 api.route("/people", bySlug);

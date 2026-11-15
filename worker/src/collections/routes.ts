@@ -23,10 +23,11 @@ import { allScores, everyone } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
-  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
+  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
+  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMembers, replaceEntity, sectionMemberIds, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
   normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
+import { trashCollection, trashItems } from "../trash/store";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { previewSource } from "../entities/preview";
@@ -349,7 +350,7 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     const from = sectionColumn(before, gone.id);
     const to = sectionColumn(before, remove_section.to ?? null);
     if (remove_section.things === "move") await moveSectionMembers(c.env, row.id, from, to);
-    else await removeSectionMembers(c.env, row.id, from);
+    else await trashItems(c.env, c.var.viewer!, row, await sectionMemberIds(c.env, row.id, from));
     patch.sections = (patch.sections ?? list).filter((sec) => sec.id !== gone.id);
   }
   if (patch.sections) {
@@ -380,7 +381,7 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
   if (r instanceof Response) return r;
   if (r.row.subtype === "saved") return c.json({ error: "invalid", message: "Saved cannot be deleted" }, 400);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "deleted", attrs: { title: parseBody(r.row).title } });
-  await deleteCollection(c.env, r.row.id);
+  await trashCollection(c.env, c.var.viewer!, r.row);
   return c.body(null, 204);
 });
 
@@ -679,7 +680,7 @@ collections.post("/:id/items/remove", validated("removeItems"), requireScope("wr
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
   const { item_ids } = c.var.validated.body as { item_ids: string[] };
-  const removed = await removeMembers(c.env, r.row.id, item_ids);
+  const removed = await trashItems(c.env, c.var.viewer!, r.row, item_ids);
   if (removed) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", attrs: { count: removed } });
   return c.json({ removed });
 });
@@ -712,7 +713,7 @@ collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope(
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  await removeMember(c.env, item);
+  await trashItems(c.env, c.var.viewer!, r.row, [item.id]);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", targetKind: "entity", targetId: item.to_id! });
   return c.body(null, 204);
 });
