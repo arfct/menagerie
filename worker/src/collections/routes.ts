@@ -25,7 +25,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMembers, replaceEntity, sectionMemberIds, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
+  normalizeSource, normalizeTags, placeable, placeableMembers, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
 import { trashCollection, trashItems } from "../trash/store";
 import { bodyProblems } from "../vocab";
@@ -406,15 +406,18 @@ interface ItemInput {
 export const AUTO_ADD_CONFIDENCE = 0.9;
 
 /** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
-export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<{ entityId: string } | { candidates: unknown[] }> {
+export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">, targetOwnerId: string = viewer.personId): Promise<{ entityId: string } | { candidates: unknown[] }> {
   const present = [input.entity_id, input.resolve, input.entity].filter((x) => x !== undefined).length;
   if (present !== 1) return { candidates: [] };
   if (input.entity_id) {
     const row = await getEntity(env, input.entity_id);
     if (!row || !(await canSeeEntity(viewer, row, (v, id) => visibleThroughCollection(env, v, id)))) return { candidates: [] };
+    // Someone else's own thing goes in as the viewer's copy, and a profile not at all (plans/62, 1.4).
+    const placed = (await placeable(env, viewer, targetOwnerId, [row.id])).get(row.id) ?? null;
+    if (!placed) return { candidates: [] };
     // Adding a thing again brings it up to its canonical page, when one was read since (plans/38).
-    schedulePage(env, ctx, row);
-    return { entityId: row.id };
+    if (placed === row.id) schedulePage(env, ctx, row);
+    return { entityId: placed };
   }
   if (input.entity) {
     // A former media type is stored as the vocabulary's body (plans/43, 5).
@@ -485,7 +488,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // Each input's thing, by its place in the list, so every input can be accounted for.
   const entityAt = new Map<number, string>();
   for (const [index, item] of items.entries()) {
-    const s = await settleItem(c.env, viewer, item, c.executionCtx);
+    const s = await settleItem(c.env, viewer, item, c.executionCtx, r.row.owner_id);
     if ("entityId" in s) {
       // A thing saved from someone's item credits them, unless the input names its own source (plans/37).
       const from = (item as { from_item_id?: string }).from_item_id;
@@ -639,7 +642,7 @@ collections.post("/:id/items/move", validated("moveItems"), requireScope("write:
   if (section && !sectionsOf(parseBody(target)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section in the target" }, 400);
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, rows.map(carried), after, { section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, await placeableMembers(c.env, viewer, target.owner_id, rows.map(carried)), after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -675,7 +678,7 @@ collections.post("/:id/items/copy", validated("copyItems"), requireScope("write:
   const inputs = curator ? rows.map(carried) : await Promise.all(rows.map(async (m) => ({ entityId: m.to_id!, source: carried(m).source ?? (await creditFrom(c.env, viewer, m.id, m.to_id!)) })));
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, inputs, after, { section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, await placeableMembers(c.env, viewer, target.owner_id, inputs), after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -763,7 +766,7 @@ collections.post("/:id/duplicate", validated("duplicateCollection"), requireScop
   const body = parseBody(r.row);
   const copy = await createCollection(c.env, viewer, r.row.subtype === "saved" ? "list" : r.row.subtype, { ...body, title: title ?? body.title });
   const source = await members(c.env, r.row, { limit: 10_000 });
-  await addMembers(c.env, viewer, copy.id, source.map(carried));
+  await addMembers(c.env, viewer, copy.id, await placeableMembers(c.env, viewer, viewer.personId, source.map(carried)));
   const now = nowIso();
   await c.env.DB.prepare(
     "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, visibility, created_at, updated_at) VALUES (?, 'derived_from', ?, ?, 'entity', ?, 'inherit', ?, ?)",

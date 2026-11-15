@@ -40,6 +40,8 @@ The render origin is a separate registrable domain, not a subdomain. A subdomain
 
 `SELECT MAX(role)` over grants matching the viewer (person, group membership, `friends` via a friend edge, `link` via the current token, `public`), then a block check in either direction that overrides to none. The owner is admin. Every read, including bytes, passes through this one function.
 
+As built (plan 62, 1.4 and 2.4): a personal-scope thing is seen through a collection only where its owner owns the collection or added the item, and adding someone else's personal-scope thing to a collection of yours stores your own copy (`derived_from` the original), never a reference; a profile cannot be added by anyone but its owner; the bytes and preview routes take a collection's link key (the `lk_` cookie or `?token=`), which opens only that collection's things.
+
 ## Durable Objects
 
 Each call is a billable request and SQLite storage is billed on the D1 schedule (since January 2026), so an object exists only where one writer is required, writes through to D1, and keeps nothing D1 has.
@@ -72,7 +74,7 @@ Added 2026-09-28, replacing the exclusion below. One Cloudflare Queue with its c
 
 ## Deletion
 
-Added 2026-09-28. Five verbs, each its own operation: `remove_item` (the member row goes, the entity stays), `revoke` (a grant goes), unpublish (the `public` and `link` grants go, the resource stays), detach (an alias or `same_as` goes), and delete (`deleted_at` on the row; comments by a deleted person tombstone). Every read of a derived object under `preview/`, `export/`, or `cache/og/` passes through `roleFor` on its source, so a deleted or unpublished source makes its artifacts unreachable at once; the bytes follow by lifecycle rule.
+Added 2026-09-28. Five verbs, each its own operation: `remove_item` (the member row goes, the entity stays), `revoke` (a grant goes), unpublish (the `public` and `link` grants go, the resource stays), detach (an alias or `same_as` goes), and delete (`deleted_at` on the row; comments by a deleted person tombstone). Every read of a derived object under `preview/`, `export/`, or `cache/og/` passes through `roleFor` on its source, so a deleted or unpublished source makes its artifacts unreachable at once; the bytes follow by lifecycle rule. As built (plan 62, 1.7): deleting an account deletes its personal-scope entities, their R2 bytes and drawn covers, and the items elsewhere that held them; shared records it stored stay, ownerless.
 
 ## No upkeep
 

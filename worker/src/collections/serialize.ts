@@ -39,7 +39,7 @@ export async function peopleById(env: Env, ids: string[]): Promise<Map<string, P
 
 /**
  * People by id, and in the same trip who made each personal thing (its scope
- * is its owner: a Recast, plans/59), by entity id.
+ * is its owner: a Recast, plans/59), by entity id; for a copy, the original's owner.
  */
 async function peopleAndMakers(env: Env, ids: string[], entityIds: string[]): Promise<[Map<string, PersonRow>, Map<string, PersonRow>]> {
   const people = new Map<string, PersonRow>();
@@ -49,7 +49,8 @@ async function peopleAndMakers(env: Env, ids: string[], entityIds: string[]): Pr
   if (who.length + things.length === 0) return [people, makers];
   const res = await env.DB.batch([
     ...who.map((c) => env.DB.prepare(`SELECT * FROM person WHERE deleted_at IS NULL AND id IN (${inList(c.length)})`).bind(...c)),
-    ...things.map((c) => env.DB.prepare(`SELECT e.id AS entity_id, p.* FROM entity e JOIN person p ON p.id = e.owner_id AND p.deleted_at IS NULL WHERE e.scope = e.owner_id AND e.id IN (${inList(c.length)})`).bind(...c)),
+    // A copy of someone's personal thing (plans/62, 1.4) names who made the original, while it stands.
+    ...things.map((c) => env.DB.prepare(`SELECT e.id AS entity_id, p.* FROM entity e LEFT JOIN relation d ON d.kind = 'derived_from' AND d.from_id = e.id LEFT JOIN entity o ON o.id = d.to_id AND o.deleted_at IS NULL JOIN person p ON p.id = coalesce(o.owner_id, e.owner_id) AND p.deleted_at IS NULL WHERE e.scope = e.owner_id AND e.id IN (${inList(c.length)})`).bind(...c)),
   ]);
   res.slice(0, who.length).forEach((r) => { for (const p of r.results as PersonRow[]) people.set(p.id, p); });
   res.slice(who.length).forEach((r) => { for (const { entity_id, ...p } of r.results as (PersonRow & { entity_id: string })[]) makers.set(entity_id, p as PersonRow); });
