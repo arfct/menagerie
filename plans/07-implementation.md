@@ -152,6 +152,14 @@ Gray: whether MCP before UI holds if no host in reach implements 2026-07-28; whe
 
 Added 2026-09-28. The second wave's order is proposed in [08](08-design-notes-review.md): `same_as` and merge, then revision and idempotency, then the Link fallback with Queues, then the owner's decisions on editable entities and permission inheritance, then the types.
 
+## Migrations on production
+
+Added 2026-11-15 (#232). Production is no longer empty, so a migration is held to three rules:
+
+1. **Bookmark first.** Before a migration that changes or deletes rows reaches production, record a D1 Time Travel bookmark (`npx wrangler d1 time-travel info collections --remote`) and put it in the PR; a restore is `wrangler d1 time-travel restore collections --bookmark=<id> --remote`. CI applies migrations on the merge, so the bookmark is taken before merging.
+2. **Count before and after.** The migration's header comment states which rows it changes and why; the PR records the production count of those rows before the merge and reads it back after the deploy. A test runs the migration's statements against seeded rows.
+3. **A query-plan test per new index.** Each new index gets a test that runs `EXPLAIN QUERY PLAN` on the queries it is for and fails when the index is not used (`worker/tests/migration-plan.test.ts`). A unique key that writers conflict on is a column, not an expression repeated in each `ON CONFLICT` clause: migration 0028 made the mark key the generated column `relation.mark_key`.
+
 ## Reopens when
 
 The owner names a render origin domain, which changes step 7's deploy target only. The MCP SDK ships 2026-07-28, which makes the in-house server in step 6 replaceable. Plan 01 changes the v1 type list. Any plan 00 through 06 reopens on its own terms.

@@ -9,7 +9,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -96,7 +95,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -122,7 +120,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -158,7 +155,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -243,7 +239,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -274,7 +269,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -302,7 +296,7 @@
         },
         "attention": {
           "type": "boolean",
-          "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs."
+          "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, requests for access to theirs, and the day's hearts on what they made in a collection, one notice per collection per day (plans/62 decision 7a)."
         },
         "cursor": {
           "type": "string",
@@ -312,7 +306,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -348,7 +341,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -374,7 +366,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -397,6 +388,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "email": {
           "type": "string",
           "format": "email"
@@ -408,7 +406,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -420,6 +417,65 @@
         "type": "oauth2",
         "scopes": [
           "write:social"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "list_deleted",
+    "operationId": "listDeleted",
+    "description": "Recently deleted\n\nCollections deleted and items removed in the last 30 days, newest first: those you deleted, and those anyone removed from a collection you own. Nothing here shows anywhere else, to anyone. `restore` puts one back; after 30 days it goes for good.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "scope": "read",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "read"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "restore",
+    "operationId": "restoreDeleted",
+    "description": "Restore from Recently deleted\n\nGive the id from list_deleted: a collection's id puts it back with its items, sharing, and link (under a new address if its own was taken meanwhile); an item's id puts it back in its collection, with its note, comments, and hearts. An item whose collection is also deleted needs the collection restored first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "scope": "write:collections",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "securitySchemes": [
+      {
+        "type": "oauth2",
+        "scopes": [
+          "write:collections"
         ]
       }
     ]
@@ -554,7 +610,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -573,10 +628,17 @@
   {
     "name": "create_entity",
     "operationId": "createEntity",
-    "description": "Store typed bytes, idempotent on (media type, content hash)\n\nBefore writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {\"@context\": \"https://types.artifact.com/context.jsonld\", \"@type\": \"Marble\", \"baseColor\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"marbleStyle\" (SwirlMarble, CatseyeMarble, or RibbonMarble), \"swirlCount\" (1 or 2), \"secondColor\" (a hex color), and \"name\"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as \"Blue swirl\". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class.",
+    "description": "Store typed bytes, idempotent on (media type, content hash)\n\nBefore writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {\"@context\": \"https://types.artifact.com/context.jsonld\", \"@type\": \"Marble\", \"baseColor\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"marbleStyle\" (SwirlMarble, CatseyeMarble, or RibbonMarble), \"swirlCount\" (1 or 2), \"secondColor\" (a hex color), and \"name\"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as \"Blue swirl\". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them.",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "media_type": {
           "type": "string",
           "pattern": "^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$",
@@ -621,7 +683,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -665,7 +726,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -700,7 +760,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -735,7 +794,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -754,7 +812,7 @@
   {
     "name": "add_anchor",
     "operationId": "addAnchor",
-    "description": "Anchor a thing to a link that defines it\n\nPlans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
+    "description": "Anchor a thing to a link that defines it\n\nPlans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -776,7 +834,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -816,7 +873,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -835,7 +891,7 @@
   {
     "name": "credits",
     "operationId": "getCredits",
-    "description": "Who did what on a creative work, cast with the characters they played first\n\nPlans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.",
+    "description": "Who did what on a creative work, cast with the characters they played first\n\nPlans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, named by `person.sameAs`: a read that may create shared records. It finds them, or creates up to 30 per read as the service (no person owns them); past that a person is credited by name and id without a record. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -851,7 +907,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -892,7 +947,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -936,7 +990,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -955,7 +1008,7 @@
   {
     "name": "mark_things",
     "operationId": "markThings",
-    "description": "Set or clear the viewer's marks on many things\n\nThe bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.",
+    "description": "Set or clear the viewer's marks on many things\n\nThe bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. It takes no like (a body with like answers 400): a heart is given on an item in a collection, with heart (plans/62 decision 6).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -979,9 +1032,6 @@
         "own": {
           "type": "boolean"
         },
-        "like": {
-          "type": "boolean"
-        },
         "private": {
           "type": "boolean"
         }
@@ -992,7 +1042,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1044,7 +1093,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1096,7 +1144,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1139,7 +1186,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1202,7 +1248,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1225,10 +1270,18 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 80,
+          "description": "At most 80 characters (plans/10)."
         },
         "slug": {
           "type": "string",
@@ -1275,7 +1328,8 @@
         },
         "description": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 280,
+          "description": "At most 280 characters (plans/10)."
         },
         "cover_entity_id": {
           "type": "string",
@@ -1558,7 +1612,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -1625,7 +1678,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -1656,7 +1708,8 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 80,
+          "description": "At most 80 characters (plans/10)."
         },
         "slug": {
           "type": "string",
@@ -1888,7 +1941,8 @@
             "string",
             "null"
           ],
-          "maxLength": 5000
+          "maxLength": 280,
+          "description": "At most 280 characters (plans/10)."
         },
         "cover_entity_id": {
           "oneOf": [
@@ -2047,7 +2101,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2066,7 +2119,7 @@
   {
     "name": "delete_collection",
     "operationId": "deleteCollection",
-    "description": "Delete a collection and its items",
+    "description": "Delete a collection and its items\n\nThe collection, its items, its sharing, and its link move to Recently deleted for 30 days and vanish for everyone who could see it. `restore` brings it all back; after 30 days it goes for good.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2074,14 +2127,6 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
-        },
-        "confirm": {
-          "type": "boolean",
-          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
-        },
-        "requestState": {
-          "type": "string",
-          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -2090,7 +2135,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": true,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -2109,7 +2153,7 @@
   {
     "name": "add_items",
     "operationId": "addItems",
-    "description": "Add one or many entities, resolving hints inline\n\nThe bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.",
+    "description": "Add one or many entities, resolving hints inline\n\nThe bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`; one missing an identifier its type declares carries `warnings`.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2117,6 +2161,13 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
         },
         "items": {
           "type": "array",
@@ -2285,7 +2336,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2351,7 +2401,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2417,7 +2466,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2436,7 +2484,7 @@
   {
     "name": "remove_items",
     "operationId": "removeItems",
-    "description": "Remove many items\n\nThe bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.",
+    "description": "Remove many items\n\nThe bulk form of remove_item; one activity row. Each item goes to Recently deleted for 30 days, where `restore` puts it back.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2454,14 +2502,6 @@
             "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
             "description": "ULID."
           }
-        },
-        "confirm": {
-          "type": "boolean",
-          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
-        },
-        "requestState": {
-          "type": "string",
-          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -2471,10 +2511,9 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": "shared",
     "annotations": {
       "readOnlyHint": false,
-      "destructiveHint": true,
+      "destructiveHint": false,
       "idempotentHint": false,
       "openWorldHint": false
     },
@@ -2591,7 +2630,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2705,7 +2743,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2724,7 +2761,7 @@
   {
     "name": "remove_item",
     "operationId": "removeItem",
-    "description": "Remove an item\n\nConfirmation is required when the collection has grants beyond the owner (plans/06, Share).",
+    "description": "Remove an item\n\nThe item, with its note, comments, and hearts, goes to Recently deleted for 30 days, where `restore` puts it back (plans/62). The thing stays in Saved and in any other collection.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2737,14 +2774,6 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
-        },
-        "confirm": {
-          "type": "boolean",
-          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
-        },
-        "requestState": {
-          "type": "string",
-          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -2754,7 +2783,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": "shared",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -2841,7 +2869,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2903,7 +2930,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2958,7 +2984,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -2986,9 +3011,16 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "title": {
           "type": "string",
-          "maxLength": 200
+          "maxLength": 80
         }
       },
       "required": [
@@ -2997,7 +3029,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3032,7 +3063,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3067,7 +3097,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3114,7 +3143,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3159,7 +3187,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3200,7 +3227,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3258,7 +3284,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3308,7 +3333,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3349,7 +3373,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3384,7 +3407,6 @@
       "additionalProperties": false
     },
     "scope": "write:collections",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3407,6 +3429,13 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "target_kind": {
           "type": "string",
           "enum": [
@@ -3423,7 +3452,8 @@
         "body": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 5000
+          "maxLength": 2000,
+          "description": "At most 2,000 characters (plans/22)."
         },
         "parent_id": {
           "type": "string",
@@ -3439,7 +3469,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3470,7 +3499,8 @@
         "body": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 5000
+          "maxLength": 2000,
+          "description": "At most 2,000 characters (plans/22)."
         }
       },
       "required": [
@@ -3480,7 +3510,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3515,7 +3544,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3550,7 +3578,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3585,7 +3612,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3629,7 +3655,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3670,7 +3695,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3711,7 +3735,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3781,7 +3804,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3851,7 +3873,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -3894,7 +3915,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -3929,7 +3949,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -3948,7 +3967,7 @@
   {
     "name": "grant",
     "operationId": "grant",
-    "description": "Add or change a grant\n\nConfirmation is required when the principal is `public` (plans/06, Share).",
+    "description": "Add or change a grant\n\nA `public` grant shows the collection to anyone, search engines included; taking it away hides it again, though what was seen while public stays seen (plans/62, decision 4).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3979,14 +3998,6 @@
             "edit",
             "admin"
           ]
-        },
-        "confirm": {
-          "type": "boolean",
-          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
-        },
-        "requestState": {
-          "type": "string",
-          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -3997,10 +4008,9 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": "public",
     "annotations": {
       "readOnlyHint": false,
-      "destructiveHint": true,
+      "destructiveHint": false,
       "idempotentHint": false,
       "openWorldHint": false
     },
@@ -4016,7 +4026,7 @@
   {
     "name": "revoke",
     "operationId": "revoke",
-    "description": "Remove one grant, or all of them\n\nGive `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.",
+    "description": "Remove one grant, or all of them\n\nGive `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group. `all: true` removes every grant and the link, which ends the old link for good, so it is done in the web app: the MCP tool does not take it, and a token other than a signed-in browser's is refused.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4038,18 +4048,6 @@
         "principal_id": {
           "type": "string",
           "description": "Person id or handle, or group id."
-        },
-        "all": {
-          "type": "boolean",
-          "description": "Remove every grant and the link."
-        },
-        "confirm": {
-          "type": "boolean",
-          "description": "Pass true once the person has agreed to the confirmation this tool asked for."
-        },
-        "requestState": {
-          "type": "string",
-          "description": "The requestState from this tool's input_required reply, once the person has agreed."
         }
       },
       "required": [
@@ -4058,7 +4056,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": "all",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4107,7 +4104,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4142,7 +4138,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4173,7 +4168,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4201,6 +4195,13 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409."
+        },
         "email": {
           "type": "string",
           "format": "email"
@@ -4223,7 +4224,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4271,7 +4271,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4320,7 +4319,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4369,7 +4367,6 @@
       "additionalProperties": false
     },
     "scope": "share",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4404,7 +4401,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4438,7 +4434,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4472,7 +4467,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4506,7 +4500,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4540,7 +4533,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4574,7 +4566,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4613,7 +4604,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4639,7 +4629,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4685,7 +4674,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4720,7 +4708,6 @@
       "additionalProperties": false
     },
     "scope": "read",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -4755,7 +4742,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4799,7 +4785,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -4839,7 +4824,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": true,
@@ -4858,7 +4842,7 @@
   {
     "name": "report",
     "operationId": "report",
-    "description": "Report a person or a collection",
+    "description": "Report a person, a collection, or an item in a collection\n\nAn item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4866,7 +4850,8 @@
           "type": "string",
           "enum": [
             "person",
-            "collection"
+            "collection",
+            "item"
           ]
         },
         "target_id": {
@@ -4886,7 +4871,6 @@
       "additionalProperties": false
     },
     "scope": "write:social",
-    "confirm": null,
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,

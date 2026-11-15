@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AddRouteImport } from './routes/add'
 import { Route as CollectionsRouteImport } from './routes/collections'
+import { Route as DeletedRouteImport } from './routes/deleted'
 import { Route as FollowingRouteImport } from './routes/following'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as ImportRouteImport } from './routes/import'
@@ -66,6 +67,11 @@ const AddRoute = AddRouteImport.update({
 const CollectionsRoute = CollectionsRouteImport.update({
   id: '/collections',
   path: '/collections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeletedRoute = DeletedRouteImport.update({
+  id: '/deleted',
+  path: '/deleted',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FollowingRoute = FollowingRouteImport.update({
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
+  '/deleted': typeof DeletedRoute
   '/following': typeof FollowingRoute
   '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
+  '/deleted': typeof DeletedRoute
   '/following': typeof FollowingRoute
   '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/add': typeof AddRoute
   '/collections': typeof CollectionsRoute
+  '/deleted': typeof DeletedRoute
   '/following': typeof FollowingRoute
   '/friends': typeof FriendsRoute
   '/import': typeof ImportRoute
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/add'
     | '/collections'
+    | '/deleted'
     | '/following'
     | '/friends'
     | '/import'
@@ -407,6 +417,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/add'
     | '/collections'
+    | '/deleted'
     | '/following'
     | '/friends'
     | '/import'
@@ -447,6 +458,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/add'
     | '/collections'
+    | '/deleted'
     | '/following'
     | '/friends'
     | '/import'
@@ -488,6 +500,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AddRoute: typeof AddRoute
   CollectionsRoute: typeof CollectionsRoute
+  DeletedRoute: typeof DeletedRoute
   FollowingRoute: typeof FollowingRoute
   FriendsRoute: typeof FriendsRoute
   ImportRoute: typeof ImportRoute
@@ -542,6 +555,13 @@ declare module '@tanstack/react-router' {
       path: '/collections'
       fullPath: '/collections'
       preLoaderRoute: typeof CollectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deleted': {
+      id: '/deleted'
+      path: '/deleted'
+      fullPath: '/deleted'
+      preLoaderRoute: typeof DeletedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/following': {
@@ -828,6 +848,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AddRoute: AddRoute,
   CollectionsRoute: CollectionsRoute,
+  DeletedRoute: DeletedRoute,
   FollowingRoute: FollowingRoute,
   FriendsRoute: FriendsRoute,
   ImportRoute: ImportRoute,

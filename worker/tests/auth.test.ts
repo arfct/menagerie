@@ -8,6 +8,7 @@ import { createSession } from "../src/auth/session";
 import { authenticate } from "../src/auth/viewer";
 import { changeHandle, findOrCreatePerson, suggestHandle } from "../src/auth/people";
 import { me } from "../src/me/routes";
+import { isLoginFormPost, loginFormPost } from "../src/auth/loginForm";
 import { base64url, nowIso, ulid } from "../src/db/ids";
 import { call, makePerson, type Json } from "./helpers";
 
@@ -131,6 +132,34 @@ describe("magic link", () => {
     return a;
   }
 
+  // The link's page posts the token; the post is what signs in (#226).
+  const useLink = (a: ReturnType<typeof app>, token: string) =>
+    a.request("http://x/api/auth/email/verify", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `token=${encodeURIComponent(token)}` }, withSecret, ctx);
+  it("sends the link from a plain form post, without JavaScript (plans/23)", async () => {
+    const sent: { to: string; text: string }[] = [];
+    const a = app(sent);
+    const apiFetch = async (r: Request) => a.fetch(r, withSecret, ctx);
+    const email = `form-${ulid().slice(-6).toLowerCase()}@example.com`;
+    const post = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+      new Request("https://collections.test/login?next=%2Fc%2Fabc", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(fields).toString() });
+    const req = post({ intent: "email", email, next: "/c/abc" });
+    expect(isLoginFormPost(req, "/login")).toBe(true);
+    expect(isLoginFormPost(new Request("https://collections.test/login", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }), "/login")).toBe(false);
+    const res = await loginFormPost(req, withSecret.PUBLIC_ORIGIN, apiFetch);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/login?next=%2Fc%2Fabc&sent=1");
+    expect(sent.map((m) => m.to)).toEqual([email]);
+    // A form on another site cannot post here.
+    const foreign = await loginFormPost(post({ intent: "email", email }, { origin: "https://evil.example" }), withSecret.PUBLIC_ORIGIN, apiFetch);
+    expect(foreign.status).toBe(403);
+    expect(sent).toHaveLength(1);
+    // A bad address comes back as a line on the page, and next stays a same-site path.
+    const bad = await loginFormPost(post({ intent: "email", email: "not an address", next: "//evil.example" }), withSecret.PUBLIC_ORIGIN, apiFetch);
+    expect(bad.status).toBe(303);
+    expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("error")).toMatch(/email address/);
+    expect(new URL(bad.headers.get("location")!, "https://x").searchParams.get("next")).toBeNull();
+  });
+
   it("sends a single-use link that signs the person in", async () => {
     const sent: { to: string; text: string }[] = [];
     const a = app(sent);
@@ -141,7 +170,7 @@ describe("magic link", () => {
     const link = /https:\/\/\S+/.exec(sent[0]!.text)![0];
     expect(link).toMatch(/^https:\/\/collections\.test\/l\/[A-Za-z0-9_-]{22}$/);
     const token = new URL(link).pathname.split("/")[2]!;
-    const verifyRes = await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx);
+    const verifyRes = await useLink(a, token);
     expect(verifyRes.status).toBe(302);
     // A new account sees the welcome page first (plans/45).
     expect(verifyRes.headers.get("location")).toBe("/welcome?next=%2Fc%2Fabc");
@@ -150,11 +179,11 @@ describe("magic link", () => {
     const meRes = await a.request("http://x/api/me", { headers: { cookie } }, withSecret, ctx);
     expect(meRes.status).toBe(200);
     // Second use fails.
-    expect((await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx)).status).toBe(400);
+    expect((await useLink(a, token)).status).toBe(400);
     // Signing in again goes straight where it was headed.
     await a.request("http://x/api/auth/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, next: "/c/abc" }) }, withSecret, ctx);
     const again = new URL(/https:\/\/\S+/.exec(sent[1]!.text)![0]).pathname.split("/")[2]!;
-    expect((await a.request(`http://x/api/auth/email/verify?token=${again}`, {}, withSecret, ctx)).headers.get("location")).toBe("/c/abc");
+    expect((await useLink(a, again)).headers.get("location")).toBe("/c/abc");
   });
 
   it("a first sign-in mid-flow skips the welcome page", () => {

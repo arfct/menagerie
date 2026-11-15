@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pageMessage, payloadFor } from "./share";
+import { SignedOut } from "./http";
+import { deliverable, pageMessage, payloadFor } from "./share";
 
 describe("the share payload", () => {
   it("sends the page with what the content script read, and asks for browsing", () => {
@@ -14,6 +15,25 @@ describe("the share payload", () => {
     expect(payloadFor({ kind: "selection", text: "Lentil soup", url: "https://x.example/" }, undefined, "t").url).toBeUndefined();
     expect(payloadFor({ kind: "link", url: "https://maps.app.goo.gl/abc" }, undefined, "t")).toMatchObject({ url: "https://maps.app.goo.gl/abc" });
     expect(payloadFor({ kind: "image", url: "https://x.example/i.jpg" }, undefined, "t")).toMatchObject({ url: "https://x.example/i.jpg" });
+  });
+});
+
+describe("delivering the payload (#224)", () => {
+  // In Safari the share page acts only on the extension's own token in the payload, so each delivery carries a fresh one.
+  const payload = payloadFor({ kind: "link", url: "https://x.example/" }, undefined, "stale");
+
+  it("carries the token current at delivery, not the one the payload was built with", async () => {
+    let n = 0;
+    const token = async () => `tok-${++n}`;
+    expect(await deliverable(payload, token)).toMatchObject({ token: "tok-1", url: "https://x.example/" });
+    expect((await deliverable(payload, token))?.token).toBe("tok-2");
+    expect(payload.token).toBe("stale");
+  });
+
+  it("delivers nothing when signed out, so the popup shows sign-in", async () => {
+    expect(await deliverable(payload, async () => { throw new SignedOut(); })).toBeNull();
+    expect(await deliverable(payload, async () => "")).toBeNull();
+    await expect(deliverable(payload, async () => { throw new Error("offline"); })).rejects.toThrow("offline");
   });
 });
 

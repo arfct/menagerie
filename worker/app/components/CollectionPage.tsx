@@ -156,7 +156,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     if (editing || params.edit !== "1") return;
     void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, edit: undefined }), replace: true, resetScroll: false } as never);
   }, [editing, params.edit, setSearch]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
   // On a phone the pane grows in the page, so a bigger map scrolls up under the band; the fixed side pane on a wide screen stays where it is.
@@ -271,7 +270,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return s ? `?${s}` : "";
   })();
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
-  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null }, menuDeps);
+  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   // Rank (plans/54) needs one type across the collection; anyone who can comment ranks it for themselves, and sorting by rank asks this or that.
@@ -279,13 +278,15 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const ranking = rankable && isRank(sort);
   const canRank = ranking && signedIn && (c.role === "comment" || canEdit);
   const owner = c.owner.display_name || `@${c.owner.handle}`;
+  const everyoneRank = signedIn && c.visibility !== "private" && (c.role === "comment" || canEdit);
   const sortOptions: [ItemSort, string][] = [
     ...ITEM_SORTS,
     ...(rankable
       ? ([
           ...(signedIn ? [["rank_mine", "Ranked by me"] as [ItemSort, string]] : []),
           ...(own ? [] : [["rank_owner", `Ranked by ${owner}`] as [ItemSort, string]]),
-          ["rank_everyone", "Ranked by everyone"],
+          // Everyone's (plans/62 decision 7b): on a shared collection, for those who can rank in it, with how many have.
+          ...(everyoneRank ? [["rank_everyone", c.rankers?.length ? `Ranked by everyone (${c.rankers.length} ${c.rankers.length === 1 ? "person" : "people"})` : "Ranked by everyone"] as [ItemSort, string]] : []),
           ...(c.rankers ?? []).filter((p) => p.id !== c.owner.id && p.id !== me?.id).map((p) => [`rank@${p.handle}`, `Ranked by ${p.display_name || `@${p.handle}`}`] as [ItemSort, string]),
         ] as [ItemSort, string][])
       : []),
@@ -548,7 +549,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             </Submenu>
             {admin && !savedMode && c.kind !== "ranked" && <MenuItem icon="reorder" onClick={() => addSection(sections.length - 1)}>Add a section</MenuItem>}
             {admin && !savedMode && <MenuItem icon="tune" onClick={() => setEditing(true)}>Details</MenuItem>}
-            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => setConfirmDelete(true)}>Delete collection</MenuItem>}
+            {admin && !savedMode && <MenuItem icon="delete" danger onClick={() => void act.submit({ intent: "delete" })}>Delete collection</MenuItem>}
           </PageActions>
         }
       />
@@ -742,16 +743,6 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       )}
       {removing && (
         <RemoveSectionDialog section={removing} sections={sections} count={(bySection.get(removing.id) ?? []).length} onClose={() => setRemoving(null)} onChoose={(things, to) => { setRemoving(null); void writeSections(sections.filter((x) => x.id !== removing.id), { id: removing.id, things, to }); }} />
-      )}
-      {confirmDelete && (
-        <Dialog title="Delete this collection?" onClose={() => setConfirmDelete(false)} actions={
-          <>
-            <button type="button" className="btn btn-text" onClick={() => setConfirmDelete(false)}>Cancel</button>
-            <act.Form><input type="hidden" name="intent" value="delete" /><button type="submit" className="btn btn-error">Delete</button></act.Form>
-          </>
-        }>
-          <p className="body-large">“{c.title}” and its {plural(c.item_count, "item")} go. The things themselves stay in your other collections.</p>
-        </Dialog>
       )}
     </main>
   );

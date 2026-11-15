@@ -5,6 +5,8 @@ import type { EntityRow } from "./store";
 // Entity visibility. Entities carry no grants of their own (plans/03):
 // a viewer sees an entity when they own it, when its type is a public
 // record (a place, a film), or when a collection they can view contains it.
+// For a personal-scope thing, only a collection its owner owns, or an item
+// its owner added, counts (collections/store.ts, REFERENCE_HOLDS).
 // The third clause arrives with collections in step 5; canSeeEntity takes a
 // callback for it so this module does not import the collection code.
 
@@ -16,6 +18,20 @@ export async function canSeeEntity(viewer: Viewer | null, row: EntityRow, viaCol
   if (viewer && row.owner_id === viewer.personId) return true;
   if (row.scope === "" && typeFor(row.media_type, row.subtype).publicRecord) return true;
   return viaCollection(viewer, row.id);
+}
+
+/**
+ * A personal-scope thing (plans/62, 1.4): stored in its owner's own scope,
+ * such as a note, a contact, a marble, or a profile. Collections are unique
+ * scope and shared records scope '', so neither is.
+ */
+export function isPersonalRow(row: Pick<EntityRow, "scope" | "owner_id">): boolean {
+  return row.scope !== "" && row.scope === row.owner_id;
+}
+
+/** A person's own profile record: the Person row whose id is the person's (ensureProfile). */
+export function isProfileRow(row: Pick<EntityRow, "id" | "subtype" | "owner_id" | "scope">): boolean {
+  return row.subtype === "Person" && row.id === row.owner_id && row.scope === row.owner_id;
 }
 
 /** SQL fragment and binds selecting entities the viewer may see without a collection. */

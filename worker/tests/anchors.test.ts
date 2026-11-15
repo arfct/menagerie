@@ -150,7 +150,7 @@ describe("a thing's anchors", () => {
     expect(((await call("GET", `/entities/${entity.id}`)).json.anchors as Json[]).some((a) => a.kind === "wikipedia")).toBe(false);
   });
 
-  it("an IMDb link adds its id to a film's identifiers, and not to a thing whose type doesn't take it", async () => {
+  it("an IMDb link is kept as a link and does not join a film's identifiers (#228)", async () => {
     const owner = await makePerson("imdbadder");
     const list = (await call("POST", "/collections", { headers: owner.headers, body: { title: "Films" } })).json;
     const { entity } = await film("Coyote vs. Acme", ["https://www.google.com/search?kgmid=/g/11imdbfilm"]);
@@ -159,7 +159,7 @@ describe("a thing's anchors", () => {
       throw new TypeError("fetch failed");
     });
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "https://www.imdb.com/title/tt11145118/" } })).status).toBe(201);
-    expect((await call("GET", `/entities/${entity.id}`)).json.aliases).toContain("imdb:tt11145118");
+    expect((await call("GET", `/entities/${entity.id}`)).json.aliases).not.toContain("imdb:tt11145118");
   });
 });
 

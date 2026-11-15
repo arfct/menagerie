@@ -72,7 +72,8 @@ export async function transfer(effect: Effect, from: string, ids: string[], to: 
 
 /** A new collection holding what was dropped on the rail's plus, named for the first thing. */
 export async function intoNew(effect: Effect, from: string, ids: string[], title: string): Promise<{ id: string; slug: string; undo: () => Promise<void> }> {
-  const made = await post<{ id: string; slug: string }>("/collections", { title });
+  // A collection's title is at most 80 characters (plans/10); a long thing name is cut to fit.
+  const made = await post<{ id: string; slug: string }>("/collections", { title: title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title });
   const done = await transfer(effect, from, ids, made.id, {});
   return { ...made, undo: done.undo };
 }

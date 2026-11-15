@@ -135,6 +135,32 @@ describe("read budget", () => {
     expect(over).toEqual([]);
   });
 
+  it("reads a personal thing through a collection in one more trip, however many collections hold it", async () => {
+    // Plans/62, 2.4 and 2.5: a note in many of its owner's collections, one shared with a friend and one by link.
+    const owner = await makePerson("notes");
+    const reader = await makePerson("reader");
+    const noteId = (await call("POST", "/entities", { headers: owner.headers, body: { media_type: "text/markdown", body: "# a note", title: "Note" } })).json.id as string;
+    let cookie = "";
+    for (let c = 0; c < 30; c++) {
+      const id = (await call("POST", "/collections", { headers: owner.headers, body: { title: `Notes ${c}` } })).json.id as string;
+      await call("POST", `/collections/${id}/items`, { headers: owner.headers, body: { items: [{ entity_id: noteId }] } });
+      if (c === 28) await call("POST", `/collections/${id}/grants`, { headers: owner.headers, body: { principal_kind: "person", principal_id: reader.handle, role: "view" } });
+      if (c === 29) cookie = `lk_${id}=${new URL((await call("POST", `/collections/${id}/link`, { headers: owner.headers })).json.url as string).searchParams.get("key")}`;
+    }
+    const cases: [path: string, headers: Record<string, string>, rounds: number, trips: number][] = [
+      [`/entities/${noteId}`, reader.headers, 4, 5],
+      [`/entities/${noteId}/bytes`, reader.headers, 3, 4],
+      // Signed out with the link's cookie: no token lookup, so one trip fewer.
+      [`/entities/${noteId}/bytes`, { cookie }, 2, 2],
+    ];
+    for (const [path, headers, rounds, trips] of cases) {
+      const m = await measure("GET", path, headers);
+      expect(m.status, path).toBe(200);
+      expect(m.rounds, path).toBeLessThanOrEqual(rounds);
+      expect(m.trips, path).toBeLessThanOrEqual(trips);
+    }
+  });
+
   it("costs the same rounds for a list of one collection as for a list of eight", async () => {
     const solo = await makePerson("solo");
     await call("POST", "/collections", { headers: solo.headers, body: { title: "Only" } });

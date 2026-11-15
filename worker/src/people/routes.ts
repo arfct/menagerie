@@ -5,7 +5,7 @@ import { isBlocked } from "../access/roleFor";
 import { record } from "../activity/log";
 import { getPersonByHandle, serializePerson, type PersonRow } from "../auth/people";
 import { requireScope, type Viewer } from "../auth/viewer";
-import { MARK_KINDS, marksFor, type MarkKind } from "../marks/store";
+import { likedThings, MARK_KINDS, marksFor, type MarkKind } from "../marks/store";
 import { getEntity } from "../entities/store";
 import { serializeEntity } from "../entities/routes";
 import { addToFriends, block, blockedSet, dropEdge, friendsOf, hasEdge, removeFromFriends } from "../social/edges";
@@ -121,9 +121,14 @@ people.get("/:handle/overlap", validated("overlap"), requireScope("read"), async
   // Their marks show only if they share marks with friends, and never the ones they keep private (plans/25).
   const sharing = await c.env.DB.prepare("SELECT marks_visibility FROM person WHERE id = ?").bind(t.person.id).first<{ marks_visibility: string }>();
   if (sharing?.marks_visibility === "me") return c.json({ items: [] });
-  const theirs = await c.env.DB.prepare("SELECT to_id, kind FROM relation WHERE from_id = ? AND kind IN ('want', 'done', 'own', 'like') AND visibility = 'inherit'").bind(t.person.id).all<{ to_id: string; kind: MarkKind }>();
+  // Their hearts count as likes only through collections the viewer can open (plans/62 decision 6).
+  const [theirs, liked] = await Promise.all([
+    c.env.DB.prepare("SELECT to_id, kind FROM relation WHERE from_id = ? AND kind IN ('want', 'done', 'own') AND visibility = 'inherit'").bind(t.person.id).all<{ to_id: string; kind: MarkKind }>(),
+    likedThings(c.env, t.person.id, viewer.personId),
+  ]);
   const theirKinds = new Map<string, MarkKind[]>();
   for (const r of theirs.results) theirKinds.set(r.to_id, [...(theirKinds.get(r.to_id) ?? []), r.kind]);
+  for (const id of liked) theirKinds.set(id, [...(theirKinds.get(id) ?? []), "like"]);
   const mine = await marksFor(c.env, viewer, [...theirKinds.keys()]);
   const items = [];
   for (const [entityId, m] of mine) {
