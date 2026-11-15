@@ -2956,6 +2956,58 @@
     ]
   },
   {
+    "operationId": "importGoogleMapsList",
+    "method": "POST",
+    "path": "/imports/google-maps-list",
+    "mount": "api",
+    "summary": "Turn a shared Google Maps list into a collection, from its link",
+    "description": "Give the link a Google Maps list is shared by (maps.app.goo.gl/…,\ngoogle.com/maps/@/data=…!11m…, or google.com/maps/placelists/list/…).\nThe list's public page is read on the server, and each place in it is\nresolved the way add_items resolves a place (plans/32, plans/38): by\nits name, address, and point, proven by its Maps customer id. The\nplaces go into a new collection titled as the list (or `title`), in\nthe list's order, each with the list's note and the list as its\nsource; or into `collection_id`, appended. The list's owner is not\nrecorded. At most 100 places are read (`truncated` says the list had\nmore) and about 25 seconds are spent resolving; places not reached\ncome back `not_reached`, and sending the same link with the\n`collection_id` the first call made picks them up, the places already\nthere coming back `already`. Places that could not be settled come\nback `unresolved` with their candidates: add the right one with\nadd_items. Only a list its owner shared by link or made public can be\nread; any other answers 404. Counts against the hourly budget as one\nwrite per place.\n",
+    "tags": [
+      "collections"
+    ],
+    "tool": "import_google_maps_list",
+    "scope": "write:collections",
+    "omit": [],
+    "openWorld": true,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The list's share link."
+          },
+          "collection_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "Add to this collection, which the caller can edit, instead of making a new one."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The new collection's title; the list's own title when omitted."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "403",
+      "404",
+      "502"
+    ]
+  },
+  {
     "operationId": "getCollection",
     "method": "GET",
     "path": "/collections/{id}",
