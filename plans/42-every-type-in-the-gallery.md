@@ -194,7 +194,7 @@ The body is the URL and the row has the title and the picture; add `page_descrip
 - **The frame answer settles after the response.** The candidate carries `embeddable` from the snapshot, but a client stores the candidate's `entity_input` in a later request, which has no snapshot. `schedulePage` runs for a WebPage as it does for a place: `applyCanonicalPage` reads the page's cached snapshot (fetched again only if the cache has gone) and writes `page_url`, `page_site`, and `page_frame` once; a row with an answer keeps it.
 - **`lookup` says what matched.** The Gallery lights a type when the registry answered with the type's own entry (not `text/plain` or `*/*`); the five hand-set `supported` flags are gone.
 - **Checked against real pages.** theverge.com and MDN refuse frames (`X-Frame-Options`), Wikipedia and a GitHub Pages site allow them; the Wikipedia article renders live in the item dialog on "Show the page" and the box grows to fit.
-- **Not done here.** `manyEntryFor` on a declared, empty collection; the share of pages that allow framing (measure from the snapshot cache); `og:type` refinements.
+- **Not done here.** ~~`manyEntryFor` on a declared, empty collection~~ (built 2026-11-15: the declared type decides first, so an empty collection declared as Places opens on a world map beside the empty state; sections decide from their own things, plans/30); the share of pages that allow framing (measure from the snapshot cache); `og:type` refinements.
 
 ## What the build settled (proposals 2 to 10)
 
