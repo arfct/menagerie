@@ -14,7 +14,7 @@ Every redirect hop passes an address guard (no loopback, private, link-local, or
 
 ## The API
 
-`POST /fetch` with `Authorization: Bearer <FETCH_TOKEN>` and `{"url": "…", "html": true}`. It answers `{url, final_url, status, content_type, fetched_at, title, description, site_name, canonical_url, meta, icons, jsonld, images}`, plus `html` when asked, or `{error, message}` with status 422. Without the token it answers 401, so it is never an open proxy.
+`POST /fetch` with `Authorization: Bearer <FETCH_TOKEN>` and `{"url": "…", "html": true}`. It answers `{url, final_url, status, content_type, fetched_at, title, description, site_name, canonical_url, meta, icons, jsonld, images}`, plus `html` when asked (and, for a JSON answer such as a Google Maps list's, its body as `text`; issue #107), or `{error, message}` with status 422. Without the token it answers 401, so it is never an open proxy.
 
 ## Deploy and secrets
 

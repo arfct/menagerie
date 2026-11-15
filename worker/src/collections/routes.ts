@@ -10,10 +10,11 @@ import { nowIso, ulid } from "../db/ids";
 import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
-import { bytesFromInput } from "../entities/routes";
+import { bodyText, bytesFromInput } from "../entities/routes";
 import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
 import { savePeople } from "../entities/recast-people";
-import { getEntity, InvalidEntity, putEntity, readBytes } from "../entities/store";
+import { getEntity, identityWarning, InvalidEntity, putEntity, readBytes } from "../entities/store";
+import { carryStatements } from "../entities/carry";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 import { creditFrom } from "./credit";
 import { clientName, entitiesById, peopleById, serializeItems, serializeSummary, summarize, type ItemRank } from "./serialize";
@@ -23,10 +24,11 @@ import { allScores, everyone } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
-  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, deleteCollection, followedCollections, getCollection,
-  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMember, removeMembers, removeSectionMembers, replaceEntity, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeSource, normalizeTags, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
+  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
+  appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMembers, replaceEntity, sectionMemberIds, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
+  normalizeSource, normalizeTags, placeable, placeableMembers, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
+import { trashCollection, trashItems } from "../trash/store";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { previewSource } from "../entities/preview";
@@ -45,10 +47,16 @@ const PAGE = 100;
  * it, then the owner's order), then the rest in hand order. The cursor is the
  * offset into that order.
  */
-async function rankPage(c: Ctx, row: CollectionRow, sort: RankSort, offset: number, tag: string | null) {
+async function rankPage(c: Ctx, row: CollectionRow, role: Role, asked: RankSort, offset: number, tag: string | null) {
   const viewer = c.var.viewer;
   const ranker = (c.var.validated.query as { ranker?: string } | undefined)?.ranker ?? c.req.query("ranker");
-  const [all, rows] = await Promise.all([allScores(c.env, row.id), members(c.env, row, { limit: 5000, tag, sort: "position" })]);
+  const [all, rows, granted] = await Promise.all([
+    allScores(c.env, row.id),
+    members(c.env, row, { limit: 5000, tag, sort: "position" }),
+    c.env.DB.prepare("SELECT 1 AS x FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ? LIMIT 1").bind(row.id).first(),
+  ]);
+  // Everyone's rank (plans/62 decision 7b) is for a shared collection, and for those who can rank in it; anyone else gets the owner's.
+  const sort: RankSort = asked === "rank_everyone" && !(granted && viewer && roleAtLeast(role, "comment")) ? "rank_owner" : asked;
   let who: string | "everyone";
   if (ranker) who = ((await getPerson(c.env, ranker)) ?? (await getPersonByHandle(c.env, ranker.replace(/^@/, "").toLowerCase())))?.id ?? "";
   else if (sort === "rank_everyone") who = "everyone";
@@ -80,7 +88,9 @@ async function rankPage(c: Ctx, row: CollectionRow, sort: RankSort, offset: numb
   return {
     rows: page,
     scores,
-    next: offset + PAGE < ordered.length ? rankCursor(sort, offset + PAGE) : null,
+    sort,
+    // The cursor names the order asked for, so the next page asks the same way.
+    next: offset + PAGE < ordered.length ? rankCursor(asked, offset + PAGE) : null,
     rankers: [...all.keys()].map((id) => people.get(id)).filter(Boolean).map((p) => serializePerson(p!)),
   };
 }
@@ -138,9 +148,9 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
   const sort = itemSortFor(c, row);
   if (isRankSort(sort)) {
     const offset = after && "sort" in after && after.sort === sort ? Number(after.value) || 0 : 0;
-    const [summary, ranked, coverage, reactions] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, sort, offset, tag), after ? undefined : coverageOf(c, row.id), collectionReactions(c, row)]);
+    const [summary, ranked, coverage, reactions] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, role, sort, offset, tag), after ? undefined : coverageOf(c, row.id), collectionReactions(c, row)]);
     const items = await serializeItems(c.env, c.var.viewer, ranked.rows, ranked.scores);
-    return { ...summary, items, next: ranked.next, sort, rankers: ranked.rankers, reactions, ...(coverage ? { coverage } : {}) };
+    return { ...summary, items, next: ranked.next, sort: ranked.sort, rankers: ranked.rankers, reactions, ...(coverage ? { coverage } : {}) };
   }
   // The summary's batch runs alongside the items' two rounds, and the coverage with them on a first page.
   const [summary, rows, coverage, reactions] = await Promise.all([
@@ -349,7 +359,7 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     const from = sectionColumn(before, gone.id);
     const to = sectionColumn(before, remove_section.to ?? null);
     if (remove_section.things === "move") await moveSectionMembers(c.env, row.id, from, to);
-    else await removeSectionMembers(c.env, row.id, from);
+    else await trashItems(c.env, c.var.viewer!, row, await sectionMemberIds(c.env, row.id, from));
     patch.sections = (patch.sections ?? list).filter((sec) => sec.id !== gone.id);
   }
   if (patch.sections) {
@@ -371,7 +381,9 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     }
   }
   row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
-  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
+  const onlyCover = Object.keys(patch).length === 1 && "cover_entity_id" in patch && !slug;
+  if (onlyCover) await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "changed_cover", attrs: { cover_entity_id: patch.cover_entity_id ?? null } });
+  else await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });
 
@@ -380,7 +392,7 @@ collections.delete("/:id", validated("deleteCollection"), requireScope("write:co
   if (r instanceof Response) return r;
   if (r.row.subtype === "saved") return c.json({ error: "invalid", message: "Saved cannot be deleted" }, 400);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "deleted", attrs: { title: parseBody(r.row).title } });
-  await deleteCollection(c.env, r.row.id);
+  await trashCollection(c.env, c.var.viewer!, r.row);
   return c.body(null, 204);
 });
 
@@ -397,15 +409,18 @@ interface ItemInput {
 export const AUTO_ADD_CONFIDENCE = 0.9;
 
 /** Turns one ItemInput into an entity id, or a list of candidates when it cannot be settled. */
-export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<{ entityId: string } | { candidates: unknown[] }> {
+export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input: ItemInput, ctx?: Pick<ExecutionContext, "waitUntil">, targetOwnerId: string = viewer.personId): Promise<{ entityId: string } | { candidates: unknown[] }> {
   const present = [input.entity_id, input.resolve, input.entity].filter((x) => x !== undefined).length;
   if (present !== 1) return { candidates: [] };
   if (input.entity_id) {
     const row = await getEntity(env, input.entity_id);
     if (!row || !(await canSeeEntity(viewer, row, (v, id) => visibleThroughCollection(env, v, id)))) return { candidates: [] };
+    // Someone else's own thing goes in as the viewer's copy, and a profile not at all (plans/62, 1.4).
+    const placed = (await placeable(env, viewer, targetOwnerId, [row.id])).get(row.id) ?? null;
+    if (!placed) return { candidates: [] };
     // Adding a thing again brings it up to its canonical page, when one was read since (plans/38).
-    schedulePage(env, ctx, row);
-    return { entityId: row.id };
+    if (placed === row.id) schedulePage(env, ctx, row);
+    return { entityId: placed };
   }
   if (input.entity) {
     // A former media type is stored as the vocabulary's body (plans/43, 5).
@@ -435,7 +450,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
     try {
-      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId, serverAliases: true });
       // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
       schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
       await savePeople(env, ctx, result.entity, viewer.personId);
@@ -476,7 +491,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // Each input's thing, by its place in the list, so every input can be accounted for.
   const entityAt = new Map<number, string>();
   for (const [index, item] of items.entries()) {
-    const s = await settleItem(c.env, viewer, item, c.executionCtx);
+    const s = await settleItem(c.env, viewer, item, c.executionCtx, r.row.owner_id);
     if ("entityId" in s) {
       // A thing saved from someone's item credits them, unless the input names its own source (plans/37).
       const from = (item as { from_item_id?: string }).from_item_id;
@@ -499,12 +514,15 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   // What happened to each input (plans/06): added, already here, the same thing as an earlier input, or unresolved.
   const addedItem = new Map(added.map((a) => [a.to_id!, a.id]));
   const firstAt = new Map<string, number>();
-  // Where an input's own body misses its type's schema (plans/43): added anyway, reported per input.
+  // Where an input's own body misses its type's schema (plans/43), and what would make it better, as create_entity says: added anyway, reported per input.
   const problemsAt = (index: number) => {
     const e = items[index]!.entity;
-    const written = e ? contactInput(e) : null;
-    const problems = written ? bodyProblems(written.media_type, written.subtype ?? null, written.body) : [];
-    return problems.length ? { problems } : {};
+    if (!e) return {};
+    const written = contactInput(e);
+    const bytes = bytesFromInput(written);
+    const problems = bytes ? bodyProblems(written.media_type, written.subtype ?? null, bodyText(written, bytes)) : [];
+    const warning = identityWarning(written.media_type, written.subtype ?? null, written.aliases ?? []);
+    return { ...(problems.length ? { problems } : {}), ...(warning ? { warnings: [warning] } : {}) };
   };
   const results = items.map((_, index) => {
     const entityId = entityAt.get(index);
@@ -545,7 +563,8 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
     const next = body.cover ? item.to_id! : current === item.to_id ? null : current;
     if (next !== current) {
       await updateCollectionBody(c.env, r.row, { cover_entity_id: next });
-      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "renamed", attrs: { from: parseBody(r.row).title, to: parseBody(r.row).title, fields: ["cover_entity_id"] } });
+      // Its own verb, so the activity log doesn't call a new picture a rename (plans/51).
+      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed_cover", targetKind: next ? "entity" : undefined, targetId: next ?? undefined, attrs: { cover_entity_id: next } });
     }
   }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
@@ -576,7 +595,9 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
   if (stored.entity.id === item.to_id) return c.json({ ...(await serializeItems(c.env, viewer, [item]))[0], unchanged: true });
   const already = await memberOf(c.env, r.row.id, stored.entity.id);
   if (already) return c.json({ error: "conflict", message: "This collection already holds that thing" }, 409);
-  const updated = await replaceEntity(c.env, item, stored.entity.id);
+  // The editor's marks, the item's hearts, the links, and an own thing's aliases come along (#229).
+  const old = await getEntity(c.env, item.to_id!);
+  const updated = await replaceEntity(c.env, item, stored.entity.id, old ? carryStatements(c.env, viewer.personId, old, stored.entity) : []);
   // The cover follows the item to its new thing (plans/51).
   if (parseBody(r.row).cover_entity_id === item.to_id) await updateCollectionBody(c.env, r.row, { cover_entity_id: stored.entity.id });
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", targetKind: "entity", targetId: stored.entity.id, attrs: { was: item.to_id } });
@@ -630,7 +651,7 @@ collections.post("/:id/items/move", validated("moveItems"), requireScope("write:
   if (section && !sectionsOf(parseBody(target)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section in the target" }, 400);
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, rows.map(carried), after, { section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, await placeableMembers(c.env, viewer, target.owner_id, rows.map(carried)), after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -666,7 +687,7 @@ collections.post("/:id/items/copy", validated("copyItems"), requireScope("write:
   const inputs = curator ? rows.map(carried) : await Promise.all(rows.map(async (m) => ({ entityId: m.to_id!, source: carried(m).source ?? (await creditFrom(c.env, viewer, m.id, m.to_id!)) })));
   let placed;
   try {
-    placed = await addMembers(c.env, viewer, target.id, inputs, after, { section: sectionColumn(parseBody(target), section) });
+    placed = await addMembers(c.env, viewer, target.id, await placeableMembers(c.env, viewer, target.owner_id, inputs), after, { section: sectionColumn(parseBody(target), section) });
   } catch (err) {
     if ((err as Error).message === "anchor_not_found") return c.json({ error: "not_found", message: "The anchor isn't in the target" }, 404);
     throw err;
@@ -679,7 +700,7 @@ collections.post("/:id/items/remove", validated("removeItems"), requireScope("wr
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
   const { item_ids } = c.var.validated.body as { item_ids: string[] };
-  const removed = await removeMembers(c.env, r.row.id, item_ids);
+  const removed = await trashItems(c.env, c.var.viewer!, r.row, item_ids);
   if (removed) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", attrs: { count: removed } });
   return c.json({ removed });
 });
@@ -712,7 +733,7 @@ collections.delete("/:id/items/:item_id", validated("removeItem"), requireScope(
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  await removeMember(c.env, item);
+  await trashItems(c.env, c.var.viewer!, r.row, [item.id]);
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "removed", targetKind: "entity", targetId: item.to_id! });
   return c.body(null, 204);
 });
@@ -754,7 +775,7 @@ collections.post("/:id/duplicate", validated("duplicateCollection"), requireScop
   const body = parseBody(r.row);
   const copy = await createCollection(c.env, viewer, r.row.subtype === "saved" ? "list" : r.row.subtype, { ...body, title: title ?? body.title });
   const source = await members(c.env, r.row, { limit: 10_000 });
-  await addMembers(c.env, viewer, copy.id, source.map(carried));
+  await addMembers(c.env, viewer, copy.id, await placeableMembers(c.env, viewer, viewer.personId, source.map(carried)));
   const now = nowIso();
   await c.env.DB.prepare(
     "INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, visibility, created_at, updated_at) VALUES (?, 'derived_from', ?, ?, 'entity', ?, 'inherit', ?, ?)",

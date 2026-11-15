@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { createSession } from "../src/auth/session";
 import { LD_JSON } from "../src/entities/types";
 import { call, makeAgentToken, makePerson, type Json } from "./helpers";
 
@@ -56,7 +57,8 @@ describe("collections", () => {
     expect(viaLink.status).toBe(200);
     expect(viaLink.json.role).toBe("view");
     expect(viaLink.json.visibility).toBe("link");
-    // Membership makes the bytes visible to anyone the collection is visible to; a link is not carried on the bytes URL.
+    // Membership makes the bytes visible to anyone the collection is visible to, a link holder included (plans/62, 2.4).
+    expect((await call("GET", `/entities/${upl}/bytes?token=${token}`)).status).toBe(200);
     const viewGrant = await call("POST", `/collections/${c.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
     expect(viewGrant.status).toBe(200);
     expect((await call("GET", `/entities/${upl}/bytes`, { headers: b.headers })).status).toBe(200);
@@ -68,8 +70,10 @@ describe("collections", () => {
     const added = await call("POST", `/collections/${c.id}/items`, { headers: b.headers, body: { items: [{ entity_id: other, note: "try the bun" }] } });
     expect(added.status).toBe(200);
     expect(items({ items: added.json.added })[0]).toMatchObject({ note: "try the bun", added_by: { id: b.id } });
-    // Revoke all closes it again.
-    expect((await call("DELETE", `/collections/${c.id}/grants`, { headers: a.headers, body: { all: true } })).status).toBe(204);
+    // Revoke all closes it again; it is done from a signed-in browser (plans/62, decision 4).
+    expect((await call("DELETE", `/collections/${c.id}/grants`, { headers: a.headers, body: { all: true } })).status).toBe(403);
+    const session = await createSession(env.DB, a.id);
+    expect((await call("DELETE", `/collections/${c.id}/grants`, { headers: { cookie: `session=${session.cookieValue}` }, body: { all: true } })).status).toBe(204);
     expect((await call("GET", `/collections/${c.id}?token=${token}`)).status).toBe(404);
     expect((await call("GET", `/collections/${c.id}`, { headers: b.headers })).status).toBe(404);
   });

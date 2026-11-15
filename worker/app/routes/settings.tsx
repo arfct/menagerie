@@ -133,7 +133,7 @@ function Settings() {
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="read" defaultChecked /> read: see what you can see</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:collections" defaultChecked /> write:collections: collections, notes, statuses, rankings</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="write:social" /> write:social: follow, friend, group, comment</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="share" /> share: change who can see a collection (asks each time)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="scopes" value="share" /> share: change who can see a collection</label>
           </fieldset>
           <button className="btn btn-tonal self-start" type="submit" disabled={act.busy}>Create token</button>
         </act.Form>

@@ -128,6 +128,30 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "list_deleted": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads recently deleted; it writes nothing.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
+    "restore": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "resolve_entity": {
       "annotations": {
         "readOnlyHint": false,
@@ -332,6 +356,18 @@
         "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
+    "import_google_maps_list": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
+        "open_world_justification": "Fetches a public URL the person supplied.",
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
+      }
+    },
     "get_collection": {
       "annotations": {
         "readOnlyHint": true,
@@ -365,7 +401,7 @@
       "justifications": {
         "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
-        "destructive_justification": "Deletes a collection the person owns. The server returns input_required first and the tool only completes after the person confirms; items in other collections are untouched."
+        "destructive_justification": "Moves a collection the person owns to Recently deleted, where the person or the restore tool brings it back for 30 days; items in other collections are untouched. Deleting it for good is the web app's alone."
       }
     },
     "add_items": {
@@ -408,12 +444,12 @@
       "annotations": {
         "readOnlyHint": false,
         "openWorldHint": false,
-        "destructiveHint": true
+        "destructiveHint": false
       },
       "justifications": {
         "read_only_justification": "Writes on the person's behalf within the write:collections scope they granted at consent; every change is labeled with the client's name and can be revoked.",
         "open_world_justification": "Talks only to the product's own API for the signed-in person; it reaches no other service.",
-        "destructive_justification": "Removes or changes the person's own data in a way the server confirms with them first when it is shared or cannot be undone."
+        "destructive_justification": "Creates or updates the person's own records; nothing is deleted."
       }
     },
     "update_items": {
@@ -756,7 +792,7 @@
       "annotations": {
         "readOnlyHint": false,
         "openWorldHint": false,
-        "destructiveHint": true
+        "destructiveHint": false
       },
       "justifications": {
         "read_only_justification": "Writes on the person's behalf within the share scope they granted at consent; every change is labeled with the client's name and can be revoked.",

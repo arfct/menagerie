@@ -80,6 +80,8 @@ Exit: full CRUD through the generated client; the activity log records every wri
 
 The MCP server over Streamable HTTP in the same Worker, tools generated from the spec, resources for person, collection, entity, Saved, feed. Auth is a personal access token issued from settings, standing in for OAuth until step 12. `input_required` on the tools plan 06 lists. `subscriptions/listen` reading `activity` from the last delivered `seq`.
 
+As built (2026-11-15): plan 62 decision 4 removes the `input_required` confirmation, with `requestState` and `confirm: true` (done on branch `plan-62-phases-1-2`; main still has the gate until that merges). Permanent operations (emptying Recently deleted, deleting the account, revoking all access) are done in the web app only and have no MCP tool; `delete_comment`, `delete_group` and `revoke_link` stay as MCP tools by the owner's decision.
+
 Checked 2026-09-22: `@modelcontextprotocol/sdk` 1.30.0, the newest published, declares `LATEST_PROTOCOL_VERSION = "2025-11-25"`, keeps `Mcp-Session-Id`, and has `resources/subscribe` with no `subscriptions/listen`. It does not implement 2026-07-28. The project ships its own server in `worker/src/mcp/`: stateless JSON-RPC over Streamable HTTP, tools dispatched to the API in process, negotiating 2026-07-28 and falling back to 2025-11-25 and 2025-06-18 for older hosts. The `input_required` result shape (`status`, `requestState`, `input`) follows the plan's description and is unverified against a host; a signed `requestState` binds the confirmation to the tool, arguments, and person for ten minutes. Cloudflare's `agents` package was not checked once the SDK it wraps was found short.
 
 Exit: a host connects, calls `resolve_entity` then `add_item`, and the activity log shows the write "via" the client name.
@@ -151,6 +153,14 @@ Gray: whether MCP before UI holds if no host in reach implements 2026-07-28; whe
 ## After launch
 
 Added 2026-09-28. The second wave's order is proposed in [08](08-design-notes-review.md): `same_as` and merge, then revision and idempotency, then the Link fallback with Queues, then the owner's decisions on editable entities and permission inheritance, then the types.
+
+## Migrations on production
+
+Added 2026-11-15 (#232). Production is no longer empty, so a migration is held to three rules:
+
+1. **Bookmark first.** Before a migration that changes or deletes rows reaches production, record a D1 Time Travel bookmark (`npx wrangler d1 time-travel info collections --remote`) and put it in the PR; a restore is `wrangler d1 time-travel restore collections --bookmark=<id> --remote`. CI applies migrations on the merge, so the bookmark is taken before merging.
+2. **Count before and after.** The migration's header comment states which rows it changes and why; the PR records the production count of those rows before the merge and reads it back after the deploy. A test runs the migration's statements against seeded rows.
+3. **A query-plan test per new index.** Each new index gets a test that runs `EXPLAIN QUERY PLAN` on the queries it is for and fails when the index is not used (`worker/tests/migration-plan.test.ts`). A unique key that writers conflict on is a column, not an expression repeated in each `ON CONFLICT` clause: migration 0028 made the mark key the generated column `relation.mark_key`.
 
 ## Reopens when
 

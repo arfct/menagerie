@@ -4,6 +4,7 @@ import { titleHead } from "../lib/meta";
 import { Link, useGo } from "../lib/nav";
 import { importPageQuery } from "../lib/queries";
 import { parseTakeout, takeoutItems } from "../lib/takeout";
+import { MapsListImport } from "../components/MapsListImport";
 import type { CollectionSummary, Entity } from "../lib/types";
 
 // Ephemeral link import: the fragment is decoded in the browser and the
@@ -57,6 +58,7 @@ function Import() {
 
   return (
     <main className="page flex max-w-2xl flex-col gap-8">
+      <MapsListImport signedIn={loaderData.signedIn} />
       <TakeoutImport signedIn={loaderData.signedIn} collections={loaderData.collections} />
       <section className="flex flex-col gap-4">
       <h1 className="headline-small">Import a link</h1>
@@ -126,7 +128,7 @@ function TakeoutImport({ signedIn, collections }: { signedIn: boolean; collectio
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="headline-small">Import Google Maps saved places</h1>
+      <h1 className="headline-small">Import a Google Takeout list</h1>
       <p className="body-medium muted">Export from <a href="https://takeout.google.com" rel="noopener noreferrer" target="_blank">Google Takeout</a>, choose Maps (your places) or Saved, and pick the CSV for one list. Each row is matched to a place by name and its Maps link; rows that cannot be settled are listed for you.</p>
       <input className="field" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Takeout CSV" />
       {rows.length > 0 && (

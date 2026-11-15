@@ -11,7 +11,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -32,7 +32,7 @@
     ],
     "tool": "get_me",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -54,7 +54,7 @@
     ],
     "tool": "update_profile",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -145,7 +145,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -166,7 +166,7 @@
     ],
     "tool": "list_types",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -187,7 +187,7 @@
     ],
     "tool": "get_type_schema",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -221,9 +221,9 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [],
     "body": null,
     "responses": [
@@ -242,7 +242,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -264,7 +264,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -285,7 +285,7 @@
     ],
     "tool": "get_saved",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -409,7 +409,7 @@
     ],
     "tool": "feed",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -440,7 +440,7 @@
     ],
     "tool": "notifications",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -457,7 +457,7 @@
         "name": "attention",
         "in": "query",
         "required": false,
-        "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs.",
+        "description": "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, requests for access to theirs, and the day's hearts on what they made in a collection, one notice per collection per day (plans/62 decision 7a).",
         "schema": {
           "type": "boolean"
         }
@@ -489,7 +489,7 @@
     ],
     "tool": "mark_notifications_read",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -527,7 +527,7 @@
     ],
     "tool": "list_friends",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -548,7 +548,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -570,7 +570,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -591,7 +591,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -612,7 +612,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -663,7 +663,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -684,10 +684,24 @@
     ],
     "tool": "invite_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -723,7 +737,7 @@
     ],
     "tool": null,
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -757,7 +771,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -778,7 +792,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -800,7 +814,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -836,7 +850,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -858,6 +872,120 @@
     ]
   },
   {
+    "operationId": "listDeleted",
+    "method": "GET",
+    "path": "/me/deleted",
+    "mount": "api",
+    "summary": "Recently deleted",
+    "description": "Collections deleted and items removed in the last 30 days, newest first: those you deleted, and those anyone removed from a collection you own. Nothing here shows anywhere else, to anyone. `restore` puts one back; after 30 days it goes for good.",
+    "tags": [
+      "me"
+    ],
+    "tool": "list_deleted",
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "emptyDeleted",
+    "method": "DELETE",
+    "path": "/me/deleted",
+    "mount": "api",
+    "summary": "Empty Recently deleted, for good",
+    "description": "Purges every entry the person could restore. It cannot be undone, so it is done in the web app: no MCP tool, and a token other than a signed-in browser's is refused (plans/62, decision 4).",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204",
+      "403"
+    ]
+  },
+  {
+    "operationId": "purgeDeleted",
+    "method": "DELETE",
+    "path": "/me/deleted/{id}",
+    "mount": "api",
+    "summary": "Delete one entry of Recently deleted for good",
+    "description": "A collection takes the items removed from it with it. Web app only, as emptyDeleted.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "403",
+      "404"
+    ]
+  },
+  {
+    "operationId": "restoreDeleted",
+    "method": "POST",
+    "path": "/me/deleted/{id}/restore",
+    "mount": "api",
+    "summary": "Restore from Recently deleted",
+    "description": "Give the id from list_deleted: a collection's id puts it back with its items, sharing, and link (under a new address if its own was taken meanwhile); an item's id puts it back in its collection, with its note, comments, and hearts. An item whose collection is also deleted needs the collection restored first.",
+    "tags": [
+      "me"
+    ],
+    "tool": "restore",
+    "scope": "write:collections",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "403",
+      "404",
+      "409"
+    ]
+  },
+  {
     "operationId": "authStart",
     "method": "GET",
     "path": "/auth/{provider}",
@@ -869,7 +997,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -913,7 +1041,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -948,7 +1076,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -982,7 +1110,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -1015,13 +1143,13 @@
     "path": "/auth/email/verify",
     "mount": "api",
     "summary": "Magic link target",
-    "description": "",
+    "description": "Answers a page whose button posts the token; opening the link uses nothing up, so a mail scanner that follows it cannot spend it.",
     "tags": [
       "auth"
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1037,8 +1165,31 @@
     ],
     "body": null,
     "responses": [
-      "302",
+      "200",
       "400"
+    ]
+  },
+  {
+    "operationId": "authEmailVerifyPost",
+    "method": "POST",
+    "path": "/auth/email/verify",
+    "mount": "api",
+    "summary": "Use a magic link and sign in",
+    "description": "The page's button. Uses the token once, sets the session cookie, and redirects to where sign-in was headed. A post from another origin is refused.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "omit": [],
+    "openWorld": false,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "302",
+      "400",
+      "403"
     ]
   },
   {
@@ -1053,7 +1204,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1088,7 +1239,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1123,7 +1274,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1158,7 +1309,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -1197,9 +1348,9 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [],
     "body": null,
     "responses": [
@@ -1212,21 +1363,39 @@
     "path": "/auth/session",
     "mount": "api",
     "summary": "Start a browser session from a first-party client's token",
-    "description": "The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token.",
+    "description": "The share sheets' web views (plans/16) hold an OAuth token, not a cookie. A token issued to one of the product's own clients (plans/14) exchanges for the session cookie of its person; any other token is refused, because a session is wider than a scoped token. `client` names the one first-party client the token must belong to: the share page framed by a Safari web extension sends `extension`, so only a token from Menagerie's own extension lets it act (plans/41, #224). When the request already carries a session for another person, nothing changes and the answer is 409.",
     "tags": [
       "auth"
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
-    "body": null,
+    "body": {
+      "required": false,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "type": "string",
+            "enum": [
+              "extension",
+              "ios",
+              "android"
+            ],
+            "description": "The first-party client the token must belong to."
+          }
+        }
+      }
+    },
     "responses": [
       "204",
       "401",
-      "403"
+      "403",
+      "409"
     ]
   },
   {
@@ -1235,13 +1404,13 @@
     "path": "/entities/resolve",
     "mount": "api",
     "summary": "Turn messy input into candidate entities with confidence",
-    "description": "Accepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).\n\nThe surest hint is an identifier (`hint.uri`); a candidate carries its\nown as `aliases`. Per type: places (Place, Restaurant,\nFoodEstablishment) take google-place:, osm:, or wikidata:; books\nisbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;\nmusic isrc: (recordings) or upc: (albums); games igdb: (and\nnintendo: for video games); apps bundle:; anything wikidata:. The\nfull list, with patterns and examples, is GET /types.\n\nA Google Maps or Search link of any form works as `hint.url`,\nshort links included (maps.app.goo.gl, goo.gl/maps, g.co/kgs,\nshare.google): it is expanded and read for the place's name,\naddress, point, and ids (plans/38). A place candidate carries\n`page`, its Google Maps page with the rating and count Google\ngives. If you read that page's link preview yourself (as a link\npreview crawler gets it), send its og: tags in `hint.page`; when its\nname matches, its photo and rating become the place's.\n\nFor a place, a name alone can match several branches. Candidates\nthat share a name carry `same_name` (how many) and a confidence\ntoo low for `add_items` to store one unasked (plans/32). Give what\nyou have apart from the name: `hint.address` (a Takeout row's\naddress) or `hint.neighborhood` is searched with the name, and an\naddress that matches one branch's own settles it; `hint.near`\n({lat, lng}) settles it when one branch is clearly the nearest.\nThen check each candidate's address. When two inputs resolve to\nthe same place, `add_items` reports the second as a duplicate\nrather than adding it.\n\nA candidate not stored yet carries `entity_input`, with `image` when\na picture was found (a page's og:image; for a place, its website's);\nadding it, or `add_items` with `resolve`, keeps that image as the\npreview.\n",
+    "description": "Accepts a name, a URL, pasted bytes, or an alias URI, and returns\ncandidates. Does not write. An importer calls this per row, then\n`add_items` with the chosen ids (plans/02, Resolvers).\n\nThe surest hint is an identifier (`hint.uri`); a candidate carries its\nown as `aliases`. Per type: places (Place, Restaurant,\nFoodEstablishment) take google-place:, osm:, or wikidata:; books\nisbn: or olwork:; movies imdb:; products gtin:, asin:, or upc:;\nmusic isrc: (recordings) or upc: (albums); games igdb: (and\nnintendo: for video games); apps bundle:; anything wikidata:. The\nfull list, with patterns and examples, is GET /types.\n\nA Google Maps or Search link of any form works as `hint.url`,\nshort links included (maps.app.goo.gl, goo.gl/maps, g.co/kgs,\nshare.google): it is expanded and read for the place's name,\naddress, point, and ids (plans/38). A place candidate carries\n`page`, its Google Maps page with the rating and count Google\ngives. If you read that page's link preview yourself (as a link\npreview crawler gets it), send its og: tags in `hint.page`; when its\nname matches, its photo and rating become the place's.\n\nFor a place, a name alone can match several branches. Candidates\nthat share a name carry `same_name` (how many) and a confidence\ntoo low for `add_items` to store one unasked (plans/32). Give what\nyou have apart from the name: `hint.address` (a Takeout row's\naddress) or `hint.neighborhood` is searched with the name, and an\naddress that matches one branch's own settles it; `hint.near`\n({lat, lng}) settles it when one branch is clearly the nearest.\nThen check each candidate's address. When two inputs resolve to\nthe same place, `add_items` reports the second as a duplicate\nrather than adding it.\n\nA candidate not stored yet carries `entity_input`, with `image` when\na picture was found (a page's og:image; for a place, its Google Maps\nphoto when one was read, else its website's og:image);\nadding it, or `add_items` with `resolve`, keeps that image as the\npreview.\n",
     "tags": [
       "entities"
     ],
     "tool": "resolve_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [],
@@ -1383,16 +1552,30 @@
     "path": "/entities",
     "mount": "api",
     "summary": "Store typed bytes, idempotent on (media type, content hash)",
-    "description": "Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {\"@context\": \"https://types.artifact.com/context.jsonld\", \"@type\": \"Marble\", \"baseColor\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"marbleStyle\" (SwirlMarble, CatseyeMarble, or RibbonMarble), \"swirlCount\" (1 or 2), \"secondColor\" (a hex color), and \"name\"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as \"Blue swirl\". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class.",
+    "description": "Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {\"@context\": \"https://types.artifact.com/context.jsonld\", \"@type\": \"Marble\", \"baseColor\": \"#2563eb\", \"seed\": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional \"marbleStyle\" (SwirlMarble, CatseyeMarble, or RibbonMarble), \"swirlCount\" (1 or 2), \"secondColor\" (a hex color), and \"name\"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as \"Blue swirl\". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them.",
     "tags": [
       "entities"
     ],
     "tool": "create_entity",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -1460,7 +1643,7 @@
     ],
     "tool": "search_entities",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1566,9 +1749,9 @@
     ],
     "tool": "get_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1600,9 +1783,9 @@
     ],
     "tool": "list_anchors",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1628,13 +1811,13 @@
     "path": "/entities/{id}/anchors",
     "mount": "api",
     "summary": "Anchor a thing to a link that defines it",
-    "description": "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.",
+    "description": "Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing.",
     "tags": [
       "entities"
     ],
     "tool": "add_anchor",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1687,7 +1870,7 @@
     ],
     "tool": "remove_anchor",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1725,13 +1908,13 @@
     "path": "/entities/{id}/credits",
     "mount": "api",
     "summary": "Who did what on a creative work, cast with the characters they played first",
-    "description": "Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.",
+    "description": "Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, named by `person.sameAs`: a read that may create shared records. It finds them, or creates up to 30 per read as the service (no person owns them); past that a person is credited by name and id without a record. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.",
     "tags": [
       "entities"
     ],
     "tool": "credits",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [
@@ -1765,9 +1948,9 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1799,7 +1982,7 @@
     ],
     "tool": "lookup",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [
@@ -1838,15 +2021,15 @@
     "path": "/entities/{id}/preview",
     "mount": "api",
     "summary": "The preview image, when the entity has one",
-    "description": "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.",
+    "description": "Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).",
     "tags": [
       "entities"
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1857,6 +2040,15 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        }
+      },
+      {
+        "name": "token",
+        "in": "query",
+        "required": false,
+        "description": "A collection's link token; opens only the things in that collection.",
+        "schema": {
+          "type": "string"
         }
       }
     ],
@@ -1878,7 +2070,7 @@
     ],
     "tool": null,
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1925,15 +2117,15 @@
     "path": "/entities/{id}/bytes",
     "mount": "api",
     "summary": "The bytes, as an attachment with nosniff",
-    "description": "Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route.",
+    "description": "Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).",
     "tags": [
       "entities"
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1944,6 +2136,15 @@
           "type": "string",
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
+        }
+      },
+      {
+        "name": "token",
+        "in": "query",
+        "required": false,
+        "description": "A collection's link token; opens only the things in that collection.",
+        "schema": {
+          "type": "string"
         }
       }
     ],
@@ -1959,15 +2160,15 @@
     "path": "/entities/{id}/export",
     "mount": "api",
     "summary": "The entity in a portable format, including the ephemeral link",
-    "description": "",
+    "description": "`text` is the type's own plain-text export, for a type whose renderer has one (a Recast's is a line naming the film and one line per role); other types answer 400.",
     "tags": [
       "entities"
     ],
     "tool": "export_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -1990,7 +2191,8 @@
           "enum": [
             "link",
             "json",
-            "native"
+            "native",
+            "text"
           ]
         }
       }
@@ -2006,13 +2208,13 @@
     "path": "/me/marks",
     "mount": "api",
     "summary": "Set or clear the viewer's marks on many things",
-    "description": "The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.",
+    "description": "The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. It takes no like (a body with like answers 400): a heart is given on an item in a collection, with heart (plans/62 decision 6).",
     "tags": [
       "annotations"
     ],
     "tool": "mark_things",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -2044,9 +2246,6 @@
           "own": {
             "type": "boolean"
           },
-          "like": {
-            "type": "boolean"
-          },
           "private": {
             "type": "boolean"
           }
@@ -2070,7 +2269,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2104,7 +2303,7 @@
     ],
     "tool": "set_marks",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2162,7 +2361,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2196,7 +2395,7 @@
     ],
     "tool": "set_status",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2244,6 +2443,58 @@
     ]
   },
   {
+    "operationId": "setEntityOverride",
+    "method": "PUT",
+    "path": "/entities/{id}/override",
+    "mount": "api",
+    "summary": "The viewer's own title for a shared record, seen by no one else",
+    "description": "For a shared record (a place, film, or book everyone who saved it sees) whose title is wrong for the viewer: the title given here is what the viewer sees on the thing and in their lists; everyone else keeps the record's. Null takes it back. 400 for a thing of the viewer's own, which is edited instead (replace_item_entity). No MCP tool.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "write:collections",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "404"
+    ]
+  },
+  {
     "operationId": "annotate",
     "method": "PUT",
     "path": "/entities/{id}/note",
@@ -2255,7 +2506,7 @@
     ],
     "tool": "annotate",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2305,9 +2556,9 @@
     ],
     "tool": "list_collections",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "owner",
@@ -2395,10 +2646,24 @@
     ],
     "tool": "create_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -2410,7 +2675,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80,
+            "description": "At most 80 characters (plans/10)."
           },
           "slug": {
             "type": "string",
@@ -2457,7 +2723,8 @@
           },
           "description": {
             "type": "string",
-            "maxLength": 5000
+            "maxLength": 280,
+            "description": "At most 280 characters (plans/10)."
           },
           "cover_entity_id": {
             "type": "string",
@@ -2742,6 +3009,58 @@
     ]
   },
   {
+    "operationId": "importGoogleMapsList",
+    "method": "POST",
+    "path": "/imports/google-maps-list",
+    "mount": "api",
+    "summary": "Turn a shared Google Maps list into a collection, from its link",
+    "description": "Give the link a Google Maps list is shared by (maps.app.goo.gl/…,\ngoogle.com/maps/@/data=…!11m…, or google.com/maps/placelists/list/…).\nThe list's public page is read on the server, and each place in it is\nresolved the way add_items resolves a place (plans/32, plans/38): by\nits name, address, and point, proven by its Maps customer id. The\nplaces go into a new collection titled as the list (or `title`), in\nthe list's order, each with the list's note and the list as its\nsource; or into `collection_id`, appended. The list's owner is not\nrecorded. At most 100 places are read (`truncated` says the list had\nmore) and about 25 seconds are spent resolving; places not reached\ncome back `not_reached`, and sending the same link with the\n`collection_id` the first call made picks them up, the places already\nthere coming back `already`. Places that could not be settled come\nback `unresolved` with their candidates: add the right one with\nadd_items. Only a list its owner shared by link or made public can be\nread; any other answers 404. Counts against the hourly budget as one\nwrite per place.\n",
+    "tags": [
+      "collections"
+    ],
+    "tool": "import_google_maps_list",
+    "scope": "write:collections",
+    "omit": [],
+    "openWorld": true,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "The list's share link."
+          },
+          "collection_id": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+            "description": "Add to this collection, which the caller can edit, instead of making a new one."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The new collection's title; the list's own title when omitted."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "403",
+      "404",
+      "502"
+    ]
+  },
+  {
     "operationId": "getCollection",
     "method": "GET",
     "path": "/collections/{id}",
@@ -2753,9 +3072,9 @@
     ],
     "tool": "get_collection",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -2846,7 +3165,7 @@
     ],
     "tool": "update_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2870,7 +3189,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 80,
+            "description": "At most 80 characters (plans/10)."
           },
           "slug": {
             "type": "string",
@@ -3102,7 +3422,8 @@
               "string",
               "null"
             ],
-            "maxLength": 5000
+            "maxLength": 280,
+            "description": "At most 280 characters (plans/10)."
           },
           "cover_entity_id": {
             "oneOf": [
@@ -3268,13 +3589,13 @@
     "path": "/collections/{id}",
     "mount": "api",
     "summary": "Delete a collection and its items",
-    "description": "",
+    "description": "The collection, its items, its sharing, and its link move to Recently deleted for 30 days and vanish for everyone who could see it. `restore` brings it all back; after 30 days it goes for good.",
     "tags": [
       "collections"
     ],
     "tool": "delete_collection",
     "scope": "write:collections",
-    "confirm": true,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3302,13 +3623,13 @@
     "path": "/collections/{id}/items",
     "mount": "api",
     "summary": "Add one or many entities, resolving hints inline",
-    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.",
+    "description": "The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`; one missing an identifier its type declares carries `warnings`.",
     "tags": [
       "items"
     ],
     "tool": "add_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3322,6 +3643,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -3511,7 +3845,7 @@
     ],
     "tool": "move_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3586,7 +3920,7 @@
     ],
     "tool": "copy_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3656,13 +3990,13 @@
     "path": "/collections/{id}/items/remove",
     "mount": "api",
     "summary": "Remove many items",
-    "description": "The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.",
+    "description": "The bulk form of remove_item; one activity row. Each item goes to Recently deleted for 30 days, where `restore` puts it back.",
     "tags": [
       "items"
     ],
     "tool": "remove_items",
     "scope": "write:collections",
-    "confirm": "shared",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3716,7 +4050,7 @@
     ],
     "tool": "update_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3845,7 +4179,7 @@
     ],
     "tool": "update_item",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3963,13 +4297,13 @@
     "path": "/collections/{id}/items/{item_id}",
     "mount": "api",
     "summary": "Remove an item",
-    "description": "Confirmation is required when the collection has grants beyond the owner (plans/06, Share).",
+    "description": "The item, with its note, comments, and hearts, goes to Recently deleted for 30 days, where `restore` puts it back (plans/62). The thing stays in Saved and in any other collection.",
     "tags": [
       "items"
     ],
     "tool": "remove_item",
     "scope": "write:collections",
-    "confirm": "shared",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4013,7 +4347,7 @@
     ],
     "tool": "replace_item_entity",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4115,7 +4449,7 @@
     ],
     "tool": "reorder",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4184,7 +4518,7 @@
     ],
     "tool": "set_order",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4248,7 +4582,7 @@
     ],
     "tool": "duplicate_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4262,6 +4596,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -4271,7 +4618,7 @@
         "properties": {
           "title": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 80
           }
         }
       }
@@ -4292,7 +4639,7 @@
     ],
     "tool": "follow_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4325,7 +4672,7 @@
     ],
     "tool": "unfollow_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4358,9 +4705,9 @@
     ],
     "tool": "export_collection",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4408,9 +4755,9 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4459,9 +4806,9 @@
     ],
     "tool": "collection_activity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -4512,7 +4859,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4546,7 +4893,7 @@
     ],
     "tool": "next_comparison",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4590,7 +4937,7 @@
     ],
     "tool": "rank_tier",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4655,7 +5002,7 @@
     ],
     "tool": "compare",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4712,7 +5059,7 @@
     ],
     "tool": "rerank",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4757,7 +5104,7 @@
     ],
     "tool": "undo_comparison",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4791,10 +5138,24 @@
     ],
     "tool": "comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
-    "params": [],
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
+      }
+    ],
     "body": {
       "required": true,
       "schema": {
@@ -4821,7 +5182,8 @@
           "body": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 5000
+            "maxLength": 2000,
+            "description": "At most 2,000 characters (plans/22)."
           },
           "parent_id": {
             "type": "string",
@@ -4848,7 +5210,7 @@
     ],
     "tool": "edit_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4875,7 +5237,8 @@
           "body": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 5000
+            "maxLength": 2000,
+            "description": "At most 2,000 characters (plans/22)."
           }
         }
       }
@@ -4897,7 +5260,7 @@
     ],
     "tool": "delete_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4930,7 +5293,7 @@
     ],
     "tool": "like_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4963,7 +5326,7 @@
     ],
     "tool": "unlike_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4996,9 +5359,9 @@
     ],
     "tool": "list_comments",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "id",
@@ -5050,7 +5413,7 @@
     ],
     "tool": "like_item",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5095,7 +5458,7 @@
     ],
     "tool": "unlike_item",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5139,7 +5502,7 @@
     ],
     "tool": "heart",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5213,7 +5576,7 @@
     ],
     "tool": "unheart",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5285,7 +5648,7 @@
     ],
     "tool": "react",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5329,7 +5692,7 @@
     ],
     "tool": "get_acl",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5357,13 +5720,13 @@
     "path": "/collections/{id}/grants",
     "mount": "api",
     "summary": "Add or change a grant",
-    "description": "Confirmation is required when the principal is `public` (plans/06, Share).",
+    "description": "A `public` grant shows the collection to anyone, search engines included; taking it away hides it again, though what was seen while public stays seen (plans/62, decision 4).",
     "tags": [
       "sharing"
     ],
     "tool": "grant",
     "scope": "share",
-    "confirm": "public",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5425,13 +5788,15 @@
     "path": "/collections/{id}/grants",
     "mount": "api",
     "summary": "Remove one grant, or all of them",
-    "description": "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.",
+    "description": "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group. `all: true` removes every grant and the link, which ends the old link for good, so it is done in the web app: the MCP tool does not take it, and a token other than a signed-in browser's is refused.",
     "tags": [
       "sharing"
     ],
     "tool": "revoke",
     "scope": "share",
-    "confirm": "all",
+    "omit": [
+      "all"
+    ],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5489,7 +5854,7 @@
     ],
     "tool": null,
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5539,7 +5904,7 @@
     ],
     "tool": "create_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5593,7 +5958,7 @@
     ],
     "tool": "revoke_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5626,7 +5991,7 @@
     ],
     "tool": null,
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5671,7 +6036,7 @@
     ],
     "tool": "create_friend_link",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5703,7 +6068,7 @@
     ],
     "tool": "invite",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5717,6 +6082,19 @@
           "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
           "description": "ULID."
         }
+      },
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Any unique string, such as a UUID, made once per thing you mean to create. A retry with the same key from the same person within 24 hours returns the first answer and creates nothing; the same key on a different request is refused (422), and a retry while the first is still running gets 409.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]+$"
+        },
+        "argument": "idempotency_key"
       }
     ],
     "body": {
@@ -5761,7 +6139,7 @@
     ],
     "tool": "create_invite_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5814,9 +6192,9 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "token",
@@ -5849,7 +6227,7 @@
     ],
     "tool": null,
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5885,7 +6263,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5918,7 +6296,7 @@
     ],
     "tool": "request_access",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5974,7 +6352,7 @@
     ],
     "tool": "resolve_access_request",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6035,7 +6413,7 @@
     ],
     "tool": "search_people",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6068,9 +6446,9 @@
     ],
     "tool": "get_person",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "handle",
@@ -6101,9 +6479,9 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
-    "public": false,
+    "public": true,
     "params": [
       {
         "name": "handle",
@@ -6203,7 +6581,7 @@
     ],
     "tool": "add_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6235,7 +6613,7 @@
     ],
     "tool": "remove_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6267,7 +6645,7 @@
     ],
     "tool": "block",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6299,7 +6677,7 @@
     ],
     "tool": "unblock",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6331,7 +6709,7 @@
     ],
     "tool": "overlap",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6375,7 +6753,7 @@
     ],
     "tool": "list_groups",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6396,7 +6774,7 @@
     ],
     "tool": "create_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6443,7 +6821,7 @@
     ],
     "tool": "get_group",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6476,7 +6854,7 @@
     ],
     "tool": "delete_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6509,7 +6887,7 @@
     ],
     "tool": "add_to_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6560,7 +6938,7 @@
     ],
     "tool": "remove_from_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6596,14 +6974,14 @@
     "method": "POST",
     "path": "/reports",
     "mount": "api",
-    "summary": "Report a person or a collection",
-    "description": "",
+    "summary": "Report a person, a collection, or an item in a collection",
+    "description": "An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.",
     "tags": [
       "people"
     ],
     "tool": "report",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6621,7 +6999,8 @@
             "type": "string",
             "enum": [
               "person",
-              "collection"
+              "collection",
+              "item"
             ]
           },
           "target_id": {
@@ -6651,7 +7030,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6672,7 +7051,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6712,7 +7091,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6745,7 +7124,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6766,7 +7145,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6787,7 +7166,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6809,7 +7188,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6830,7 +7209,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6851,7 +7230,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],

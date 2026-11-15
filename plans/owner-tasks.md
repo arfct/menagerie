@@ -15,6 +15,11 @@ Things only the owner can do, collected as the steps in [07](07-implementation.m
 - [ ] **MCP over OAuth**: point Claude Code or claude.ai connectors at `https://menagerie.fyi/mcp`. The host should discover `/.well-known/oauth-protected-resource` (live), register (by Client ID Metadata Document or RFC 7591), send you to the consent screen, and come back with a token. Report which registration path it used and whether the consent screen renders in its browser flow.
 - [ ] **Preview frame in a browser**: create a list, add an item, open it, and confirm the preview frame from the render origin draws. The iframe handshake was verified with curl, not in a real browser.
 
+### Hardening (#226)
+
+- [ ] **After the deploy**: `curl -s -o /dev/null -w "%{http_code}" https://collections.arfct.workers.dev/api/health` reads 404 (`workers_dev` is off), and `curl -sI https://menagerie.fyi/ | grep -i strict-transport-security` shows the header (the Worker sends it; turning HSTS on at the zone too is optional).
+- [ ] **Link keys**: run `POST /admin/backfill/link-tokens` with the `ADMIN_TOKEN` until `remaining` reads 0, so no key from before migration 0024 stays in clear. Links keep working either way.
+
 ### Decisions
 
 - [ ] **OpenGraph PNGs** (#30): deploy [og-svg](https://github.com/arfct/og-svg) (its README says implementation has not started; check the repo) and set `OG_SVG_URL` in `worker/wrangler.jsonc`, or accept SVG `og:image`, which most unfurlers ignore.

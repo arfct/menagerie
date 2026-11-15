@@ -12,6 +12,8 @@ export interface Relayed {
   status: number;
   content_type: string | null;
   html?: string;
+  /** A JSON answer's body, from a fetcher deployed with issue #107's change. */
+  text?: string;
   images?: string[];
 }
 

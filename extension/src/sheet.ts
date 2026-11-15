@@ -1,6 +1,6 @@
 import { ORIGIN } from "./config";
 import { el } from "./dom";
-import { pageMessage, type SharePayload } from "./share";
+import { deliverable, pageMessage, type SharePayload } from "./share";
 
 // The share sheet in a frame (plans/41), for the popup and the side panel
 // alike: the website's /share page, handed its payload by message once it
@@ -16,7 +16,8 @@ export interface SheetHandlers {
   error(message: string): void;
 }
 
-export function sheetFrame(payload: SharePayload, on: SheetHandlers, height = 560): { frame: HTMLIFrameElement; dispose(): void } {
+/** `token` gives the extension's access token, renewed when near expiry; each delivery carries a fresh one (#224). */
+export function sheetFrame(payload: SharePayload, token: () => Promise<string>, on: SheetHandlers, height = 560): { frame: HTMLIFrameElement; dispose(): void } {
   const frame = el("iframe", { className: "share-frame", src: `${ORIGIN}/share`, title: "Save to Menagerie", allow: "clipboard-read; clipboard-write" });
   frame.style.height = `${height}px`;
   const listen = (e: MessageEvent) => {
@@ -26,7 +27,10 @@ export function sheetFrame(payload: SharePayload, on: SheetHandlers, height = 56
     switch (m.type) {
       case "ready":
         // Sent on every ready: the page buffers, so a second delivery is harmless.
-        frame.contentWindow?.postMessage({ menagerieHost: { payload } }, ORIGIN);
+        void deliverable(payload, token).then(
+          (fresh) => (fresh ? frame.contentWindow?.postMessage({ menagerieHost: { payload: fresh } }, ORIGIN) : on.signIn()),
+          (e: unknown) => on.error(e instanceof Error ? e.message : "Menagerie could not save that."),
+        );
         return;
       case "done":
       case "cancel":

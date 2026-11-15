@@ -41,6 +41,7 @@ A collection is a place, and arranging things is most of what a person does ther
 ### Collections in the rail
 
 - **Every collection in the rail is a target**, along with Saved and "All N". Hovering "All N" for a moment opens the Collections page, and the drag carries on there.
+  - As built (2026-11-15): "All N" is a drop target that takes nothing itself; held over, it opens the Collections page, where every collection the viewer can add to is a target like a rail row (a ring on its cover, and springs open after a moment). Checked in Chrome with synthetic drag events: drag an item, hold over "All N", drop on a collection card, and the item is copied there.
 - **Spring loading:** holding a drag over a collection for 800 ms opens it under the pointer, so the drop can land in a particular section and position. Moving off before then cancels the open.
 - **Dropping on the rail's plus** makes a new collection holding what was dropped, titled from the first thing and selected for renaming. Things dragged from Saved move into it.
 

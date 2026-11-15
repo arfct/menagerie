@@ -65,6 +65,8 @@ export function itemEntries(o: {
   admin?: boolean;
   /** The viewer can rank here and has placed this thing (plans/54). */
   canRerank?: boolean;
+  /** The signed-in person's id: Report is offered on items someone else added (plans/10). */
+  viewerId?: string | null;
 }, deps: MenuDeps): MenuEntry[] {
   const { item, collection, to, canEdit, signedIn, collections } = o;
   const e = item.entity;
@@ -172,6 +174,18 @@ export function itemEntries(o: {
     });
   }
   out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${to.split("?")[0]}`, deps) });
+  if (signedIn && o.viewerId && item.added_by.id !== o.viewerId)
+    out.push({
+      label: "Report",
+      icon: "policy",
+      onSelect: async () => {
+        const reason = await deps.ask.prompt({ title: `Report ${e.title ?? "this item"}`, label: "What is wrong with it? A person reads every report.", multiline: true, confirm: "Report" });
+        if (!reason?.trim()) return;
+        const res = await call("POST", "/reports", { target_kind: "item", target_id: item.id, reason: reason.trim().slice(0, 2000) });
+        if (!res.ok) return failed(deps, "send the report", res);
+        deps.snack("Reported. Thank you.");
+      },
+    });
   if (canEdit) {
     out.push("separator");
     out.push({
@@ -185,7 +199,8 @@ export function itemEntries(o: {
         deps.snack(`Removed from ${where}`, {
           label: "Undo",
           onClick: async () => {
-            await call("POST", `/collections/${collection.id}/items`, { items: [{ entity_id: e.id, ...(item.note ? { note: item.note } : {}) }] });
+            // From Recently deleted, with its place, note, comments, and hearts (plans/62).
+            await call("POST", `/me/deleted/${item.id}/restore`, {});
             deps.revalidate();
           },
         });
@@ -234,14 +249,19 @@ export function collectionEntries(o: { c: Pick<CollectionSummary, "id" | "title"
       label: "Delete",
       icon: "delete",
       danger: true,
+      // It goes to Recently deleted, so it needs no prompt (plans/62, decision 4).
       onSelect: async () => {
-        const sure = await deps.ask.confirm({ title: `Delete ${c.title}?`, body: "The collection and its notes go for everyone who can see it. The things in it stay in Saved and in any other collection.", confirm: "Delete", danger: true });
-        if (!sure) return;
         const res = await call("DELETE", `/collections/${c.id}`);
         if (!res.ok) return failed(deps, "delete it", res);
         if (here.startsWith(path)) deps.navigate("/collections");
         deps.revalidate();
-        deps.snack(`Deleted ${c.title}`);
+        deps.snack(`Moved ${c.title} to Recently deleted`, {
+          label: "Undo",
+          onClick: async () => {
+            await call("POST", `/me/deleted/${c.id}/restore`, {});
+            deps.revalidate();
+          },
+        });
       },
     });
   }

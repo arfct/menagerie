@@ -59,7 +59,7 @@ function view(s: State): HTMLElement {
       );
     case "sheet": {
       // The share page, framed; it may be framed only by the Menagerie extensions (its frame-ancestors).
-      const { frame } = sheetFrame(s.payload, {
+      const { frame } = sheetFrame(s.payload, () => api.accessToken(), {
         close: () => window.close(),
         openTab: (url) => void platform.tabs.create(url).then(() => window.close()),
         signIn: () => void signIn(),

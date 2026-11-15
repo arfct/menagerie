@@ -3,6 +3,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { getCollection, getCollectionPage, getCollectionsPage, getSaved, listCollections } from "../server/collections";
 import { getEntity, getItem } from "../server/entities";
 import { getAddPage, getFeed, getFriendsPage, getHome, getImportPage, getSettings, getSharePage, search } from "../server/pages";
+import { getDeleted } from "../server/deleted";
 import { getPerson } from "../server/people";
 import { getSession } from "../server/session";
 
@@ -35,6 +36,7 @@ export const searchQuery = (q: string, within?: string) => queryOptions({ queryK
 export const feedQuery = queryOptions({ queryKey: ["feed"], queryFn: () => getFeed() });
 export const friendsPageQuery = (activity: boolean) => queryOptions({ queryKey: ["feed", "friends", activity], queryFn: () => getFriendsPage({ data: { activity } }) });
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => getSettings(), staleTime: 0 });
+export const deletedQuery = queryOptions({ queryKey: ["deleted"], queryFn: () => getDeleted(), staleTime: 0 });
 export const addPageQuery = (next: string) => queryOptions({ queryKey: ["collections", "add", next], queryFn: () => getAddPage({ data: { next } }) });
 export const importPageQuery = queryOptions({ queryKey: ["collections", "import"], queryFn: () => getImportPage() });
 export const sharePageQuery = queryOptions({ queryKey: ["collections", "share"], queryFn: () => getSharePage(), staleTime: 0 });
@@ -48,8 +50,8 @@ export const sharePageQuery = queryOptions({ queryKey: ["collections", "share"],
 export type Scope = "items" | "collections" | "status" | "person" | "settings" | "session" | "all";
 
 const SCOPES: Record<Exclude<Scope, "all">, string[]> = {
-  items: ["collection", "saved", "collections", "home", "session", "entity", "search"],
-  collections: ["collection", "saved", "collections", "home", "session", "search"],
+  items: ["collection", "saved", "collections", "home", "session", "entity", "search", "deleted"],
+  collections: ["collection", "saved", "collections", "home", "session", "search", "deleted"],
   status: ["entity", "collection", "saved", "home"],
   person: ["person", "feed", "search", "session"],
   settings: ["session", "settings", "person"],
