@@ -591,7 +591,7 @@ collections.put("/:id/items/:item_id/entity", validated("replaceItemEntity"), re
   if (already) return c.json({ error: "conflict", message: "This collection already holds that thing" }, 409);
   // The editor's marks, the item's hearts, the links, and an own thing's aliases come along (#229).
   const old = await getEntity(c.env, item.to_id!);
-  const updated = await replaceEntity(c.env, item, stored.entity.id, old ? carryStatements(c.env, viewer.personId, item.id, old, stored.entity) : []);
+  const updated = await replaceEntity(c.env, item, stored.entity.id, old ? carryStatements(c.env, viewer.personId, old, stored.entity) : []);
   // The cover follows the item to its new thing (plans/51).
   if (parseBody(r.row).cover_entity_id === item.to_id) await updateCollectionBody(c.env, r.row, { cover_entity_id: stored.entity.id });
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", targetKind: "entity", targetId: stored.entity.id, attrs: { was: item.to_id } });

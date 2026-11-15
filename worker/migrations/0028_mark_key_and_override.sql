@@ -5,7 +5,10 @@
 -- sets it and none can set it wrong: the part of a heart on a casting, ''
 -- for any other mark, and NULL for rows that are not marks (members,
 -- comments, ranks), which the index leaves out. A change to what the key
--- holds (a heart per item, say) is a change to this one expression.
+-- holds is a change to this one expression. A heart per item needs none:
+-- since 0026 a heart on a thing is a like row whose to_id is the item, so
+-- (from_id, to_id, kind, mark_key) is one heart per person and item, and the
+-- same thing in two collections has two.
 --
 -- Rows changed: none. The new unique index holds exactly what the old one
 -- held (from_id, to_id, kind, and the part, for want, done, own, and like),

@@ -53,6 +53,9 @@ describe("edits carry edges", () => {
     // The old row shows none of the editor's marks or links; the other person's mark stays there.
     const left = await env.DB.prepare("SELECT from_id, kind FROM relation WHERE to_id = ? AND mark_key IS NOT NULL ORDER BY kind").bind(old).all<{ from_id: string; kind: string }>();
     expect(left.results).toEqual([{ from_id: b.id, kind: "want" }]);
+    // The hearts stayed on the item, once each, and none moved onto either row.
+    const hearts = await env.DB.prepare("SELECT from_id, to_id, to_kind FROM relation WHERE kind = 'like' AND json_extract(attrs, '$.item_id') = ? ORDER BY from_id").bind(item.id).all<{ from_id: string; to_id: string; to_kind: string }>();
+    expect(hearts.results).toEqual([a.id, b.id].sort().map((from_id) => ({ from_id, to_id: item.id, to_kind: "relation" })));
     expect((await env.DB.prepare("SELECT count(*) AS n FROM entity_anchor WHERE entity_id = ? AND added_by = ?").bind(old, a.id).first<{ n: number }>())!.n).toBe(0);
   });
 
