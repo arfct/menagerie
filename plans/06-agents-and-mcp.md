@@ -1,5 +1,7 @@
 # Agents and MCP: what a person authorizes and what an agent can do
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): follow is gone from the `write:social` scope ([26](26-friends-and-notifications.md), [48](48-friends-as-a-group.md)); the two Ask tools are [57](57-friends-map-and-thing-page.md)'s, proposed. [62](62-review-and-next-steps.md) decision 4 removes confirmation: permanent operations are web-only, and deletes go to Recently deleted._
+
 _As built (plan 62, decision 5): `validated()` enforces each operation's `x-scope` from the spec. Public operations (callable signed out, limited to 600 a minute per address): health, the type catalog and schema, renderers, sign-in and unsubscribe routes, logout, getEntity, listAnchors, getEntityPeople, getEntityPreview, getEntityBytes, exportEntity, listCollections (by owner), getCollection, getCollectionBySlug, exportCollection, collectionOgImage, collectionActivity, listComments, peekInvite, getPerson, and the OAuth server routes. Every other operation, search, people search, resolve, and lookup included, answers a signed-out caller 401._
 
 _Plan 06 of 06. 2026-09-21. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md). OAuth tables, scopes, `roleFor`, and attribution are [02](02-technical.md)'s and [03](03-social-fabric.md)'s; linked, not re-argued._
