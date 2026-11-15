@@ -23,6 +23,11 @@ export const LIMITS = {
   hourlyThings: 5_000,
   /** Things a token's writes may change in a rolling day. */
   dailyThings: 20_000,
+  /** Signed-out calls per minute per address (plans/62, decision 5); a page of images is many calls. */
+  anonymousCalls: 600,
+  /** Signed-out paste previews per address (#126): a minute's and a day's. */
+  previewMinute: 10,
+  previewDay: 100,
 };
 
 const MINUTE = 60_000;
@@ -130,6 +135,40 @@ export async function writeCost(c: Context<ApiEnv>): Promise<number> {
   if (!body || typeof body !== "object") return 1;
   const counted = BULK_FIELDS.map((k) => (Array.isArray(body[k]) ? (body[k] as unknown[]).length : 0)).reduce((a, b) => a + b, 0);
   return Math.max(1, counted);
+}
+
+/**
+ * The limit on signed-out calls, keyed by the caller's address. Called from
+ * validated() for public operations when there is no viewer. A request with
+ * no address (a test, or a page render that did not pass one on) is not
+ * limited here; Cloudflare sets the header on every request from outside.
+ */
+export async function limitAnonymous(c: Context<ApiEnv>): Promise<Response | null> {
+  const address = c.req.header("cf-connecting-ip");
+  if (!address) return null;
+  const r = await hit(c.env, `addr:${address}`, LIMITS.anonymousCalls);
+  if (r.allowed) return null;
+  const seconds = Math.ceil((r.retryAfterMs ?? 60_000) / 1000);
+  c.header("Retry-After", String(seconds));
+  return c.json({ error: "rate_limited", message: `Too many requests this minute; try again in ${seconds} seconds, or sign in.`, retry_after_seconds: seconds, limit: "minute" }, 429);
+}
+
+/**
+ * The signed-out paste preview's own limit (plans/62, decision 5; #126): a
+ * few a minute and a day's worth per address, since each may fetch a page.
+ * A request with no address shares one count with every other such request,
+ * so a missing header is never a way past the limit.
+ */
+export async function limitPreview(c: Context<ApiEnv>): Promise<Response | null> {
+  const address = c.req.header("cf-connecting-ip") ?? "unknown";
+  for (const [window, limit, ms] of [["minute", LIMITS.previewMinute, MINUTE], ["day", LIMITS.previewDay, 24 * HOUR]] as const) {
+    const r = await hit(c.env, `preview-${window}:${address}`, limit, ms);
+    if (r.allowed) continue;
+    const seconds = Math.ceil((r.retryAfterMs ?? ms) / 1000);
+    c.header("Retry-After", String(seconds));
+    return c.json({ error: "rate_limited", message: window === "minute" ? `Too many previews this minute; try again in ${seconds} seconds, or sign in.` : "That's the day's previews from here. Sign in to keep adding.", retry_after_seconds: seconds, limit: window }, 429);
+  }
+  return null;
 }
 
 const inMinutes = (ms: number) => Math.max(1, Math.ceil(ms / MINUTE));

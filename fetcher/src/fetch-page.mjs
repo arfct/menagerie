@@ -81,6 +81,16 @@ export async function fetchPage(url, { includeHtml = false, fetcher = nodeTransp
   const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
   const type = contentType.split(";")[0].trim() || null;
   const base = { url, final_url: current, status: res.status, content_type: type, fetched_at: new Date().toISOString() };
+  // A JSON answer (Google's Maps list call, issue #107) is passed on as text when the body is asked for; it has no metadata to read.
+  if (includeHtml && type === "application/json") {
+    let text;
+    try {
+      text = decode(await readCapped(res, maxBytes, signal), contentType);
+    } catch {
+      return { error: "fetch", message: "the page stopped answering" };
+    }
+    return { ...base, title: null, description: null, site_name: null, canonical_url: current, meta: {}, icons: [], jsonld: [], images: [], text };
+  }
   if (type && type !== "text/html" && type !== "application/xhtml+xml") {
     await res.body?.cancel().catch(() => undefined);
     return { ...base, title: null, description: null, site_name: null, canonical_url: current, meta: {}, icons: [], jsonld: [], images: type.startsWith("image/") ? [current] : [] };

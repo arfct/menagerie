@@ -4,6 +4,8 @@ _Amended 2026-11-15 by [62](62-review-and-next-steps.md): any web link can be ad
 
 _Plan 50. 2026-10-21. Builds on [38](38-canonical-pages.md) (one canonical page per shared thing), [39](39-page-fetcher.md) (the page fetcher), [29](29-image-previews.md) (pictures referenced at their source), and [18](18-type-catalog.md) (identifiers). Source notes: [Google share links](../docs/sources/google-share-links.md)._
 
+_As built 2026-11-15 (#228): an anchor is never an identifier, including a link someone adds that a source recognizes (plan 56 had let its identifier join the aliases)._
+
 ## Why
 
 A thing in Menagerie is an aggregate: a film's title and picture, a place's rating, a book's description, gathered from pages other organizations publish. Plan 38 gave a shared thing one canonical page and showed it as a line of text. That hides where the aggregate came from, and it leaves the picture, often another site's link-preview image, looking like Menagerie's own.

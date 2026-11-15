@@ -377,6 +377,8 @@ export const collectionWrite = createServerFn({ method: "POST" })
           json.item_subtype = type?.subtype ?? null;
         }
         if (form.has("rank_tier")) json.rank_tier = String(form.get("rank_tier") ?? "") || null;
+        // "Use mosaic" in the collection's settings clears a chosen cover (plans/51).
+        if (form.has("use_mosaic")) json.cover_entity_id = null;
         if (form.has("display_fields")) {
           // Each display field left at the type's default stays unset; none set clears the override (plans/20).
           const display: Record<string, unknown> = {};
@@ -422,5 +424,7 @@ export const createCollection = createServerFn({ method: "POST" })
     }
     const res = await apiCall<Collection>("/collections", { method: "POST", json: body });
     if (!res.ok) return { error: errorOf(res, "Could not create the collection") };
+    // The first collection's line (#127) has been seen once it is made.
+    if (form.get("first_collection") === "1") await apiCall("/me/seen", { method: "POST", json: { line: "first_collection" } });
     return { redirect: collectionPath(res.data) };
   });

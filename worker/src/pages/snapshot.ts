@@ -262,6 +262,15 @@ export async function fetchSnapshot(env: Env, url: string, fetcher: typeof fetch
   return snap;
 }
 
+/**
+ * A page for the signed-out preview (plans/62, decision 5): the Worker's own
+ * fetch, guarded as every fetch here is, with no cache read or write and no
+ * relay, so a preview stores nothing and costs nothing past the fetch.
+ */
+export function previewSnapshot(url: string, fetcher: typeof fetch = fetch): Promise<PageSnapshot | null> {
+  return ownSnapshot(url, fetcher);
+}
+
 /** The Worker's own fetch of a page, parsed; null when the address is refused or the fetch fails outright. */
 async function ownSnapshot(url: string, fetcher: typeof fetch): Promise<PageSnapshot | null> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);

@@ -16,6 +16,8 @@ export const sharedLog: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (!url.searchParams.has("token") && !url.pathname.startsWith("/api/collections/")) return;
   if (url.searchParams.has("token")) url.searchParams.set("token", "redacted");
   const day = new Date().toISOString().slice(0, 10);
-  const who = await sha256Hex(`${day}|${c.env.SESSION_SECRET ?? ""}|${c.req.header("cf-connecting-ip") ?? ""}|${c.req.header("user-agent") ?? ""}`);
-  console.log(JSON.stringify({ kind: "shared", path: url.pathname + url.search, status: c.res.status, ms: Date.now() - started, who: who.slice(0, 16) }));
+  // Without the secret the key would be guessable, so no `who` is logged.
+  const key = c.env.SESSION_SECRET;
+  const who = key ? (await sha256Hex(`${day}|${key}|${c.req.header("cf-connecting-ip") ?? ""}|${c.req.header("user-agent") ?? ""}`)).slice(0, 16) : null;
+  console.log(JSON.stringify({ kind: "shared", path: url.pathname + url.search, status: c.res.status, ms: Date.now() - started, who }));
 };

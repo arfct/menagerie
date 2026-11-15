@@ -35,7 +35,33 @@ me.get("/", validated("getMe"), requireScope("read"), async (c) => {
     marks_visibility: person.marks_visibility ?? "friends",
     collections_sort: person.collections_sort ?? null,
     default_visibility: person.default_visibility ?? "private",
+    seen: seenOf(person),
   });
+});
+
+/** The one-time lines a person has seen (#127, #128); a column unreadable as a list reads as none. */
+function seenOf(person: Pick<PersonRow, "seen">): string[] {
+  try {
+    const list = JSON.parse(person.seen ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Records a one-time line or card as seen; seeing it again changes nothing. */
+me.post("/seen", validated("markSeen"), requireScope("read"), async (c) => {
+  const { line } = c.var.validated.body as { line: string };
+  const personId = c.var.viewer!.personId;
+  // One statement, so two tabs marking different lines at once both keep theirs.
+  await c.env.DB.prepare(
+    `UPDATE person SET seen = json_insert(seen, '$[#]', ?)
+      WHERE id = ? AND NOT EXISTS (SELECT 1 FROM json_each(person.seen) WHERE value = ?)`,
+  )
+    .bind(line, personId, line)
+    .run();
+  const person = await getPerson(c.env, personId);
+  return c.json({ seen: person ? seenOf(person) : [] });
 });
 
 me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c) => {
@@ -73,6 +99,8 @@ me.patch("/", validated("updateProfile"), requireScope("write:social"), async (c
 me.put("/marks", validated("markThings"), requireScope("write:collections"), async (c) => {
   const viewer = c.var.viewer!;
   const { entity_ids, ...change } = c.var.validated.body as MarkChange & { entity_ids: string[] };
+  // A like is a heart, given on an item in a collection (plans/62 decision 6): this takes none.
+  if ("like" in change) return c.json({ error: "invalid", message: "mark_things takes no like: a heart is given on an item in a collection, with heart (PUT /hearts)" }, 400);
   const rows = await entitiesById(c.env, entity_ids);
   const visible: string[] = [];
   const skipped: string[] = [];

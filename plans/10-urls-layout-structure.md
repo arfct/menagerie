@@ -88,7 +88,7 @@ What the reference does: an all-items pseudo-collection with a fixed id; collect
 
 ### Evolve
 
-- **Item menu.** Edit note, Set status, Add to a collection, Move to a collection, Remove, Report. The reference's "Edit" edits the caption; here the note and the status are the editable parts of an item and the entity itself is not edited from a list.
+- **Item menu.** Edit note, Set status, Add to a collection, Move to a collection, Remove, Report (as built 2026-11-15: Report is offered on items someone else added, and reports the item by its id). The reference's "Edit" edits the caption; here the note and the status are the editable parts of an item and the entity itself is not edited from a list.
 - **Reorder as a mode, with drag in place as the shortcut.** The reference's reorder is a mode because its grid is a masonry that drag would fight. Here drag reorders in List and Grid directly for `edit` and above, and the mode exists for keyboards, for touch on compact, and for agents through `reorder`. Both write the same fractional position. (Drag in place, between sections, to the rail, and in and out of the browser is planned in [52](52-drag-and-drop.md).)
 - **The collection Edit dialog.** Name, description, kind, default view, and visibility as a link to the Share dialog. No recommendations toggle.
 

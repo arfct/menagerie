@@ -163,15 +163,17 @@ export const wikidataResolver: Resolver = {
 /**
  * The shared Person for a Wikidata item (plans/58, decision 1): the one
  * stored under its `wikidata:` or `imdb:` id in scope '', or a new one made
- * from the item and owned by `ownerId`, its first writer.
+ * from the item and owned by `ownerId`, its first writer. Null when none is
+ * stored and `mayCreate` is false (the credits read's budget is spent).
  */
-export async function ensurePerson(env: Env, ownerId: string, item: WikidataItem, fallbackImage: string | null = null): Promise<EntityRow> {
+export async function ensurePerson(env: Env, ownerId: string, item: WikidataItem, fallbackImage: string | null = null, mayCreate = true): Promise<{ entity: EntityRow; created: boolean } | null> {
   const aliases = aliasesFor("Person", item);
   for (const a of aliases) {
     const [row] = (await findByAlias(env, a, [""])).filter((r) => r.subtype === "Person");
-    if (row) return row;
+    if (row) return { entity: row, created: false };
   }
+  if (!mayCreate) return null;
   const body = bodyFor("Person", item, new Map(), fallbackImage);
-  const put = await putEntity(env, { mediaType: LD_JSON, subtype: "Person", bytes: new TextEncoder().encode(JSON.stringify(body)), title: String(body.name), aliases, ownerId });
-  return put.entity;
+  const put = await putEntity(env, { mediaType: LD_JSON, subtype: "Person", bytes: new TextEncoder().encode(JSON.stringify(body)), title: String(body.name), aliases, ownerId, serverAliases: true });
+  return { entity: put.entity, created: put.created };
 }

@@ -32,7 +32,9 @@ export type TargetData =
   | { kind: "item"; collectionId: string; itemId: string; section: string | null; canEdit: boolean }
   | { kind: "section"; collectionId: string; section: string | null | undefined; canEdit: boolean; element?: HTMLElement }
   | { kind: "collection"; collectionId: string | null; canEdit: boolean; title: string; path: string; saved?: boolean }
-  | { kind: "new" };
+  | { kind: "new" }
+  /** A row that takes nothing itself but, held over, opens a page where the drag carries on: the rail's "All N" (plans/52). */
+  | { kind: "open"; path: string };
 
 const dataOf = (t: DropTargetRecord | undefined) => t?.data as (TargetData & Record<string | symbol, unknown>) | undefined;
 
@@ -349,7 +351,7 @@ export const clipboardCut = {
 const SPRING_MS = 800;
 
 /** A collection in the rail (or Saved) as a drop target; held over for a moment, it opens, so the drop can land in a place in it. */
-export function useRailTarget(data: Extract<TargetData, { kind: "collection" }> | { kind: "new" } | null): { ref: (el: HTMLElement | null) => void; over: boolean } {
+export function useRailTarget(data: Extract<TargetData, { kind: "collection" | "new" | "open" }> | null): { ref: (el: HTMLElement | null) => void; over: boolean } {
   const [element, ref] = useState<HTMLElement | null>(null);
   const [over, setOver] = useState(false);
   const navigate = useGo();
@@ -366,7 +368,7 @@ export function useRailTarget(data: Extract<TargetData, { kind: "collection" }> 
     const enter = () => {
       setOver(true);
       const d = latest.current;
-      if (d?.kind === "collection" && !element.matches("[aria-current='page']")) timer = setTimeout(() => void go.current(d.path), SPRING_MS);
+      if ((d?.kind === "collection" || d?.kind === "open") && !element.matches("[aria-current='page']")) timer = setTimeout(() => void go.current(d.path), SPRING_MS);
     };
     const leave = () => {
       setOver(false);
@@ -374,7 +376,7 @@ export function useRailTarget(data: Extract<TargetData, { kind: "collection" }> 
     };
     const canTake = (source: Record<string | symbol, unknown>, input: Input) => {
       const d = latest.current!;
-      if (d.kind === "new") return isDragged(source);
+      if (d.kind === "new" || d.kind === "open") return isDragged(source);
       return d.canEdit && (!isDragged(source) || d.collectionId === null || effectAt(source, { collectionId: d.collectionId, canEdit: d.canEdit }, input) !== null);
     };
     return combine(
@@ -384,6 +386,8 @@ export function useRailTarget(data: Extract<TargetData, { kind: "collection" }> 
         getData: () => ({ ...latest.current! }),
         getDropEffect: ({ source, input }) => {
           const d = latest.current!;
+          // Nothing lands on a row that only opens a page: the cursor shows a link to it while it waits.
+          if (d.kind === "open") return "link";
           if (d.kind !== "collection" || !d.collectionId) return (source.data as unknown as Dragged).saved ? "move" : "copy";
           return effectAt(source.data, { collectionId: d.collectionId, canEdit: d.canEdit }, input) ?? "copy";
         },
@@ -393,9 +397,9 @@ export function useRailTarget(data: Extract<TargetData, { kind: "collection" }> 
       }),
       dropTargetForExternal({
         element,
-        canDrop: () => latest.current?.kind === "collection" && latest.current.canEdit,
+        canDrop: () => latest.current?.kind === "open" || (latest.current?.kind === "collection" && latest.current.canEdit),
         getData: () => ({ ...latest.current! }),
-        getDropEffect: () => "copy",
+        getDropEffect: () => (latest.current?.kind === "open" ? "link" : "copy"),
         onDragEnter: enter,
         onDragLeave: leave,
         onDrop: leave,

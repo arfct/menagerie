@@ -110,6 +110,7 @@ Deviations from the decisions above:
 Plan 58 gaps found (each is for every type, not for Dream Cast):
 
 1. **A type's own text export.** The export route needs a way to ask a type for text: a `text` export format that calls a renderer module's `toText(body)` where the module has one, or the same function exported for the Worker beside the renderer (as `palette/body.ts` is). Dream Cast's `toText` is ready for either.
+   As built (2026-11-15): a registry entry with `text: true` names a script that exports `toText(body)`; `renderers/src/text-export.js` holds those, and `GET /entities/{id}/export?format=text` (`export_entity` with `text`) serves the result as UTF-8 plain text, or 400 for a type without one. The item menu shows "Export as text" where the type has one.
 2. **Overlays in `edit`.** The harness sizes the product's box to the drawing's height; the suggestion list is positioned over the rows below the field, so for the last rows it reaches past the drawing. Whether the product's box clips it is not checked; the host should let an edit drawing overflow its box, or the harness should count overlays in the height it posts.
 3. **Types for `from` and `lookup`.** Closed by plan 58's branch: `from` on the catalog `Entry`, and `params.from`, `params.lookup` and `port.lookup` in `renderers/src/index.d.ts`.
 

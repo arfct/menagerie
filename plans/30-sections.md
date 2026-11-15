@@ -60,7 +60,7 @@ Steps 1 to 6. Of note:
 - Headers render through `app/lib/markdown.tsx`, a small element-building markdown (headings, paragraphs, lists, quotes, inline marks, links) rather than a dependency, and never HTML.
 - The composer takes `section` on `AddFlow`; each section's plus passes its own. Picking a section from the global Add is not built.
 - Reorder mode groups rows under headers; a row moved under another header changes section (`reorder` with `section`).
-- Per-section `many` is not drawn: a section's view falls back to list when it would be `many`; the whole-collection many view stays for unsectioned collections.
+- Per-section `many` is drawn (as built 2026-11-15): `manyEntryFor` (`app/lib/many.ts`) is asked of each section's own things, under the section's declared type or the collection's. A section with no view of its own takes the page's chosen view, else its many when it has one, as the page does; its View menu offers the many by its name (Map, Recipes, Wall, Tray). A map keeps the page's map box with the section's rows under it; other many views draw at their own height. Before this a section's view fell back to list when it would be `many`.
 
 Left: a section picker in the global Add; a section's own `item_type` in the UI (the API takes it).
 

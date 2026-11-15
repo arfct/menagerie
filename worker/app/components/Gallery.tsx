@@ -88,6 +88,13 @@ export function galleryCounts(types: TypeCount[]): { counts: Map<string, number>
   return { counts, other, total };
 }
 
+/** The gallery's key for a type, or null when the field has no object for it. */
+export function galleryKeyOf(t: { media_type: string; subtype: string | null }): string | null {
+  const key = typeMeta(t).key;
+  const g = ALIASES[key] ?? key;
+  return GALLERY_KEYS.has(g) ? g : null;
+}
+
 /** The page's colors, read once, for the scene's floor and the mark. */
 function pageColors() {
   const css = getComputedStyle(document.documentElement);
@@ -99,10 +106,11 @@ function pageColors() {
  * `variant` "about" puts the field in a strip under the page's text on a
  * phone instead of behind it.
  */
-export function Gallery({ types, caption, variant = "gallery" }: { types: TypeCount[]; caption?: ReactNode; variant?: "gallery" | "about" }) {
+export function Gallery({ types, caption, variant = "gallery", highlight = null }: { types: TypeCount[]; caption?: ReactNode; variant?: "gallery" | "about"; /** A type to light without a count: what was just pasted on the signed-out Gallery (#126). */ highlight?: { media_type: string; subtype: string | null } | null }) {
   const { counts, total } = useMemo(() => galleryCounts(types), [types]);
   const lit = useMemo(() => new Set(counts.keys()), [counts]);
-  const litKey = [...lit].sort().join(",");
+  const highlighted = highlight ? galleryKeyOf(highlight) : null;
+  const litKey = [...new Set([...lit, ...(highlighted ? [highlighted] : [])])].sort().join(",");
   const containerRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<LabelPlacement[]>([]);
   const [selected, setSelected] = useState<{ type: string; x: number; y: number } | null>(null);

@@ -2,6 +2,8 @@ import { Validator, type Schema } from "@cfworker/json-schema";
 import type { Context, MiddlewareHandler } from "hono";
 import operationsJson from "@menagerie/spec/operations.json";
 import type { ApiEnv } from "./index";
+import { limitAnonymous } from "../auth/ratelimit";
+import { idempotent, takesIdempotencyKey } from "./idempotency";
 
 // The generated operations and a middleware that validates a request against
 // its operation. Every route in src/api mounts `validated("<operationId>")`;
@@ -14,6 +16,8 @@ export interface Param {
   required: boolean;
   description: string;
   schema: Schema;
+  /** The MCP tool's name for a header parameter (x-mcp-argument), when it has one. */
+  argument?: string;
 }
 
 export interface Operation {
@@ -26,7 +30,8 @@ export interface Operation {
   tags: string[];
   tool: string | null;
   scope: "read" | "write:collections" | "write:social" | "share" | null;
-  confirm: string | boolean | null;
+  /** Body fields the MCP tool does not take (x-mcp-omit). */
+  omit: string[];
   public: boolean;
   params: Param[];
   body: { required: boolean; schema: Schema } | null;
@@ -99,9 +104,14 @@ function invalid(c: Context, where: string, errors: unknown) {
 }
 
 /**
- * Validates path params, query, and JSON body against the operation and puts
- * the parsed input on c.var.validated. A missing operationId is a programming
- * error and throws at startup, not at request time.
+ * Enforces the operation's sign-in rule, then validates path params, query,
+ * and JSON body against it and puts the parsed input on c.var.validated. An
+ * operation not marked public answers a signed-out caller 401 before anything
+ * else is read; a token without the operation's `x-scope` gets 403; a
+ * signed-out call to a public operation is limited by address (plans/62,
+ * decision 5; tests/scope-enforced.test.ts walks every operation). A missing
+ * operationId is a programming error and throws at startup, not at request
+ * time.
  */
 export function validated(operationId: string): MiddlewareHandler<ApiEnv> {
   const op = operationById.get(operationId);
@@ -109,8 +119,19 @@ export function validated(operationId: string): MiddlewareHandler<ApiEnv> {
   const pathSchema = paramsSchema(op.params, "path");
   const querySchema = paramsSchema(op.params, "query");
   const queryParams = op.params.filter((p) => p.in === "query");
+  const idempotencyKeyed = takesIdempotencyKey(op);
 
   return async (c, next) => {
+    const viewer = c.var.viewer ?? null;
+    if (!viewer && !op.public) return c.json({ error: "unauthenticated", message: "Sign in to use this." }, 401);
+    if (viewer && op.scope && viewer.clientId !== "session" && !viewer.scopes.includes(op.scope)) {
+      return c.json({ error: "forbidden", message: `Token lacks scope ${op.scope}` }, 403);
+    }
+    if (!viewer) {
+      const limited = await limitAnonymous(c);
+      if (limited) return limited;
+    }
+
     const params = c.req.param() as Record<string, string>;
     const pathResult = validatorFor(`${operationId}:path`, pathSchema).validate(params);
     if (!pathResult.valid) return c.json({ error: "not_found" }, 404);
@@ -143,6 +164,7 @@ export function validated(operationId: string): MiddlewareHandler<ApiEnv> {
     }
 
     c.set("validated", { operation: op, params, query, body });
+    if (idempotencyKeyed) return idempotent(c, op, { params, query, body }, next);
     await next();
   };
 }

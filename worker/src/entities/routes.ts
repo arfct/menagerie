@@ -5,13 +5,15 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, InvalidEntity, addAliases, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { anchorSource, anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
 import { loadSources } from "./link-sources";
 import { fetchSnapshot } from "../pages/snapshot";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
 import { resolveHint } from "../resolvers";
+import { previewPaste } from "../resolvers/preview";
+import { limitPreview } from "../auth/ratelimit";
 import type { Hint } from "../resolvers/types";
 import { carriesBody, isJsonMediaType, typeFor } from "./types";
 import registry from "@menagerie/renderers/renderers.json";
@@ -21,12 +23,35 @@ import { peopleById } from "../collections/serialize";
 import { serializePerson } from "../auth/people";
 import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
-import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
+import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
 import { getCredits } from "../credits/credits";
+import { overridesQuery, setOverride } from "./override";
 
-const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
+const viaCollection = (env: ApiEnv["Bindings"], linkTokens: string[] = []) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id, { linkTokens });
+
+/**
+ * The link keys a request carries (plans/62, 2.4): every lk_{collection id}
+ * cookie the page set when a link was opened (plans/10), and ?token=. Each
+ * opens only the things of the collection it belongs to.
+ */
+export function linkTokensOf(req: { header(name: string): string | undefined; query(name: string): string | undefined }): string[] {
+  const out: string[] = [];
+  for (const part of (req.header("cookie") ?? "").split(/;\s*/)) {
+    const m = /^lk_[0-9A-Z]{26}=(.+)$/.exec(part);
+    if (!m) continue;
+    try {
+      out.push(decodeURIComponent(m[1]!));
+    } catch {
+      /* a cookie that is not percent-encoded opens nothing */
+    }
+  }
+  const q = req.query("token");
+  if (q) out.push(q);
+  // A handful is plenty; a request stuffed with keys gets no further.
+  return [...new Set(out)].slice(0, 50);
+}
 
 /**
  * Whether a small stored body rides along in the entity record: JSON, which
@@ -82,6 +107,16 @@ interface EntityInput {
   image?: string;
 }
 
+/**
+ * The body as text, for checking it against its type's schema (plans/43):
+ * what was sent as `body`, or `bytes_base64` decoded when the type is JSON.
+ * Bytes of any other type are not read as text.
+ */
+export function bodyText(input: EntityInput, bytes: Uint8Array): string | undefined {
+  if (input.body !== undefined) return input.body;
+  return isJsonMediaType(input.media_type) ? new TextDecoder().decode(bytes) : undefined;
+}
+
 export function bytesFromInput(input: EntityInput): Uint8Array | null {
   if ((input.body === undefined) === (input.bytes_base64 === undefined)) return null;
   return input.body !== undefined ? new TextEncoder().encode(input.body) : decodeBase64(input.bytes_base64!);
@@ -120,9 +155,11 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
+    // A shared record someone else defined keeps its own aliases; the ones sent are named here (#228).
+    if (result.aliasesNotAdded.length) c.header("X-Aliases-Not-Added", result.aliasesNotAdded.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
     // Reported, not refused (plans/43): the thing is stored, and the answer says where it misses its type's schema.
-    const problems = bodyProblems(input.media_type, input.subtype ?? null, input.body);
+    const problems = bodyProblems(input.media_type, input.subtype ?? null, bodyText(input, bytes));
     return c.json({ ...body, ...(warning ? { warnings: [warning] } : {}), ...(problems.length ? { problems } : {}) }, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
@@ -158,18 +195,30 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
   return c.json({ candidates });
 });
 
+/** The signed-out paste (#126): public, limited per address, reads no store, spends no paid lookup, writes nothing. */
+entities.post("/preview", validated("previewEntity"), async (c) => {
+  if (!c.var.viewer) {
+    const limited = await limitPreview(c);
+    if (limited) return limited;
+  }
+  const { text } = c.var.validated.body as { text: string };
+  return c.json({ candidates: await previewPaste(c.env, text) });
+});
+
 entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  // The aliases and the anchors (plans/50) in one trip; only this read carries the anchors, so the lists keep their budget.
-  const [aliases, anchors] = await c.env.DB.batch([
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
+  // The aliases, the anchors (plans/50), and the viewer's own title for a shared record (#228) in one trip; only this read carries the anchors, so the lists keep their budget.
+  const viewerId = c.var.viewer?.personId ?? null;
+  const [aliases, anchors, override] = await c.env.DB.batch([
     c.env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(row.id),
     c.env.DB.prepare("SELECT * FROM entity_anchor WHERE entity_id = ? ORDER BY position, created_at").bind(row.id),
+    ...overridesQuery(c.env, viewerId ?? "", [row.id]),
   ]);
+  const title = (override?.results as { title: string }[] | undefined)?.[0]?.title;
   // The sources as this Worker last read them; within the read budget, the Links tab's own read (below) refreshes them.
-  const viewerId = c.var.viewer?.personId ?? null;
   return c.json({
-    ...(await serializeEntity(c.env, row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
+    ...(await serializeEntity(c.env, title ? { ...row, title } : row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
     anchors: (anchors!.results as AnchorRow[]).map((a) => serializeAnchor(a, viewerId)),
   });
 });
@@ -177,7 +226,7 @@ entities.get("/:id", validated("getEntity"), async (c) => {
 /** GET /entities/{id}/people: the shared records a Recast's ids name, for its renderer (plans/60). */
 entities.get("/:id/people", validated("getEntityPeople"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   return c.json({ people: await peopleOf(c.env, row) });
 });
 
@@ -232,9 +281,8 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
     const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
     if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
   }
+  // An anchor is not identity (plans/50 over plans/56; #228): the link is kept and listed, and the identifier it names does not join the thing's aliases.
   await putAnchor(c.env, row.id, src, { addedBy: viewer.personId });
-  // The identifier the link names joins the thing's aliases, unless it names another thing already.
-  if (src.alias && !checkAlias({ media_type: row.media_type, subtype: row.subtype }, src.alias)) await addAliases(c.env, row.id, row.scope, [src.alias]).catch(() => []);
   let keptUrl = src.url;
   if (src.canonical === false) {
     // A share or short link often lands on a known source: where its page says it lives upgrades it now.
@@ -262,12 +310,13 @@ entities.delete("/:id/anchors", validated("removeAnchor"), requireScope("write:c
 entities.get("/:id/credits", validated("getCredits"), requireScope("read"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  return c.json(await getCredits(c.env, row, c.var.viewer!.personId));
+  // The Person rows this read finds or makes are the system's, not the reader's, and capped per read (#228).
+  return c.json(await getCredits(c.env, row));
 });
 
 entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   const headers = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400", "Cross-Origin-Resource-Policy": "same-origin" };
   if (row.preview_key) {
     const obj = await c.env.BYTES.get(row.preview_key);
@@ -310,7 +359,7 @@ entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:
 
 entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   const type = typeFor(row.media_type, row.subtype);
@@ -332,7 +381,7 @@ entities.get("/:id/marks", validated("getMarks"), requireScope("read"), async (c
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   // The thing is already visible to the viewer, so friends' marks on it reveal nothing new (plans/25, Privacy 1).
   const [mine, sharing] = await Promise.all([marksFor(c.env, viewer, [row.id]), friendsSharingMarks(c.env, viewer.personId)]);
-  const theirs = await marksOnThing(c.env, row.id, sharing);
+  const theirs = await marksOnThing(c.env, viewer.personId, row.id, sharing);
   const people = await peopleById(c.env, [...theirs.keys()]);
   const friends = [...theirs].flatMap(([id, kinds]) => (people.get(id) ? [{ person: serializePerson(people.get(id)!), kinds }] : []));
   return c.json({ ...(mine.get(row.id) ?? NO_MARKS), friends });
@@ -343,17 +392,10 @@ entities.put("/:id/marks", validated("setMarks"), requireScope("write:collection
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const { from_item_id: from, ...change } = c.var.validated.body as MarkChange & { from_item_id?: string };
-  // A like is a heart, given in a collection (plans/61, decision 2); privacy still covers it.
-  if (change.like === true || change.item_id !== undefined) return c.json({ error: "invalid", message: "A like is a heart: give it on an item with heart (PUT /hearts)" }, 400);
-  // A like given on an item names it; the item must hold this thing and be one the viewer may comment on.
-  let item: { id: string; collectionId: string; authorId: string } | null = null;
-  if (change.item_id) {
-    const m = await c.env.DB.prepare("SELECT id, from_id, author_id, to_id FROM relation WHERE kind = 'member' AND id = ?").bind(change.item_id).first<{ id: string; from_id: string; author_id: string; to_id: string }>();
-    if (!m || m.to_id !== row.id) return c.json({ error: "not_found", message: "No such item holds this thing" }, 404);
-    item = { id: m.id, collectionId: m.from_id, authorId: m.author_id };
-  }
+  // A like is a heart, given on an item in a collection (plans/62 decision 6); privacy still covers it.
+  if (change.like === true || (change as { item_id?: unknown }).item_id !== undefined) return c.json({ error: "invalid", message: "A like is a heart: give it on an item with heart (PUT /hearts)" }, 400);
   const credit = from ? await creditFrom(c.env, viewer, from, row.id) : null;
-  const { marks } = await applyMarks(c.env, viewer, row.id, change, item, credit);
+  const { marks } = await applyMarks(c.env, viewer, row.id, change, credit);
   return c.json({ ...marks, words: resolveType({ media_type: row.media_type, subtype: row.subtype }).marks });
 });
 
@@ -381,6 +423,22 @@ entities.put("/:id/status", validated("setStatus"), requireScope("write:collecti
   return c.json((await serializeItems(c.env, viewer, [member]))[0]);
 });
 
+/**
+ * PUT /entities/{id}/override: the viewer's own title for a shared record
+ * (#228), shown to them in place of the record's and to no one else; null
+ * takes it back. A thing of the viewer's own is edited instead.
+ */
+entities.put("/:id/override", validated("setEntityOverride"), requireScope("write:collections"), async (c) => {
+  const viewer = c.var.viewer!;
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (row.scope !== "") return c.json({ error: "invalid", message: "Only a shared record takes an override; edit a thing of your own instead" }, 400);
+  const { title } = c.var.validated.body as { title: string | null };
+  await setOverride(c.env, viewer.personId, row.id, title?.trim() || null);
+  const shown = title?.trim() ? { ...row, title: title.trim() } : row;
+  return c.json(await serializeEntity(c.env, shown));
+});
+
 entities.put("/:id/note", validated("annotate"), requireScope("write:collections"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   const viewer = c.var.viewer!;
@@ -393,7 +451,7 @@ entities.put("/:id/note", validated("annotate"), requireScope("write:collections
 entities.get("/:id/export", validated("exportEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  const { format } = c.var.validated.query as { format: "link" | "json" | "native" };
+  const { format } = c.var.validated.query as { format: "link" | "json" | "native" | "text" };
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   if (format === "link") {
@@ -403,6 +461,19 @@ entities.get("/:id/export", validated("exportEntity"), async (c) => {
   }
   if (format === "json") {
     return c.json({ ...(await serializeEntity(c.env, row)), body: new TextDecoder().decode(bytes) });
+  }
+  if (format === "text") {
+    // The type's own plain-text export, where its renderer has one (plans/59).
+    const { textExport } = await import("@menagerie/renderers/text-export");
+    const text = textExport(registry, row.media_type, row.subtype, new TextDecoder().decode(bytes));
+    if (text === null) return c.json({ error: "invalid", message: "This type has no text export" }, 400);
+    return new Response(text, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${(row.title ?? row.id).replace(/[^\w.-]+/g, "_")}.txt"`,
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   const type = typeFor(row.media_type, row.subtype);
   return new Response(bytes as BodyInit, {

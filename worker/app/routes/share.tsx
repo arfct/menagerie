@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { LinkPreviewCard, ShareSaved } from "../components/ShareSheet";
 import { Wordmark } from "../components/Wordmark";
 import { titleHead } from "../lib/meta";
-import { BRIDGE_SCRIPT, sendToHost, useHostPayload, useHostSession } from "../lib/hostBridge";
+import { BRIDGE_SCRIPT, sendToHost, useHostAuth, useHostMessage } from "../lib/hostBridge";
 import { sharePageQuery } from "../lib/queries";
 
 // The share sheet (plans/16): the Add flow, hosted in a native web view that
@@ -52,8 +52,9 @@ export const Route = createFileRoute("/share")({
 
 function Share() {
   const { signedIn, collections, origin } = Route.useLoaderData();
-  const payload = useHostPayload("share");
-  const exchangeFailed = useHostSession(signedIn, payload?.token);
+  const { payload, source } = useHostMessage("share");
+  // Safari frames act only on the payload's own first-party token (plans/41, #224).
+  const auth = useHostAuth(signedIn, payload?.token, source);
   const [result, setResult] = useState<SaveResult | null>(null);
 
   // A URL goes to the server with the page the host read, so the server picks the thing, its identifiers, and its image;
@@ -76,8 +77,8 @@ function Share() {
     body = <ShareSaved result={result} collections={collections} origin={origin} send={send} />;
   } else if (!payload) {
     body = <p className="body-medium muted">Connecting…</p>;
-  } else if (!signedIn) {
-    body = payload.token && !exchangeFailed ? (
+  } else if (auth !== "ready") {
+    body = auth === "pending" ? (
       <p className="body-medium muted">Signing in…</p>
     ) : (
       <div className="flex flex-col gap-3">

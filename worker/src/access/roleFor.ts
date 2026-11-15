@@ -1,5 +1,6 @@
 import type { Env } from "../../workers/env";
 import type { Viewer } from "../auth/viewer";
+import { linkTokenMatches } from "./linkToken";
 
 // The one access function (plans/03, Access). Owner is admin; a block in
 // either direction between viewer and owner is none; otherwise the highest
@@ -71,8 +72,7 @@ export async function roleFor(env: Env, viewer: Viewer | null, resource: Resourc
       case "link":
         if (!opts.linkToken) break;
         if (linkOk === null) {
-          const row = await env.DB.prepare("SELECT token FROM link_token WHERE resource_kind = ? AND resource_id = ?").bind(resource.kind, resource.id).first<{ token: string }>();
-          linkOk = row !== null && row.token === opts.linkToken;
+          linkOk = await linkTokenMatches(env, resource.kind, resource.id, opts.linkToken);
         }
         if (linkOk) best = maxRole(best, g.role);
         break;

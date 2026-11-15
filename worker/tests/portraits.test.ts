@@ -147,7 +147,7 @@ describe("a portrait for every public Person (plan 58)", () => {
         };
       })(),
     );
-    const res = await call("GET", "/lookup?class=Person&q=Josh");
+    const res = await call("GET", "/lookup?class=Person&q=Josh", { headers: (await makePerson("looker")).headers });
     const results = res.json.results as Json[];
     expect(results.map((r) => [r.sameAs, r.image])).toEqual([
       ["wikidata:Q5001", commons("Josh_O'Connor.jpg")],

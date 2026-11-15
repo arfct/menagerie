@@ -127,6 +127,8 @@ Header: "Following." View: a reverse-chronological list of activity on lists the
 
 Opened from the top bar. A full-screen search view on compact, a results page otherwise. Results in sections: Lists, then one section per type with results, then People. Each section shows up to five results and a "More" link that filters the page to that section. Recent searches appear under the empty field. Everything shown passes `roleFor`, the same as any listing.
 
+As built (issue #120, plan 62 item 4.3): `GET /api/search` (MCP tool `search`) matches words, each as a prefix, in titles, descriptions, addresses, authors, the text of text types, item notes, and collection titles and headers, through two D1 FTS5 indexes kept by triggers (migration 0030). It covers only the collections the viewer reaches (their own; shared with them by name, group, or Friends; public ones they follow), needs sign-in, and ranks an exact title, then a title prefix, then bm25. Sections come in the order of each type's best match; More opens `?in=<type>`, which pages 50 at a time. A row whose note matched shows the note as its second line. No recent searches, and an empty result shows nothing.
+
 ### Share (dialog)
 
 Opened from Share on a collection. Row one: the preset as segmented buttons, Private, Link, Friends, Public; Public is styled `error` and asks once, the way the reference asks once before a link grants editing. Below: the link, with Copy, and an expiry menu (none, 7 days, 30 days) once link expiry exists ([08](08-design-notes-review.md), item 6). Then the grant list: avatar, name, role as a menu (view, comment, contribute, edit, admin), remove; and a field to add a person, group, or email, which becomes a pending grant. The dialog states who can see the list in one line at the top, per plan 05 copy rule 2.
@@ -158,6 +160,8 @@ Written in `worker/app/components/`, each a Material 3 component by name: `TopBa
 ## Accessibility
 
 Text contrast 4.5:1 and component contrast 3:1 in both palettes, checked by a test over the token file. Hit targets 48 by 48. Focus visible on every interactive element as a 2-pixel `primary` ring with 2-pixel offset. The grid is a list to assistive technology; the view switcher is a radio group; the side sheet traps focus when modal and returns it on close. Every renderer frame has a title.
+
+As built (2026-11-15): `worker/tests/contrast.test.ts` reads the `--md-*` roles from `app/app.css` for the light palette, the chosen dark palette, and the system dark palette (which must match the chosen one), and holds each on-role to 4.5:1 over its role and over every surface, and outline, primary, and error to 3:1 over the page.
 
 ## Build order
 

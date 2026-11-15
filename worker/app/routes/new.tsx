@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { AgentInvite } from "../components/AgentInvite";
 import { useAction } from "../lib/action";
 import { titleHead } from "../lib/meta";
@@ -16,8 +17,9 @@ export const Route = createFileRoute("/new")({
 
 function New() {
   const type = Route.useSearch().type ?? "";
-  const { defaultVisibility } = Route.useLoaderData();
-  const act = useAction(createCollection, { scope: "collections" });
+  const { defaultVisibility, firstCollection } = Route.useLoaderData();
+  const act = useAction(createCollection, { scope: ["collections", "session"] });
+  const [visibility, setVisibility] = useState<string>(defaultVisibility);
   return (
     <main className="page max-w-lg">
       <h1 className="sr-only">New collection</h1>
@@ -35,12 +37,14 @@ function New() {
           </div>
           <div>
             <label className="field-label" htmlFor="visibility">Who can see it</label>
-            <select id="visibility" className="field" name="visibility" defaultValue={defaultVisibility}>
+            <select id="visibility" className="field" name="visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
               <option value="private">Only me</option>
               <option value="link">Anyone with the link</option>
               <option value="friends">Friends</option>
               <option value="public">Public</option>
             </select>
+            {/* Once, at the first collection, beside the visibility word (#127). */}
+            {firstCollection && visibility === "private" && <p className="body-small muted mt-1">Private. Share it when it's ready.</p>}
           </div>
         </div>
         <div>
@@ -51,6 +55,7 @@ function New() {
           </select>
         </div>
         <input id="category" className="field" name="category" aria-label="Category, for ranked collections" placeholder="Category, for ranked collections (such as coffee)" maxLength={100} />
+        {firstCollection && <input type="hidden" name="first_collection" value="1" />}
         {act.error && <p className="body-medium text-error">{act.error}</p>}
         <button className="btn btn-filled self-start" type="submit" disabled={act.busy}>Create</button>
       </act.Form>

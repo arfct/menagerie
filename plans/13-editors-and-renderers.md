@@ -103,6 +103,8 @@ The product supplies the chrome around the host: the heading ("New marble", or t
 
 Editing a saved thing opens the renderer in edit mode from the thing's page with its bytes. Saving creates a new entity (bytes are content-addressed) and swaps it into the item through a new `PUT /collections/{id}/items/{item}/entity`. The old entity stays, since others may hold it; an entity nothing holds is a garbage-collection question for later.
 
+As built 2026-11-15 (#229): the swap carries, in the same batch, the editor's marks, the item's hearts, the links the editor added, and (for a thing that was the editor's own) its links and aliases to the new entity; other people's marks stay on the old one. A shared record's aliases stay with it, so the new row's credits are read again.
+
 **Inline edits.** Some renderers can edit from `one` mode without a separate screen: ticking off a recipe's ingredients, renaming a swatch, dragging pins into order. A renderer that can does so by posting `draft` (or `reorder`) from `one` or `many` mode; the registry marks it `"inline": true` so the product knows to offer Save in place rather than an Edit button. The product shows those controls only to a viewer who may edit; everyone else sees the same renderer, which ignores input it has no business taking because the product told it `params.readonly = true`.
 
 Agents don't use edit mode. They write bytes with `create_entity` and `add_items`, as they do now; the server's validation is the contract they meet.

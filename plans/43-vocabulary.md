@@ -89,10 +89,10 @@ Not classes of their own: keyboard layouts, mail filters, and search description
 
 ## Agents: what types exist, and the schema of one
 
-Today `list_types` (`GET /types`, `collections://types`) returns each type's name, ancestors, card fields, and identifier schemes. It says nothing about the shape of a body, so an agent learns a palette's format from a failed write. Two additions:
+Today `list_types` (`GET /types`, `menagerie://types`) returns each type's name, ancestors, card fields, and identifier schemes. It says nothing about the shape of a body, so an agent learns a palette's format from a failed write. Two additions:
 
 - **`list_types` lists each type once with both names**: `class` (`artifact:Palette`, `schema:Recipe`), the `media_types` it is stored as (`application/ld+json;<Subtype>` for JSON-LD types), `makeable` (whether the product can make one), `schema_url` (its `types.artifact.com` or schema.org page), and a one-line `shape` ("name, colors[]: {colorValue, name}"). Enough to choose a type and see roughly what it takes, in one call.
-- **`get_type_schema`** (`GET /types/{type}`, MCP tool `get_type_schema`, resource template `collections://types/{type}`) takes either name: `Recipe`, `Palette`, `artifact:Palette`, `text/markdown`, `application/ld+json;Palette`, or a former media type. It answers for any type in the catalog, ours or schema.org's:
+- **`get_type_schema`** (`GET /types/{type}`, MCP tool `get_type_schema`, resource template `menagerie://types/{type}`) takes either name: `Recipe`, `Palette`, `artifact:Palette`, `text/markdown`, `application/ld+json;Palette`, or a former media type. It answers for any type in the catalog, ours or schema.org's:
   - `class`, `media_types`, `former_media_types`, the class chain (`Palette → CreativeWork → Thing`), and the identifier schemes from the catalog;
   - `properties`: for each property the type reads, its `name`, `label`, `comment`, `range` (with enumeration members inline), `source` (`artifact` or `schema.org`), and whether it is `required` or `recommended` (the catalog's `card` fields are recommended; a type's own shape names what is required);
   - `json_schema`: the same as a JSON Schema (draft 2020-12), so an agent's client can check a body before writing it, and the server checks with the same document;
@@ -103,7 +103,7 @@ Today `list_types` (`GET /types`, `collections://types`) returns each type's nam
 
 The descriptions on `add_items`, `create_entity`, and the `import_from` prompt change from "read `GET /types` before adding a type for the first time" to "call `get_type_schema` for the type before writing it". The skill in `agents/claude/skills/menagerie/SKILL.md` says the same.
 
-**Write problems are reported, not refused.** `create_entity` and `add_items` check a body whose class has an Artifact shape against its `json_schema`. The write goes through either way; the response carries `problems`, each with the property path, what was expected (the range, or the enumeration's members), what was found, and the type's `schema_url`, the way `warnings` already teach a missing identifier (plan 18). The product's own makers never write a body with problems; a test holds every maker's output to the schema. schema.org types are not checked beyond being JSON-LD: their shapes are loose by design, and a page's real JSON-LD is accepted as it is. Refusing writes is a later choice, made from how often `problems` comes back.
+**Write problems are reported, not refused.** `create_entity` and `add_items` check a body whose class has an Artifact shape against its `json_schema`. The write goes through either way; the response carries `problems`, each with the property path, what was expected (the range, or the enumeration's members), what was found, and the type's `schema_url`, the way `warnings` already teach a missing identifier (plan 18). The product's own makers never write a body with problems; a test holds every maker's output to the schema. schema.org types are not checked beyond being JSON-LD: their shapes are loose by design, and a page's real JSON-LD is accepted as it is. Refusing writes is a later choice, made from how often `problems` comes back. (As built 2026-11-15: a body sent as `bytes_base64` is checked too, and `add_items` returns `warnings` per input as `create_entity` does.)
 
 ## Steps
 

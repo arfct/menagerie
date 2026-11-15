@@ -2,6 +2,8 @@
 
 _Plan 54. 2026-11-01. Phases 1 to 3 built 2026-11-02; phase 4 built 2026-11-04. Siblings: [07](07-implementation.md) step 10 (ranking by comparison, built), [04](04-entity-types.md) (the ranked kind), [15](15-typed-collections.md) (what a collection holds), [22](22-comments.md) (opinions from people on a shared collection). Amends 04 and 07: ranking becomes a layer any typed collection can carry, not a kind of collection._
 
+_As built 2026-11-15 ([62](62-review-and-next-steps.md) decision 7b): Everyone's is offered only on a shared collection and only to people who can rank there (comment role or more); anyone else asking for it gets the owner's order. It is computed from the people who ranked in the collection, and the menu names how many._
+
 ## Summary
 
 Ranking today is a kind of collection: one person, the owner, places each thing by this-or-that questions, and the order is stored on the membership row in place of the hand order. This plan makes **Rank** a sort order that any collection holding one type can use, stores each person's placement in their own rows so the hand order is never touched, takes three things from Beli (a first tier question, "too close to call", undo), and lets everyone who can comment on a collection rank it too. The page then sorts by **my** rank, the **owner's**, or **everyone's**, and the owner picks which one the collection opens with.

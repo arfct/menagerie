@@ -12,25 +12,36 @@ export const getHome = createServerFn().handler(async () => {
   return { signedIn: true as const, types: types.ok ? types.data.types : [] };
 });
 
+export type SearchHit = { entity: Entity; note: string | null; collection_id: string };
+export type SearchSection = { type: string; total: number; next: string | null; items: SearchHit[] };
+type SearchAnswer = { collections: { items: CollectionSummary[]; total: number; next: string | null } | null; sections: SearchSection[] };
+
+/**
+ * Search (issue #120): the API's sections of what the viewer keeps, plus
+ * people. `within` narrows to one section (a type key, collections, or
+ * people), a page at a time from `cursor`.
+ */
 export const search = createServerFn()
-  .validator((d: { q: string }) => d)
+  .validator((d: { q: string; within?: string; cursor?: string }) => d)
   .handler(async ({ data }) => {
     const q = data.q.trim();
+    const within = data.within && /^[a-z][a-z0-9-]{0,39}$/.test(data.within) ? data.within : undefined;
     const me = await apiCall("/me");
     if (!me.ok) throw redirect({ href: `/login?next=${encodeURIComponent(`/search?q=${q}`)}` });
-    if (!q) return { q, lists: [] as CollectionSummary[], entities: [] as Entity[], people: [] as Person[] };
-    const [mine, entities, people] = await Promise.all([
-      apiCall<{ items: CollectionSummary[] }>("/collections"),
-      apiCall<{ items: Entity[] }>(`/entities/search?q=${encodeURIComponent(q)}`),
-      apiCall<{ items: Person[] }>(`/people?q=${encodeURIComponent(q)}`),
+    const none = { q, within, collections: null as SearchAnswer["collections"], sections: [] as SearchSection[], people: [] as Person[] };
+    if (!q) return none;
+    const params = new URLSearchParams({ q });
+    if (within && within !== "people") params.set("in", within);
+    if (within && data.cursor) params.set("cursor", data.cursor);
+    const [found, people] = await Promise.all([
+      within === "people" ? Promise.resolve(null) : apiCall<SearchAnswer>(`/search?${params}`),
+      within && within !== "people" ? Promise.resolve(null) : apiCall<{ items: Person[] }>(`/people?q=${encodeURIComponent(q)}`),
     ]);
-    const needle = q.toLowerCase();
     return {
-      q,
-      lists: mine.ok ? mine.data.items.filter((c) => c.title.toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)) : [],
-      // Collections have their own section above; leave them out of the things.
-      entities: entities.ok ? entities.data.items.filter((e) => e.media_type !== "application/vnd.menagerie+json") : [],
-      people: people.ok ? people.data.items : [],
+      ...none,
+      collections: found?.ok ? found.data.collections : null,
+      sections: found?.ok ? found.data.sections : [],
+      people: people?.ok ? people.data.items : [],
     };
   });
 
@@ -55,6 +66,13 @@ export const getFriendsPage = createServerFn()
     apiCall<{ items: CollectionSummary[] }>("/collections"),
   ]);
   if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
+  // The first time someone has added the person to their Friends, one line says what adding back means (#127); shown once.
+  let firstRequest = false;
+  if (friends.ok && friends.data.shares_with_you.length) {
+    const me = await apiCall<Person>("/me");
+    firstRequest = me.ok && !(me.data.seen ?? []).includes("first_friend_request");
+    if (firstRequest) await apiCall("/me/seen", { method: "POST", json: { line: "first_friend_request" } });
+  }
   // Looked at: Sharing's count of new adds clears (plans/48). The flags above are from before.
   if (friends.ok && friends.data.shares_with_you.some((p) => p.new)) await apiCall("/me/friends/seen", { method: "POST" });
   // The collections of the people who share with you that you can see, a dozen people at most.
@@ -68,6 +86,7 @@ export const getFriendsPage = createServerFn()
   return {
     friends: friends.ok ? friends.data.friends : [],
     sharesWithYou: friends.ok ? friends.data.shares_with_you : [],
+    firstRequest,
     known: known.ok ? known.data.people : [],
     // Yours that someone else can see: your Friends, named people or groups, a link, or everyone; newest change first.
     sharedByYou: mine.ok ? mine.data.items.filter((c) => c.kind !== "saved" && (c.visibility !== "private" || c.shared_with > 0)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [],
@@ -192,8 +211,8 @@ export const getAddPage = createServerFn()
 export const getNewPage = createServerFn().handler(async () => {
   const me = await apiCall<Person & { default_visibility?: "private" | "friends" }>("/me");
   if (!me.ok) throw redirect({ href: "/login?next=/new" });
-  // Who sees it starts from the person's own choice in Settings (plans/48).
-  return { defaultVisibility: me.data.default_visibility ?? "private" };
+  // Who sees it starts from the person's own choice in Settings (plans/48); the first collection carries one line (#127).
+  return { defaultVisibility: me.data.default_visibility ?? "private", firstCollection: !(me.data.seen ?? []).includes("first_collection") };
 });
 
 /** /import: whoever is here, with the collections they can add to. */

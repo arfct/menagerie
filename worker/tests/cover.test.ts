@@ -38,6 +38,9 @@ describe("the cover item", () => {
     s = await summaryOf(id, ada.headers);
     expect(s.cover_item_id).toBeNull();
     expect(s.previews).toHaveLength(3);
+    // The log says the picture changed, not that the collection was renamed.
+    const verbs = ((await call("GET", `/collections/${id}/activity`, { headers: ada.headers })).json.items as { verb: string; attrs?: { cover_entity_id?: string | null } }[]).filter((a) => a.verb === "changed_cover" || a.verb === "renamed");
+    expect(verbs.map((a) => [a.verb, a.attrs?.cover_entity_id ?? null])).toEqual([["changed_cover", null], ["changed_cover", third.entity.id]]);
   });
 
   it("uses the item's own picture", async () => {

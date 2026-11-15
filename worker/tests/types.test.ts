@@ -155,4 +155,26 @@ describe("the vocabulary for agents", () => {
     expect(results[0]!.problems!.map((x) => x.path)).toEqual(["/grapeVariety"]);
     expect(results[1]!.problems).toBeUndefined();
   });
+
+  it("checks a body sent as bytes_base64 the same as one sent as text (plans/43)", async () => {
+    const p = await makePerson("encoder");
+    const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+    const wine = { media_type: "application/ld+json", subtype: "Wine", bytes_base64: b64(JSON.stringify({ "@type": "Wine", vintage: "2019" })), title: "Encoded" };
+    const created = await call("POST", "/entities", { headers: p.headers, body: wine });
+    expect(created.status).toBe(201);
+    expect((created.json.problems as { path: string }[]).map((x) => x.path)).toEqual(["/name", "/vintage"]);
+    const col = await call("POST", "/collections", { headers: p.headers, body: { title: "Encoded cellar" } });
+    const add = await call("POST", `/collections/${col.json.id}/items`, { headers: p.headers, body: { items: [{ entity: { ...wine, bytes_base64: b64(JSON.stringify({ "@type": "Wine", name: "Other", grapeVariety: 3 })) } }] } });
+    expect((add.json.results as { problems?: { path: string }[] }[])[0]!.problems!.map((x) => x.path)).toEqual(["/grapeVariety"]);
+  });
+
+  it("add_items warns about a missing identifier as create does", async () => {
+    const p = await makePerson("shelver");
+    const col = await call("POST", "/collections", { headers: p.headers, body: { title: "Shelf" } });
+    const add = await call("POST", `/collections/${col.json.id}/items`, { headers: p.headers, body: { items: [{ entity: game("Advance Wars") }, { entity: game("Fire Emblem", ["nintendo:AGB-AE7E-USA"]) }] } });
+    expect(add.status).toBe(200);
+    const results = add.json.results as { status: string; warnings?: string[] }[];
+    expect(results[0]!.warnings).toEqual([expect.stringMatching(/Video game saved without an identifier/)]);
+    expect(results[1]!.warnings).toBeUndefined();
+  });
 });

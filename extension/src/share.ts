@@ -1,3 +1,4 @@
+import { SignedOut } from "./http";
 import type { PageData, SaveRequest } from "./types";
 
 // What the popup hands the share page (plans/41): version 1 of the bridge
@@ -31,6 +32,23 @@ export function payloadFor(request: SaveRequest, page: PageData | undefined, tok
     case "link":
     case "image":
       return { ...base, url: request.url };
+  }
+}
+
+/**
+ * The payload as delivered: with a token fresh at the moment of delivery.
+ * In Safari the share page acts on nothing without the extension's own
+ * token in the payload, never on its frame's cookie (plans/41, #224), so a
+ * popup left open must not hand over one that has since expired. Null when
+ * signed out: the caller shows sign-in rather than an empty sheet.
+ */
+export async function deliverable(payload: SharePayload, token: () => Promise<string>): Promise<SharePayload | null> {
+  try {
+    const fresh = await token();
+    return fresh ? { ...payload, token: fresh } : null;
+  } catch (e) {
+    if (e instanceof SignedOut) return null;
+    throw e;
   }
 }
 
