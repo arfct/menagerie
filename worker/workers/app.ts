@@ -4,6 +4,7 @@ import { runWithWorker } from "../app/lib/cloudflare.server";
 import { ADMIN_PREFIX, adminApp } from "../src/admin/routes";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
+import { isLoginFormPost, loginFormPost } from "../src/auth/loginForm";
 import { mcpApp } from "../src/mcp/server";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 
@@ -90,6 +91,10 @@ export default {
     const magic = /^\/l\/([A-Za-z0-9_-]{16,64})$/.exec(pathname);
     if (magic) {
       return api.fetch(new Request(new URL(`/api/auth/email/verify?token=${magic[1]}`, request.url), request), env, ctx);
+    }
+    // Email sign-in without JavaScript (plans/23): the login form's plain post.
+    if (isLoginFormPost(request, pathname)) {
+      return loginFormPost(request, env.PUBLIC_ORIGIN, (r) => Promise.resolve(api.fetch(r, env, ctx)));
     }
     if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
       return oauth.fetch(request, env, ctx);
