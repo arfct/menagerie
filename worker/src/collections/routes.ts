@@ -435,7 +435,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
   if (best.entity_input) {
     const bytes = new TextEncoder().encode(best.entity_input.body);
     try {
-      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId });
+      const result = await putEntity(env, { mediaType: best.entity_input.media_type, subtype: best.entity_input.subtype ?? null, bytes, title: best.entity_input.title ?? null, aliases: best.entity_input.aliases ?? [], ownerId: viewer.personId, serverAliases: true });
       // The resolver chose this picture itself, so it ranks as the place's site's, below its canonical page (plans/38).
       schedulePreview(env, ctx, result.entity, best.entity_input.image, "site");
       await savePeople(env, ctx, result.entity, viewer.personId);

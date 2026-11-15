@@ -5,7 +5,7 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
-import { EntityTooLarge, InvalidEntity, addAliases, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
+import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
 import { anchorSource, anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
 import { loadSources } from "./link-sources";
 import { fetchSnapshot } from "../pages/snapshot";
@@ -21,10 +21,11 @@ import { peopleById } from "../collections/serialize";
 import { serializePerson } from "../auth/people";
 import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
-import { checkAlias, resolve as resolveType } from "@menagerie/spec/catalog";
+import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
 import { getCredits } from "../credits/credits";
+import { overridesQuery, setOverride } from "./override";
 
 const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
 
@@ -120,6 +121,8 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
+    // A shared record someone else defined keeps its own aliases; the ones sent are named here (#228).
+    if (result.aliasesNotAdded.length) c.header("X-Aliases-Not-Added", result.aliasesNotAdded.join(" "));
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
     // Reported, not refused (plans/43): the thing is stored, and the answer says where it misses its type's schema.
     const problems = bodyProblems(input.media_type, input.subtype ?? null, input.body);
@@ -161,15 +164,17 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
 entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  // The aliases and the anchors (plans/50) in one trip; only this read carries the anchors, so the lists keep their budget.
-  const [aliases, anchors] = await c.env.DB.batch([
+  // The aliases, the anchors (plans/50), and the viewer's own title for a shared record (#228) in one trip; only this read carries the anchors, so the lists keep their budget.
+  const viewerId = c.var.viewer?.personId ?? null;
+  const [aliases, anchors, override] = await c.env.DB.batch([
     c.env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(row.id),
     c.env.DB.prepare("SELECT * FROM entity_anchor WHERE entity_id = ? ORDER BY position, created_at").bind(row.id),
+    ...overridesQuery(c.env, viewerId ?? "", [row.id]),
   ]);
+  const title = (override?.results as { title: string }[] | undefined)?.[0]?.title;
   // The sources as this Worker last read them; within the read budget, the Links tab's own read (below) refreshes them.
-  const viewerId = c.var.viewer?.personId ?? null;
   return c.json({
-    ...(await serializeEntity(c.env, row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
+    ...(await serializeEntity(c.env, title ? { ...row, title } : row, (aliases!.results as { uri: string }[]).map((r) => r.uri))),
     anchors: (anchors!.results as AnchorRow[]).map((a) => serializeAnchor(a, viewerId)),
   });
 });
@@ -232,9 +237,8 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
     const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
     if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
   }
+  // An anchor is not identity (plans/50 over plans/56; #228): the link is kept and listed, and the identifier it names does not join the thing's aliases.
   await putAnchor(c.env, row.id, src, { addedBy: viewer.personId });
-  // The identifier the link names joins the thing's aliases, unless it names another thing already.
-  if (src.alias && !checkAlias({ media_type: row.media_type, subtype: row.subtype }, src.alias)) await addAliases(c.env, row.id, row.scope, [src.alias]).catch(() => []);
   let keptUrl = src.url;
   if (src.canonical === false) {
     // A share or short link often lands on a known source: where its page says it lives upgrades it now.
@@ -262,7 +266,8 @@ entities.delete("/:id/anchors", validated("removeAnchor"), requireScope("write:c
 entities.get("/:id/credits", validated("getCredits"), requireScope("read"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  return c.json(await getCredits(c.env, row, c.var.viewer!.personId));
+  // The Person rows this read finds or makes are the system's, not the reader's, and capped per read (#228).
+  return c.json(await getCredits(c.env, row));
 });
 
 entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
@@ -379,6 +384,22 @@ entities.put("/:id/status", validated("setStatus"), requireScope("write:collecti
   const member = await memberOf(c.env, saved.id, row.id);
   if (!member) return c.json({ id: null, entity: await serializeEntity(c.env, row), position: 0, status: null, added_by: null, created_at: null });
   return c.json((await serializeItems(c.env, viewer, [member]))[0]);
+});
+
+/**
+ * PUT /entities/{id}/override: the viewer's own title for a shared record
+ * (#228), shown to them in place of the record's and to no one else; null
+ * takes it back. A thing of the viewer's own is edited instead.
+ */
+entities.put("/:id/override", validated("setEntityOverride"), requireScope("write:collections"), async (c) => {
+  const viewer = c.var.viewer!;
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (row.scope !== "") return c.json({ error: "invalid", message: "Only a shared record takes an override; edit a thing of your own instead" }, 400);
+  const { title } = c.var.validated.body as { title: string | null };
+  await setOverride(c.env, viewer.personId, row.id, title?.trim() || null);
+  const shown = title?.trim() ? { ...row, title: title.trim() } : row;
+  return c.json(await serializeEntity(c.env, shown));
 });
 
 entities.put("/:id/note", validated("annotate"), requireScope("write:collections"), async (c) => {

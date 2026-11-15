@@ -28,7 +28,8 @@ export const NO_MARKS: Marks = { want: false, done: null, own: false, like: null
 
 interface MarkRow { to_id: string; kind: MarkKind; attrs: string | null; visibility: string }
 
-function fold(rows: MarkRow[]): Map<string, Marks> {
+/** Folds marksQuery's rows into marks by thing. */
+export function foldMarks(rows: MarkRow[]): Map<string, Marks> {
   const out = new Map<string, Marks>();
   for (const r of rows) {
     const m = out.get(r.to_id) ?? { ...NO_MARKS };
@@ -55,7 +56,7 @@ export function marksQuery(env: Env, personId: string, entityIds: string[]): D1P
 export async function marksFor(env: Env, viewer: Viewer | null, entityIds: string[]): Promise<Map<string, Marks>> {
   if (!viewer || entityIds.length === 0) return new Map();
   const res = await env.DB.batch<MarkRow>(marksQuery(env, viewer.personId, [...new Set(entityIds)]));
-  return fold(res.flatMap((r) => r.results));
+  return foldMarks(res.flatMap((r) => r.results));
 }
 
 /** The old one-of-four status the marks stand for, for the release that keeps it (plans/25). */

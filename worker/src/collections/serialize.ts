@@ -6,7 +6,8 @@ import { serializeEntity } from "../entities/routes";
 import { CARD_WIDTH, PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
-import { marksFor, NO_MARKS, statusOf } from "../marks/store";
+import { NO_MARKS, statusOf } from "../marks/store";
+import { marksAndOverrides } from "../entities/override";
 import { commentCounts } from "../comments/routes";
 import { heartCounts, heartKey, noReactions, type Reactions } from "../hearts/store";
 import { firstPartyClientFor } from "../oauth/firstparty";
@@ -311,9 +312,10 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
   const entityIds = rows.map((r) => r.to_id!).filter(Boolean);
   const itemIds = rows.map((r) => r.id);
   // The viewer's marks (plans/25) take the round statuses took, and the hearts on items and their parts one statement (plans/61).
-  const [entities, marks, hearts, aliases, [adders, makers], vias, comments] = await Promise.all([
+  // The viewer's title overrides on shared records (#228) ride in the marks' batch.
+  const [entities, [marks, overrides], hearts, aliases, [adders, makers], vias, comments] = await Promise.all([
     entitiesById(env, entityIds),
-    marksFor(env, viewer, entityIds),
+    marksAndOverrides(env, viewer, entityIds),
     heartCounts(env, viewer, itemIds),
     getAliasesFor(env, entityIds),
     // The adders, the people sources credit (plans/37), and the makers of personal things, in one trip.
@@ -339,7 +341,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     }
     out.push({
       id: r.id,
-      entity: await serializeEntity(env, e, aliases.get(e.id) ?? []),
+      entity: await serializeEntity(env, overrides.has(e.id) ? { ...e, title: overrides.get(e.id)! } : e, aliases.get(e.id) ?? []),
       position: r.position ?? 0,
       // Null is the default section, whatever its id (plans/30).
       section: r.section ?? null,

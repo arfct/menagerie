@@ -632,7 +632,7 @@ export type paths = {
         put?: never;
         /**
          * Store typed bytes, idempotent on (media type, content hash)
-         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class.
+         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them.
          */
         post: operations["createEntity"];
         delete?: never;
@@ -694,7 +694,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. An identifier the link names (imdb:, olwork:; a Knowledge Graph id stays inside its link) joins the thing's aliases when its type takes it. 409 when a canonical link anchors another thing.
+         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing.
          */
         post: operations["addAnchor"];
         /**
@@ -718,7 +718,7 @@ export type paths = {
         };
         /**
          * Who did what on a creative work, cast with the characters they played first
-         * @description Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, found or created here, named by `person.sameAs`. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.
+         * @description Plans/58. For any creative work with a Wikidata item (found by its `wikidata:` alias, or by its `imdb:` id): Wikidata's cast (P161, with the character role P453), director (P57), author (P50), performer (P175), and composer (P86), and for a film or series the character names from the English Wikipedia article's Cast section, in the article's order. Cast members Wikidata has and the article lacks follow the article's rows, marked `uncredited`. Each person with a Wikidata id has a shared Person record, named by `person.sameAs`: a read that may create shared records. It finds them, or creates up to 30 per read as the service (no person owns them); past that a person is credited by name and id without a record. `source` links where the row came from. Empty when the work has no Wikidata item. Cached for 30 days per work. The work must be stored first, since this takes its entity id: resolve_entity (hint.uri `wikidata:Q…` or `imdb:tt…`, or its Wikipedia link), then use the candidate's `entity_id`, or create_entity with its `entity_input` when it has none.
          */
         get: operations["getCredits"];
         put?: never;
@@ -903,6 +903,28 @@ export type paths = {
          * @description Kept for one release (plans/25). been sets done, want sets want, own sets own, recommend sets like; null clears all four. Adds the entity to Saved when a status is set.
          */
         put: operations["setStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The viewer's own title for a shared record, seen by no one else
+         * @description For a shared record (a place, film, or book everyone who saved it sees) whose title is wrong for the viewer: the title given here is what the viewer sees on the thing and in their lists; everyone else keeps the record's. Null takes it back. 400 for a thing of the viewer's own, which is edited instead (replace_item_entity). No MCP tool.
+         */
+        put: operations["setEntityOverride"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4533,6 +4555,28 @@ export interface operations {
                     "application/json": components["schemas"]["Item"];
                 };
             };
+        };
+    };
+    setEntityOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string | null;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Entity"];
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     annotate: {
