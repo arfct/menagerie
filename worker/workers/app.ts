@@ -5,6 +5,7 @@ import { ADMIN_PREFIX, adminApp } from "../src/admin/routes";
 import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
+import { scheduled } from "../src/cron/daily";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 
 export { TokenRateLimiter } from "../src/auth/ratelimit";
@@ -112,4 +113,6 @@ export default {
     const res = await runWithWorker({ env, ctx, request }, () => start(request));
     return secure(res, env);
   },
+  // The daily cron (wrangler.jsonc triggers.crons): Recently deleted past 30 days, expired sign-in rows.
+  scheduled,
 } satisfies ExportedHandler<Env>;

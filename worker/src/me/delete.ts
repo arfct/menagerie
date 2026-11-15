@@ -1,6 +1,7 @@
 import type { Env } from "../../workers/env";
 import { deleteCollection } from "../collections/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { purgePersonStatements } from "../trash/store";
 
 
 // Account deletion (plans/03, Safety): hard-deletes owned collections and
@@ -14,6 +15,8 @@ export async function deleteAccount(env: Env, personId: string): Promise<void> {
 
 
   await env.DB.batch([
+    // Recently deleted: what they deleted and what was removed from their collections goes for good.
+    ...purgePersonStatements(env, personId),
     // Comments elsewhere become tombstones; every other authored relation goes.
     env.DB.prepare("UPDATE relation SET attrs = json_set(coalesce(attrs, '{}'), '$.tombstoned', json('true'), '$.body', ''), author_id = '' WHERE kind = 'comment' AND author_id = ?").bind(personId),
     env.DB.prepare("DELETE FROM relation WHERE author_id = ?").bind(personId),

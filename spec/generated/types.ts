@@ -394,6 +394,74 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recently deleted
+         * @description Collections deleted and items removed in the last 30 days, newest first: those you deleted, and those anyone removed from a collection you own. Nothing here shows anywhere else, to anyone. `restore` puts one back; after 30 days it goes for good.
+         */
+        get: operations["listDeleted"];
+        put?: never;
+        post?: never;
+        /**
+         * Empty Recently deleted, for good
+         * @description Purges every entry the person could restore. It cannot be undone, so it is done in the web app: no MCP tool, and a token other than a signed-in browser's is refused (plans/62, decision 4).
+         */
+        delete: operations["emptyDeleted"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/deleted/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one entry of Recently deleted for good
+         * @description A collection takes the items removed from it with it. Web app only, as emptyDeleted.
+         */
+        delete: operations["purgeDeleted"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/deleted/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore from Recently deleted
+         * @description Give the id from list_deleted: a collection's id puts it back with its items, sharing, and link (under a new address if its own was taken meanwhile); an item's id puts it back in its collection, with its note, comments, and hearts. An item whose collection is also deleted needs the collection restored first.
+         */
+        post: operations["restoreDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/{provider}": {
         parameters: {
             query?: never;
@@ -960,7 +1028,10 @@ export type paths = {
         get: operations["getCollection"];
         put?: never;
         post?: never;
-        /** Delete a collection and its items */
+        /**
+         * Delete a collection and its items
+         * @description The collection, its items, its sharing, and its link move to Recently deleted for 30 days and vanish for everyone who could see it. `restore` brings it all back; after 30 days it goes for good.
+         */
         delete: operations["deleteCollection"];
         options?: never;
         head?: never;
@@ -1047,7 +1118,7 @@ export type paths = {
         put?: never;
         /**
          * Remove many items
-         * @description The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.
+         * @description The bulk form of remove_item; one activity row. Each item goes to Recently deleted for 30 days, where `restore` puts it back.
          */
         post: operations["removeItems"];
         delete?: never;
@@ -1093,7 +1164,7 @@ export type paths = {
         post?: never;
         /**
          * Remove an item
-         * @description Confirmation is required when the collection has grants beyond the owner (plans/06, Share).
+         * @description The item, with its note, comments, and hearts, goes to Recently deleted for 30 days, where `restore` puts it back (plans/62). The thing stays in Saved and in any other collection.
          */
         delete: operations["removeItem"];
         options?: never;
@@ -1595,12 +1666,12 @@ export type paths = {
         put?: never;
         /**
          * Add or change a grant
-         * @description Confirmation is required when the principal is `public` (plans/06, Share).
+         * @description A `public` grant shows the collection to anyone, search engines included; taking it away hides it again, though what was seen while public stays seen (plans/62, decision 4).
          */
         post: operations["grant"];
         /**
          * Remove one grant, or all of them
-         * @description Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.
+         * @description Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group. `all: true` removes every grant and the link, which ends the old link for good, so it is done in the web app: the MCP tool does not take it, and a token other than a signed-in browser's is refused.
          */
         delete: operations["revoke"];
         options?: never;
@@ -2161,6 +2232,32 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /** @description An entry of Recently deleted. */
+        Deleted: {
+            /** @description The collection's id or the item's; pass it to restore. */
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "collection" | "item";
+            /** @description The collection's title, or the thing's. */
+            title: string | null;
+            /** @description The item's thing. */
+            entity_id: string | null;
+            collection: {
+                id: components["schemas"]["Id"];
+                title: string | null;
+                /** @description True when the collection itself is deleted. */
+                deleted: boolean;
+            };
+            /** @description A collection's items. */
+            count: number | null;
+            /** Format: date-time */
+            deleted_at: string;
+            /**
+             * Format: date-time
+             * @description When it goes for good.
+             */
+            purge_at: string;
+        };
         /** @description ULID. */
         Id: string;
         Handle: string;
@@ -3768,6 +3865,98 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    listDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Deleted"][];
+                    };
+                };
+            };
+        };
+    };
+    emptyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Emptied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+        };
+    };
+    purgeDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Purged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    restoreDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "collection" | "item";
+                        collection_id: components["schemas"]["Id"];
+                    };
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     authStart: {

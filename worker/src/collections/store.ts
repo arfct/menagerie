@@ -311,15 +311,21 @@ export async function savedFor(env: Env, viewer: Viewer): Promise<CollectionRow>
   return createCollection(env, viewer, "saved", { title: "Saved" });
 }
 
-export async function deleteCollection(env: Env, id: string): Promise<void> {
-  await env.DB.batch([
+/** The rows a collection takes with it; Recently deleted snapshots the same rows first (src/trash/store.ts). */
+export function deleteCollectionStatements(env: Env, id: string): D1PreparedStatement[] {
+  return [
     env.DB.prepare("DELETE FROM relation WHERE from_id = ? OR (to_id = ? AND to_kind = 'entity')").bind(id, id),
     env.DB.prepare("DELETE FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
     env.DB.prepare("DELETE FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
     env.DB.prepare("DELETE FROM pending_grant WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
     env.DB.prepare("DELETE FROM access_request WHERE resource_kind = 'entity' AND resource_id = ?").bind(id),
     env.DB.prepare("DELETE FROM entity WHERE id = ?").bind(id),
-  ]);
+  ];
+}
+
+/** Deletes a collection for good, with no stop in Recently deleted; for account deletion. */
+export async function deleteCollection(env: Env, id: string): Promise<void> {
+  await env.DB.batch(deleteCollectionStatements(env, id));
 }
 
 // ---------------------------------------------------------------- members
@@ -772,19 +778,13 @@ export async function moveSectionMembers(env: Env, collectionId: string, from: s
   return i;
 }
 
-/** Removes the members of a section; for removing a section with its things (plans/30). */
-export async function removeSectionMembers(env: Env, collectionId: string, section: string | null): Promise<number> {
-  const r = await env.DB.prepare(`DELETE FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).run();
-  const n = r.meta.changes ?? 0;
-  if (n) await touch(env, collectionId);
-  return n;
+/** The ids of a section's members; removing a section with its things moves them to Recently deleted (plans/30, plans/62). */
+export async function sectionMemberIds(env: Env, collectionId: string, section: string | null): Promise<string[]> {
+  const r = await env.DB.prepare(`SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).all<{ id: string }>();
+  return r.results.map((x) => x.id);
 }
 
-export async function removeMember(env: Env, item: RelationRow): Promise<void> {
-  await removeMembers(env, item.from_id, [item.id]);
-}
-
-/** Removes many items of one collection in one batch; returns how many went. */
+/** Removes many items of one collection in one batch, for good; returns how many went. Moving uses it; removing goes to Recently deleted. */
 export async function removeMembers(env: Env, collectionId: string, itemIds: string[]): Promise<number> {
   if (itemIds.length === 0) return 0;
   let removed = 0;

@@ -21,6 +21,9 @@
   // since the artifact.com zone does not force it.
   "routes": [{ "pattern": "menagerie.fyi", "custom_domain": true }, { "pattern": "www.menagerie.fyi", "custom_domain": true }, { "pattern": "collections.fyi", "custom_domain": true }, { "pattern": "types.artifact.com", "custom_domain": true }],
   "workers_dev": true,
+  // Daily at 04:17 UTC (src/cron/daily.ts): purge Recently deleted past 30
+  // days, and expired sessions, sign-in tokens, and OAuth codes (plans/62, 6.2).
+  "triggers": { "crons": ["17 4 * * *"] },
   "preview_urls": true,
   "d1_databases": [
     {

@@ -68,7 +68,7 @@ export function operations(doc) {
         tags: op.tags ?? [],
         tool: op["x-mcp-tool"] ?? null,
         scope: op["x-scope"] ?? null,
-        confirm: op["x-confirm"] ?? null,
+        omit: op["x-mcp-omit"] ?? [],
         openWorld: Boolean(op["x-open-world"]),
         public: Array.isArray(security) && security.length === 0,
         params: params.map((prm) => ({
@@ -98,19 +98,16 @@ export function toolFor(op) {
     const s = op.body.schema;
     if (s.type === "object" && s.properties) {
       for (const [k, v] of Object.entries(s.properties)) {
+        // A field the API keeps for the web app only (revoke's `all`, plans/62) is not the tool's.
+        if (op.omit.includes(k)) continue;
         if (k in properties) throw new Error(`${op.operationId}: body field ${k} collides with a parameter`);
         properties[k] = v;
       }
-      if (op.body.required) required.push(...(s.required ?? []));
+      if (op.body.required) required.push(...(s.required ?? []).filter((k) => !op.omit.includes(k)));
     } else {
       properties.body = s;
       if (op.body.required) required.push("body");
     }
-  }
-  if (op.confirm) {
-    // A host with elicitation retries with the requestState it was handed; one without lets the person agree and passes confirm.
-    properties.confirm = { type: "boolean", description: "Pass true once the person has agreed to the confirmation this tool asked for." };
-    properties.requestState = { type: "string", description: "The requestState from this tool's input_required reply, once the person has agreed." };
   }
   const description = [op.summary, op.description].filter(Boolean).join("\n\n").trim();
   return {
@@ -119,10 +116,9 @@ export function toolFor(op) {
     description,
     inputSchema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
     scope: op.scope,
-    confirm: op.confirm,
     annotations: {
       readOnlyHint: op.method === "GET",
-      destructiveHint: op.method === "DELETE" || Boolean(op.confirm),
+      destructiveHint: op.method === "DELETE",
       idempotentHint: op.method === "GET" || op.method === "PUT" || op.method === "DELETE",
       openWorldHint: op.openWorld,
     },

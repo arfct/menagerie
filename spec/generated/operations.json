@@ -11,7 +11,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -32,7 +32,7 @@
     ],
     "tool": "get_me",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -54,7 +54,7 @@
     ],
     "tool": "update_profile",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -145,7 +145,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -166,7 +166,7 @@
     ],
     "tool": "list_types",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -187,7 +187,7 @@
     ],
     "tool": "get_type_schema",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -221,7 +221,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -242,7 +242,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -264,7 +264,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -285,7 +285,7 @@
     ],
     "tool": "get_saved",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -409,7 +409,7 @@
     ],
     "tool": "feed",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -440,7 +440,7 @@
     ],
     "tool": "notifications",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -489,7 +489,7 @@
     ],
     "tool": "mark_notifications_read",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -527,7 +527,7 @@
     ],
     "tool": "list_friends",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -548,7 +548,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -570,7 +570,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -591,7 +591,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -612,7 +612,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -663,7 +663,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -684,7 +684,7 @@
     ],
     "tool": "invite_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -723,7 +723,7 @@
     ],
     "tool": null,
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -757,7 +757,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -778,7 +778,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -800,7 +800,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -836,7 +836,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -858,6 +858,120 @@
     ]
   },
   {
+    "operationId": "listDeleted",
+    "method": "GET",
+    "path": "/me/deleted",
+    "mount": "api",
+    "summary": "Recently deleted",
+    "description": "Collections deleted and items removed in the last 30 days, newest first: those you deleted, and those anyone removed from a collection you own. Nothing here shows anywhere else, to anyone. `restore` puts one back; after 30 days it goes for good.",
+    "tags": [
+      "me"
+    ],
+    "tool": "list_deleted",
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "operationId": "emptyDeleted",
+    "method": "DELETE",
+    "path": "/me/deleted",
+    "mount": "api",
+    "summary": "Empty Recently deleted, for good",
+    "description": "Purges every entry the person could restore. It cannot be undone, so it is done in the web app: no MCP tool, and a token other than a signed-in browser's is refused (plans/62, decision 4).",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": null,
+    "responses": [
+      "204",
+      "403"
+    ]
+  },
+  {
+    "operationId": "purgeDeleted",
+    "method": "DELETE",
+    "path": "/me/deleted/{id}",
+    "mount": "api",
+    "summary": "Delete one entry of Recently deleted for good",
+    "description": "A collection takes the items removed from it with it. Web app only, as emptyDeleted.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": null,
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "204",
+      "403",
+      "404"
+    ]
+  },
+  {
+    "operationId": "restoreDeleted",
+    "method": "POST",
+    "path": "/me/deleted/{id}/restore",
+    "mount": "api",
+    "summary": "Restore from Recently deleted",
+    "description": "Give the id from list_deleted: a collection's id puts it back with its items, sharing, and link (under a new address if its own was taken meanwhile); an item's id puts it back in its collection, with its note, comments, and hearts. An item whose collection is also deleted needs the collection restored first.",
+    "tags": [
+      "me"
+    ],
+    "tool": "restore",
+    "scope": "write:collections",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "403",
+      "404",
+      "409"
+    ]
+  },
+  {
     "operationId": "authStart",
     "method": "GET",
     "path": "/auth/{provider}",
@@ -869,7 +983,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -913,7 +1027,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -948,7 +1062,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -982,7 +1096,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -1021,7 +1135,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1053,7 +1167,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1088,7 +1202,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1123,7 +1237,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [
@@ -1158,7 +1272,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -1197,7 +1311,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -1218,7 +1332,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -1241,7 +1355,7 @@
     ],
     "tool": "resolve_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [],
@@ -1389,7 +1503,7 @@
     ],
     "tool": "create_entity",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -1460,7 +1574,7 @@
     ],
     "tool": "search_entities",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1513,7 +1627,7 @@
     ],
     "tool": "get_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1547,7 +1661,7 @@
     ],
     "tool": "list_anchors",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1581,7 +1695,7 @@
     ],
     "tool": "add_anchor",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1634,7 +1748,7 @@
     ],
     "tool": "remove_anchor",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1678,7 +1792,7 @@
     ],
     "tool": "credits",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [
@@ -1712,7 +1826,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1746,7 +1860,7 @@
     ],
     "tool": "lookup",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": true,
     "public": false,
     "params": [
@@ -1791,7 +1905,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1825,7 +1939,7 @@
     ],
     "tool": null,
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1878,7 +1992,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1912,7 +2026,7 @@
     ],
     "tool": "export_entity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -1959,7 +2073,7 @@
     ],
     "tool": "mark_things",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -2017,7 +2131,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2051,7 +2165,7 @@
     ],
     "tool": "set_marks",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2109,7 +2223,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2143,7 +2257,7 @@
     ],
     "tool": "set_status",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2202,7 +2316,7 @@
     ],
     "tool": "annotate",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2252,7 +2366,7 @@
     ],
     "tool": "list_collections",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2342,7 +2456,7 @@
     ],
     "tool": "create_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -2700,7 +2814,7 @@
     ],
     "tool": "get_collection",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -2793,7 +2907,7 @@
     ],
     "tool": "update_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3215,13 +3329,13 @@
     "path": "/collections/{id}",
     "mount": "api",
     "summary": "Delete a collection and its items",
-    "description": "",
+    "description": "The collection, its items, its sharing, and its link move to Recently deleted for 30 days and vanish for everyone who could see it. `restore` brings it all back; after 30 days it goes for good.",
     "tags": [
       "collections"
     ],
     "tool": "delete_collection",
     "scope": "write:collections",
-    "confirm": true,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3255,7 +3369,7 @@
     ],
     "tool": "add_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3458,7 +3572,7 @@
     ],
     "tool": "move_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3533,7 +3647,7 @@
     ],
     "tool": "copy_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3603,13 +3717,13 @@
     "path": "/collections/{id}/items/remove",
     "mount": "api",
     "summary": "Remove many items",
-    "description": "The bulk form of remove_item; one activity row. Confirmation is required when the collection has grants beyond the owner.",
+    "description": "The bulk form of remove_item; one activity row. Each item goes to Recently deleted for 30 days, where `restore` puts it back.",
     "tags": [
       "items"
     ],
     "tool": "remove_items",
     "scope": "write:collections",
-    "confirm": "shared",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3663,7 +3777,7 @@
     ],
     "tool": "update_items",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3792,7 +3906,7 @@
     ],
     "tool": "update_item",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3910,13 +4024,13 @@
     "path": "/collections/{id}/items/{item_id}",
     "mount": "api",
     "summary": "Remove an item",
-    "description": "Confirmation is required when the collection has grants beyond the owner (plans/06, Share).",
+    "description": "The item, with its note, comments, and hearts, goes to Recently deleted for 30 days, where `restore` puts it back (plans/62). The thing stays in Saved and in any other collection.",
     "tags": [
       "items"
     ],
     "tool": "remove_item",
     "scope": "write:collections",
-    "confirm": "shared",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -3960,7 +4074,7 @@
     ],
     "tool": "replace_item_entity",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4062,7 +4176,7 @@
     ],
     "tool": "reorder",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4131,7 +4245,7 @@
     ],
     "tool": "set_order",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4195,7 +4309,7 @@
     ],
     "tool": "duplicate_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4239,7 +4353,7 @@
     ],
     "tool": "follow_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4272,7 +4386,7 @@
     ],
     "tool": "unfollow_collection",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4305,7 +4419,7 @@
     ],
     "tool": "export_collection",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4355,7 +4469,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4406,7 +4520,7 @@
     ],
     "tool": "collection_activity",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4459,7 +4573,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4493,7 +4607,7 @@
     ],
     "tool": "next_comparison",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4537,7 +4651,7 @@
     ],
     "tool": "rank_tier",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4602,7 +4716,7 @@
     ],
     "tool": "compare",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4659,7 +4773,7 @@
     ],
     "tool": "rerank",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4704,7 +4818,7 @@
     ],
     "tool": "undo_comparison",
     "scope": "write:collections",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4738,7 +4852,7 @@
     ],
     "tool": "comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -4795,7 +4909,7 @@
     ],
     "tool": "edit_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4844,7 +4958,7 @@
     ],
     "tool": "delete_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4877,7 +4991,7 @@
     ],
     "tool": "like_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4910,7 +5024,7 @@
     ],
     "tool": "unlike_comment",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4943,7 +5057,7 @@
     ],
     "tool": "list_comments",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -4997,7 +5111,7 @@
     ],
     "tool": "like_item",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5042,7 +5156,7 @@
     ],
     "tool": "unlike_item",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5086,7 +5200,7 @@
     ],
     "tool": "heart",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5160,7 +5274,7 @@
     ],
     "tool": "unheart",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5232,7 +5346,7 @@
     ],
     "tool": "react",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5276,7 +5390,7 @@
     ],
     "tool": "get_acl",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5304,13 +5418,13 @@
     "path": "/collections/{id}/grants",
     "mount": "api",
     "summary": "Add or change a grant",
-    "description": "Confirmation is required when the principal is `public` (plans/06, Share).",
+    "description": "A `public` grant shows the collection to anyone, search engines included; taking it away hides it again, though what was seen while public stays seen (plans/62, decision 4).",
     "tags": [
       "sharing"
     ],
     "tool": "grant",
     "scope": "share",
-    "confirm": "public",
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5372,13 +5486,15 @@
     "path": "/collections/{id}/grants",
     "mount": "api",
     "summary": "Remove one grant, or all of them",
-    "description": "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group; or `all: true` to remove every grant and the link. Confirmation is required when `all` is set.",
+    "description": "Give `principal_kind`, with `principal_id` (a person id or handle, or a group id) for a person or group. `all: true` removes every grant and the link, which ends the old link for good, so it is done in the web app: the MCP tool does not take it, and a token other than a signed-in browser's is refused.",
     "tags": [
       "sharing"
     ],
     "tool": "revoke",
     "scope": "share",
-    "confirm": "all",
+    "omit": [
+      "all"
+    ],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5436,7 +5552,7 @@
     ],
     "tool": null,
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5486,7 +5602,7 @@
     ],
     "tool": "create_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5540,7 +5656,7 @@
     ],
     "tool": "revoke_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5573,7 +5689,7 @@
     ],
     "tool": null,
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5618,7 +5734,7 @@
     ],
     "tool": "create_friend_link",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -5650,7 +5766,7 @@
     ],
     "tool": "invite",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5708,7 +5824,7 @@
     ],
     "tool": "create_invite_link",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5761,7 +5877,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5796,7 +5912,7 @@
     ],
     "tool": null,
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5832,7 +5948,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5865,7 +5981,7 @@
     ],
     "tool": "request_access",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5921,7 +6037,7 @@
     ],
     "tool": "resolve_access_request",
     "scope": "share",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -5982,7 +6098,7 @@
     ],
     "tool": "search_people",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6015,7 +6131,7 @@
     ],
     "tool": "get_person",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6048,7 +6164,7 @@
     ],
     "tool": null,
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6150,7 +6266,7 @@
     ],
     "tool": "add_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6182,7 +6298,7 @@
     ],
     "tool": "remove_friend",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6214,7 +6330,7 @@
     ],
     "tool": "block",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6246,7 +6362,7 @@
     ],
     "tool": "unblock",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6278,7 +6394,7 @@
     ],
     "tool": "overlap",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6322,7 +6438,7 @@
     ],
     "tool": "list_groups",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6343,7 +6459,7 @@
     ],
     "tool": "create_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6390,7 +6506,7 @@
     ],
     "tool": "get_group",
     "scope": "read",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6423,7 +6539,7 @@
     ],
     "tool": "delete_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6456,7 +6572,7 @@
     ],
     "tool": "add_to_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6507,7 +6623,7 @@
     ],
     "tool": "remove_from_group",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6550,7 +6666,7 @@
     ],
     "tool": "report",
     "scope": "write:social",
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6598,7 +6714,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6619,7 +6735,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [],
@@ -6659,7 +6775,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": false,
     "params": [
@@ -6692,7 +6808,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6713,7 +6829,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6734,7 +6850,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6756,7 +6872,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6777,7 +6893,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],
@@ -6798,7 +6914,7 @@
     ],
     "tool": null,
     "scope": null,
-    "confirm": null,
+    "omit": [],
     "openWorld": false,
     "public": true,
     "params": [],

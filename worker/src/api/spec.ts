@@ -26,7 +26,8 @@ export interface Operation {
   tags: string[];
   tool: string | null;
   scope: "read" | "write:collections" | "write:social" | "share" | null;
-  confirm: string | boolean | null;
+  /** Body fields the MCP tool does not take (x-mcp-omit). */
+  omit: string[];
   public: boolean;
   params: Param[];
   body: { required: boolean; schema: Schema } | null;
