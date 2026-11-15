@@ -1,5 +1,7 @@
 # One vocabulary: types as an overlay on schema.org, one name space with media types, readable by agents
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): built (steps 1 to 6). The vocabulary also holds `DreamCast`, `Recast`, and `roles`, which [59](59-dreamcast.md) added._
+
 _Plan 43. 2026-10-11. Proposed. Siblings: [18](18-type-catalog.md) (the catalog and `list_types`), [42](42-every-type-in-the-gallery.md) (the types this vocabulary describes), [06](06-agents-and-mcp.md) (what an agent reads), [13](13-editors-and-renderers.md) (the registry)._
 
 ## Summary

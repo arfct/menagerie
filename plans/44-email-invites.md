@@ -32,7 +32,7 @@ Settings lists each address on the account and how it signs in. One that only em
 
 ## The risk taken
 
-A forwarded invite can be accepted by whoever receives it, and accepting adds the invited address to their account. The owner chose this over an invite that only grants, because the common case is one person with two addresses. The inviter sees who accepted, the link works once, and the person can remove the address in Settings.
+A forwarded invite can be accepted by whoever receives it, and accepting adds the invited address to their account. The owner chose this over an invite that only grants, because the common case is one person with two addresses. The inviter sees who accepted, the link works once, and the person can remove the address in Settings. Stated plainly ([62](62-review-and-next-steps.md), decision 3, kept as built): for its 14 days an emailed invite is a sign-in link to the invited address, including an address that already has an account, and the person who sends it is someone else. Whoever holds a forwarded, logged, or previewed copy of the email can open that account.
 
 Asking by a known address tells the sender which account has it: the friend request appears under their asks, as a collection invite to a known address shows the grant. That is the request working as asked; the address itself is still shown to no one else.
 

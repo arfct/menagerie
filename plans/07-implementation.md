@@ -1,5 +1,7 @@
 # Implementation plan: fourteen steps from an empty repository to launch
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the UI stack is TanStack Start, not React Router ([19](19-tanstack-proposal.md), [23](23-tanstack-implementation.md)); `CollectionCoordinator` was removed ([02](02-technical.md)); share images are rendered in the Worker with no `OG_SVG_URL` ([11](11-brand-and-shell.md)). The order of work after step 13 is [62](62-review-and-next-steps.md)._
+
 _Plan 07 of 07. 2026-09-21. Siblings: [00](00-summary.md) through [06](06-agents-and-mcp.md). This plan orders the work those plans decided. It decides nothing about the product; the decisions it needed were the owner's and are recorded in the second section._
 
 ## Summary

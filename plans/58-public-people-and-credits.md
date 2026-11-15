@@ -1,5 +1,7 @@
 # Public people, credits, and types made from things
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): `GET /lookup` is the MCP tool `lookup` ([59](59-dreamcast.md), "Built"), not "no MCP tool" as item 5 of "As built" says. The rule that a type built on this plan needs no Worker code was not met by Recast ([62](62-review-and-next-steps.md))._
+
 _Built 2026-11-09 on branch public-people: steps 1 to 4, with the changes under "As built"; portraits, Wikipedia as a Person's page, and the write-time fill on branch dream-cast-portraits (As built, 6 to 9)._
 
 _Plan 58. 2026-11-09. Settled for building the same day: profiles and public figures share `Person`, told apart by scope; Person rows stored before this plan stay personal and unmatched. Split the same day from the first draft of the Dream Cast plan, so that the platform gains general pieces and Dream Cast ([59](59-dreamcast.md)) is a type built only from them. Siblings: [43](43-vocabulary.md) (the vocabulary and the Person/Contact split), [18](18-type-catalog.md) (the catalog), [13](13-editors-and-renderers.md) and [28](28-renderer-harness.md) (renderers and their modes), [25](25-marks.md) (profiles), [50](50-anchors.md) (anchors)._

@@ -1,5 +1,7 @@
 # 24. Pages and people
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the cursor carries the section ([30](30-sections.md)); the Person statuses below were replaced by marks ([25](25-marks.md))._
+
 Status: decided, being built. Companion to plans 17 (speed), 20 (type display), and 23 (TanStack).
 
 Two things a 1,943-person collection showed. The page loads 100 items and stops, with a caption that says 100. And people show as "things", square, with no fields of their own.

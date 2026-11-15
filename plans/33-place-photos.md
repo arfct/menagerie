@@ -1,5 +1,7 @@
 # Place photos: a picture with every place candidate
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): a place's own website image is now the fallback, behind the canonical page's picture ([38](38-canonical-pages.md), [39](39-page-fetcher.md))._
+
 _Plan 33. 2026-10-09. Built. Takes up [issue #106](https://github.com/arfct/menagerie/issues/106). Siblings: [02](02-technical.md) (Resolvers), [10](10-urls-layout-structure.md) (Fetching a URL, the snapshot), [29](29-image-previews.md) (a preview is its source URL and a hash), [06](06-agents-and-mcp.md) (what an agent gets back)._
 
 ## Summary

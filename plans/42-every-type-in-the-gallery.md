@@ -1,5 +1,7 @@
 # Every type in the Gallery: one module each, and pages first
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): built. Contacts moved from `text/vcard` to JSON-LD ([43](43-vocabulary.md))._
+
 _Plan 42. 2026-10-11. Proposed. Siblings: [04](04-entity-types.md) (the inventory and the rubric), [13](13-editors-and-renderers.md) (the registry and the four modes), [18](18-type-catalog.md) (the catalog), [20](20-tags-and-type-display.md) (type display), [27](27-recipes.md) and [12](12-marbles.md) (the two worked examples), [28](28-renderer-harness.md) (`defineRenderer`), [29](29-image-previews.md) (pictures at their source), [30](30-sections.md) (a section has its own view), [35](35-single-type-lists.md) (one type, said once), [38](38-canonical-pages.md) (`page` on an entity). Issues: [#121](https://github.com/arfct/menagerie/issues/121) (a link keeps its text), [#104](https://github.com/arfct/menagerie/issues/104) (good metadata on shared things), [#126](https://github.com/arfct/menagerie/issues/126) (paste on the cold Gallery)._
 
 ## Summary

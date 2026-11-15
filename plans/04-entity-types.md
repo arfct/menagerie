@@ -1,5 +1,7 @@
 # Entity types and collection types: inventory and build order
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): per-type statuses were replaced by marks ([25](25-marks.md)); the type list is now the catalog's ([18](18-type-catalog.md)); a link is stored as a `WebPage` record ([42](42-every-type-in-the-gallery.md)); fonts and routes became links ([43](43-vocabulary.md))._
+
 _Plan 04 of 06. 2026-09-21, amended 2026-09-22 to the entity-plus-relation storage model ([07](07-implementation.md), step 0). Amended 2026-09-28 ([08](08-design-notes-review.md)): `link` joins v1 as the fallback for any URL; event, file, and organization rows added. Siblings: [01](01-intent-and-strategy.md), [02](02-technical.md), [03](03-social-fabric.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary

@@ -1,5 +1,7 @@
 # Typed collections: what a collection holds, said once
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the chooser offers Saved first, ahead of type matches, following [40](40-share-sheet-saved.md) and [41](41-unified-save.md)._
+
 _Plan 15. 2026-10-05. Siblings: [04](04-entity-types.md) (types, Saved with a per-type status), [10](10-urls-layout-structure.md) (Saved is a collection with type chips), [13](13-editors-and-renderers.md) (the many view infers a type from items). Decided with the owner's notes of 2026-10-05: show it in the collections list, prefer matching collections when saving, suggest the typed collection that does not exist yet, and treat Saved's types as synthetic collections._
 
 ## Summary

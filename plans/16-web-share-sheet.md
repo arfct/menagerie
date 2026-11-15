@@ -1,5 +1,7 @@
 # The share sheet is a web page: one Add flow, hosted by whatever shares
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the bridge gained a `page` field and a `browse` message ([41](41-unified-save.md)); the table below predates them._
+
 _Plan 16. 2026-10-05. Amends [14](14-apps-and-extensions.md), which gave each platform its own native sheet. Decided by the owner on 2026-10-05: the share sheet loads a web view of the product's own Add flow, and the host hands the shared payload in over a JavaScript bridge, so the native code never changes when the flow does._
 
 ## Summary
