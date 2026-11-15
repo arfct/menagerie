@@ -610,7 +610,8 @@ export type paths = {
          *     rather than adding it.
          *
          *     A candidate not stored yet carries `entity_input`, with `image` when
-         *     a picture was found (a page's og:image; for a place, its website's);
+         *     a picture was found (a page's og:image; for a place, its Google Maps
+         *     photo when one was read, else its website's og:image);
          *     adding it, or `add_items` with `resolve`, keeps that image as the
          *     preview.
          */

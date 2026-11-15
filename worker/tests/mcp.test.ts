@@ -144,23 +144,29 @@ describe("MCP server", () => {
   });
 
   it("maps resource URIs and reads them through the API", async () => {
-    expect(pathForUri("collections://me/saved")).toBe("/me/saved");
-    expect(pathForUri("collections://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
-    expect(pathForUri("collections://person/ada")).toBe("/people/ada");
+    expect(pathForUri("menagerie://me/saved")).toBe("/me/saved");
+    expect(pathForUri("menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
+    expect(pathForUri("menagerie://person/ada")).toBe("/people/ada");
     expect(pathForUri("https://example.com/x")).toBeNull();
+    // The scheme before it followed the domain is still read (plans/06).
+    expect(pathForUri("collections://collection/01J8Z3A9K7QWERTYASDFGH1234")).toBe("/collections/01J8Z3A9K7QWERTYASDFGH1234");
+    expect(pathForUri("collections://types")).toBe("/types");
     const p = await makePerson("reader");
     const c = (await call("POST", "/collections", { headers: p.headers, body: { title: "Readable" } })).json;
     const list = await rpc(p.headers, "resources/list");
     const uris = (list.body.result!.resources as Json[]).map((r) => r.uri);
-    expect(uris).toContain("collections://me/saved");
-    expect(uris).toContain(`collections://collection/${c.id}`);
-    const read = await rpc(p.headers, "resources/read", { uri: `collections://collection/${c.id}` });
+    expect(uris).toContain("menagerie://me/saved");
+    expect(uris).toContain(`menagerie://collection/${c.id}`);
+    const read = await rpc(p.headers, "resources/read", { uri: `menagerie://collection/${c.id}` });
     const contents = (read.body.result!.contents as Json[])[0]!;
     expect(JSON.parse(contents.text as string).title).toBe("Readable");
-    const missing = await rpc(p.headers, "resources/read", { uri: "collections://collection/01J8Z3A9K7QWERTYASDFGH1234" });
+    expect(uris.every((u) => String(u).startsWith("menagerie://"))).toBe(true);
+    const old = await rpc(p.headers, "resources/read", { uri: `collections://collection/${c.id}` });
+    expect(JSON.parse(((old.body.result!.contents as Json[])[0]!).text as string).title).toBe("Readable");
+    const missing = await rpc(p.headers, "resources/read", { uri: "menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234" });
     expect(missing.body.error!.code).toBe(-32002);
     const templates = await rpc(p.headers, "resources/templates/list");
-    expect((templates.body.result!.resourceTemplates as { uriTemplate: string }[]).map((t) => t.uriTemplate)).toEqual(["collections://collection/{id}", "collections://entity/{id}", "collections://person/{handle}", "collections://types/{type}"]);
+    expect((templates.body.result!.resourceTemplates as { uriTemplate: string }[]).map((t) => t.uriTemplate)).toEqual(["menagerie://collection/{id}", "menagerie://entity/{id}", "menagerie://person/{handle}", "menagerie://types/{type}"]);
     expect((await rpc(p.headers, "resources/subscribe", { uri: "x" })).body.error!.code).toBe(-32601);
   });
 
@@ -179,7 +185,7 @@ describe("MCP server", () => {
     const res = await mcp.request("http://x/", {
       method: "POST",
       headers: { ...p.headers, "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "subscriptions/listen", params: { uris: [`collections://collection/${c.id}`, "collections://collection/01J8Z3A9K7QWERTYASDFGH1234"] } }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "subscriptions/listen", params: { uris: [`menagerie://collection/${c.id}`, "menagerie://collection/01J8Z3A9K7QWERTYASDFGH1234"] } }),
     }, withSecret, ctx);
     expect(res.headers.get("content-type")).toBe("text/event-stream");
     const reader = res.body!.getReader();
@@ -195,10 +201,10 @@ describe("MCP server", () => {
       return pattern.test(buffer);
     };
     expect(await readUntil(/"id":99/)).toBe(true);
-    expect(buffer).toContain(`"subscriptions":[{"uri":"collections://collection/${c.id}"}]`);
+    expect(buffer).toContain(`"subscriptions":[{"uri":"menagerie://collection/${c.id}"}]`);
     await call("PATCH", `/collections/${c.id}`, { headers: p.headers, body: { title: "Watched, renamed" } });
     expect(await readUntil(/notifications\/resources\/updated/)).toBe(true);
-    expect(buffer).toContain(`"uri":"collections://collection/${c.id}"`);
+    expect(buffer).toContain(`"uri":"menagerie://collection/${c.id}"`);
     await reader.cancel();
   });
 

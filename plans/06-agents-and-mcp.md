@@ -35,6 +35,8 @@ Nothing here is outside the distillation's list.
 
 Person, collection, entity, Saved, and feed are `GET` routes exposed as resources under the URI scheme that follows the domain. A `subscriptions/listen` request naming a collection delivers `notifications/resources/updated` when its activity table gains a row: follow-list for machines.
 
+As built (2026-11-15): the scheme is `menagerie://` (`menagerie://me`, `menagerie://collection/{id}`, `menagerie://types/{type}`); `collections://`, the scheme until then, is still read and subscribed to as an alias but no longer listed.
+
 ## Embedded UI
 
 MCP Apps (`io.modelcontextprotocol/ui`, stable 2026-01-26) lets a tool point at a `ui://` resource rendered in the host's sandboxed iframe. The collection view is one such resource wrapping the renderer registry. No host was tested; whether the renderers run under the Apps sandbox, map tiles in particular, is unverified.
