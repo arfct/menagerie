@@ -48,6 +48,24 @@ The first deploy of the product Worker runs the Durable Object migrations: `Toke
 - `/llms.txt`, `/skill.md`, and `/openapi.yaml` answer with the production origin in their text, and `/mcp` opened in a browser shows the guide.
 - Settings lists connected clients; revoking one makes its next tool call fail.
 
+## The 5xx alert
+
+One alert on the Worker's 5xx rate. It cannot be set up in code: `wrangler.jsonc` has no field for an alert, Cloudflare's per-zone "Origin Error Rate" notification does not see responses the Worker itself makes, and there is no built-in Workers error-rate notification. A monitor in the dashboard is the supported route, and the account owner makes it once:
+
+1. Cloudflare dashboard, Artifact account, Observability, Alerts, Monitors, Create a Monitor.
+2. Detection method: Threshold. Dataset: the Workers invocations or HTTP requests dataset the picker offers for this account. Filter to the `collections` Worker (or the host `menagerie.fyi`) and to response status 500 and above.
+3. Condition: more than 5 server errors in 5 minutes. The site is small, so a fixed count beats a ratio, and a ratio alerts on any single error at low traffic. Tighten the count after a month of data.
+4. Destination: the owner's email. Repeat notification interval: 1 hour.
+5. Name it "menagerie 5xx" and save. Use the monitor's preview to confirm it would have fired on a known past error; if there was none, note here that it is untested.
+
+If the picker has no Workers dataset, use Notifications, Add, "Advanced Error Rate" for the `menagerie.fyi` zone, status codes 500 to 599, no grouping, which covers errors Cloudflare sees at the edge.
+
+The steps are tracked in a GitHub issue labeled `user-action`. This page is the procedure; once the monitor exists, add its name and date here.
+
+## Caching
+
+Hashed build files under `/assets/` are served with `Cache-Control: public, max-age=31536000, immutable`, set by `worker/public/_headers` (Workers Assets copies it into the build). Pages and the unhashed files in `public/` keep the platform default and revalidate. `npm run build` fails if the rule is missing from the build or an asset has no content hash; `worker/tests/assets-headers.test.ts` pins the rule.
+
 ## What is logged
 
 For link-shared and public pages: the path with the token replaced, status, duration, and a daily-keyed HMAC of address and user agent (plans/02, Logging). Not the token, the referer, or geolocation. Lines land in Workers observability; retention is the account's setting.

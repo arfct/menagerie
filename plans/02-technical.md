@@ -1,6 +1,6 @@
 # Technical decisions: one schema, three stores, renderers by type
 
-_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Amended 2026-09-28 from the design notes review ([08](08-design-notes-review.md)): Queues are in, a revision per resource is named, deletion verbs and the search rule are stated. Amended 2026-10-03 from [10](10-urls-layout-structure.md): a `slug` column on collection entities and a `slug_redirect` table; link grants exchanged from a `?key=` query for a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as one row per person with the `saved` subtype; the page snapshot, image candidates, canonicalization, fetch order, and address guard under "Fetching a URL" there. Workers, D1, R2, and Durable Objects are given. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
+_Plan 02 of 06. 2026-09-21, amended 2026-09-22: entity plus relation replaces the collection, item, and annotation tables; OG images come from a stored image or og-svg, not Browser Rendering ([07](07-implementation.md)). Amended 2026-09-28 from the design notes review ([08](08-design-notes-review.md)): Queues are in, a revision per resource is named, deletion verbs and the search rule are stated. Amended 2026-10-03 from [10](10-urls-layout-structure.md): a `slug` column on collection entities and a `slug_redirect` table; link grants exchanged from a `?key=` query for a host-only cookie; `move_items` and `remove_items` as batched operations; the Saved collection as one row per person with the `saved` subtype; the page snapshot, image candidates, canonicalization, fetch order, and address guard under "Fetching a URL" there. Workers, D1, R2, and Durable Objects are given. Amended 2026-11-15 from [62](62-review-and-next-steps.md) decision 8: the Queue, revisions with `ETag` and `If-Match`, and `same_as` and merge are struck until something needs them; webhooks stay at one attempt; `Idempotency-Key` is built. Siblings: [01](01-intent-and-strategy.md), [03](03-social-fabric.md), [04](04-entity-types.md), [05](05-brand-and-positioning.md), [06](06-agents-and-mcp.md)._
 
 ## Summary
 
@@ -64,9 +64,13 @@ The canonical URL carries `og:title`, `og:description`, `og:image` for every use
 
 ## Revision, concurrency, and caching
 
+_Amended 2026-11-15 (plan 62, decision 8): the `revision` field, `ETag`, and `If-Match` below are struck until a feature needs them (exports stay keyed on `activity.seq`, as built); `Idempotency-Key` stays and is built._
+
 Added 2026-09-28. Every resource has a revision: the highest `activity.seq` written against it. Responses carry it as `revision` and as the `ETag`; collection writes honor `If-Match`; `create_collection`, `comment`, and `invite` accept an `Idempotency-Key` so a retrying agent cannot double-write. Derived artifacts (exports, previews, OG cards, enrichment results) record the revision they were made from and are stale by definition when it moves. Public and link-shared pages are cached at the edge keyed on revision; everything narrower is `private`. Reads are cheap because writes do the work.
 
 ## Queues
+
+_Amended 2026-11-15 (plan 62, decision 8): struck. No Queue is built; webhooks stay at one attempt with no retry, and exports, OG cards, and enrichment run inline or under `waitUntil` until something needs a queue._
 
 Added 2026-09-28, replacing the exclusion below. One Cloudflare Queue with its consumer in the same Worker carries webhook delivery with retry, export generation, OG card rasterization, and URL enrichment. A message names the source and its revision; the consumer drops a message whose revision is behind the row. A Queues consumer is a Worker, not a process, so the no-upkeep rule holds.
 
