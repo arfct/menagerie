@@ -558,6 +558,49 @@
     ]
   },
   {
+    "operationId": "markSeen",
+    "method": "POST",
+    "path": "/me/seen",
+    "mount": "api",
+    "summary": "Record that a one-time line or card has been seen",
+    "description": "The onboarding lines (plans/38, item 3; #127) show once per account, and the Save from anywhere card (#128) until it is dismissed. GET /me lists what has been seen as `seen`.",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "line"
+        ],
+        "properties": {
+          "line": {
+            "type": "string",
+            "enum": [
+              "first_save",
+              "first_collection",
+              "first_friend_request",
+              "save_anywhere"
+            ],
+            "description": "A one-time line: at the first save, the first collection, and the first person to add you to their Friends; save_anywhere is the Save from anywhere card, dismissed."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400"
+    ]
+  },
+  {
     "operationId": "listKnownPeople",
     "method": "GET",
     "path": "/me/known",
@@ -1544,6 +1587,46 @@
     "responses": [
       "200",
       "400"
+    ]
+  },
+  {
+    "operationId": "previewEntity",
+    "method": "POST",
+    "path": "/entities/preview",
+    "mount": "api",
+    "summary": "What pasted text or a link would be saved as, for someone not signed in yet",
+    "description": "The paste field on the signed-out Gallery (plans/62, decision 5;\n#126). Public on purpose, and narrow: it reads only what was pasted\nand, for a link, the page itself, with no paid lookup (no Google\nPlaces call), no search of what anyone has saved, and no write of\nany kind, the page cache included. A Maps link becomes a place from\nthe link alone; an address becomes a place by its words; colors\nbecome a palette; JSON-LD keeps its type; anything else is a note.\nLimited per address to 10 a minute and 100 a day. Signed in, use\nresolveEntity, which does all of this and more.\n",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": true,
+    "params": [],
+    "body": {
+      "required": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "What was pasted: a link, an address, colors, JSON-LD, or text."
+          }
+        }
+      }
+    },
+    "responses": [
+      "200",
+      "400",
+      "429"
     ]
   },
   {

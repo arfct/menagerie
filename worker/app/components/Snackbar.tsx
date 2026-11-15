@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-interface Snack { message: string; action?: { label: string; onClick: () => void }; id: number }
-interface Api { show(message: string, action?: Snack["action"]): void }
+interface Snack { message: string; action?: { label: string; onClick: () => void }; id: number; ms: number }
+interface Api { show(message: string, action?: Snack["action"], opts?: { ms?: number }): void }
 
 const Ctx = createContext<Api>({ show: () => {} });
 
@@ -9,17 +9,17 @@ export function useSnackbar() {
   return useContext(Ctx);
 }
 
-/** One snackbar at a time, four seconds, with one optional action (plans/09, Add). */
+/** One snackbar at a time, four seconds unless the caller asks for longer, with one optional action (plans/09, Add). */
 export function SnackbarProvider({ children }: { children: ReactNode }) {
   const [snack, setSnack] = useState<Snack | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = useCallback((message: string, action?: Snack["action"]) => {
-    setSnack({ message, action, id: Date.now() });
+  const show = useCallback((message: string, action?: Snack["action"], opts?: { ms?: number }) => {
+    setSnack({ message, action, id: Date.now(), ms: opts?.ms ?? 4000 });
   }, []);
   useEffect(() => {
     if (!snack) return;
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSnack(null), 4000);
+    timer.current = setTimeout(() => setSnack(null), snack.ms);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };

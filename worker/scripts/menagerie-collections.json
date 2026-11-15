@@ -1,0 +1,87 @@
+{
+  "$comment": "The collections @menagerie keeps (#129; plans/62, item 4.1), read by worker/scripts/seed-menagerie.mjs. Each item is an add_items input (entity, resolve, or entity_id) with an optional note; a place may carry place_hint, which the script looks up first when run with --resolve-places (production has the Places key) and falls back to the entity when nothing settles. Coordinates here are approximate.",
+  "handle": "menagerie",
+  "profile": {
+    "display_name": "Menagerie",
+    "bio": "Example collections, kept by the people who make Menagerie."
+  },
+  "collections": [
+    {
+      "slug": "brooklyn-coffee",
+      "title": "Brooklyn coffee",
+      "description": "Where we'd send you for coffee in Brooklyn, best first. Open the map to plan a walk.",
+      "kind": "list",
+      "item_type": "application/ld+json",
+      "item_subtype": "Place",
+      "default_view": "many",
+      "visibility": "public",
+      "items": [
+        {
+          "place_hint": { "text": "Sey Coffee", "address": "18 Grattan St, Brooklyn, NY 11206" },
+          "entity": { "media_type": "application/ld+json", "subtype": "Place", "title": "Sey Coffee", "body": { "@context": "https://schema.org", "@type": "Place", "additionalType": "coffee_shop", "name": "Sey Coffee", "address": "18 Grattan St, Brooklyn, NY 11206", "geo": { "@type": "GeoCoordinates", "latitude": 40.7052, "longitude": -73.9339 } } },
+          "note": "Light roasts in a bright loft. Order whatever is on filter."
+        },
+        {
+          "place_hint": { "text": "Devoción", "address": "69 Grand St, Brooklyn, NY 11249" },
+          "entity": { "media_type": "application/ld+json", "subtype": "Place", "title": "Devoción", "body": { "@context": "https://schema.org", "@type": "Place", "additionalType": "coffee_shop", "name": "Devoción", "address": "69 Grand St, Brooklyn, NY 11249", "geo": { "@type": "GeoCoordinates", "latitude": 40.7166, "longitude": -73.9653 } } },
+          "note": "Colombian beans roasted in the room, under a skylight and a wall of plants."
+        },
+        {
+          "place_hint": { "text": "Variety Coffee Roasters", "address": "368 Graham Ave, Brooklyn, NY 11211" },
+          "entity": { "media_type": "application/ld+json", "subtype": "Place", "title": "Variety Coffee Roasters", "body": { "@context": "https://schema.org", "@type": "Place", "additionalType": "coffee_shop", "name": "Variety Coffee Roasters", "address": "368 Graham Ave, Brooklyn, NY 11211", "geo": { "@type": "GeoCoordinates", "latitude": 40.7148, "longitude": -73.9445 } } },
+          "note": "A neighborhood counter that opens early. Good for a cortado on the way somewhere."
+        },
+        {
+          "place_hint": { "text": "Partners Coffee", "address": "125 N 6th St, Brooklyn, NY 11249" },
+          "entity": { "media_type": "application/ld+json", "subtype": "Place", "title": "Partners Coffee", "body": { "@context": "https://schema.org", "@type": "Place", "additionalType": "coffee_shop", "name": "Partners Coffee", "address": "125 N 6th St, Brooklyn, NY 11249", "geo": { "@type": "GeoCoordinates", "latitude": 40.7197, "longitude": -73.959 } } },
+          "note": "Room to sit, and the pastries are worth it."
+        }
+      ]
+    },
+    {
+      "slug": "weeknight-recipes",
+      "title": "Weeknight recipes",
+      "description": "Dinners for a weeknight: one pan or one pot, under forty minutes.",
+      "kind": "list",
+      "item_type": "application/ld+json",
+      "item_subtype": "Recipe",
+      "default_view": "list",
+      "visibility": "public",
+      "items": [
+        {
+          "entity": { "media_type": "application/ld+json", "subtype": "Recipe", "title": "Shakshuka", "body": { "@context": "https://schema.org", "@type": "Recipe", "name": "Shakshuka", "description": "Eggs poached in a spiced tomato and pepper sauce.", "recipeYield": "2 servings", "totalTime": "PT30M", "recipeIngredient": ["2 tbsp olive oil", "1 onion, sliced", "1 red bell pepper, sliced", "2 cloves garlic, chopped", "1 tsp ground cumin", "1 tsp sweet paprika", "1 can (400 g) whole tomatoes", "4 eggs", "Salt", "A handful of parsley, chopped"], "recipeInstructions": ["Warm the oil in a wide pan over medium heat. Cook the onion and pepper until soft, about 8 minutes.", "Add the garlic, cumin, and paprika and stir for 1 minute.", "Add the tomatoes, crush them with a spoon, salt, and simmer for 10 minutes until thick.", "Make four wells, crack an egg into each, cover, and cook for 5 to 7 minutes until the whites set.", "Scatter the parsley and serve from the pan."] } },
+          "note": "Bread for the sauce is not optional."
+        },
+        {
+          "entity": { "media_type": "application/ld+json", "subtype": "Recipe", "title": "Cacio e pepe", "body": { "@context": "https://schema.org", "@type": "Recipe", "name": "Cacio e pepe", "description": "Pasta with pecorino and black pepper, made creamy with its own water.", "recipeYield": "2 servings", "totalTime": "PT20M", "recipeIngredient": ["200 g spaghetti or tonnarelli", "80 g pecorino romano, finely grated", "2 tsp black peppercorns, freshly cracked", "Salt"], "recipeInstructions": ["Boil the pasta in less water than usual, lightly salted.", "Toast the pepper in a dry pan for 1 minute, then add a ladle of pasta water.", "Mix the pecorino with a few spoons of warm (not boiling) pasta water into a paste.", "Move the pasta to the pepper pan a minute before it is done and toss with more water.", "Off the heat, stir in the cheese paste until glossy, loosening with water as needed."] } },
+          "note": "Take the pan off the heat before the cheese goes in, or it clumps."
+        },
+        {
+          "entity": { "media_type": "application/ld+json", "subtype": "Recipe", "title": "Sheet-pan chickpeas and greens", "body": { "@context": "https://schema.org", "@type": "Recipe", "name": "Sheet-pan chickpeas and greens", "description": "Crisp roasted chickpeas and wilted greens with lemon and yogurt.", "recipeYield": "2 servings", "totalTime": "PT35M", "recipeIngredient": ["1 can (400 g) chickpeas, drained and dried", "2 tbsp olive oil", "1 tsp smoked paprika", "1 bunch kale or chard, torn", "1 lemon", "120 g plain yogurt", "Salt"], "recipeInstructions": ["Heat the oven to 220 °C (425 °F).", "Toss the chickpeas with half the oil, the paprika, and salt, and roast for 20 minutes.", "Add the greens with the rest of the oil and roast 5 to 8 minutes more, until wilted at the edges.", "Squeeze the lemon over and serve with the yogurt."] } }
+        }
+      ]
+    },
+    {
+      "slug": "how-menagerie-looks",
+      "title": "How Menagerie looks",
+      "description": "The setup behind this site's look: its colors, then its typefaces.",
+      "kind": "setup",
+      "default_view": "stack",
+      "visibility": "public",
+      "sections": [
+        { "id": "colors", "header": "## Colors\n\nThe floor, the ink, and the green the Gallery sits on (plans/11, plans/46)." },
+        { "id": "type", "header": "## Typefaces\n\nThe wordmark and titles, the interface, and the margin notes." }
+      ],
+      "items": [
+        {
+          "section": "colors",
+          "resolve": { "type": "application/ld+json", "subtype": "Palette", "hint": { "text": "#eceee4\tFloor\n#23241f\tInk\n#1f5a3f\tGreen" } },
+          "note": "The light surface is the type gallery's floor, so the field sits on the page without a seam."
+        },
+        { "section": "type", "resolve": { "type": "application/ld+json", "hint": { "url": "https://fonts.google.com/specimen/Libre+Baskerville" } }, "note": "The wordmark and the titles." },
+        { "section": "type", "resolve": { "type": "application/ld+json", "hint": { "url": "https://fonts.google.com/specimen/Instrument+Sans" } }, "note": "Everything you read and press." },
+        { "section": "type", "resolve": { "type": "application/ld+json", "hint": { "url": "https://fonts.google.com/specimen/Lora" } }, "note": "In italic, for the margin notes." }
+      ]
+    }
+  ]
+}
