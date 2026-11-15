@@ -229,8 +229,12 @@ describe("ranking", () => {
     expect(await t(bob.headers, "rank_mine")).toEqual(["B", "C", "A"]);
     expect(await t(bob.headers, "rank_owner")).toEqual(["A", "B", "C"]);
     expect(await t(eve.headers, "rank", bob.handle)).toEqual(["B", "C", "A"]);
+    // Everyone's is for those who can rank (plans/62 decision 7b): view-only eve gets the owner's.
+    const viewOnly = await call("GET", `/collections/${c.id}?sort=rank_everyone`, { headers: eve.headers });
+    expect(viewOnly.json.sort).toBe("rank_owner");
+    expect((viewOnly.json.items as Json[]).map((i) => (i.entity as Json).title)).toEqual(["A", "B", "C"]);
     // Everyone's: each score is the shrunk mean, so B (second and first) passes A (first and last).
-    const all = await call("GET", `/collections/${c.id}?sort=rank_everyone`, { headers: eve.headers });
+    const all = await call("GET", `/collections/${c.id}?sort=rank_everyone`, { headers: bob.headers });
     const items = all.json.items as Json[];
     expect(items.map((i) => (i.entity as Json).title)).toEqual(["B", "A", "C"]);
     const want = aggregate([new Map(c.ids.map((id, i) => [id, scoreIn("liked", i, 3)])), new Map(bobs.map((id, i) => [id, scoreIn("liked", i, 3)]))]);

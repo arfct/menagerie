@@ -923,7 +923,7 @@ export type paths = {
         get?: never;
         /**
          * Set or clear the viewer's marks on many things
-         * @description The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id.
+         * @description The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. It takes no like (a body with like answers 400): a heart is given on an item in a collection, with heart (plans/62 decision 6).
          */
         put: operations["markThings"];
         post?: never;
@@ -2377,7 +2377,7 @@ export type components = {
             } | null;
             own: boolean;
             like: {
-                /** @description The collection item it was given on. */
+                /** @description An item the viewer hearted the thing on, the newest, in a collection they can open; a heart belongs to its item, so the same thing in two collections has two (plans/62 decision 6). */
                 item_id: components["schemas"]["Id"] | null;
             } | null;
             /** @description Only the person sees these marks. */
@@ -3122,6 +3122,11 @@ export type components = {
             activity: components["schemas"]["Activity"];
             read: boolean;
             created_at: components["schemas"]["Timestamp"];
+            /** @description For a heart notice (activity verb liked), the day's tally in this collection (plans/62 decision 7a): how many people hearted what the person made and how many hearts; the activity is the newest. Null for any other notice. */
+            hearts?: {
+                people: number;
+                hearts: number;
+            } | null;
         };
         Webhook: {
             id: components["schemas"]["Id"];
@@ -3517,7 +3522,7 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
-                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs. */
+                /** @description Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, requests for access to theirs, and the day's hearts on what they made in a collection, one notice per collection per day (plans/62 decision 7a). */
                 attention?: boolean;
                 /** @description Opaque page cursor from a previous response's `next`. */
                 cursor?: components["parameters"]["cursor"];
@@ -4639,7 +4644,6 @@ export interface operations {
                     want?: boolean;
                     done?: boolean;
                     own?: boolean;
-                    like?: boolean;
                     private?: boolean;
                 };
             };

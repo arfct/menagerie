@@ -294,7 +294,7 @@ paths:
       summary: Notifications, unread first
       parameters:
         - { name: unread, in: query, schema: { type: boolean } }
-        - { name: attention, in: query, schema: { type: boolean }, description: "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, and requests for access to theirs." }
+        - { name: attention, in: query, schema: { type: boolean }, description: "Only what asks for the person's attention, as the bell shows it (plans/49): a collection shared with them or handed to them as owner, requests for access to theirs, and the day's hearts on what they made in a collection, one notice per collection per day (plans/62 decision 7a)." }
         - $ref: "#/components/parameters/cursor"
       responses:
         "200":
@@ -1126,7 +1126,7 @@ paths:
       x-scope: write:collections
       tags: [annotations]
       summary: Set or clear the viewer's marks on many things
-      description: "The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, own, and like is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. A like given here names no item; to like a thing on an item, use set_marks with item_id."
+      description: "The bulk form of set_marks: the same change to each thing, up to 100 at a time, one write against the rate limit (its things count against the hourly budget). Each of want, done, and own is true to set it or false to clear it; leave one out to keep it. Things the viewer can't see are skipped. It takes no like (a body with like answers 400): a heart is given on an item in a collection, with heart (plans/62 decision 6)."
       requestBody:
         required: true
         content:
@@ -1139,7 +1139,6 @@ paths:
                 want: { type: boolean }
                 done: { type: boolean }
                 own: { type: boolean }
-                like: { type: boolean }
                 private: { type: boolean }
       responses:
         "200":
@@ -2999,7 +2998,7 @@ components:
             - type: object
               required: [item_id]
               properties:
-                item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: The collection item it was given on. }
+                item_id: { oneOf: [{ $ref: "#/components/schemas/Id" }, { type: "null" }], description: "An item the viewer hearted the thing on, the newest, in a collection they can open; a heart belongs to its item, so the same thing in two collections has two (plans/62 decision 6)." }
             - type: "null"
         private: { type: boolean, description: "Only the person sees these marks." }
     MarkWords:
@@ -3624,6 +3623,15 @@ components:
         activity: { $ref: "#/components/schemas/Activity" }
         read: { type: boolean }
         created_at: { $ref: "#/components/schemas/Timestamp" }
+        hearts:
+          description: "For a heart notice (activity verb liked), the day's tally in this collection (plans/62 decision 7a): how many people hearted what the person made and how many hearts; the activity is the newest. Null for any other notice."
+          oneOf:
+            - type: object
+              required: [people, hearts]
+              properties:
+                people: { type: integer, minimum: 1 }
+                hearts: { type: integer, minimum: 1 }
+            - type: "null"
     Webhook:
       type: object
       required: [id, url, created_at]

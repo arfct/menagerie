@@ -46,10 +46,16 @@ const PAGE = 100;
  * it, then the owner's order), then the rest in hand order. The cursor is the
  * offset into that order.
  */
-async function rankPage(c: Ctx, row: CollectionRow, sort: RankSort, offset: number, tag: string | null) {
+async function rankPage(c: Ctx, row: CollectionRow, role: Role, asked: RankSort, offset: number, tag: string | null) {
   const viewer = c.var.viewer;
   const ranker = (c.var.validated.query as { ranker?: string } | undefined)?.ranker ?? c.req.query("ranker");
-  const [all, rows] = await Promise.all([allScores(c.env, row.id), members(c.env, row, { limit: 5000, tag, sort: "position" })]);
+  const [all, rows, granted] = await Promise.all([
+    allScores(c.env, row.id),
+    members(c.env, row, { limit: 5000, tag, sort: "position" }),
+    c.env.DB.prepare("SELECT 1 AS x FROM access_grant WHERE resource_kind = 'entity' AND resource_id = ? LIMIT 1").bind(row.id).first(),
+  ]);
+  // Everyone's rank (plans/62 decision 7b) is for a shared collection, and for those who can rank in it; anyone else gets the owner's.
+  const sort: RankSort = asked === "rank_everyone" && !(granted && viewer && roleAtLeast(role, "comment")) ? "rank_owner" : asked;
   let who: string | "everyone";
   if (ranker) who = ((await getPerson(c.env, ranker)) ?? (await getPersonByHandle(c.env, ranker.replace(/^@/, "").toLowerCase())))?.id ?? "";
   else if (sort === "rank_everyone") who = "everyone";
@@ -81,7 +87,9 @@ async function rankPage(c: Ctx, row: CollectionRow, sort: RankSort, offset: numb
   return {
     rows: page,
     scores,
-    next: offset + PAGE < ordered.length ? rankCursor(sort, offset + PAGE) : null,
+    sort,
+    // The cursor names the order asked for, so the next page asks the same way.
+    next: offset + PAGE < ordered.length ? rankCursor(asked, offset + PAGE) : null,
     rankers: [...all.keys()].map((id) => people.get(id)).filter(Boolean).map((p) => serializePerson(p!)),
   };
 }
@@ -139,9 +147,9 @@ async function fullCollection(c: Ctx, row: CollectionRow, role: Role, after?: Me
   const sort = itemSortFor(c, row);
   if (isRankSort(sort)) {
     const offset = after && "sort" in after && after.sort === sort ? Number(after.value) || 0 : 0;
-    const [summary, ranked, coverage, reactions] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, sort, offset, tag), after ? undefined : coverageOf(c, row.id), collectionReactions(c, row)]);
+    const [summary, ranked, coverage, reactions] = await Promise.all([serializeSummary(c.env, row, role), rankPage(c, row, role, sort, offset, tag), after ? undefined : coverageOf(c, row.id), collectionReactions(c, row)]);
     const items = await serializeItems(c.env, c.var.viewer, ranked.rows, ranked.scores);
-    return { ...summary, items, next: ranked.next, sort, rankers: ranked.rankers, reactions, ...(coverage ? { coverage } : {}) };
+    return { ...summary, items, next: ranked.next, sort: ranked.sort, rankers: ranked.rankers, reactions, ...(coverage ? { coverage } : {}) };
   }
   // The summary's batch runs alongside the items' two rounds, and the coverage with them on a first page.
   const [summary, rows, coverage, reactions] = await Promise.all([

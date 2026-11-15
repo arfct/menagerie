@@ -332,7 +332,7 @@ entities.get("/:id/marks", validated("getMarks"), requireScope("read"), async (c
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   // The thing is already visible to the viewer, so friends' marks on it reveal nothing new (plans/25, Privacy 1).
   const [mine, sharing] = await Promise.all([marksFor(c.env, viewer, [row.id]), friendsSharingMarks(c.env, viewer.personId)]);
-  const theirs = await marksOnThing(c.env, row.id, sharing);
+  const theirs = await marksOnThing(c.env, viewer.personId, row.id, sharing);
   const people = await peopleById(c.env, [...theirs.keys()]);
   const friends = [...theirs].flatMap(([id, kinds]) => (people.get(id) ? [{ person: serializePerson(people.get(id)!), kinds }] : []));
   return c.json({ ...(mine.get(row.id) ?? NO_MARKS), friends });
@@ -343,17 +343,10 @@ entities.put("/:id/marks", validated("setMarks"), requireScope("write:collection
   const viewer = c.var.viewer!;
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
   const { from_item_id: from, ...change } = c.var.validated.body as MarkChange & { from_item_id?: string };
-  // A like is a heart, given in a collection (plans/61, decision 2); privacy still covers it.
-  if (change.like === true || change.item_id !== undefined) return c.json({ error: "invalid", message: "A like is a heart: give it on an item with heart (PUT /hearts)" }, 400);
-  // A like given on an item names it; the item must hold this thing and be one the viewer may comment on.
-  let item: { id: string; collectionId: string; authorId: string } | null = null;
-  if (change.item_id) {
-    const m = await c.env.DB.prepare("SELECT id, from_id, author_id, to_id FROM relation WHERE kind = 'member' AND id = ?").bind(change.item_id).first<{ id: string; from_id: string; author_id: string; to_id: string }>();
-    if (!m || m.to_id !== row.id) return c.json({ error: "not_found", message: "No such item holds this thing" }, 404);
-    item = { id: m.id, collectionId: m.from_id, authorId: m.author_id };
-  }
+  // A like is a heart, given on an item in a collection (plans/62 decision 6); privacy still covers it.
+  if (change.like === true || (change as { item_id?: unknown }).item_id !== undefined) return c.json({ error: "invalid", message: "A like is a heart: give it on an item with heart (PUT /hearts)" }, 400);
   const credit = from ? await creditFrom(c.env, viewer, from, row.id) : null;
-  const { marks } = await applyMarks(c.env, viewer, row.id, change, item, credit);
+  const { marks } = await applyMarks(c.env, viewer, row.id, change, credit);
   return c.json({ ...marks, words: resolveType({ media_type: row.media_type, subtype: row.subtype }).marks });
 });
 

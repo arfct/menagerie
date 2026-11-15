@@ -278,13 +278,15 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const ranking = rankable && isRank(sort);
   const canRank = ranking && signedIn && (c.role === "comment" || canEdit);
   const owner = c.owner.display_name || `@${c.owner.handle}`;
+  const everyoneRank = signedIn && c.visibility !== "private" && (c.role === "comment" || canEdit);
   const sortOptions: [ItemSort, string][] = [
     ...ITEM_SORTS,
     ...(rankable
       ? ([
           ...(signedIn ? [["rank_mine", "Ranked by me"] as [ItemSort, string]] : []),
           ...(own ? [] : [["rank_owner", `Ranked by ${owner}`] as [ItemSort, string]]),
-          ["rank_everyone", "Ranked by everyone"],
+          // Everyone's (plans/62 decision 7b): on a shared collection, for those who can rank in it, with how many have.
+          ...(everyoneRank ? [["rank_everyone", c.rankers?.length ? `Ranked by everyone (${c.rankers.length} ${c.rankers.length === 1 ? "person" : "people"})` : "Ranked by everyone"] as [ItemSort, string]] : []),
           ...(c.rankers ?? []).filter((p) => p.id !== c.owner.id && p.id !== me?.id).map((p) => [`rank@${p.handle}`, `Ranked by ${p.display_name || `@${p.handle}`}`] as [ItemSort, string]),
         ] as [ItemSort, string][])
       : []),
