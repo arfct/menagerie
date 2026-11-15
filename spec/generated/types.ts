@@ -453,10 +453,17 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Magic link target */
+        /**
+         * Magic link target
+         * @description Answers a page whose button posts the token; opening the link uses nothing up, so a mail scanner that follows it cannot spend it.
+         */
         get: operations["authEmailVerify"];
         put?: never;
-        post?: never;
+        /**
+         * Use a magic link and sign in
+         * @description The page's button. Uses the token once, sets the session cookie, and redirects to where sign-in was headed. A post from another origin is refused.
+         */
+        post: operations["authEmailVerifyPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3871,6 +3878,41 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The page with the sign-in button. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description The link has expired or was already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    authEmailVerifyPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
             /** @description Session cookie set; redirect to next. */
             302: {
                 headers: {
@@ -3879,6 +3921,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     authInvite: {

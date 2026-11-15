@@ -1,4 +1,5 @@
 import type { Env } from "../../workers/env";
+import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
 import type { Viewer } from "../auth/viewer";
 import { chunked, placeholders } from "../db/d1";
@@ -900,9 +901,9 @@ export async function dropAllGrants(env: Env, collectionId: string): Promise<voi
   ]);
 }
 
+/** The collection's link key, for its admins; kept hashed and sealed, never in clear (#226). */
 export async function linkTokenFor(env: Env, collectionId: string): Promise<string | null> {
-  const r = await env.DB.prepare("SELECT token FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(collectionId).first<{ token: string }>();
-  return r?.token ?? null;
+  return readLinkToken(env, "entity", collectionId);
 }
 
 /** Creates or regenerates the link token and writes the (link, role) grant. */
@@ -911,11 +912,7 @@ export async function ensureLink(env: Env, viewer: Viewer, collectionId: string,
   let token = existing;
   if (!token || regenerate) {
     token = secret(18);
-    await env.DB.prepare(
-      "INSERT INTO link_token (resource_kind, resource_id, token, created_at) VALUES ('entity', ?, ?, ?) ON CONFLICT (resource_kind, resource_id) DO UPDATE SET token = excluded.token, created_at = excluded.created_at",
-    )
-      .bind(collectionId, token, nowIso())
-      .run();
+    await storeLinkToken(env, "entity", collectionId, token);
   }
   await putGrant(env, viewer, collectionId, "link", "", role);
   return token;

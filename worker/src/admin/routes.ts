@@ -3,6 +3,7 @@ import type { Env } from "../../workers/env";
 import { sha256Hex } from "../db/ids";
 import { backfillAnchors } from "../entities/backfill";
 import { backfillRecastPeople } from "../entities/backfill-recast-people";
+import { backfillLinkTokens } from "../access/linkToken";
 import { deleteSource, putSource, readSources, sourceProblems, type LinkSource } from "../entities/link-sources";
 
 // Operator routes, outside the API and its spec: not for people or agents,
@@ -60,6 +61,18 @@ export function adminApp() {
     const cursor = q.cursor || null;
     if (cursor && !/^[0-9A-Za-z_-]{1,64}$/.test(cursor)) return c.json({ error: "invalid", message: "cursor is an entity id" }, 400);
     return c.json(await backfillRecastPeople(c.env, { cursor, limit, dry: q.dry === "1" }));
+  });
+
+  /**
+   * POST /admin/backfill/link-tokens?limit=: one batch of the link key
+   * rewrite (migration 0024, #226). Keys stored before 0024 are hashed and
+   * sealed, and their clear value dropped; links keep working. Returns
+   * {processed, remaining}; call again until remaining is 0.
+   */
+  app.post("/backfill/link-tokens", async (c) => {
+    const limit = c.req.query("limit") ? Number(c.req.query("limit")) : undefined;
+    if (limit !== undefined && !(Number.isInteger(limit) && limit > 0 && limit <= 1000)) return c.json({ error: "invalid", message: "limit is an integer from 1 to 1000" }, 400);
+    return c.json(await backfillLinkTokens(c.env, limit));
   });
 
   /**

@@ -17,6 +17,8 @@
     "RENDER_ORIGIN": "http://localhost:8788",
     "BODY_THRESHOLD_BYTES": "65536",
     "RATE_LIMIT_SCALE": "100",
+    // A test value: the Worker refuses to sign or seal without one (#226).
+    "SESSION_SECRET": "test-session-secret",
     "WEBHOOK_DRY_RUN": "1",
     "PREVIEW_FETCH": "0"
   }

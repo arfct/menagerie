@@ -43,6 +43,12 @@ export async function createLoginToken(env: Env, email: string, next: string): P
   return value;
 }
 
+/** Whether a sign-in link is still good, without using it up: a mail scanner's GET must not spend it (#226). */
+export async function loginTokenUsable(env: Env, value: string): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT expires_at, used_at FROM login_token WHERE id = ?").bind(await sha256Hex(value)).first<{ expires_at: string; used_at: string | null }>();
+  return Boolean(row && !row.used_at && row.expires_at > nowIso());
+}
+
 export async function consumeLoginToken(env: Env, value: string): Promise<{ email: string; next: string } | null> {
   const id = await sha256Hex(value);
   const row = await env.DB.prepare("SELECT email, next, expires_at, used_at FROM login_token WHERE id = ?").bind(id).first<{ email: string; next: string; expires_at: string; used_at: string | null }>();

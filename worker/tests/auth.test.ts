@@ -131,6 +131,10 @@ describe("magic link", () => {
     return a;
   }
 
+  // The link's page posts the token; the post is what signs in (#226).
+  const useLink = (a: ReturnType<typeof app>, token: string) =>
+    a.request("http://x/api/auth/email/verify", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: `token=${encodeURIComponent(token)}` }, withSecret, ctx);
+
   it("sends a single-use link that signs the person in", async () => {
     const sent: { to: string; text: string }[] = [];
     const a = app(sent);
@@ -141,7 +145,7 @@ describe("magic link", () => {
     const link = /https:\/\/\S+/.exec(sent[0]!.text)![0];
     expect(link).toMatch(/^https:\/\/collections\.test\/l\/[A-Za-z0-9_-]{22}$/);
     const token = new URL(link).pathname.split("/")[2]!;
-    const verifyRes = await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx);
+    const verifyRes = await useLink(a, token);
     expect(verifyRes.status).toBe(302);
     // A new account sees the welcome page first (plans/45).
     expect(verifyRes.headers.get("location")).toBe("/welcome?next=%2Fc%2Fabc");
@@ -150,11 +154,11 @@ describe("magic link", () => {
     const meRes = await a.request("http://x/api/me", { headers: { cookie } }, withSecret, ctx);
     expect(meRes.status).toBe(200);
     // Second use fails.
-    expect((await a.request(`http://x/api/auth/email/verify?token=${encodeURIComponent(token)}`, {}, withSecret, ctx)).status).toBe(400);
+    expect((await useLink(a, token)).status).toBe(400);
     // Signing in again goes straight where it was headed.
     await a.request("http://x/api/auth/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, next: "/c/abc" }) }, withSecret, ctx);
     const again = new URL(/https:\/\/\S+/.exec(sent[1]!.text)![0]).pathname.split("/")[2]!;
-    expect((await a.request(`http://x/api/auth/email/verify?token=${again}`, {}, withSecret, ctx)).headers.get("location")).toBe("/c/abc");
+    expect((await useLink(a, again)).headers.get("location")).toBe("/c/abc");
   });
 
   it("a first sign-in mid-flow skips the welcome page", () => {

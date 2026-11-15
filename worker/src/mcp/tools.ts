@@ -3,6 +3,7 @@ import type { Env } from "../../workers/env";
 import { api } from "../api";
 import { honoPath, operationById } from "../api/spec";
 import { sign, verify } from "../auth/crypto";
+import { sessionSecret } from "../auth/secret";
 import type { Scope, Viewer } from "../auth/viewer";
 import { grantsFor } from "../collections/store";
 
@@ -66,12 +67,12 @@ export async function needsConfirmation(env: Env, t: Tool, args: Record<string, 
 /** An opaque, signed token binding the confirmation to this tool, these arguments, and this person. */
 export async function requestStateFor(env: Env, viewer: Viewer, t: Tool, args: Record<string, unknown>): Promise<string> {
   const payload = JSON.stringify({ t: t.name, a: args, p: viewer.personId, exp: Date.now() + 10 * 60_000 });
-  return sign(env.SESSION_SECRET ?? "unset", payload);
+  return sign(sessionSecret(env), payload);
 }
 
 export async function requestStateValid(env: Env, viewer: Viewer, t: Tool, args: Record<string, unknown>, state: unknown): Promise<boolean> {
   if (typeof state !== "string") return false;
-  const payload = await verify(env.SESSION_SECRET ?? "unset", state);
+  const payload = await verify(sessionSecret(env), state);
   if (!payload) return false;
   try {
     const p = JSON.parse(payload) as { t: string; a: unknown; p: string; exp: number };

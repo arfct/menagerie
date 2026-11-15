@@ -6,6 +6,7 @@ import { AGENT_PATHS, agentsApp } from "../src/agents/routes";
 import { api } from "../src/api";
 import { mcpApp } from "../src/mcp/server";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
+import { isWorkersDevHost, withHsts, workersDevResponse } from "../src/hosts";
 
 export { TokenRateLimiter } from "../src/auth/ratelimit";
 import { APP_IDS } from "../src/oauth/firstparty";
@@ -77,39 +78,45 @@ function secure(res: Response, env: Env): Response {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    // The shared vocabulary's home (plans/43): its own small site, https only.
-    if (TYPES_HOSTS.has(url.hostname)) return typesSite(request);
-    if (FORMER_HOSTS.has(url.hostname)) {
-      return Response.redirect(`${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`, 301);
-    }
-    const { pathname } = url;
-    if (pathname === "/api" || pathname.startsWith("/api/")) {
-      return api.fetch(request, env, ctx);
-    }
-    // A magic link's short form (plans/03): /l/<token> is /api/auth/email/verify?token=<token>.
-    const magic = /^\/l\/([A-Za-z0-9_-]{16,64})$/.exec(pathname);
-    if (magic) {
-      return api.fetch(new Request(new URL(`/api/auth/email/verify?token=${magic[1]}`, request.url), request), env, ctx);
-    }
-    if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
-      return oauth.fetch(request, env, ctx);
-    }
-    if (pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /unsubscribe/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\nDisallow: /admin/\n", { headers: { "content-type": "text/plain" } });
-    }
-    // Operator routes (the anchors backfill), answered only to the ADMIN_TOKEN secret.
-    if (pathname.startsWith(ADMIN_PREFIX)) {
-      return admin.fetch(request, env, ctx);
-    }
-    if (AGENT_PATHS.has(pathname)) {
-      return agents.fetch(request, env, ctx);
-    }
-    if (pathname === "/mcp" || pathname === "/mcp/") {
-      return mcp.fetch(new Request(new URL("/", request.url), request), env, ctx);
-    }
-    // Loaders and server functions read the Worker's env, context, and the
-    // request from this store (app/lib/cloudflare.server.ts).
-    const res = await runWithWorker({ env, ctx, request }, () => start(request));
-    return secure(res, env);
+    // The workers.dev address is outside the zone's rules (#226); wrangler.jsonc turns it off, and this holds if it comes back.
+    if (isWorkersDevHost(url.hostname)) return workersDevResponse();
+    return withHsts(await route(request, env, ctx, url), url);
   },
 } satisfies ExportedHandler<Env>;
+
+async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  // The shared vocabulary's home (plans/43): its own small site, https only.
+  if (TYPES_HOSTS.has(url.hostname)) return typesSite(request);
+  if (FORMER_HOSTS.has(url.hostname)) {
+    return Response.redirect(`${env.PUBLIC_ORIGIN}${url.pathname}${url.search}`, 301);
+  }
+  const { pathname } = url;
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    return api.fetch(request, env, ctx);
+  }
+  // A magic link's short form (plans/03): /l/<token> is /api/auth/email/verify?token=<token>.
+  const magic = /^\/l\/([A-Za-z0-9_-]{16,64})$/.exec(pathname);
+  if (magic) {
+    return api.fetch(new Request(new URL(`/api/auth/email/verify?token=${magic[1]}`, request.url), request), env, ctx);
+  }
+  if (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/") || pathname.startsWith("/clients/")) {
+    return oauth.fetch(request, env, ctx);
+  }
+  if (pathname === "/robots.txt") {
+    return new Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /l/\nDisallow: /unsubscribe/\nDisallow: /settings\nDisallow: /import\nDisallow: /lab/\nDisallow: /admin/\n", { headers: { "content-type": "text/plain" } });
+  }
+  // Operator routes (the anchors backfill), answered only to the ADMIN_TOKEN secret.
+  if (pathname.startsWith(ADMIN_PREFIX)) {
+    return admin.fetch(request, env, ctx);
+  }
+  if (AGENT_PATHS.has(pathname)) {
+    return agents.fetch(request, env, ctx);
+  }
+  if (pathname === "/mcp" || pathname === "/mcp/") {
+    return mcp.fetch(new Request(new URL("/", request.url), request), env, ctx);
+  }
+  // Loaders and server functions read the Worker's env, context, and the
+  // request from this store (app/lib/cloudflare.server.ts).
+  const res = await runWithWorker({ env, ctx, request }, () => start(request));
+  return secure(res, env);
+}

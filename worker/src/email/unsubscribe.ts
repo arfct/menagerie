@@ -3,6 +3,7 @@ import type { ApiEnv } from "../api";
 import type { Env } from "../../workers/env";
 import { validated } from "../api/spec";
 import { sign, verify } from "../auth/crypto";
+import { sessionSecret } from "../auth/secret";
 import { nowIso, sha256Hex } from "../db/ids";
 
 // Unsubscribe (migration 0017). Invites to see a collection, and shares with
@@ -16,7 +17,7 @@ const hashOf = (email: string) => sha256Hex(email.trim().toLowerCase());
 
 /** The signed token for an address: its hash, which only this server can sign. */
 async function tokenFor(env: Env, email: string): Promise<string> {
-  return sign(env.SESSION_SECRET ?? "", `unsubscribe:${await hashOf(email)}`);
+  return sign(sessionSecret(env), `unsubscribe:${await hashOf(email)}`);
 }
 
 /** The page a person opens from an email's footer, and the address mail apps post to for one-click. */
@@ -47,7 +48,8 @@ export async function personUnsubscribed(env: Env, personId: string): Promise<bo
 
 /** The hash a valid token names, or null. */
 async function hashFromToken(env: Env, token: string): Promise<string | null> {
-  const payload = await verify(env.SESSION_SECRET ?? "", token);
+  if (!env.SESSION_SECRET) return null;
+  const payload = await verify(env.SESSION_SECRET, token);
   return payload?.startsWith("unsubscribe:") ? payload.slice("unsubscribe:".length) : null;
 }
 

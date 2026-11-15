@@ -5,7 +5,7 @@ import { validated } from "../api/spec";
 import { firstPartyClientFor } from "../oauth/firstparty";
 import { secret } from "../db/ids";
 import { sign, verify } from "./crypto";
-import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
+import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginTokenUsable, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
 import { changeHandle, findOrCreatePerson } from "./people";
 import { authorizeUrl, exchangeCode, providerConfig, type Provider } from "./providers";
 import { clearSessionCookie, createSession, deleteSession, readSessionCookie, writeSessionCookie } from "./session";
@@ -38,11 +38,24 @@ export function firstLanding(next: string): string {
   return `/welcome?next=${encodeURIComponent(next)}`;
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+}
+
+/** The magic link's own small page, outside the app: one heading, one line, one button. */
+function signInPage(title: string, body: string): string {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title>
+<style>:root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--accent:#0f766e;--accent-fg:#fff}@media(prefers-color-scheme:dark){:root{--bg:#0c0a09;--fg:#f5f5f4;--muted:#a8a29e;--line:#292524;--card:#1c1917;--accent:#2dd4bf;--accent-fg:#042f2e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:420px;margin:0 auto;padding:48px 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}h1{font-size:20px;margin:0 0 8px}.muted{color:var(--muted)}button,a.btn{display:inline-block;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;cursor:pointer;text-decoration:none}button.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}</style>
+<body><main><div class="card"><h1>${escapeHtml(title)}</h1>${body}</div></main></body></html>`;
+}
+
 export function authRoutes(deps: AuthDeps = {}) {
   const fetcher = deps.fetcher ?? fetch;
   const mailer = deps.mailer ?? ((env: ApiEnv["Bindings"]) => resendMailer(env, fetcher));
   const auth = new Hono<ApiEnv>();
 
+  // No fallback (#226): a missing secret refuses sign-in rather than signing with a known value.
   const secretOf = (env: ApiEnv["Bindings"]) => env.SESSION_SECRET ?? "";
 
   auth.get("/:provider", validated("authStart"), async (c) => {
@@ -66,6 +79,7 @@ export function authRoutes(deps: AuthDeps = {}) {
   });
 
   const finish = async (c: Context<ApiEnv>, provider: Provider, code: string | undefined, state: string | undefined) => {
+    if (!secretOf(c.env)) return c.json({ error: "misconfigured", message: "SESSION_SECRET is not set" }, 503);
     const raw = getCookie(c, STATE_COOKIE);
     deleteCookie(c, STATE_COOKIE, { path: "/api/auth" });
     const payload = raw ? await verify(secretOf(c.env), raw) : null;
@@ -117,9 +131,29 @@ export function authRoutes(deps: AuthDeps = {}) {
     return c.body(null, 202);
   });
 
+  // Opening the link shows a page whose button posts; only the post uses
+  // the link up, so a mail scanner that follows links spends nothing (#226).
   auth.get("/email/verify", validated("authEmailVerify"), async (c) => {
     const { token } = c.var.validated.query as { token: string };
-    const found = await consumeLoginToken(c.env, token);
+    c.header("cache-control", "no-store");
+    c.header("referrer-policy", "no-referrer");
+    c.header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    if (!(await loginTokenUsable(c.env, token))) return c.html(signInPage("This link has expired or was already used", `<p class="muted">Ask for a new one from the sign-in page.</p><p><a class="btn" href="/login">Sign in</a></p>`), 400);
+    return c.html(
+      signInPage(
+        "Sign in to Menagerie",
+        `<p class="muted">Continue to finish signing in. The link works once.</p><form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${escapeHtml(token)}"><button class="primary" type="submit">Continue</button></form>`,
+      ),
+    );
+  });
+
+  auth.post("/email/verify", validated("authEmailVerifyPost"), async (c) => {
+    // A post from another site would sign this browser in as someone else's address.
+    const origin = c.req.header("origin");
+    if (origin && origin !== c.env.PUBLIC_ORIGIN && origin !== new URL(c.req.url).origin) return c.json({ error: "forbidden", message: "Cross-site sign-in" }, 403);
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+    const token = String((form as Record<string, unknown>).token ?? "");
+    const found = token ? await consumeLoginToken(c.env, token) : null;
     if (!found) return c.json({ error: "invalid", message: "This link has expired or was already used" }, 400);
     const { person, created } = await findOrCreatePerson(c.env, { provider: "email", subject: found.email, email: found.email });
     const session = await createSession(c.env.DB, person.id);

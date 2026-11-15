@@ -1015,7 +1015,7 @@
     "path": "/auth/email/verify",
     "mount": "api",
     "summary": "Magic link target",
-    "description": "",
+    "description": "Answers a page whose button posts the token; opening the link uses nothing up, so a mail scanner that follows it cannot spend it.",
     "tags": [
       "auth"
     ],
@@ -1037,8 +1037,31 @@
     ],
     "body": null,
     "responses": [
-      "302",
+      "200",
       "400"
+    ]
+  },
+  {
+    "operationId": "authEmailVerifyPost",
+    "method": "POST",
+    "path": "/auth/email/verify",
+    "mount": "api",
+    "summary": "Use a magic link and sign in",
+    "description": "The page's button. Uses the token once, sets the session cookie, and redirects to where sign-in was headed. A post from another origin is refused.",
+    "tags": [
+      "auth"
+    ],
+    "tool": null,
+    "scope": null,
+    "confirm": null,
+    "openWorld": false,
+    "public": true,
+    "params": [],
+    "body": null,
+    "responses": [
+      "302",
+      "400",
+      "403"
     ]
   },
   {
