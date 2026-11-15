@@ -56,7 +56,8 @@ describe("collections", () => {
     expect(viaLink.status).toBe(200);
     expect(viaLink.json.role).toBe("view");
     expect(viaLink.json.visibility).toBe("link");
-    // Membership makes the bytes visible to anyone the collection is visible to; a link is not carried on the bytes URL.
+    // Membership makes the bytes visible to anyone the collection is visible to, a link holder included (plans/62, 2.4).
+    expect((await call("GET", `/entities/${upl}/bytes?token=${token}`)).status).toBe(200);
     const viewGrant = await call("POST", `/collections/${c.id}/grants`, { headers: a.headers, body: { principal_kind: "person", principal_id: b.handle, role: "view" } });
     expect(viewGrant.status).toBe(200);
     expect((await call("GET", `/entities/${upl}/bytes`, { headers: b.headers })).status).toBe(200);

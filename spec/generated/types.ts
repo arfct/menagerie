@@ -782,7 +782,7 @@ export type paths = {
         };
         /**
          * The preview image, when the entity has one
-         * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none.
+         * @description Passes roleFor. A copy of the image the entity's bytes name, stored under preview/{id}; for an image entity, the image itself. 404 when there is none. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).
          */
         get: operations["getEntityPreview"];
         /**
@@ -808,7 +808,7 @@ export type paths = {
         };
         /**
          * The bytes, as an attachment with nosniff
-         * @description Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route.
+         * @description Passes roleFor. Answers Content-Disposition attachment and X-Content-Type-Options nosniff; the render origin fetches through this route. A collection's link key, as the lk_{collection id} cookie or `token`, opens the things in that collection (plans/62, 2.4).
          */
         get: operations["getEntityBytes"];
         put?: never;
@@ -981,7 +981,7 @@ export type paths = {
         put?: never;
         /**
          * Add one or many entities, resolving hints inline
-         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.
+         * @description The bulk path for imports. Up to 500 items per call; one write against the rate limit, and its items count against the hourly budget. `results` says what happened to each input, in order: added, already in the collection, the same thing as an earlier input (`same_as`; the first input's note, tags, and place win), or unresolved. A place whose name matches several branches is never stored from the name alone: it comes back unresolved with the branches as candidates, each marked `same_name` (plans/32). Give `hint.address`, `hint.neighborhood`, a `near`, or the place's identifier to tell them apart, or add the chosen candidate by its `entity_input`. Two inputs that still resolve to the same thing come back as a duplicate. An `entity_id` naming someone else's own thing (a note, a contact, a marble you see through their collection) adds a copy in your name, whose id the result gives; a person's profile cannot be added (plans/62, 1.4). When the things came from somewhere worth crediting (an article, a list, a friend), give each input a `source` with a name and, if there is one, a link; the item records who added it and through which agent on its own. An input given as `entity` of a type you have not written before: call get_type_schema first; a body that misses the type's schema is added anyway, and its result carries `problems`.
          */
         post: operations["addItems"];
         delete?: never;
@@ -4280,7 +4280,10 @@ export interface operations {
     };
     getEntityPreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A collection's link token; opens only the things in that collection. */
+                token?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];
@@ -4333,7 +4336,10 @@ export interface operations {
     };
     getEntityBytes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A collection's link token; opens only the things in that collection. */
+                token?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];

@@ -26,7 +26,29 @@ import { creditFrom } from "../collections/credit";
 import { pageOf, schedulePage } from "./page";
 import { getCredits } from "../credits/credits";
 
-const viaCollection = (env: ApiEnv["Bindings"]) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id);
+const viaCollection = (env: ApiEnv["Bindings"], linkTokens: string[] = []) => (viewer: Parameters<typeof visibleThroughCollection>[1], id: string) => visibleThroughCollection(env, viewer, id, { linkTokens });
+
+/**
+ * The link keys a request carries (plans/62, 2.4): every lk_{collection id}
+ * cookie the page set when a link was opened (plans/10), and ?token=. Each
+ * opens only the things of the collection it belongs to.
+ */
+export function linkTokensOf(req: { header(name: string): string | undefined; query(name: string): string | undefined }): string[] {
+  const out: string[] = [];
+  for (const part of (req.header("cookie") ?? "").split(/;\s*/)) {
+    const m = /^lk_[0-9A-Z]{26}=(.+)$/.exec(part);
+    if (!m) continue;
+    try {
+      out.push(decodeURIComponent(m[1]!));
+    } catch {
+      /* a cookie that is not percent-encoded opens nothing */
+    }
+  }
+  const q = req.query("token");
+  if (q) out.push(q);
+  // A handful is plenty; a request stuffed with keys gets no further.
+  return [...new Set(out)].slice(0, 50);
+}
 
 /**
  * Whether a small stored body rides along in the entity record: JSON, which
@@ -160,7 +182,7 @@ entities.post("/resolve", validated("resolveEntity"), async (c) => {
 
 entities.get("/:id", validated("getEntity"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   // The aliases and the anchors (plans/50) in one trip; only this read carries the anchors, so the lists keep their budget.
   const [aliases, anchors] = await c.env.DB.batch([
     c.env.DB.prepare("SELECT uri FROM entity_alias WHERE entity_id = ? ORDER BY created_at").bind(row.id),
@@ -177,7 +199,7 @@ entities.get("/:id", validated("getEntity"), async (c) => {
 /** GET /entities/{id}/people: the shared records a Recast's ids name, for its renderer (plans/60). */
 entities.get("/:id/people", validated("getEntityPeople"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   return c.json({ people: await peopleOf(c.env, row) });
 });
 
@@ -267,7 +289,7 @@ entities.get("/:id/credits", validated("getCredits"), requireScope("read"), asyn
 
 entities.get("/:id/preview", validated("getEntityPreview"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   const headers = { "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=86400", "Cross-Origin-Resource-Policy": "same-origin" };
   if (row.preview_key) {
     const obj = await c.env.BYTES.get(row.preview_key);
@@ -310,7 +332,7 @@ entities.put("/:id/preview", validated("setEntityPreview"), requireScope("write:
 
 entities.get("/:id/bytes", validated("getEntityBytes"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
-  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   const bytes = await readBytes(c.env, row);
   if (!bytes) return c.json({ error: "not_found" }, 404);
   const type = typeFor(row.media_type, row.subtype);

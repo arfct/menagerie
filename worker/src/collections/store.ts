@@ -3,7 +3,8 @@ import { roleFor, type Role } from "../access/roleFor";
 import type { Viewer } from "../auth/viewer";
 import { chunked, placeholders } from "../db/d1";
 import { nowIso, secret, ulid } from "../db/ids";
-import { getEntity, type EntityRow } from "../entities/store";
+import { isPersonalRow, isProfileRow } from "../entities/access";
+import { getEntity, putEntity, readBytes, type EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
 
 // Collections are entities of the list media type with the kind in subtype
@@ -424,8 +425,9 @@ export async function members(env: Env, row: CollectionRow, opts: { after?: Memb
   const body = parseBody(row);
   const idx = sectionIndexSql(body, "r.");
   // Ranked collections hold unslotted items with a null position; they list last within their section.
-  const conds = ["r.kind = 'member'", "r.from_id = ?"];
-  const binds: unknown[] = [row.id];
+  const conds = ["r.kind = 'member'", "r.from_id = ?", `NOT EXISTS (SELECT 1 FROM entity t WHERE t.id = r.to_id AND NOT ${referenceHolds("r", "t", "?")})`];
+  // Someone else's personal thing that its owner did not place here is not listed (plans/62, 1.4).
+  const binds: unknown[] = [row.id, row.owner_id];
   if (opts.section !== undefined) {
     const col = sectionColumn(body, opts.section);
     conds.push(col === null ? "r.section IS NULL" : "r.section = ?");
@@ -501,6 +503,53 @@ export interface NewMember {
   source?: ItemSource | null;
   /** The item's own picture (plans/38), in place of the thing's shared one. */
   image?: string | null;
+}
+
+/**
+ * What a viewer may place in a collection owned by `targetOwnerId`, for each
+ * entity id (plans/62, 1.4). Shared records, collections, and the viewer's
+ * own things go in as they are, and so does a personal-scope thing placed in
+ * a collection its owner owns. Anyone else's personal-scope thing (a note, a
+ * contact, a marble) is copied into the viewer's scope, a new row
+ * derived_from the original, so revoking the viewer's access to the original
+ * leaves nothing of it in their collections. A profile is never copied:
+ * its id maps to null and the caller drops it. Unknown ids map to themselves.
+ */
+export async function placeable(env: Env, viewer: Viewer, targetOwnerId: string, entityIds: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>(entityIds.map((id) => [id, id]));
+  const ids = [...new Set(entityIds)];
+  for (const batch of chunked(ids, 1)) {
+    if (batch.length === 0) continue;
+    const rows = await env.DB.prepare(`SELECT * FROM entity WHERE id IN (${placeholders(batch.length, 1)}) AND deleted_at IS NULL`).bind(...batch).all<EntityRow>();
+    for (const row of rows.results) {
+      if (!isPersonalRow(row) || row.owner_id === viewer.personId || row.owner_id === targetOwnerId) continue;
+      out.set(row.id, isProfileRow(row) ? null : await copyForViewer(env, viewer, row));
+    }
+  }
+  return out;
+}
+
+/** The viewer's own copy of someone's personal-scope thing: the same bytes in the viewer's scope, derived_from the original when new. */
+async function copyForViewer(env: Env, viewer: Viewer, row: EntityRow): Promise<string | null> {
+  const bytes = await readBytes(env, row);
+  if (!bytes) return null;
+  const { entity, created } = await putEntity(env, { mediaType: row.media_type, subtype: row.subtype, bytes, title: row.title, ownerId: viewer.personId });
+  if (created) {
+    const now = nowIso();
+    await env.DB.prepare("INSERT INTO relation (id, kind, from_id, to_id, to_kind, author_id, visibility, created_at, updated_at) VALUES (?, 'derived_from', ?, ?, 'entity', ?, 'inherit', ?, ?)")
+      .bind(ulid(), entity.id, row.id, viewer.personId, now, now)
+      .run();
+  }
+  return entity.id;
+}
+
+/** New members with each thing swapped for what the viewer may place (placeable); profiles drop out. */
+export async function placeableMembers<T extends NewMember>(env: Env, viewer: Viewer, targetOwnerId: string, items: T[]): Promise<T[]> {
+  const map = await placeable(env, viewer, targetOwnerId, items.map((i) => i.entityId));
+  return items.flatMap((i) => {
+    const id = map.get(i.entityId) ?? null;
+    return id ? [{ ...i, entityId: id }] : [];
+  });
 }
 
 /** Where an item's thing came from (plans/37): a name, a link, a Menagerie person, or any of them together. */
@@ -949,18 +998,49 @@ export async function collectionRole(env: Env, viewer: Viewer | null, row: Colle
   return roleFor(env, viewer, { kind: "entity", id: row.id, ownerId: row.owner_id }, { linkToken });
 }
 
-/** True when the viewer can view any collection that contains the entity. Caps the scan at 25 collections. */
-export async function visibleThroughCollection(env: Env, viewer: Viewer | null, entityId: string): Promise<boolean> {
-  const rows = await env.DB.prepare(
-    `SELECT e.* FROM relation r JOIN entity e ON e.id = r.from_id
-     WHERE r.kind = 'member' AND r.to_id = ? AND e.media_type = ? AND e.deleted_at IS NULL LIMIT 25`,
+/**
+ * SQL: whether member row `r`, in a collection owned by `owner`, counts for
+ * thing `t` (plans/62, 1.4). A shared record or a collection counts wherever
+ * it sits. A personal-scope thing (a note, a contact, a marble) counts only in
+ * a collection its owner owns or where its owner added it, so a reference
+ * someone else wrote to it, in a collection of theirs, opens nothing.
+ */
+export function referenceHolds(r: string, t: string, owner: string): string {
+  return `(${t}.scope = '' OR ${t}.scope <> ${t}.owner_id OR ${t}.owner_id = ${owner} OR ${t}.owner_id = ${r}.author_id)`;
+}
+
+/**
+ * True when the viewer can view a collection that contains the entity, in
+ * one query however many collections hold it (plans/62, 2.5). The grants are
+ * roleFor's, read in SQL: the owner; then, unless a block stands between
+ * viewer and owner, public, the person, their groups, friends of the owner,
+ * and a link whose token the request carries (`linkTokens`: the lk_ cookies
+ * and ?token=; each opens only its own collection, plans/62, 2.4). A Saved
+ * collection opens only to its owner.
+ */
+export async function visibleThroughCollection(env: Env, viewer: Viewer | null, entityId: string, opts: { linkTokens?: string[] } = {}): Promise<boolean> {
+  const personId = viewer?.personId ?? null;
+  const tokens = JSON.stringify(opts.linkTokens ?? []);
+  const row = await env.DB.prepare(
+    `SELECT 1 AS x FROM relation r
+     JOIN entity c ON c.id = r.from_id
+     JOIN entity t ON t.id = r.to_id
+     WHERE r.kind = 'member' AND r.to_id = ?1 AND c.media_type = ?2 AND c.deleted_at IS NULL
+       AND ${referenceHolds("r", "t", "c.owner_id")}
+       AND (c.owner_id = ?3 OR (
+         coalesce(c.subtype, '') <> 'saved'
+         AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block' AND ((b.from_id = ?3 AND b.to_id = c.owner_id) OR (b.from_id = c.owner_id AND b.to_id = ?3)))
+         AND EXISTS (SELECT 1 FROM access_grant g WHERE g.resource_kind = 'entity' AND g.resource_id = c.id AND (
+           g.principal_kind = 'public'
+           OR (g.principal_kind = 'person' AND g.principal_id = ?3)
+           OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?3))
+           OR (g.principal_kind = 'friends' AND EXISTS (SELECT 1 FROM edge f WHERE f.kind = 'friend' AND f.from_id = c.owner_id AND f.to_id = ?3))
+           OR (g.principal_kind = 'link' AND EXISTS (SELECT 1 FROM link_token lt WHERE lt.resource_kind = 'entity' AND lt.resource_id = c.id AND lt.token IN (SELECT value FROM json_each(?4))))
+         ))
+       ))
+     LIMIT 1`,
   )
-    .bind(entityId, LIST_MEDIA_TYPE)
-    .all<CollectionRow>();
-  for (const c of rows.results) {
-    if (viewer && c.owner_id === viewer.personId) return true;
-    if (c.subtype === "saved") continue;
-    if (await collectionRole(env, viewer, c)) return true;
-  }
-  return false;
+    .bind(entityId, LIST_MEDIA_TYPE, personId, tokens)
+    .first();
+  return row !== null;
 }
