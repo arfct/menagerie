@@ -1,5 +1,7 @@
 # Apps and extensions: the share sheet, the browser, and the agent hosts
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the native share sheets described below were replaced by one web sheet that every client hosts ([16](16-web-share-sheet.md), [40](40-share-sheet-saved.md), [41](41-unified-save.md))._
+
 _Plan 14. 2026-10-05. Siblings: [02](02-technical.md) (API, OAuth), [06](06-agents-and-mcp.md) (MCP, scopes, Apps), [10](10-urls-layout-structure.md) (the Add flow), [13](13-editors-and-renderers.md) (renderers). Layout borrowed from [arfct/vapor](https://github.com/arfct/vapor) (agent hosts, plugin, skill, deploy config) and [arfct/shareware](https://github.com/arfct/shareware) (`apple/` and `android/` beside the web workspaces, XcodeGen, a shared kit, fastlane); the extension layout from [arfct/hourglass](https://github.com/arfct/hourglass) `web/`._
 
 ## Summary

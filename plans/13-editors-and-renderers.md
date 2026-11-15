@@ -1,5 +1,7 @@
 # 13. Renderers for every type, in four modes
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the marble code moved to `renderers/src/marble/` ([28](28-renderer-harness.md)) and the recipe renderer became a module the page trusts ([27](27-recipes.md))._
+
 ## Summary
 
 Every type of thing gets one renderer, a module that shows a thing, shows many things in order, draws a cheap preview, or edits a thing (which covers making one). The product knows nothing about any type beyond the registry. First-party renderers that treat bytes as data run in the page; renderers that execute content, such as the HTML site renderer, stay in the sandboxed frame. Marbles, the first type that is made rather than found, stop being a special case: the marble maker becomes the marble renderer's edit mode, the marble cover becomes its preview mode, and the collection page learns about trays of marbles the same way it knows about maps of places. Along the way, "kind" becomes "type" wherever it means a thing's type.

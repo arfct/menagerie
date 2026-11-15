@@ -1,5 +1,7 @@
 # Brand and shell: the herbarium set in type, a column, and the gallery as home
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): map pins are glyphs by place type, not numbers ([36](36-map-pin-icons.md)); "Following" in the nav is Sharing ([24](24-pages-and-people.md), [26](26-friends-and-notifications.md)); an item's `via` is replaced by `agent` ([37](37-item-attribution.md))._
+
 _Plan 11 of 11. 2026-10-04. Siblings: [00](00-summary.md) through [10](10-urls-layout-structure.md). Amends [05](05-brand-and-positioning.md) (visual rules, the homepage), [09](09-interface.md) (type, the shell, the pages), and [10](10-urls-layout-structure.md) (the one top bar). Designed in five rounds on the brand canvas, a private Claude Design artifact at https://claude.ai/artifact/RZhLhXghs4VCWgP47NEsJB; each round is a page there. Round 3 shipped on 2026-10-04. Rounds 4 and 5 were built the same day on the `brand-round-3` branch and are not yet deployed._
 
 _Amended by [53](53-responsive-shell.md): the column collapses to 80 pixels of icons, by choice or by default from 640 to 1023._

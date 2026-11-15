@@ -1,5 +1,7 @@
 # 12. Marbles
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the record below is the old shape. A marble is now `application/ld+json` of class `Marble` with `baseColor`, `seed`, `marbleStyle`, `swirlCount`, `secondColor` ([43](43-vocabulary.md)); its code lives in `renderers/src/marble/` ([28](28-renderer-harness.md))._
+
 ## Summary
 
 > From [plan 13](13-editors-and-renderers.md) on, "kind" in this plan reads as "type": a thing's type. A collection's `kind` (list, ranked, saved, setup) keeps its name.

@@ -1,5 +1,7 @@
 # Comments: marginalia on items, replies, and likes
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): plan 61, named below as proposed, is built; who is told about a comment is now [49](49-the-bell.md)'s._
+
 _Plan 22. 2026-10-06. Decided and built the same day. Siblings: [03](03-social-fabric.md) (the comment role, tombstones, rate limits), [09](09-interface.md) (the margin voice), [20](20-tags-and-type-display.md) (tags on items), [21](21-marbles-as-currency.md) (gifts carry a note)._
 
 _Amended by plan [61](61-hearts.md), proposed: likes on comments move from `reaction` rows to `like` rows; the heart is the default reaction and other emoji come back through `/hearts`._

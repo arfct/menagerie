@@ -1,5 +1,7 @@
 # Welcome: where a new account and an accepted invite land
 
+_Amended 2026-11-15 by [62](62-review-and-next-steps.md): the checked box adds the inviter to your Friends at once; there is no request for them to answer ([48](48-friends-as-a-group.md))._
+
 _Plan 45. 2026-10-17. Built. Siblings: [44](44-email-invites.md) (emailed invites), [26](26-friends-and-notifications.md) (friends), [03](03-social-fabric.md) (identity). Settles #125 (a new person's handle) and touches #127 (a sentence at first steps)._
 
 ## Summary
