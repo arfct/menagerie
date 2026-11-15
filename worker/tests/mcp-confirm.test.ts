@@ -37,10 +37,10 @@ const ALLOWED: Record<string, string> = {
   remove_friend: "add_friend",
   unblock: "block",
   remove_from_group: "add_to_group",
-  // Not named by decision 4, which lists purging, account deletion, and revoking all access; left for the owner.
-  delete_comment: "open: a comment's text does not come back",
-  delete_group: "open: the group's members and grants do not come back",
-  revoke_link: "open: the old link's key does not come back",
+  // These three cannot be undone, but they are minor and stay as MCP tools by the owner's decision (2026-11-15).
+  delete_comment: "stays by the owner's decision: a comment's text does not come back",
+  delete_group: "stays by the owner's decision: the group's members and grants do not come back",
+  revoke_link: "stays by the owner's decision: the old link's key does not come back",
 };
 // The operations decision 4 names as permanent: web app only.
 const PERMANENT = ["deleteAccount", "emptyDeleted", "purgeDeleted"];

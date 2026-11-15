@@ -67,7 +67,7 @@ Attribution would be exact and a person could follow an assistant's picks. It as
 
 ## Calibration
 
-Gray: scope wording and scope-to-tool mapping are proposals; whether `delete_comment`, `delete_group`, and `revoke_link`, which cannot be undone either, should leave the MCP too; renderers under the Apps sandbox. Certain: an agent can see and do only what its person can, because the only path to an access decision is `roleFor` and it never reads the client.
+Gray: scope wording and scope-to-tool mapping are proposals; renderers under the Apps sandbox. `delete_comment`, `delete_group`, and `revoke_link` cannot be undone either, but they are minor and stay as MCP tools by the owner's decision (2026-11-15). Certain: an agent can see and do only what its person can, because the only path to an access decision is `roleFor` and it never reads the client.
 
 ## Reopens when
 
