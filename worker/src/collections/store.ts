@@ -837,7 +837,6 @@ export async function moveSectionMembers(env: Env, collectionId: string, from: s
   return i;
 }
 
-<<<<<<< HEAD
 /** Removes the members of a section; for removing a section with its things (plans/30). */
 export async function removeSectionMembers(env: Env, collectionId: string, section: string | null): Promise<number> {
   // Counted from RETURNING: D1's meta.changes includes the search index's trigger writes (migration 0030).
@@ -845,12 +844,12 @@ export async function removeSectionMembers(env: Env, collectionId: string, secti
   const n = r.results.length;
   if (n) await touch(env, collectionId);
   return n;
-=======
+}
+
 /** The ids of a section's members; removing a section with its things moves them to Recently deleted (plans/30, plans/62). */
 export async function sectionMemberIds(env: Env, collectionId: string, section: string | null): Promise<string[]> {
   const r = await env.DB.prepare(`SELECT id FROM relation WHERE kind = 'member' AND from_id = ? AND ${sectionCond(section)}`).bind(collectionId, ...sectionBinds(section)).all<{ id: string }>();
   return r.results.map((x) => x.id);
->>>>>>> origin/main
 }
 
 /** Removes many items of one collection in one batch, for good; returns how many went. Moving uses it; removing goes to Recently deleted. */

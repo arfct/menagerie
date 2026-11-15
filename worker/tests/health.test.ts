@@ -8,12 +8,8 @@ describe("GET /api/health", () => {
     expect(res.status).toBe(200);
     const body = await res.json<{ ok: boolean; tables: number }>();
     expect(body.ok).toBe(true);
-<<<<<<< HEAD
     // 31, plus the two FTS5 search indexes of 0030 with five shadow tables each.
     expect(body.tables).toBe(43);
-=======
-    expect(body.tables).toBe(34);
->>>>>>> origin/main
   });
 
   it("returns JSON 404 for unknown API paths", async () => {
