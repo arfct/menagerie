@@ -2559,7 +2559,8 @@ paths:
       x-mcp-tool: report
       x-scope: write:social
       tags: [people]
-      summary: Report a person or a collection
+      summary: Report a person, a collection, or an item in a collection
+      description: "An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person."
       requestBody:
         required: true
         content:
@@ -2568,7 +2569,7 @@ paths:
               type: object
               required: [target_kind, target_id, reason]
               properties:
-                target_kind: { type: string, enum: [person, collection] }
+                target_kind: { type: string, enum: [person, collection, item] }
                 target_id: { type: string }
                 reason: { type: string, minLength: 1, maxLength: 2000 }
       responses:
@@ -3499,7 +3500,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         targets: { type: array, items: { $ref: "#/components/schemas/Entity" }, description: "For a change to many things at once, the first few of them (plans/24)." }
         attrs: { type: object }

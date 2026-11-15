@@ -4913,7 +4913,7 @@
   {
     "name": "report",
     "operationId": "report",
-    "description": "Report a person or a collection",
+    "description": "Report a person, a collection, or an item in a collection\n\nAn item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4921,7 +4921,8 @@
           "type": "string",
           "enum": [
             "person",
-            "collection"
+            "collection",
+            "item"
           ]
         },
         "target_id": {

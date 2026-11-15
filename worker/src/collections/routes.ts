@@ -371,7 +371,9 @@ collections.patch("/:id", validated("updateCollection"), requireScope("write:col
     }
   }
   row = Object.keys(patch).length ? await updateCollectionBody(c.env, row, patch) : row;
-  await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
+  const onlyCover = Object.keys(patch).length === 1 && "cover_entity_id" in patch && !slug;
+  if (onlyCover) await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "changed_cover", attrs: { cover_entity_id: patch.cover_entity_id ?? null } });
+  else await record(c.env, { resourceKind: "entity", resourceId: row.id, viewer: c.var.viewer!, verb: "renamed", attrs: { from: before.title, to: parseBody(row).title, fields: Object.keys(patch) } });
   return c.json(await fullCollection(c, row, r.role));
 });
 
@@ -548,7 +550,8 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
     const next = body.cover ? item.to_id! : current === item.to_id ? null : current;
     if (next !== current) {
       await updateCollectionBody(c.env, r.row, { cover_entity_id: next });
-      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "renamed", attrs: { from: parseBody(r.row).title, to: parseBody(r.row).title, fields: ["cover_entity_id"] } });
+      // Its own verb, so the activity log doesn't call a new picture a rename (plans/51).
+      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed_cover", targetKind: next ? "entity" : undefined, targetId: next ?? undefined, attrs: { cover_entity_id: next } });
     }
   }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });

@@ -162,11 +162,17 @@ export const reports = new Hono<ApiEnv>();
 
 reports.post("/", validated("report"), requireScope("write:social"), async (c) => {
   const viewer = c.var.viewer!;
-  const { target_kind, target_id, reason } = c.var.validated.body as { target_kind: "person" | "collection"; target_id: string; reason: string };
+  const { target_kind, target_id, reason } = c.var.validated.body as { target_kind: "person" | "collection" | "item"; target_id: string; reason: string };
   if (target_kind === "collection") {
     const row = await getCollection(c.env, target_id);
     if (!row || row.media_type !== LIST_MEDIA_TYPE) return c.json({ error: "not_found" }, 404);
+  } else if (target_kind === "item") {
+    // An item from its collection's menu (plans/10), reportable only by someone who can see the collection.
+    const item = await c.env.DB.prepare("SELECT from_id FROM relation WHERE kind = 'member' AND id = ?").bind(target_id).first<{ from_id: string }>();
+    const collection = item ? await getCollection(c.env, item.from_id) : null;
+    if (!collection || !(await collectionRole(c.env, viewer, collection))) return c.json({ error: "not_found" }, 404);
   } else if (!(await getPerson(c.env, target_id))) return c.json({ error: "not_found" }, 404);
-  await c.env.DB.prepare("INSERT INTO report (id, reporter_id, target_kind, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(ulid(), viewer.personId, target_kind === "collection" ? "entity" : "person", target_id, reason, nowIso()).run();
+  const kind = target_kind === "collection" ? "entity" : target_kind === "item" ? "relation" : "person";
+  await c.env.DB.prepare("INSERT INTO report (id, reporter_id, target_kind, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(ulid(), viewer.personId, kind, target_id, reason, nowIso()).run();
   return c.body(null, 202);
 });

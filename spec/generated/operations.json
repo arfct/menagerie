@@ -6644,8 +6644,8 @@
     "method": "POST",
     "path": "/reports",
     "mount": "api",
-    "summary": "Report a person or a collection",
-    "description": "",
+    "summary": "Report a person, a collection, or an item in a collection",
+    "description": "An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.",
     "tags": [
       "people"
     ],
@@ -6669,7 +6669,8 @@
             "type": "string",
             "enum": [
               "person",
-              "collection"
+              "collection",
+              "item"
             ]
           },
           "target_id": {

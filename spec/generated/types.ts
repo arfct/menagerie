@@ -2010,7 +2010,10 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Report a person or a collection */
+        /**
+         * Report a person, a collection, or an item in a collection
+         * @description An item is reported by its id, which a person can see only in a collection they can see. Reports reach a person.
+         */
         post: operations["report"];
         delete?: never;
         options?: never;
@@ -3009,7 +3012,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */
@@ -6454,7 +6457,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    target_kind: "person" | "collection";
+                    target_kind: "person" | "collection" | "item";
                     target_id: string;
                     reason: string;
                 };

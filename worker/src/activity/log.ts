@@ -9,7 +9,7 @@ import { currentContext } from "../api/context";
 // through the API calls record(); the viewer's client becomes "via".
 
 export type Verb =
-  | "created" | "renamed" | "deleted" | "duplicated"
+  | "created" | "renamed" | "changed_cover" | "deleted" | "duplicated"
   | "added" | "removed" | "reordered" | "noted" | "tagged" | "changed"
   | "status" | "marked" | "compared" | "commented" | "edited_comment" | "liked" | "reacted"
   | "granted" | "revoked" | "transferred" | "linked" | "unlinked" | "invited"
