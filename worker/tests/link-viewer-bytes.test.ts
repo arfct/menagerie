@@ -1,3 +1,4 @@
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { call, makePerson } from "./helpers";
 
@@ -63,8 +64,9 @@ describe("link viewer bytes", () => {
     // A cookie named for the other collection but holding this key opens nothing there.
     expect((await call("GET", `/entities/${elsewhere}/bytes`, { headers: { cookie: `lk_${other}=${encodeURIComponent(key)}` } })).status).toBe(404);
 
-    // Turning the link off closes the bytes again.
-    expect((await call("DELETE", `/collections/${shared}/grants`, { headers: a.headers, body: { all: true } })).status).toBe(204);
+    // Turning the link off closes the bytes again. (Removing all access is the
+    // web app's alone since plans/62 decision 4; an agent token turns off the link.)
+    expect((await call("DELETE", `/collections/${shared}/grants`, { headers: a.headers, body: { principal_kind: "link" } })).status).toBe(204);
     expect((await call("GET", `/entities/${pic}/bytes`, { headers: cookie })).status).toBe(404);
   });
 
@@ -82,5 +84,25 @@ describe("link viewer bytes", () => {
     const res = await call("GET", `/entities/${id}/bytes`, { headers: { cookie: `lk_${shared}=${key}` } });
     expect(res.status).toBe(200);
     expect(res.text).toBe(long);
+  });
+
+  it("compares the presented key's hash with the stored hash, and opens a key kept in clear from before 0024", async () => {
+    const a = await makePerson("ada");
+    const shared = await list(a, "Hashed key");
+    const pic = await image(a, 3);
+    await add(a, shared, pic);
+    const key = await linkKey(a, shared);
+    const row = await env.DB.prepare("SELECT token, token_hash FROM link_token WHERE resource_kind = 'entity' AND resource_id = ?").bind(shared).first<{ token: string | null; token_hash: string | null }>();
+    expect(row?.token).toBeNull();
+    expect(row?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row?.token_hash).not.toBe(key);
+    // The stored hash itself is not a key.
+    expect((await call("GET", `/entities/${pic}/bytes?token=${row!.token_hash}`)).status).toBe(404);
+    expect((await call("GET", `/entities/${pic}/bytes?token=${encodeURIComponent(key)}`)).status).toBe(200);
+
+    // A row the Worker has not rewritten yet still holds its clear key.
+    await env.DB.prepare("UPDATE link_token SET token = ?, token_hash = NULL, sealed = NULL WHERE resource_kind = 'entity' AND resource_id = ?").bind(key, shared).run();
+    expect((await call("GET", `/entities/${pic}/bytes`, { headers: { cookie: `lk_${shared}=${encodeURIComponent(key)}` } })).status).toBe(200);
+    expect((await call("GET", `/entities/${pic}/bytes?token=wrong-key-entirely`)).status).toBe(404);
   });
 });

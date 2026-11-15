@@ -3,7 +3,7 @@ import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
 import type { Viewer } from "../auth/viewer";
 import { chunked, placeholders } from "../db/d1";
-import { nowIso, secret, ulid } from "../db/ids";
+import { nowIso, secret, sha256Hex, ulid } from "../db/ids";
 import { isPersonalRow, isProfileRow } from "../entities/access";
 import { getEntity, putEntity, readBytes, type EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
@@ -1017,7 +1017,13 @@ export function referenceHolds(r: string, t: string, owner: string): string {
  */
 export async function visibleThroughCollection(env: Env, viewer: Viewer | null, entityId: string, opts: { linkTokens?: string[] } = {}): Promise<boolean> {
   const personId = viewer?.personId ?? null;
-  const tokens = JSON.stringify(opts.linkTokens ?? []);
+  // Link keys are kept hashed (0024, #226): the presented keys are hashed and
+  // compared with token_hash. A row from before 0024 that the Worker has not
+  // yet rewritten still holds its clear key, and only such a row is compared
+  // in clear, as linkTokenMatches does.
+  const given = opts.linkTokens ?? [];
+  const tokens = JSON.stringify(given);
+  const hashes = JSON.stringify(await Promise.all(given.map((k) => sha256Hex(k))));
   const row = await env.DB.prepare(
     `SELECT 1 AS x FROM relation r
      JOIN entity c ON c.id = r.from_id
@@ -1032,12 +1038,12 @@ export async function visibleThroughCollection(env: Env, viewer: Viewer | null, 
            OR (g.principal_kind = 'person' AND g.principal_id = ?3)
            OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?3))
            OR (g.principal_kind = 'friends' AND EXISTS (SELECT 1 FROM edge f WHERE f.kind = 'friend' AND f.from_id = c.owner_id AND f.to_id = ?3))
-           OR (g.principal_kind = 'link' AND EXISTS (SELECT 1 FROM link_token lt WHERE lt.resource_kind = 'entity' AND lt.resource_id = c.id AND lt.token IN (SELECT value FROM json_each(?4))))
+           OR (g.principal_kind = 'link' AND EXISTS (SELECT 1 FROM link_token lt WHERE lt.resource_kind = 'entity' AND lt.resource_id = c.id AND (lt.token_hash IN (SELECT value FROM json_each(?5)) OR (lt.token_hash IS NULL AND lt.token IN (SELECT value FROM json_each(?4))))))
          ))
        ))
      LIMIT 1`,
   )
-    .bind(entityId, LIST_MEDIA_TYPE, personId, tokens)
+    .bind(entityId, LIST_MEDIA_TYPE, personId, tokens, hashes)
     .first();
   return row !== null;
 }
