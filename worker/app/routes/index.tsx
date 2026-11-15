@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { About } from "../components/About";
 import { Gallery } from "../components/Gallery";
+import { SaveAnywhere } from "../components/SaveAnywhere";
 import { originOf, siteHead } from "../lib/meta";
 import { homeQuery } from "../lib/queries";
 
@@ -19,6 +20,8 @@ function Home() {
   return (
     <main className="page">
       <Gallery types={data.types} />
+      {/* After the first save (#128), over the field until dismissed. */}
+      {data.types.length > 0 && <SaveAnywhere className="relative z-10 max-w-sm" />}
     </main>
   );
 }

@@ -422,5 +422,7 @@ export const createCollection = createServerFn({ method: "POST" })
     }
     const res = await apiCall<Collection>("/collections", { method: "POST", json: body });
     if (!res.ok) return { error: errorOf(res, "Could not create the collection") };
+    // The first collection's line (#127) has been seen once it is made.
+    if (form.get("first_collection") === "1") await apiCall("/me/seen", { method: "POST", json: { line: "first_collection" } });
     return { redirect: collectionPath(res.data) };
   });

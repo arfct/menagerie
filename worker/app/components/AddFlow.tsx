@@ -14,6 +14,11 @@ import type { Draft, MadeFrom } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { ACCEPT, textType } from "../lib/file-types";
+import { useSeen } from "../lib/seen";
+import { takePending } from "../lib/pending";
+
+/** The line at a person's first save (#127): once per account, in the save's confirmation. */
+export const FIRST_SAVE_LINE = "Saved. Things you save live in Saved. Make a collection when you want to order them and share.";
 
 // The Add flow (plans/09, Add; plans/10, Structure; plans/11), as one
 // composer box wherever it appears: the popover behind every plus, the Add
@@ -97,7 +102,7 @@ export interface SaveResult {
 /** What a host already has of the page it shares (plans/10, step 3): sent with the URL so a bot wall does not cost the save its title and image. */
 export interface PageHint { url?: string; title?: string; description?: string; site_name?: string; canonical_url?: string; og?: Record<string, string>; jsonld?: unknown[]; image?: string }
 
-export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, from = null, startWithMaker = false, announce = true, bare = false, resolveInitial = true }: { /** False puts `initial` in the field without looking it up (plans/52: dropped text). */ resolveInitial?: boolean; collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; /** The thing a type made from things is made from (plans/58): its editor gets it, and its credits when the type asks, as `params.from`. */ from?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
+export function AddFlow({ collections, inCollection, section = null, initial = "", initialFiles, initialPage, onDone, variant = "inline", make = null, from = null, startWithMaker = false, announce = true, bare = false, resolveInitial = true, pending = false }: { /** Saves what a signed-out visitor pasted before signing in (#126; lib/pending.ts). */ pending?: boolean; /** False puts `initial` in the field without looking it up (plans/52: dropped text). */ resolveInitial?: boolean; collections: CollectionSummary[]; inCollection?: CollectionSummary | null; /** The section of inCollection to add to (plans/30); null is the default. */ section?: string | null; initial?: string; initialFiles?: File[]; initialPage?: PageHint | null; onDone?: (result: SaveResult) => void; variant?: "composer" | "inline"; make?: string | null; /** The thing a type made from things is made from (plans/58): its editor gets it, and its credits when the type asks, as `params.from`. */ from?: string | null; startWithMaker?: boolean; /** False when the host shows the result itself, as the share sheet does. */ announce?: boolean; /** Only the flow's progress, errors, and pick list: the host draws the rest, as the share sheet does (plans/41). */ bare?: boolean }) {
   const [text, setText] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "field" });
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +121,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     return collections.find((c) => c.kind === "saved")?.id ?? collections[0]?.id ?? "";
   });
   const snackbar = useSnackbar();
+  const seen = useSeen();
   const navigate = useGo();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -204,7 +210,10 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     const t = list?.kind === "saved" ? typeOf(chosen) : null;
     const name = t ? `Saved · ${typeMeta(t).plural}` : (list?.title ?? "your collection");
     const path = list ? (t ? `/saved?type=${encodeURIComponent(typeKey(t))}` : collectionPath(list)) : null;
-    if (announce) snackbar.show(n === 0 ? `Already in ${name}` : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined);
+    // The first save says where saved things live, once per account (#127); it is recorded wherever the save came from.
+    const first = n > 0 && seen.signedIn && !seen.has("first_save");
+    if (first) void seen.mark("first_save", { refresh: true });
+    if (announce) snackbar.show(n === 0 ? `Already in ${name}` : first ? FIRST_SAVE_LINE : `Saved to ${name}`, path ? { label: "Open", onClick: () => navigate(path) } : undefined, first ? { ms: 12_000 } : undefined);
     void afterWrite(queryClient, router, "items");
     setText("");
     setNoteMode(false);
@@ -392,6 +401,11 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     if (initial && resolveInitial && !resolvedInitial.current) {
       resolvedInitial.current = true;
       queueMicrotask(() => void resolve(initial));
+    }
+    if (pending && !initial && !resolvedInitial.current) {
+      resolvedInitial.current = true;
+      const kept = takePending();
+      if (kept) queueMicrotask(() => void next([kept]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

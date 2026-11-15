@@ -55,6 +55,13 @@ export const getFriendsPage = createServerFn()
     apiCall<{ items: CollectionSummary[] }>("/collections"),
   ]);
   if (friends.status === 401) throw redirect({ href: "/login?next=/friends" });
+  // The first time someone has added the person to their Friends, one line says what adding back means (#127); shown once.
+  let firstRequest = false;
+  if (friends.ok && friends.data.shares_with_you.length) {
+    const me = await apiCall<Person>("/me");
+    firstRequest = me.ok && !(me.data.seen ?? []).includes("first_friend_request");
+    if (firstRequest) await apiCall("/me/seen", { method: "POST", json: { line: "first_friend_request" } });
+  }
   // Looked at: Sharing's count of new adds clears (plans/48). The flags above are from before.
   if (friends.ok && friends.data.shares_with_you.some((p) => p.new)) await apiCall("/me/friends/seen", { method: "POST" });
   // The collections of the people who share with you that you can see, a dozen people at most.
@@ -68,6 +75,7 @@ export const getFriendsPage = createServerFn()
   return {
     friends: friends.ok ? friends.data.friends : [],
     sharesWithYou: friends.ok ? friends.data.shares_with_you : [],
+    firstRequest,
     known: known.ok ? known.data.people : [],
     // Yours that someone else can see: your Friends, named people or groups, a link, or everyone; newest change first.
     sharedByYou: mine.ok ? mine.data.items.filter((c) => c.kind !== "saved" && (c.visibility !== "private" || c.shared_with > 0)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [],
@@ -192,8 +200,8 @@ export const getAddPage = createServerFn()
 export const getNewPage = createServerFn().handler(async () => {
   const me = await apiCall<Person & { default_visibility?: "private" | "friends" }>("/me");
   if (!me.ok) throw redirect({ href: "/login?next=/new" });
-  // Who sees it starts from the person's own choice in Settings (plans/48).
-  return { defaultVisibility: me.data.default_visibility ?? "private" };
+  // Who sees it starts from the person's own choice in Settings (plans/48); the first collection carries one line (#127).
+  return { defaultVisibility: me.data.default_visibility ?? "private", firstCollection: !(me.data.seen ?? []).includes("first_collection") };
 });
 
 /** /import: whoever is here, with the collections they can add to. */
