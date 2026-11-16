@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useAction } from "../../lib/action";
 import { knownItem } from "../../lib/known";
-import { entityHead } from "../../lib/meta";
+import { itemShareHead } from "../../lib/meta";
+import { itemShareUrl } from "../../lib/share";
 import { useGo, useHere } from "../../lib/nav";
 import { itemQuery } from "../../lib/queries";
 import { useRoot } from "../../lib/session";
@@ -25,8 +26,9 @@ export function itemLoader({ context, params }: { context: { queryClient: QueryC
   return knownItem(params.entityId) ?? context.queryClient.fetchQuery(itemQuery(params.entityId));
 }
 
-export function itemHead({ loaderData }: { loaderData?: ItemData }) {
-  return loaderData ? entityHead(loaderData.entity) : { meta: [] };
+/** The item's tags, with the link preview Messages and other apps draw for its address (lib/meta.ts). */
+export function itemHead({ loaderData, matches }: { loaderData?: ItemData; matches: readonly { loaderData?: unknown }[] }) {
+  return loaderData ? itemShareHead(loaderData.entity, matches) : { meta: [] };
 }
 
 export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
@@ -94,6 +96,8 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
         frameHeight={360}
         onRemove={remove}
         menuInHeader
+        // Saved is its owner's alone, so an address from it opens for no one else.
+        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, entityId: entity.id, link: ctx.data.acl?.link, token: ctx.data.token })}
       />
     </ItemOverlay>
     </>

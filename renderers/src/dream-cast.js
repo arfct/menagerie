@@ -5,7 +5,7 @@
 // portraits, the character names, the recast actors' portraits. A kept role
 // shows the original again in the bottom row, dimmed and labelled kept; a
 // person with no portrait gets their initials on a tile of the same size.
-// The heading spans the top; the poster sits under it at the left of the rows. Narrower than 600px, the roles run top
+// The heading spans the top; the poster sits under it at the left of the rows, with who made the Recast under the poster. Narrower than 600px, the roles run top
 // to bottom, one per line: both portraits side by side, the character below.
 // In a collection the host passes `params.parts` (plans/61): each recast
 // role, a casting, gets a small heart under its portrait with its reactions;
@@ -51,7 +51,13 @@ const CSS = `
 .r-dream-cast .layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "rows"; }
 .r-dream-cast .layout.with-poster { grid-template-columns: var(--poster-w, 168px) minmax(0, 1fr); grid-template-rows: auto auto; grid-template-areas: "head head" "poster rows"; column-gap: 20px; }
 .r-dream-cast .layout > .head { grid-area: head; min-width: 0; }
-.r-dream-cast .layout > .poster { grid-area: poster; align-self: start; }
+.r-dream-cast .layout > .poster, .r-dream-cast .layout > .poster-col { grid-area: poster; align-self: start; }
+/* The poster and, under it, who made the Recast (plans/59), centred in the poster's width. */
+.r-dream-cast .poster-col > .poster { margin: 0; }
+.r-dream-cast.full .poster-col { margin: 0 0 16px 20px; }
+.r-dream-cast .recast-by { margin: 10px 0 0; text-align: center; line-height: 1.3; overflow-wrap: anywhere; font-size: 14px; font-style: italic; }
+.r-dream-cast .recast-by .label { opacity: 0.75; }
+.r-dream-cast .recast-by .maker { font-weight: 600; }
 .r-dream-cast .layout > .scroll { grid-area: rows; min-width: 0; }
 .r-dream-cast .layout.with-poster > .head { padding-right: 0; }
 .r-dream-cast .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: rgba(127,127,127,0.18); }
@@ -138,10 +144,10 @@ const CSS = `
 /* Narrow (a phone, or a narrow column): the heading, the poster under it at the full width, then one role per line: the two portraits side by side, filling the width, and under them the original's name at the left, the recast's at the right, and the character centred between them with its heart after it. */
 @container (max-width: 600px) {
   .r-dream-cast .layout, .r-dream-cast .layout.with-poster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "poster" "rows"; }
-  .r-dream-cast .layout > .poster { width: auto; }
+  .r-dream-cast .layout > .poster, .r-dream-cast .layout > .poster-col { width: auto; }
   .r-dream-cast.full .head { padding: 16px 16px 12px; }
-  .r-dream-cast.full .poster { margin: 0 16px 28px; }
-  .r-dream-cast .layout > .poster { margin-bottom: 28px; }
+  .r-dream-cast.full .layout > .poster, .r-dream-cast.full .poster-col { margin: 0 16px 28px; }
+  .r-dream-cast .layout > .poster, .r-dream-cast .layout > .poster-col { margin-bottom: 28px; }
   .r-dream-cast .layout > .scroll { overflow-x: visible; }
   .r-dream-cast.full .scroll, .r-dream-cast.full .layout.with-poster > .scroll { padding: 12px 16px 16px; }
   .r-dream-cast .rows { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); width: auto; row-gap: 20px; }
@@ -487,15 +493,16 @@ function one(host, p, port) {
   const title = work.name || str(parseBody(p.body)?.name);
   // Who made the Recast, when the host knows (plans/59).
   const maker = str(p.maker?.name) || (str(p.maker?.handle) ? `@${str(p.maker.handle)}` : "");
-  const head = title || work.directors.length || maker ? el("header.head", [
-    title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
-    // The maker follows the director on the same line (plans/59).
-    work.directors.length || maker ? el("p.by", [work.directors.length ? `Directed by ${work.directors.join(", ")}` : null, work.directors.length && maker ? " · " : null, maker ? el("span.maker", `Recast by ${maker}`) : null]) : null,
-  ]) : null;
   // Links go to a record's page only where the drawing is read, not edited (plans/60).
   const env = { people: p.people, open: p.mode === "one" ? (id) => port.post({ open: id }) : null };
   const film = work.sameAs ? p.people?.[work.sameAs]?.preview : null;
   const src = safeSrc(film?.url ? sizedImage(film.url, POSTER_WIDTH) : work.image ? sizedImage(work.image, POSTER_WIDTH) : null);
+  // With a poster the maker sits under it; without one, after the director on the heading's line (plans/59).
+  const byLine = maker && !src;
+  const head = title || work.directors.length || byLine ? el("header.head", [
+    title ? el("h1", [title, work.year ? el("span.year", ` (${work.year})`) : null]) : null,
+    work.directors.length || byLine ? el("p.by", [work.directors.length ? `Directed by ${work.directors.join(", ")}` : null, work.directors.length && byLine ? " · " : null, byLine ? el("span.maker", `Recast by ${maker}`) : null]) : null,
+  ]) : null;
   let poster = null;
   if (src) {
     poster = cover("div.poster", src, film?.hash ?? null);
@@ -505,10 +512,12 @@ function one(host, p, port) {
     // A poster that fails with no hash to stand in for it goes, as before.
     if (img && !film?.hash) img.onerror = () => poster.remove();
   }
+  const credit = poster && maker ? el("p.recast-by", [el("span.label", "Recast by "), el("span.maker", maker)]) : null;
+  const posterCol = poster ? el("div.poster-col", [poster, credit]) : null;
   host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
     el(`div.layout${poster ? ".with-poster" : ""}`, [
       head,
-      poster,
+      posterCol,
       roles.length ? el("div.scroll", rows(roles, env, hearts)) : null,
     ]),
   ]));

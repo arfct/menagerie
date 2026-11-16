@@ -18,6 +18,7 @@ import { MarkToggles } from "./MarkToggles";
 import { Links, useAnchors } from "./Anchors";
 import { useRoot } from "../lib/session";
 import { makeFromPath, makesFrom } from "../lib/madeFrom";
+import { shareLink } from "../lib/share";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
 // renderer first, then the note, the status, provenance,
@@ -47,6 +48,23 @@ export interface EntityDetailProps {
   onRemove?: () => void;
   /** The dialog shows the item's menu in its own header (ItemOverlay); elsewhere it ends the provenance line. */
   menuInHeader?: boolean;
+  /** The item's address to send to someone (lib/share.ts); no Share button without one. */
+  shareUrl?: string | null;
+}
+
+/** Sends the item's address through the share sheet (Messages among its targets), or copies it where there is no sheet. */
+function ShareButton({ url, title }: { url: string; title: string }) {
+  const [copied, setCopied] = useState(false);
+  const send = async () => {
+    if ((await shareLink(url, title)) !== "copied") return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <button type="button" className="btn item-action" title={copied ? "Link copied" : "Send a link to this"} onClick={() => void send()}>
+      <Icon name={copied ? "check" : "share"} />{copied ? "Copied" : "Share"}
+    </button>
+  );
 }
 
 /** What the item's menu holds (plans/09, Item): opening it alone or at its source, exporting it, and removing it. */
@@ -71,7 +89,7 @@ export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases
   return `${typeLabel(e)}${source ? ` · ${hostOf(source)}` : ""} · stored ${timeAgo(e.created_at)}`;
 }
 
-export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false }: EntityDetailProps) {
+export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false, shareUrl = null }: EntityDetailProps) {
   const root = useRoot();
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
@@ -154,6 +172,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
             </button>
           </>
         )}
+        {shareUrl && <ShareButton url={shareUrl} title={e.title ?? typeLabel(e)} />}
         {signedIn ? (
           <>
             {canEditNote && !note && <button type="button" className="btn item-action" aria-pressed={editingNote} onClick={() => setEditingNote((v) => !v)}><Icon name="edit" />Add a note</button>}

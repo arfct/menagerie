@@ -2,7 +2,9 @@
 // static preview in public/og.png, drawn by scripts/brand-images.mjs.
 // Collections carry their own card (routes/$handleAt.$slug.tsx).
 
-import { countOf, describeEntity, typeMeta, type Collection, type Entity } from "./types";
+import { sizedImage } from "@menagerie/spec/catalog";
+import { itemShareUrl } from "./share";
+import { countOf, describeEntity, typeMeta, type Collection, type Entity, type Item } from "./types";
 
 export const PITCH = "Collect anything. Curate together, with your friends and agents.";
 
@@ -88,8 +90,8 @@ export function titleHead(title: string, noindex = false): Head {
   return { meta: [{ title }, ...(noindex ? [{ name: "robots", content: "noindex" }] : [])] };
 }
 
-/** A collection's page tags and share card (plans/03, plans/05): noindex unless public. */
-export function collectionHead(data: { collection: Collection; canonical: string; token: string | null } | undefined): Head {
+/** A collection's page tags and share card (plans/03, plans/05): noindex unless public. Under an open item the item's page gives the picture (itemShareHead), so the card's tags are left out. */
+export function collectionHead(data: { collection: Collection; canonical: string; token: string | null } | undefined, matches: readonly { routeId?: string }[] = []): Head {
   if (!data) return { meta: [{ title: "Not found" }] };
   const c = data.collection;
   const description = c.description ?? `${countOf(c, c.item_count)} by @${c.owner.handle}`;
@@ -105,9 +107,12 @@ export function collectionHead(data: { collection: Collection; canonical: string
     { property: "og:url", content: data.canonical },
     { property: "og:site_name", content: "Menagerie" },
     { name: "twitter:card", content: "summary_large_image" },
-    { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${query ? `?${query}` : ""}` },
-    ...(cover ? (cover.title ? [{ property: "og:image:alt", content: cover.title }] : []) : [{ property: "og:image:width", content: "1200" }, { property: "og:image:height", content: "630" }]),
   ];
+  if (!matches.some((m) => m.routeId?.endsWith("/e/$entityId")))
+    meta.push(
+      { property: "og:image", content: `${new URL(data.canonical).origin}/api/collections/${c.id}/og.png${query ? `?${query}` : ""}` },
+      ...(cover ? (cover.title ? [{ property: "og:image:alt", content: cover.title }] : []) : [{ property: "og:image:width", content: "1200" }, { property: "og:image:height", content: "630" }]),
+    );
   if (c.visibility !== "public") meta.push({ name: "robots", content: "noindex" });
   return { meta };
 }
@@ -130,6 +135,69 @@ export function entityHead(e: Entity, noindex = false): Head {
       { property: "og:site_name", content: "Menagerie" },
       ...(e.preview_url ? [{ property: "og:image", content: e.preview_url }, { name: "twitter:card", content: "summary_large_image" }] : []),
       ...(noindex ? [{ name: "robots", content: "noindex" }] : []),
+    ],
+  };
+}
+
+/** Pixels asked of a poster for a link preview: Messages draws it at most about this wide on a phone at 3x. */
+const SHARE_IMAGE_WIDTH = 600;
+
+const firstOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+const textOf = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/**
+ * The work a thing is about (a Recast's film, plans/59), read from its
+ * JSON-LD body: a line for the preview ("Rope (1948), directed by Alfred
+ * Hitchcock") and its poster's address. Nothing for any other body.
+ */
+export function aboutOf(e: Pick<Entity, "media_type" | "body">): { name: string | null; line: string | null; image: string | null } {
+  const none = { name: null, line: null, image: null };
+  if (!e.body || !e.media_type.startsWith("application/ld+json")) return none;
+  let about: Record<string, unknown> | null = null;
+  try {
+    const b = JSON.parse(e.body) as { about?: unknown };
+    const a = firstOf(b?.about);
+    about = a && typeof a === "object" ? (a as Record<string, unknown>) : null;
+  } catch {
+    return none;
+  }
+  if (!about) return none;
+  const name = textOf(about.name);
+  const year = textOf(firstOf(about.datePublished))?.slice(0, 4) ?? null;
+  const directors = (Array.isArray(about.director) ? about.director : [about.director]).map((d) => textOf((d as { name?: unknown } | null)?.name)).filter(Boolean);
+  const line = name ? `${name}${year ? ` (${year})` : ""}${directors.length ? `, directed by ${directors.join(", ")}` : ""}` : null;
+  const raw = firstOf(about.image);
+  const url = textOf(raw) ?? textOf((raw as { url?: unknown } | null)?.url);
+  return { name, line, image: url && /^https?:\/\//.test(url) ? sizedImage(url, SHARE_IMAGE_WIDTH) : null };
+}
+
+/**
+ * An item's page in a collection (plans/10, URLs), as a link preview shows it
+ * when the address is sent (lib/share.ts): the thing's title; for a
+ * description who made it and the work it is about; for the picture the
+ * item's own, else the thing's, else the work's poster. The collection's tags
+ * (its card, its address) are replaced, since the address is the item's.
+ */
+export function itemShareHead(e: Entity, matches: readonly { loaderData?: unknown }[]): Head {
+  const base = entityHead(e);
+  const data = matches.map((m) => m.loaderData as { collection?: Collection; canonical?: string; token?: string | null } | undefined).find((d) => d?.collection && d.canonical);
+  if (!data?.collection || !data.canonical) return base;
+  const item = (data.collection.items as Item[] | undefined)?.find((i) => i.entity.id === e.id) ?? null;
+  const maker = item?.made_by ? (item.made_by.display_name || `@${item.made_by.handle}`) : null;
+  const about = aboutOf(e);
+  const image = item?.image ?? e.preview_url ?? about.image;
+  const words = describeEntity(e);
+  const description = [maker ? `${e.subtype === "DreamCast" ? "Recast" : "Made"} by ${maker}` : null, about.line ?? words.subtitle, words.description].filter(Boolean).join(". ").slice(0, 300) || typeMeta(e).label;
+  const replaced = new Set(["description", "og:description", "og:image", "twitter:card"]);
+  return {
+    meta: [
+      ...base.meta.filter((m) => !replaced.has(m.name ?? m.property ?? "")),
+      { name: "description", content: description },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "article" },
+      // The address the Share button sends, key and all where access is by link, so an app that follows og:url lands where the link did.
+      { property: "og:url", content: itemShareUrl({ canonical: data.canonical, collectionId: data.collection.id, entityId: e.id, token: data.token }) },
+      ...(image ? [{ property: "og:image", content: image }, { property: "og:image:alt", content: image === about.image && about.name ? `${about.name} poster` : (e.title ?? typeMeta(e).label) }, { name: "twitter:card", content: "summary_large_image" }] : []),
     ],
   };
 }

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/$handleAt/$slug")({
     ]);
     return { ...data, collections: lists.collections };
   },
-  head: ({ loaderData }) => collectionHead(loaderData),
+  head: ({ loaderData, matches }) => collectionHead(loaderData, matches),
   component: Collection,
 });
 
