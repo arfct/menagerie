@@ -46,8 +46,9 @@ targets:
             CFBundleURLSchemes: [menagerie]
         # Only TLS from the OS, which is exempt from export filings.
         ITSAppUsesNonExemptEncryption: false
-        # Picture in picture for the guides (Guide.swift), which keep their
-        # steps on screen over Safari and Settings.
+        # Only for the guides' picture-in-picture videos (Guide.swift), which
+        # keep their steps on screen over Safari. The app plays no audio; the
+        # App Review note is in apple/README.md.
         UIBackgroundModes: [audio]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:

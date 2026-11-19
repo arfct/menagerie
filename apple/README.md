@@ -53,6 +53,12 @@ Without a connection the sheet says so, keeps any images and text files in the A
 
 The first upload needs the app record to exist in App Store Connect for `com.artifact.menagerie`; after processing, the build appears under TestFlight, and anyone on the team with a TestFlight-eligible role installs it through an internal group. Each target carries a `PrivacyInfo.xcprivacy` (user defaults and file timestamps, both for the app's own data) and `ITSAppUsesNonExemptEncryption` is false, so a build needs no export compliance answer.
 
+## App Review
+
+The app declares the `audio` background mode (`UIBackgroundModes` in `Menagerie/project.yml`) for one use: the guides' picture-in-picture videos. App Review asks about the mode, so every submission carries this in its review notes:
+
+> The app's audio background mode is used only for picture in picture: the setup guides play a short silent video of their steps (pinning Menagerie in the share sheet) in a picture-in-picture window over Safari, so the steps stay visible while the person follows them. The app plays no audio.
+
 ## Icon
 
 `Menagerie/Assets.xcassets/AppIcon.appiconset/icon-1024.png` is `brand/menagerie-icon.svg` rendered full bleed at 1024 (iOS rounds it). `brand/sync.sh` renders it with the web icons. The accent color is the icon's green, `#1f5a3f`.
