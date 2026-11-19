@@ -6,7 +6,7 @@ import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
-import { anchorSource, anchorsBehind, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
+import { anchorSource, anchorsBehind, pictureBehind, pictureFromLinks, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
 import { loadSources } from "./link-sources";
 import { fetchSnapshot } from "../pages/snapshot";
 import { bodyProblems } from "../vocab";
@@ -244,7 +244,7 @@ entities.get("/:id/anchors", validated("listAnchors"), async (c) => {
   await loadSources(c.env);
   let kept = await anchorsOf(c.env, row.id);
   let syncing = false;
-  if (anchorsBehind(row, aliases, kept)) {
+  if (anchorsBehind(row, aliases, kept) || pictureBehind(row, kept)) {
     const run = syncAnchors(c.env, row, aliases).catch((err) => console.warn("anchors", row.id, (err as Error).message));
     const done = await Promise.race([run.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), ANCHOR_BUDGET_MS))]);
     if (!done) {
@@ -292,8 +292,11 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
   }
   const kept = anchorSource(keptUrl, row.subtype) ?? src;
   await readAnchor(c.env, row.id, { ...kept, url: keptUrl }).catch(() => false);
-  const out = (await anchorsOf(c.env, row.id)).find((a) => a.url === keptUrl);
+  const all = await anchorsOf(c.env, row.id);
+  const out = all.find((a) => a.url === keptUrl);
   if (!out) return c.json({ error: "conflict", message: "That link already anchors another thing" }, 409);
+  // A blank thing takes the new link's picture behind the answer (plans/64).
+  if (pictureBehind(row, all)) c.executionCtx.waitUntil(pictureFromLinks(c.env, row, all).catch((err) => console.warn("link picture", row.id, (err as Error).message)));
   return c.json(serializeAnchor(out, viewer.personId), 201);
 });
 

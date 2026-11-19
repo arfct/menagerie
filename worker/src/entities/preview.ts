@@ -111,9 +111,10 @@ const RANK_SQL = `CASE coalesce(preview_origin, 'client') WHEN 'drawn' THEN 5 WH
  * the one it has ranks lower (plans/38): the canonical page's picture
  * replaces one a client offered first, and nothing replaces the thing's own.
  * Uploads and drawn covers are never replaced. Then the picture is hashed,
- * as plans/29 does. True when the picture was taken.
+ * as plans/29 does, unless the caller already has its hash. True when the
+ * picture was taken.
  */
-export async function offerPicture(env: Env, row: Pick<EntityRow, "id">, offered: string, origin: PictureOrigin, fetcher: typeof fetch = fetch): Promise<boolean> {
+export async function offerPicture(env: Env, row: Pick<EntityRow, "id">, offered: string, origin: PictureOrigin, fetcher: typeof fetch = fetch, hashed?: Hashed | null): Promise<boolean> {
   const source = previewSource(offered);
   if (!source) return false;
   // The same picture offered from higher up keeps its hash and takes the better origin.
@@ -127,9 +128,13 @@ export async function offerPicture(env: Env, row: Pick<EntityRow, "id">, offered
     .bind(source.src, origin, row.id, source.src, RANK[origin])
     .run();
   if (!kept.meta.changes) return false;
+  if (hashed) {
+    await saveHash(env, row.id, hashed);
+    return true;
+  }
   if (env.PREVIEW_FETCH === "0") return true;
-  const hashed = await fetchAndHash(source.src, fetcher);
-  if (hashed) await saveHash(env, row.id, hashed);
+  const made = await fetchAndHash(source.src, fetcher);
+  if (made) await saveHash(env, row.id, made);
   // An http source tried as https and not answering there gives no preview.
   else if (source.upgraded) await env.DB.prepare("UPDATE entity SET preview_src = NULL, preview_origin = NULL WHERE id = ? AND preview_src = ?").bind(row.id, source.src).run();
   return true;

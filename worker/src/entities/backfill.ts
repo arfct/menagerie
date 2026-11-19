@@ -1,5 +1,5 @@
 import type { Env } from "../../workers/env";
-import { anchorsBehind, hasAnchors, syncAnchors, upgradable, type AnchorRow } from "./anchors";
+import { anchorsBehind, hasAnchors, pictureBehind, syncAnchors, upgradable, type AnchorRow } from "./anchors";
 import { loadSources } from "./link-sources";
 import { getAliasesFor, type EntityRow } from "./store";
 
@@ -25,11 +25,13 @@ const DRY_SCAN = 1000;
  * The things that could name an anchor: a JSON body (its canonical page,
  * sameAs, its own url) or a link among its aliases; and things holding a
  * link no source recognized, which a source added since may upgrade
- * (plans/56). hasAnchors and anchorsBehind decide the rest.
+ * (plans/56); and things with a link whose picture was never hashed
+ * (plans/64). hasAnchors, anchorsBehind and pictureBehind decide the rest.
  */
 const CANDIDATE = `e.deleted_at IS NULL AND ((e.body IS NOT NULL AND e.media_type LIKE '%json%')
   OR EXISTS (SELECT 1 FROM entity_alias a WHERE a.entity_id = e.id AND a.uri LIKE 'http%')
-  OR EXISTS (SELECT 1 FROM entity_anchor x WHERE x.entity_id = e.id AND x.canonical = 0))`;
+  OR EXISTS (SELECT 1 FROM entity_anchor x WHERE x.entity_id = e.id AND x.canonical = 0)
+  OR EXISTS (SELECT 1 FROM entity_anchor x WHERE x.entity_id = e.id AND x.image_src IS NOT NULL AND x.image_hash IS NULL))`;
 
 export interface BackfillResult {
   /** Things looked at in this call. */
@@ -83,15 +85,17 @@ export async function backfillAnchors(env: Env, opts: BackfillOptions = {}): Pro
     const ids = JSON.stringify(rows.map((r) => r.id));
     const [aliasMap, keptRows] = await Promise.all([
       getAliasesFor(env, rows.map((r) => r.id)),
-      env.DB.prepare("SELECT entity_id, url, fetched_at, canonical FROM entity_anchor WHERE entity_id IN (SELECT value FROM json_each(?))").bind(ids).all<Pick<AnchorRow, "entity_id" | "url" | "fetched_at" | "canonical">>(),
+      env.DB.prepare("SELECT entity_id, url, fetched_at, canonical, image_src, image_hash FROM entity_anchor WHERE entity_id IN (SELECT value FROM json_each(?)) ORDER BY entity_id, position, created_at")
+        .bind(ids)
+        .all<Pick<AnchorRow, "entity_id" | "url" | "fetched_at" | "canonical" | "image_src" | "image_hash">>(),
     ]);
-    const kept = new Map<string, Pick<AnchorRow, "url" | "fetched_at" | "canonical">[]>();
+    const kept = new Map<string, Pick<AnchorRow, "url" | "fetched_at" | "canonical" | "image_src" | "image_hash">[]>();
     for (const k of keptRows.results) kept.set(k.entity_id, [...(kept.get(k.entity_id) ?? []), k]);
     for (const row of rows) {
       const aliases = aliasMap.get(row.id) ?? [];
       const mine = kept.get(row.id) ?? [];
-      // Behind by its data, or holding a link a source now recognizes (plans/56).
-      const due = (hasAnchors(row, aliases) && anchorsBehind(row, aliases, mine)) || mine.some((k) => upgradable(k, row.subtype));
+      // Behind by its data, holding a link a source now recognizes (plans/56), or blank or unblurred while a link has a picture (plans/64).
+      const due = (hasAnchors(row, aliases) && anchorsBehind(row, aliases, mine)) || mine.some((k) => upgradable(k, row.subtype)) || pictureBehind(row, mine);
       if (due && !dry) {
         // Stop before a sync that would start past the budget or the limit; this row is the next call's first.
         if (processed >= limit || now() - started >= budget) break outer;

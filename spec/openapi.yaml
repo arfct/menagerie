@@ -3401,7 +3401,7 @@ components:
     Anchor:
       type: object
       description: "A link that defines a thing and supplies its data (plans/50), with what its link preview said when last read. Show it as the source's: the image, the title, the description, and the site, linked to the url."
-      required: [url, kind, domain, site_name, title, description, image_url, image_width, image_height, image_grid, rating, rating_count, read_at, removable, favicon_url, canonical, rating_scale, about_rank]
+      required: [url, kind, domain, site_name, title, description, image_url, image_width, image_height, image_grid, image_hash, rating, rating_count, read_at, removable, favicon_url, canonical, rating_scale, about_rank]
       properties:
         url: { type: string, format: uri, description: The canonical link. }
         kind: { type: string, description: "The source, one of the link sources the service knows (plans/56), which can grow without a release: google-kg, google-maps, yelp, tripadvisor, opentable, wikipedia, imdb, and openlibrary to begin with. \"web\" is the thing's own page, or a link no source recognizes." }
@@ -3412,6 +3412,7 @@ components:
         image_url: { type: [string, "null"], format: uri, description: "The preview's image, at its source, sized for a card." }
         image_width: { type: [integer, "null"], description: "The image's width, to show it whole at its own shape. For a Google composite, read from its URL." }
         image_height: { type: [integer, "null"] }
+        image_hash: { type: [string, "null"], description: "The picture's ThumbHash, base64 (plans/29), kept for the thing's primary link with a picture: paint it before the picture loads and when it fails (plans/64)." }
         image_grid:
           oneOf: [{ type: object, required: [rows, cols], properties: { rows: { type: integer }, cols: { type: integer } } }, { type: "null" }]
           description: "When the image is a matrix of other pictures, such as Google's 2x2 composite of a film's posters and stills: its rows and columns."
