@@ -107,6 +107,10 @@ final class GuidePlayer: NSObject {
     let steps: [GuideStep]
     /// Seconds each step shows before the next.
     var secondsPerStep: Double = 2.5
+    /// Seconds the first step holds, resting, before the loop starts.
+    /// Picture in picture draws its controls over the window for about this
+    /// long when it opens, and the first step shouldn't play under them.
+    var leadIn: Double = 3
 
     fileprivate let layerView = SampleLayerView()
     private var pip: AVPictureInPictureController?
@@ -179,7 +183,7 @@ final class GuidePlayer: NSObject {
         return out
     }
 
-    /// Queues ten minutes of the loop ahead on the layer's own clock, so the
+    /// Queues the lead-in and ten minutes of the loop ahead on the layer's own clock, so the
     /// guide keeps moving while the app is in the background and runs no code.
     private func enqueueLoop() {
         let layer = layerView.sampleLayer
@@ -191,11 +195,16 @@ final class GuidePlayer: NSObject {
         CMTimebaseSetRate(timebase, rate: 1)
         layer.controlTimebase = timebase
 
+        // The first step resting, held under the controls, then the loop.
+        if leadIn > 0, let sample = Self.sampleBuffer(
+            from: frames[0], at: .zero, duration: CMTime(seconds: leadIn, preferredTimescale: 600)) {
+            layer.sampleBufferRenderer.enqueue(sample)
+        }
         let half = secondsPerStep / 2
         let total = Int(600 / half)
         for i in 0..<total {
             let buffer = frames[i % frames.count]
-            let start = CMTime(seconds: Double(i) * half, preferredTimescale: 600)
+            let start = CMTime(seconds: max(leadIn, 0) + Double(i) * half, preferredTimescale: 600)
             let duration = CMTime(seconds: half, preferredTimescale: 600)
             if let sample = Self.sampleBuffer(from: buffer, at: start, duration: duration) {
                 layer.sampleBufferRenderer.enqueue(sample)
