@@ -985,6 +985,11 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .link-preview.imsg .lp-media img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
 .link-preview.imsg .lp-media.tall img { object-position: center top; }
 .link-preview.imsg .lp-media.whole img { object-fit: contain; }
+/* The primary link's blurred thumbnail (plans/64) under its picture: painted before the picture loads, and kept when it fails. */
+.link-preview.imsg .lp-media.has-placeholder { position: relative; background: var(--placeholder, none) center / cover var(--placeholder-color, var(--lp-image-bg)); }
+.link-preview.imsg .lp-media.has-placeholder img { position: relative; transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+.link-preview.imsg .lp-media.has-placeholder img.is-loading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .link-preview.imsg .lp-media.has-placeholder img { transition: none; } }
 .link-preview.imsg .lp-band { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .link-preview.imsg .lp-text { flex: 1; min-width: 0; padding: 9px 12px 10px; }
 .link-preview.imsg .lp-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-right: 10px; border-radius: 8px; background: var(--lp-image-bg); color: var(--lp-secondary); }

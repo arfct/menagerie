@@ -106,13 +106,15 @@ export function pageOf(row: Pick<EntityRow, "media_type" | "subtype" | "body" | 
  * the page, the rating and count it gives, and its picture, which outranks
  * one the thing was given when it was added. Uses the preview given, or
  * the one last remembered for the place; nothing happens when neither is
- * newer than what the row already holds. For a web page (plans/42): the
+ * newer than what the row already holds. The aliases count, as they do
+ * for canonicalPage. For a web page (plans/42): the
  * page and its site from the bytes, and whether it may be framed, from the
  * snapshot the Worker took when the page was resolved (still cached) or
  * takes now.
  */
-export async function applyCanonicalPage(env: Env, row: EntityRow, given?: Remembered | null, fetcher: typeof fetch = fetch): Promise<void> {
-  const page = canonicalPage(row);
+export async function applyCanonicalPage(env: Env, row: EntityRow, given?: Remembered | null, fetcher: typeof fetch = fetch, aliases: string[] = []): Promise<void> {
+  // A place's Maps page may be named only by an alias (a pasted Maps link), as hasAnchors and syncAnchors read it (plans/64).
+  const page = canonicalPage(row, aliases);
   if (!page || row.subtype === "Person") return;
   if (!page.cid) return applyWebPage(env, row, page, fetcher);
   let remembered = given ?? (await recallMapsPreview(env, page.cid));
@@ -160,7 +162,7 @@ export function schedulePage(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> 
     const known = aliases ?? (await getAliases(env, row.id));
     const { hasAnchors, syncAnchors } = await import("./anchors");
     if (hasAnchors(row, known)) await syncAnchors(env, row, known);
-    else if (canonicalPage(row, known)) await applyCanonicalPage(env, row);
+    else if (canonicalPage(row, known)) await applyCanonicalPage(env, row, null, fetch, known);
   };
   ctx.waitUntil(run().catch((err) => console.warn("canonical page", row.id, (err as Error).message)));
 }

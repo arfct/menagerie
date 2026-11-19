@@ -207,13 +207,13 @@ describe("pictures that are matrices of pictures", () => {
   });
 
   it("shows an anchor's picture at the composite's true shape, over the page's own width tags", () => {
-    const row = { entity_id: "e", url: KG_URL, kind: "google-kg", position: 0, site_name: "Google", title: "Coyote vs. Acme", description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: compositeUrl(tiles, 4, 300, 300), image_width: 183, image_height: 275, canonical: 1 } satisfies AnchorRow;
+    const row = { entity_id: "e", url: KG_URL, kind: "google-kg", position: 0, site_name: "Google", title: "Coyote vs. Acme", description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: compositeUrl(tiles, 4, 300, 300), image_width: 183, image_height: 275, canonical: 1, image_hash: null } satisfies AnchorRow;
     expect(serializeAnchor(row, null)).toMatchObject({ image_width: 300, image_height: 300, image_grid: { rows: 2, cols: 2 } });
     expect(serializeAnchor({ ...row, image_src: "https://upload.wikimedia.org/coyote.jpg" }, null)).toMatchObject({ image_width: 183, image_height: 275, image_grid: null });
   });
 
   it("names the site's icon by its host, without www", () => {
-    const row = { entity_id: "e", url: KG_URL, kind: "web", position: 0, site_name: null, title: null, description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: null, image_width: null, image_height: null, canonical: 1 } satisfies AnchorRow;
+    const row = { entity_id: "e", url: KG_URL, kind: "web", position: 0, site_name: null, title: null, description: null, rating: null, rating_count: null, fetched_at: null, added_by: null, created_at: "", image_src: null, image_width: null, image_height: null, canonical: 1, image_hash: null } satisfies AnchorRow;
     expect(serializeAnchor({ ...row, url: "https://www.yelp.com/biz/tartine" }, null).favicon_url).toBe("https://www.google.com/s2/favicons?domain=yelp.com&sz=64");
     expect(serializeAnchor({ ...row, url: "https://en.wikipedia.org/wiki/Coyote" }, null).favicon_url).toBe("https://www.google.com/s2/favicons?domain=en.wikipedia.org&sz=64");
   });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useAction } from "../lib/action";
 import { aggregateSources, ratingScale, siteOf, type Anchor } from "../lib/sources";
+import { usePlaceholder } from "../lib/placeholder";
 import { entityWrite } from "../server/entities";
 import type { Entity } from "../lib/types";
 import { Icon } from "./Icon";
@@ -57,15 +58,18 @@ export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemo
   const [noIcon, setNoIcon] = useState(false);
   // A picture with no stored size takes its shape from the pixels once they arrive.
   const [measured, setMeasured] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const placeholder = usePlaceholder(a.image_hash);
   const site = siteOf(a);
-  const picture = a.image_url && !broken;
+  // A picture that fails keeps its blurred thumbnail when it has one (plans/64); without one the card goes text-only.
+  const picture = a.image_url && (!broken || a.image_hash);
   const shape = shapeOf(a, measured);
   return (
     <li className="anchor-card">
       <a className="link-preview imsg" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
         {picture && (
-          <span className={shape.className} style={{ aspectRatio: shape.ratio }}>
-            <img src={a.image_url!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} onLoad={(ev) => { const i = ev.currentTarget; if (i.naturalWidth && i.naturalHeight) setMeasured(i.naturalWidth / i.naturalHeight); }} />
+          <span className={`${shape.className}${a.image_hash ? " has-placeholder" : ""}`} style={{ aspectRatio: shape.ratio, ...placeholder }}>
+            {!broken && <img className={a.image_hash && !loaded ? "is-loading" : undefined} src={a.image_url!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} onLoad={(ev) => { const i = ev.currentTarget; setLoaded(true); if (i.naturalWidth && i.naturalHeight) setMeasured(i.naturalWidth / i.naturalHeight); }} />}
           </span>
         )}
         <span className="lp-band">

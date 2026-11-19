@@ -34,8 +34,8 @@ export function carryStatements(env: Env, editorId: string, old: EntityRow, next
     env.DB.prepare(`UPDATE OR IGNORE relation SET to_id = ?, updated_at = ? WHERE from_id = ? AND to_id = ? AND to_kind = 'entity' AND ${MARK}`).bind(next.id, now, editorId, old.id),
     env.DB.prepare(`DELETE FROM relation WHERE from_id = ? AND to_id = ? AND to_kind = 'entity' AND ${MARK}`).bind(editorId, old.id),
     env.DB.prepare(
-      `INSERT OR IGNORE INTO entity_anchor (entity_id, url, kind, position, site_name, title, description, image_src, rating, rating_count, fetched_at, added_by, created_at, image_width, image_height, canonical)
-       SELECT ?, url, kind, position, site_name, title, description, image_src, rating, rating_count, fetched_at, added_by, created_at, image_width, image_height, canonical
+      `INSERT OR IGNORE INTO entity_anchor (entity_id, url, kind, position, site_name, title, description, image_src, rating, rating_count, fetched_at, added_by, created_at, image_width, image_height, canonical, image_hash)
+       SELECT ?, url, kind, position, site_name, title, description, image_src, rating, rating_count, fetched_at, added_by, created_at, image_width, image_height, canonical, image_hash
          FROM entity_anchor WHERE entity_id = ? AND (added_by = ? OR ? = 1)`,
     ).bind(next.id, old.id, editorId, owned ? 1 : 0),
     env.DB.prepare("DELETE FROM entity_anchor WHERE entity_id = ? AND (added_by = ? OR ? = 1)").bind(old.id, editorId, owned ? 1 : 0),
