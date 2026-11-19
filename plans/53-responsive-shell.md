@@ -31,6 +31,21 @@ The shell was drawn for two shapes: a phone under 640 pixels and a desk well ove
 | 890 × 626, inner screen sideways | Collapsed column; side map 338 pixels, or above when the collection says. |
 | 1440 × 900 | Open column unless the person collapsed it. |
 
+## Under 640: one line each
+
+A phone's rows hold one line. What doesn't fit is cut short with an ellipsis or moves into a menu; nothing wraps, and nothing is squeezed.
+
+- **The page's row** (`PageHeader`) is the caption at the left and the actions at the right, 44 pixels high. The caption is `brief`: the count alone ("23 places"), or the count and the owner on someone else's collection, on one line with an ellipsis. The band from 640 up keeps the full two-line caption.
+- **The rest of the caption** (the kind, who can see it, who shared it, when it changed) is a status line at the head of the page's More menu (`MenuStatus`), shown only under 640, where the caption doesn't say it. "Recent changes" in that menu opens what the band's "Updated …" opens.
+- **Actions** are 44 pixels each and never shrink. Comments leaves the row under 360 and Share under 360, or under 420 when the row also carries people or a button; each has a row in the More menu instead.
+- **People** (`AvatarGroup`) are a fixed size, each lapping the last by 8 pixels, with a "+N" chip of the same size for the rest: two and the chip under 480, four and the chip above.
+- **The view's button** is gone under 640, where it sat on a line by itself beside the description. View and Sort are rows of the More menu and the rest of its settings a Display submenu there.
+- **A collection's tags** are a menu, not a row of chips: from 640 up an icon beside the view's button (the chosen tag names it), under 640 a Tags submenu of the More menu, with the chosen tag shown under the description on one line, a tap clearing it, so the filter stays visible.
+- **Saved's filters** (types and marks) are one line that scrolls sideways.
+- **Notes** on cards and rows clamp to two lines under 600 and three above; a description in the margin hand is 20 pixels rather than 24.
+- **Menus** keep each row to one line, never grow wider than the window less 16 pixels, and scroll inside the height they have. A long press opens the menu below the finger and slides it sideways into the window; beside the finger it ran off the edge and widened the page.
+- **Share** on a phone gives the handle's field a row to itself, with Copy invite and the role on the next.
+
 ## Reopens when
 
 The device shows a layout the emulation didn't (the insets, the hinge on the inner screen); someone asks for the column's state to follow them across devices, which would move it from `localStorage` to Settings; or a third place for the map (below, or a full-screen map with the list as a sheet) is asked for.

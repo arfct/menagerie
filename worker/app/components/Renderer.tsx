@@ -41,6 +41,8 @@ export type RendererProps = {
   hearts?: { collectionId: string; itemId: string; parts: Record<string, Reactions>; canReact: boolean };
   /** One mode: who made a personal thing (a Recast), as `params.maker`. */
   maker?: { display_name?: string | null; handle: string } | null;
+  /** One mode: the item's address to send someone, for a renderer that draws its own Share control (lib/share.ts). */
+  share?: { url: string; title: string } | null;
 };
 
 export function entryFor(e: Pick<Entity, "media_type" | "subtype">): Entry {
@@ -186,7 +188,7 @@ function useTheme(onChange: (theme: "light" | "dark") => void) {
   }, [cb]);
 }
 
-function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, hearts, maker, entry }: RendererProps & { entry: Entry }) {
+function PageRenderer({ entity, body, items, mode = "one", height, className = "", image, readonly, onMessage, focus, from, hearts, maker, share, entry }: RendererProps & { entry: Entry }) {
   const root = useRoot();
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
@@ -222,6 +224,7 @@ function PageRenderer({ entity, body, items, mode = "one", height, className = "
     ...(parts.current ? { parts: parts.current } : {}),
     ...(from && mode === "edit" ? { from } : {}),
     ...(maker && mode === "one" ? { maker: { name: maker.display_name ?? null, handle: maker.handle } } : {}),
+    ...(share && mode === "one" ? { share: { url: share.url, title: share.title } } : {}),
     // The product always draws a renderer inside its own page: the item view has the title and the actions.
     display: "inline",
   });

@@ -16,7 +16,7 @@ Three small additions that make collections read better. Items carry tags, which
 
 **Where they show.**
 - The collection summary lists its tags with counts, most used first, in the same batch as the rest of the summary.
-- The collection page shows them as filters. `?tag=` filters on the server, so long collections filter correctly.
+- The collection page shows them as filters, in a menu beside the view settings (on a phone, a Tags submenu of the More menu; plans/53). `?tag=` filters on the server, so long collections filter correctly.
 - Items show their tags under their names. The item dialog and the item's context menu edit them.
 - The API takes tags on add and on update, and the MCP tools pick them up from the spec. Updating tags leaves the note alone, and the other way around.
 - Moving or duplicating an item carries its tags. Changing them records a `tagged` activity entry.

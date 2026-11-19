@@ -257,7 +257,7 @@ button { font: inherit; color: inherit; }
 .avatar-initial { background: #1f5a3f; color: #ffffff; font-family: var(--font-name); font-style: italic; font-weight: 400; line-height: 1; }
 .title-serif { font-family: var(--font-name); font-style: italic; font-weight: 400; letter-spacing: -0.005em; }
 /* A collection's name at the head of its page: the sans, set large. */
-.title-sans { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.02em; }
+.title-sans { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.02em; overflow-wrap: break-word; }
 .type-card { padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: var(--elev-popover); }
 /* A herbarium label set as type: tracked capitals for kind, no box. */
 .type-label { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--md-on-surface-variant); }
@@ -289,7 +289,9 @@ button { font: inherit; color: inherit; }
 .btn-link:hover { filter: none; opacity: 0.8; }
 .btn-sm { height: 32px; padding: 0 14px; font-size: 13px; }
 .btn-sm .icon { width: 16px; height: 16px; }
-.btn-icon { width: 40px; height: 40px; padding: 0; border-radius: 999px; background: transparent; color: var(--md-on-surface-variant); }
+.btn-icon { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 999px; background: transparent; color: var(--md-on-surface-variant); }
+/* Under a finger the 40-pixel button answers across 44, without taking more room. */
+@media (pointer: coarse) { .btn-icon::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; } }
 .btn-icon .icon { width: 24px; height: 24px; margin: 0; }
 .btn-icon:hover { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); filter: none; }
 .btn-icon[aria-pressed="true"], .btn-icon.selected { color: var(--md-primary); }
@@ -345,8 +347,17 @@ select.field { appearance: auto; }
 .menu-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 14px; text-align: left; background: transparent; border: 0; cursor: default; color: var(--md-on-surface); outline: 0; text-decoration: none; -webkit-user-select: none; user-select: none; }
 .menu-item .icon, .menu-icon .icon { width: 20px; height: 20px; color: var(--md-on-surface-variant); }
 .menu-icon { display: grid; place-items: center; width: 20px; height: 20px; position: relative; }
-.menu-label { min-width: 0; }
-.menu-end { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+/* A row is one line: a long name (a collection's, in "Remove from …") is cut short rather than wrapped, and so is a long value at the end. */
+.menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-end { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.menu-value { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--md-primary); color: var(--md-on-primary); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
+/* A menu never outgrows the window: it keeps to the room Base UI measures for it and scrolls inside. */
+.menu-popup { max-width: min(360px, calc(100vw - 16px)); max-height: var(--available-height, calc(100dvh - 16px)); overflow-y: auto; overscroll-behavior: contain; }
+/* A menu's status line (MenuStatus): the words a phone's caption has no room for, one line each. */
+.menu-status { padding: 6px 10px 8px; margin: 0 0 6px; border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 70%, transparent); font-size: 12.5px; line-height: 17px; color: var(--md-on-surface-variant); cursor: default; }
+.menu-status-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-status-line:first-child { color: var(--md-on-surface); font-weight: 600; }
 .menu-item:hover, .menu-item[data-highlighted] { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
 .menu-item[data-highlighted] .icon { color: var(--md-on-surface); }
 .menu-item.error { color: var(--md-error); } .menu-item.error .icon { color: var(--md-error); }
@@ -369,7 +380,7 @@ select.field { appearance: auto; }
   .menu-popup:has(> .menu-submenu[data-popup-open]), .menu-popup:has(> * > .menu-submenu[data-popup-open]) { scale: 0.95; opacity: 0.6; filter: saturate(0.6); transition: scale 160ms var(--ease-standard), opacity 160ms var(--ease-standard); }
 }
 /* The context menu (ContextMenu): one at a time, at the pointer, above everything. */
-.context-menu { max-width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; }
+.context-menu { max-width: min(320px, calc(100vw - 16px)); max-height: var(--available-height, calc(100dvh - 16px)); overflow: auto; }
 .context-menu .menu-head { padding: 8px 16px 4px; }
 /* Right click and long press are the only ways into a thing's menu (plans/31). On a touch screen the
    browser's own long-press callout and text selection would take the press first, so they're off there. */
@@ -386,6 +397,7 @@ select.field { appearance: auto; }
 /* Large menus: the account menu and a page's menu share the column's sizes. */
 .menu-large { min-width: 240px; padding: 8px 0; }
 .menu-large .menu-head { padding: 8px 18px; }
+.menu-large .menu-status { padding: 6px 18px 12px; margin-bottom: 8px; font-size: 13px; line-height: 18px; }
 .menu-large .menu-item { min-height: 48px; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 14px; padding: 0 12px; font-size: 16px; font-weight: 500; }
 .menu-large .menu-item .icon, .menu-large .menu-icon { width: 32px; height: 32px; }
 /* The account menu: inset from the column's edges by half its 36-pixel row
@@ -474,7 +486,8 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
   .shell.over-field-wide .band-wordmark { display: flex; width: auto; padding: 0; }
   .shell.over-field-wide .band-mark-plain { display: none; }
   .band-view { padding-right: 0; justify-content: flex-end; }
-  .view-title { position: absolute; left: 50%; transform: translateX(-50%); margin-left: 0; font-size: 22px; }
+  /* Centered between the mark and the bell, and cut short before it would run under either. */
+  .view-title { position: absolute; left: 50%; transform: translateX(-50%); margin-left: 0; font-size: 22px; max-width: calc(100vw - 196px); overflow: hidden; text-overflow: ellipsis; }
   .shell.with-rail .shell-columns { display: block; }
   .rail { display: none; }
   .push-menu { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 288px; padding: 0 0 16px; overflow: auto; background: var(--md-surface); z-index: 0; }
@@ -637,10 +650,10 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .band-back .icon { width: 28px; height: 28px; }
 .band-back:hover { color: var(--md-primary); }
 @media (max-width: 639px) {
-  .band-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 128px); }
-  .band-title .view-title { position: static; transform: none; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .band-back-slot { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); width: 40px; }
-  .band-back { position: static; transform: none; margin-right: 0; }
+  .band-title { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 196px); }
+  .band-title .view-title { position: static; transform: none; flex: 1 1 auto; min-width: 0; max-width: none; overflow: hidden; text-overflow: ellipsis; }
+  .band-back-slot { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; }
+  .band-back { position: static; transform: none; margin-right: 0; width: 44px; height: 44px; }
 }
 .band-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .band-actions:empty { display: none; }
@@ -783,7 +796,9 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 
 /* Comments in the margin voice (plans/22). */
 .thread { display: flex; flex-direction: column; gap: 14px; }
-.comment { display: flex; flex-direction: column; gap: 4px; }
+.comment { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* A long link or an unbroken word wraps inside the column rather than running off the screen. */
+.comment .margin-note { overflow-wrap: anywhere; }
 .comment-reply { margin-left: 20px; padding-left: 12px; border-left: 2px solid var(--md-outline-variant); }
 .comment-actions { display: flex; align-items: center; gap: 12px; }
 .comment-action { background: none; border: 0; padding: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--md-on-surface-variant); cursor: pointer; }
@@ -896,7 +911,7 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .section { scroll-margin-top: 72px; }
 .section-header { min-height: 1.5em; }
 /* A section's title is the page's second level: the name's face, a step down from it, as heavy. */
-.section-title { font-family: var(--font-sans); font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; margin: 0; }
+.section-title { font-family: var(--font-sans); font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; margin: 0; overflow-wrap: break-word; }
 .section-description { margin-top: 6px; }
 /* Hangs under a field being edited without taking room, so nothing below it moves. */
 .inline-edit-aside { position: absolute; left: 0; top: 100%; margin-top: 2px; z-index: 1; }
@@ -929,6 +944,10 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .section:hover .section-actions, .section:focus-within .section-actions, .section-actions:has([aria-expanded="true"]) { opacity: 1; }
 @media (pointer: coarse) { .section-actions { opacity: 1; } }
 .view-trigger { width: auto; gap: 0; padding-inline: 8px 4px; }
+/* The tag filter's button names the chosen tag, cut short when long (plans/20). */
+.tag-trigger-label { margin-inline: 4px 2px; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.tag-clear { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 32px; background: none; border: 0; padding: 0; cursor: pointer; }
+.tag-clear-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The link as the share sheet received it, drawn the way iOS draws a link preview (plans/40): the picture full width at 1.91:1, then the title, the description, and the site, in the system font, on the system's gray, in the web's standard card rounding and shadow. */
 .link-preview { --lp-bg: #e9e9eb; --lp-secondary: #6e6e73; --lp-image-bg: #d1d1d6; margin: 0; overflow: hidden; border-radius: var(--radius-md); box-shadow: var(--elev-card); background: var(--lp-bg); color: #000; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
@@ -1108,3 +1127,46 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .heart-search { margin-top: 6px; width: min(336px, calc(100vw - 28px)); }
 .heart-search .field { width: 100%; }
 .heart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); max-height: 220px; overflow-y: auto; margin-top: 6px; }
+
+@layer components {
+/* The phone's page row (PageHeader): the caption at the left on one line, the actions at the right, each a finger
+   wide and none squeezed. The last glyph ends on the page's edge. */
+.page-meta { position: relative; z-index: 10; display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 8px; }
+.page-caption { flex: 1 1 0; min-width: 0; pointer-events: none; }
+.page-caption.brief { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.band-actions-inline { display: flex; align-items: center; flex: none; margin-left: auto; margin-right: -8px; }
+.band-actions-inline > * { flex: none; }
+.band-actions-inline .band-action { margin-right: 0; }
+.band-actions-inline .band-action .icon { width: 28px; height: 28px; }
+.band-people { display: inline-flex; flex: none; margin-right: 8px; }
+.band-actions-inline .band-people { margin-right: 4px; }
+/* People as a stack (AvatarGroup): each its own size, lapping the last by 8 pixels, with a chip for the rest. */
+.avatar-group { display: inline-flex; align-items: center; flex: none; }
+.avatar-group-item { display: inline-flex; flex: none; border-radius: 999px; box-shadow: 0 0 0 2px var(--md-surface); }
+.avatar-group-item + .avatar-group-item { margin-left: -8px; }
+.avatar-more { align-items: center; justify-content: center; background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.avatar-narrow-only { display: none; }
+@media (max-width: 479px) { .avatar-wide-only { display: none; } .avatar-narrow-only { display: inline-flex; } }
+/* A row of filters (a collection's tags) on a phone: one line that scrolls sideways, fading out at the edge it runs under, rather than wrapping a last tag onto a line by itself. */
+@media (max-width: 639px) {
+  .filter-strip { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: calc(-1 * var(--page-gutter, 16px)); padding-inline: var(--page-gutter, 16px); mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 32px), transparent 100%); }
+  .filter-strip::-webkit-scrollbar { display: none; }
+  .filter-strip > * { flex: none; white-space: nowrap; }
+  /* A collection's description in the margin hand, a size down. */
+  .margin-note.large { font-size: 20px; line-height: 28px; }
+}
+/* What a narrow row gives up, and the menu row that stands in for it (PageActions). */
+@media (max-width: 359px) { .fold-360 { display: none !important; } }
+@media (min-width: 360px) { .unfold-360 { display: none !important; } }
+@media (max-width: 419px) { .fold-420 { display: none !important; } }
+@media (min-width: 420px) { .unfold-420 { display: none !important; } }
+@media (min-width: 640px) { .unfold-640 { display: none !important; } }
+}
+/* The Share dialog on a phone: the handle's field takes a row, and the invite, the role, and the plus the next. */
+@media (max-width: 479px) {
+  .dialog-body { padding: 20px; }
+  .share-add { flex-wrap: wrap; }
+  .share-add .field { flex: 1 0 100%; }
+  .share-add .share-add-action { margin-left: auto; }
+  .share-grid { column-gap: 12px; }
+}

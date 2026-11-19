@@ -103,7 +103,16 @@ function MenuSurface({ opened, onClose }: { opened: Opened; onClose: () => void 
       modal={false}
     >
       <Base.Portal>
-        <Base.Positioner className="menu-positioner" anchor={opened.anchor} side={opened.anchored ? "bottom" : "right"} align={opened.anchored ? "end" : "start"} sideOffset={opened.anchored ? 4 : 2} collisionPadding={8}>
+        {/* Under a long press the menu opens below the finger (above, with no room below) and slides sideways to stay inside the window: beside a finger a phone has no room for the whole of it, and it ran off the edge. Never under the finger, where lifting it would choose a row. */}
+        <Base.Positioner
+          className="menu-positioner"
+          anchor={opened.anchor}
+          side={opened.anchored || opened.held ? "bottom" : "right"}
+          align={opened.anchored ? "end" : "start"}
+          sideOffset={opened.anchored ? 4 : opened.held ? 16 : 2}
+          collisionPadding={8}
+          collisionAvoidance={opened.held ? { side: "flip", align: "shift", fallbackAxisSide: "none" } : undefined}
+        >
           <Base.Popup
             className="menu-popup context-menu"
             onContextMenu={(e) => e.preventDefault()}

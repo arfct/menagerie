@@ -139,7 +139,7 @@ function Friends() {
   return (
     <main className="page">
       <h1 className="sr-only">Sharing</h1>
-      <PageHeader caption={<>{plural(friends.length, "friend")}{fresh ? <><br />{fresh} new</> : null}</>} actions={<AddFriend />} />
+      <PageHeader caption={<>{plural(friends.length, "friend")}{fresh ? <><br />{fresh} new</> : null}</>} brief={`${plural(friends.length, "friend")}${fresh ? ` · ${fresh} new` : ""}`} actions={<AddFriend />} />
 
       {/* People who added you to their Friends, whom you haven't added (plans/48): you see what they share with friends; Add back shares yours. */}
       {sharesWithYou.length > 0 && (

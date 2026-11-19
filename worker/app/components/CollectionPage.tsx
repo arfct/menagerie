@@ -10,6 +10,7 @@ import { AvatarGroup } from "./Avatar";
 import { LAST_OPEN_KEY } from "./AddFlow";
 import { useContextMenu, useMenuDeps, type MenuEntry } from "./ContextMenu";
 import { itemEntries } from "../lib/menus";
+import { itemShareUrl } from "../lib/share";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
@@ -24,7 +25,7 @@ import { ViewSettings, type ViewChoice } from "./ViewSettings";
 import { RankCompare } from "./RankCompare";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
-import { Menu, MenuItem, MenuLink, MenuRadio, MenuSeparator, Submenu } from "./Menu";
+import { Menu, MenuItem, MenuLink, MenuRadio, MenuSeparator, MenuStatus, Submenu } from "./Menu";
 import { canRender, entryFor, Renderer } from "./Renderer";
 import { manyEntryFor } from "../lib/many";
 import { Markdown } from "../lib/markdown";
@@ -165,6 +166,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // The collection's thread (plans/22) stands at the page's right edge while open; the band's count follows it.
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCount, setCommentCount] = useState<number | null>(null);
+  // Who changed what, as a dialog: opened from the More menu on a phone, where the caption's "Updated …" isn't.
+  const [changesOpen, setChangesOpen] = useState(false);
   const comments = commentCount ?? c.comment_count ?? 0;
 
   // A tag narrows the list (plans/20); the loader asks the API for it too, so long lists filter on the server.
@@ -267,7 +270,9 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return s ? `?${s}` : "";
   })();
   const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
-  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null }, menuDeps);
+  // The address each item is sent at (lib/share.ts): none in Saved, which only its owner can open.
+  const shareUrlOf = (item: Item) => (savedMode ? null : itemShareUrl({ canonical: data.canonical, collectionId: c.id, entityId: item.entity.id, link: data.acl?.link, token: data.token }));
+  const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null, shareUrl: shareUrlOf(item) }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";
   // Rank (plans/54) needs one type across the collection; anyone who can comment ranks it for themselves, and sorting by rank asks this or that.
@@ -496,6 +501,17 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     setSavedKey(defaultsKey);
   };
 
+  // The view's settings as the page's button gives them and, on a phone, as the More menu does.
+  const viewSettings = { view, views: viewChoices, onView: setView, sort: { value: shownSort, options: sortOptions, onSort: setSort }, display, onDisplay: (patch: Partial<Display>) => setOverride((o) => ({ ...(o ?? {}), ...patch })), canSave: admin && !savedMode, onSave: saveDefaults, saved: savedKey === defaultsKey, onReset: () => { setOverride(null); setSort(savedSort); } };
+  // The header's words. The band has room for all of them; a phone's row keeps the count (and whose it is, when not the
+  // viewer's) on one line, and the More menu's status line says the rest.
+  const kindWord = savedMode ? null : (KIND_LABEL[c.kind] ?? "Collection");
+  const audience = !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null;
+  const sharedBy = !own ? `Shared by ${owner}` : null;
+  const updated = `Updated ${timeAgo(c.updated_at)}`;
+  // The collection's tags (plans/20): a menu beside the view's button, or on a phone a submenu of the More menu.
+  const tags = c.tags ?? [];
+
   return (
     <main className="page h-feed">
       {cutShown.length > 0 && <style>{`${cutShown.map((id) => `[data-item-id="${id}"]`).join(", ")} { opacity: 0.4; }`}</style>}
@@ -506,19 +522,20 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       <PageHeader
         caption={
           <>
-            {savedMode ? counted : `${KIND_LABEL[c.kind] ?? "Collection"} · ${counted}`}
+            {kindWord ? `${kindWord} · ${counted}` : counted}
             <br />
-            {[!own ? `Shared by ${c.owner.display_name || `@${c.owner.handle}`}` : null, !savedMode && c.visibility && c.visibility !== "private" ? c.visibility[0]!.toUpperCase() + c.visibility.slice(1) : null].filter(Boolean).map((bit) => `${bit} · `).join("")}
-            {savedMode ? `Updated ${timeAgo(c.updated_at)}` : <ActivityPopover collectionId={c.id} token={data.token} label={`Updated ${timeAgo(c.updated_at)}`} />}
+            {[sharedBy, audience].filter(Boolean).map((bit) => `${bit} · `).join("")}
+            {savedMode ? updated : <ActivityPopover collectionId={c.id} token={data.token} label={updated} />}
           </>
         }
+        brief={own || savedMode ? counted : `${counted} · ${owner}`}
         actions={
           <PageActions
             before={
               <>
                 {collaborators.length > 0 && (admin && !savedMode
-                  ? <Link to={`${basePath}/share${search}`} className="mr-2 rounded-full" aria-label="Who has access" title="Who has access" viewTransition><AvatarGroup people={collaborators} size={28} /></Link>
-                  : <span className="mr-2"><AvatarGroup people={collaborators} size={28} /></span>)}
+                  ? <Link to={`${basePath}/share${search}`} className="band-people rounded-full" aria-label="Who has access" title="Who has access" viewTransition><AvatarGroup people={collaborators} size={28} /></Link>
+                  : <span className="band-people"><AvatarGroup people={collaborators} size={28} /></span>)}
                 {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
               </>
             }
@@ -527,20 +544,34 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               <>
               {/* The collection's own heart (plans/61): anyone who can see it, makers too. */}
               {(signedIn || (c.reactions?.total ?? 0) > 0) && <Heart collectionId={c.id} target={{ collection: c.id }} reactions={c.reactions} canReact={signedIn} variant="band" />}
-              <button type="button" className="band-action band-comment" aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} title="Comments" aria-pressed={commentsOpen} onClick={() => setCommentsOpen((v) => !v)}>
+              {/* Under 360 pixels the row has no room for it; the menu's Comments row stands in. */}
+              <button type="button" className="band-action band-comment fold-360" aria-label={comments > 0 ? `${comments} ${comments === 1 ? "comment" : "comments"}` : "Comment"} title="Comments" aria-pressed={commentsOpen} onClick={() => setCommentsOpen((v) => !v)}>
                 <Icon name="comment" />{comments > 0 && <span className="band-count">{comments}</span>}
               </button>
               </>
             ) : undefined}
             shareTo={admin && !savedMode ? `${basePath}/share${search}` : undefined}
             shareCount={data.acl?.requests?.length ?? 0}
+            crowded={collaborators.length > 1 || !signedIn}
+            status={<MenuStatus className="unfold-640" lines={[[kindWord, audience, counted].filter(Boolean).join(" · "), [sharedBy, updated].filter(Boolean).join(" · ")]} />}
           >
+            {/* On a phone the view's button has no row of its own: the view and the order are rows here, and the rest of its settings a submenu. */}
+            {!selecting && !reordering && (
+              <>
+                <ViewSettings {...viewSettings} part="primary" rowClassName="unfold-640" />
+                <Submenu icon="image" label="Display" className="unfold-640"><ViewSettings {...viewSettings} part="display" /></Submenu>
+                {tags.length > 0 && <Submenu icon="tag" label="Tags" value={tag ? `#${tag}` : undefined} className="unfold-640"><TagOptions tags={tags} current={tag} /></Submenu>}
+                <MenuSeparator className="unfold-640" />
+              </>
+            )}
             {signedIn && !own && !savedMode && (
               <act.Form><input type="hidden" name="intent" value="follow" /><input type="hidden" name="on" value="1" /><MenuItem icon="rss" type="submit">Follow</MenuItem></act.Form>
             )}
             {canEdit && items.length > 1 && <MenuItem icon="select" onClick={() => navigate(`${basePath}/select${search}`)}>Select</MenuItem>}
             {canEdit && c.kind !== "ranked" && items.length > 1 && <MenuItem icon="reorder" onClick={() => navigate(`${basePath}/reorder${reorderSearch}`)}>Reorder</MenuItem>}
             {!savedMode && <MenuItem icon="comment" onClick={() => setCommentsOpen((v) => !v)}>{commentsOpen ? "Hide comments" : comments > 0 ? `Comments (${comments})` : "Comments"}</MenuItem>}
+            {/* The band's caption opens the changes from "Updated …"; the phone's has no room for that, so they open from here. */}
+            {!savedMode && <MenuItem icon="history" className="unfold-640" onClick={() => setChangesOpen(true)}>Recent changes</MenuItem>}
             {signedIn && <act.Form><input type="hidden" name="intent" value="duplicate" /><MenuItem icon="copy" type="submit">Duplicate</MenuItem></act.Form>}
             <Submenu icon="download" label="Export">
               <MenuLink icon="code" href={`/api/collections/${c.id}/export?format=json${data.token ? `&token=${encodeURIComponent(data.token)}` : ""}`}>JSON</MenuLink>
@@ -572,9 +603,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               <InlineEdit as="p" className="p-summary margin-note large measure grow" value={c.description ?? ""} placeholder="Add a description" canEdit={admin && !savedMode} multiline label="Description" maxLength={280} autoEdit={describing} onClose={() => setDescribing(false)} onSave={(description) => void editNow({ description }, { description })} />
             ) : null}
             {(sectioned || !(c.description || describing)) && <span className="grow" />}
-            <div className="-mr-2 flex flex-none items-center" role="group" aria-label="View">
+            {/* From 640 up; a phone has these in the More menu, so the button never sits on a line by itself. */}
+            <div className="-mr-2 hidden flex-none items-center expanded:flex" role="group" aria-label="View">
+              {tags.length > 0 && <TagMenu tags={tags} current={tag} />}
               <Menu trigger={<><Icon name={viewChoices.find((v) => v.value === view)?.icon ?? "tune"} /><Icon name="down" className="!h-4 !w-4" /></>} label="View settings" triggerClassName="btn btn-icon view-trigger">
-                <ViewSettings view={view} views={viewChoices} onView={setView} sort={{ value: shownSort, options: sortOptions, onSort: setSort }} display={display} onDisplay={(patch) => setOverride((o) => ({ ...(o ?? {}), ...patch }))} canSave={admin && !savedMode} onSave={saveDefaults} saved={savedKey === defaultsKey} onReset={() => { setOverride(null); setSort(savedSort); }} />
+                <ViewSettings {...viewSettings} />
               </Menu>
             </div>
           </div>
@@ -583,7 +616,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
       )}
 
       {chips}
-      {!selecting && !reordering && (c.tags ?? []).length > 0 && <TagChips tags={c.tags ?? []} current={tag} />}
+      {/* A phone picks a tag from the More menu, so the chosen one shows here, with a tap to clear it. */}
+      {!selecting && !reordering && tag && <TagClear tag={tag} />}
 
       {!selecting && !reordering && canRank && <div className="mt-6"><RankCompare key={c.id} collectionId={c.id} /></div>}
 
@@ -654,7 +688,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         ))}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} />
+                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} shareUrlOf={shareUrlOf} />
                     ) : secView === "many" ? (
                       <div className="section-many mt-4">
                         {/* A map keeps the page's box for it; a wall or a tray of cards is as tall as it draws. */}
@@ -676,7 +710,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               {admin && <button type="button" className="btn btn-text self-start" onClick={() => addSection(sections.length - 1)}><Icon name="add" />Add a section</button>}
             </div>
           ) : view === "stack" ? (
-            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} menuFor={stackMenu} react={stackReact} />
+            <StackList items={items} itemPath={itemPath} showType={!shared} frame={display.frame} menuFor={stackMenu} react={stackReact} shareUrlOf={shareUrlOf} />
           ) : view === "grid" ? (
             <ItemGrid size={display.size}>
               {items.map((item) => (
@@ -765,6 +799,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             )}
             <div className="flex justify-end gap-2"><button type="button" className="btn btn-text" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="btn btn-filled" disabled={act.busy}>Save</button></div>
           </act.Form>
+        </Dialog>
+      )}
+      {changesOpen && (
+        <Dialog title="Recent changes" onClose={() => setChangesOpen(false)}>
+          <ActivityList collectionId={c.id} token={data.token} />
         </Dialog>
       )}
       {removing && (
@@ -895,10 +934,10 @@ function moveIn<T>(list: T[], from: number, to: number): T[] {
 }
 
 /** The stack view (plans/30): each thing drawn by its own renderer at its own height, inline, as a page to read; a row for what has none. */
-function StackList({ items, itemPath, showType, frame, menuFor, react }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menuFor: (item: Item) => () => MenuEntry[]; react: { collectionId: string; canReact: boolean } }) {
+function StackList({ items, itemPath, showType, frame, menuFor, react, shareUrlOf }: { items: Item[]; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menuFor: (item: Item) => () => MenuEntry[]; react: { collectionId: string; canReact: boolean }; shareUrlOf: (item: Item) => string | null }) {
   return (
     <ol className="stack mt-4 flex flex-col gap-6">
-      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={menuFor(item)} react={react} />)}
+      {items.map((item) => <StackItem key={item.id} item={item} itemPath={itemPath} showType={showType} frame={frame} menu={menuFor(item)} react={react} shareUrl={shareUrlOf(item)} />)}
     </ol>
   );
 }
@@ -907,14 +946,14 @@ function StackList({ items, itemPath, showType, frame, menuFor, react }: { items
  * One thing in the stack. A renderer doesn't take a right click yet, so the
  * thing's own menu, the same as in a list or grid, opens over it.
  */
-function StackItem({ item, itemPath, showType, frame, menu, react }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: () => MenuEntry[]; react: { collectionId: string; canReact: boolean } }) {
+function StackItem({ item, itemPath, showType, frame, menu, react, shareUrl }: { item: Item; itemPath: (i: Item) => string; showType: boolean; frame: boolean; menu: () => MenuEntry[]; react: { collectionId: string; canReact: boolean }; shareUrl: string | null }) {
   const menuProps = useContextMenu(menu);
   return (
     <li className="stack-item" {...menuProps}>
       {canRender(item.entity, "one") ? (
         <>
           {/* The bytes come with the item when the API has them; the renderer fetches them otherwise. */}
-          <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} maker={item.made_by ?? null} hearts={item.parts ? { collectionId: react.collectionId, itemId: item.id, parts: item.parts, canReact: react.canReact } : undefined} />
+          <Renderer entity={item.entity} body={item.entity.body ?? undefined} mode="one" height={160} className={frame ? "stack-render" : "stack-render bare"} maker={item.made_by ?? null} share={shareUrl ? { url: shareUrl, title: item.entity.title ?? typeMeta(item.entity).label } : null} hearts={item.parts ? { collectionId: react.collectionId, itemId: item.id, parts: item.parts, canReact: react.canReact } : undefined} />
           {!entryFor(item.entity).titled && <Link to={itemPath(item)} className="stack-caption body-medium muted" viewTransition>{item.entity.title ?? typeMeta(item.entity).label}</Link>}
         </>
       ) : (
@@ -1015,8 +1054,8 @@ function ReorderList({ items, collectionId, sections }: { items: Item[]; collect
   );
 }
 
-/** Who changed what (plans/17), opened from the caption's "Updated …" and fetched the first time it opens. */
-function ActivityPopover({ collectionId, token, label }: { collectionId: string; token: string | null; label: string }) {
+/** Who changed what (plans/17), fetched when it first shows. */
+function useActivity(collectionId: string, token: string | null) {
   const [entries, setEntries] = useState<Activity[] | null>(null);
   const [failed, setFailed] = useState(false);
   const load = () => {
@@ -1025,41 +1064,89 @@ function ActivityPopover({ collectionId, token, label }: { collectionId: string;
       .then((j) => setEntries(j.items))
       .catch(() => setFailed(true));
   };
+  return { entries, failed, load };
+}
+
+function ActivityEntries({ entries, failed, className }: { entries: Activity[] | null; failed: boolean; className: string }) {
+  return (
+    <ul className={className} aria-busy={!entries && !failed}>
+      {failed && <li>Could not load the changes.</li>}
+      {!entries && !failed && <li>Loading…</li>}
+      {entries?.length === 0 && <li>No changes yet.</li>}
+      {entries?.map((a) => (
+        <li key={a.seq} className="activity-entry">
+          {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb.replace("_", " ")}
+          {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The changes, opened from the caption's "Updated …". */
+function ActivityPopover({ collectionId, token, label }: { collectionId: string; token: string | null; label: string }) {
+  const { entries, failed, load } = useActivity(collectionId, token);
   return (
     <Popover trigger={label} label="Changes" triggerClassName="caption-button" onOpen={load}>
-      <ul className="popover-list flex flex-col gap-1 body-medium muted" aria-busy={!entries && !failed}>
-        {failed && <li>Could not load the changes.</li>}
-        {!entries && !failed && <li>Loading…</li>}
-        {entries?.length === 0 && <li>No changes yet.</li>}
-        {entries?.map((a) => (
-          <li key={a.seq}>
-            {a.actor ? <Link to={`/@${a.actor.handle}`} className="text-on-surface">@{a.actor.handle}</Link> : "someone"}{a.via ? ` via ${a.via}` : ""} {a.verb.replace("_", " ")}
-            {a.target?.title ? ` ${a.target.title}` : ""} · {timeAgo(a.at)}
-          </li>
-        ))}
-      </ul>
+      <ActivityEntries entries={entries} failed={failed} className="popover-list flex flex-col gap-1 body-medium muted" />
     </Popover>
   );
 }
 
-/** The tags the collection's items carry, as filters (plans/20): the chosen one stands out, choosing it again clears it. */
-function TagChips({ tags, current }: { tags: { tag: string; count: number }[]; current: string | null }) {
+/** The same changes on their own, for the dialog a phone opens from the More menu. */
+function ActivityList({ collectionId, token }: { collectionId: string; token: string | null }) {
+  const { entries, failed, load } = useActivity(collectionId, token);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [collectionId, token]);
+  return <ActivityEntries entries={entries} failed={failed} className="flex flex-col gap-2 body-medium muted" />;
+}
+
+/** The tags the collection's items carry, as filters (plans/20). One list for both places it shows: behind an icon beside
+    the view settings from 640 up, and as a submenu of the More menu on a phone. "All tags" clears the choice. */
+function useTagFilter() {
   const { search } = useHere();
-  const to = (t: string | null) => {
+  const go = useGo();
+  return (t: string) => {
     const next = new URLSearchParams(search);
     if (t) next.set("tag", t);
     else next.delete("tag");
     const q = next.toString();
-    return q ? `?${q}` : "?";
+    void go(q ? `?${q}` : "?", { preventScrollReset: true });
   };
+}
+
+function TagOptions({ tags, current }: { tags: { tag: string; count: number }[]; current: string | null }) {
+  const choose = useTagFilter();
   return (
-    <nav className="mt-4 flex flex-wrap gap-x-5 gap-y-2" aria-label="Tags">
-      {tags.slice(0, 24).map(({ tag, count }) => (
-        <Link key={tag} to={to(current === tag ? null : tag)} className="type-filter" aria-current={current === tag ? "true" : undefined} preventScrollReset>
-          #{tag} <span className="muted">{count}</span>
-        </Link>
-      ))}
-      {current && <Link to={to(null)} className="type-filter muted" preventScrollReset>Clear</Link>}
-    </nav>
+    <MenuRadio
+      value={current ?? ""}
+      onChange={choose}
+      options={[{ value: "", label: "All tags" }, ...tags.map(({ tag, count }) => ({ value: tag, label: `#${tag}`, hint: count }))]}
+    />
+  );
+}
+
+/** The chosen tag under 640, where its picker is in the More menu: one line, cut short when long, and a tap clears it. */
+function TagClear({ tag }: { tag: string }) {
+  const choose = useTagFilter();
+  return (
+    <div className="mt-4 flex min-w-0 unfold-640">
+      <button type="button" className="tag-clear type-filter" aria-current="true" aria-label={`Clear tag ${tag}`} onClick={() => choose("")}>
+        <span className="tag-clear-label">#{tag}</span><Icon name="close" className="!h-4 !w-4" />
+      </button>
+    </div>
+  );
+}
+
+/** The tag filter's button: the chosen tag names it, cut short when long. */
+function TagMenu({ tags, current }: { tags: { tag: string; count: number }[]; current: string | null }) {
+  return (
+    <Menu
+      trigger={<><Icon name="tag" />{current && <span className="tag-trigger-label">#{current}</span>}<Icon name="down" className="!h-4 !w-4" /></>}
+      label={current ? `Tag: ${current}` : "Filter by tag"}
+      triggerClassName="btn btn-icon view-trigger"
+    >
+      <TagOptions tags={tags} current={current} />
+    </Menu>
   );
 }

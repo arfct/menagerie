@@ -58,6 +58,12 @@ const CSS = `
 .r-dream-cast .recast-by { margin: 10px 0 0; text-align: center; line-height: 1.3; overflow-wrap: anywhere; font-size: 14px; font-style: italic; }
 .r-dream-cast .recast-by .label { opacity: 0.75; }
 .r-dream-cast .recast-by .maker { font-weight: 600; }
+/* Share, under the credit (or alone under the poster): the item's address through the share sheet, else copied. */
+.r-dream-cast .poster-col { display: flex; flex-direction: column; align-items: stretch; }
+.r-dream-cast .share { align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 8px; padding: 4px 14px; border: 0; border-radius: 9999px; background: rgba(127,127,127,0.14); color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.r-dream-cast .share:hover { background: rgba(127,127,127,0.22); }
+.r-dream-cast .share svg { width: 16px; height: 16px; flex: none; }
+.r-dream-cast .head .share { margin: 8px 0 0; }
 .r-dream-cast .layout > .scroll { grid-area: rows; min-width: 0; }
 .r-dream-cast .layout.with-poster > .head { padding-right: 0; }
 .r-dream-cast .poster { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: rgba(127,127,127,0.18); }
@@ -513,7 +519,10 @@ function one(host, p, port) {
     if (img && !film?.hash) img.onerror = () => poster.remove();
   }
   const credit = poster && maker ? el("p.recast-by", [el("span.label", "Recast by "), el("span.maker", maker)]) : null;
-  const posterCol = poster ? el("div.poster-col", [poster, credit]) : null;
+  const share = shareButton(p.share);
+  const posterCol = poster ? el("div.poster-col", [poster, credit, share]) : null;
+  // Without a poster, Share ends the heading.
+  if (!poster && share && head) head.append(share);
   host.replaceChildren(el("div.r-dream-cast", { class: `r-dream-cast ${p.display === "inline" ? "inline" : "full"}` }, [
     el(`div.layout${poster ? ".with-poster" : ""}`, [
       head,
@@ -521,6 +530,59 @@ function one(host, p, port) {
       roles.length ? el("div.scroll", rows(roles, env, hearts)) : null,
     ]),
   ]));
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The share glyph: a box with an arrow up out of it, as the system draws Share. */
+function shareGlyph() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ["M12 3v12", "M7.5 7.5 12 3l4.5 4.5", "M8 10H6v10h12V10h-2"]) {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.8");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+  }
+  return svg;
+}
+
+/**
+ * Share for the item, when the host gives its address (`params.share`): the
+ * system share sheet where the browser has one (Messages among its targets
+ * on iPhone, iPad and Mac), else the address copied, and the label says so.
+ */
+function shareButton(share) {
+  const url = typeof share?.url === "string" && /^https?:\/\//.test(share.url) ? share.url : null;
+  if (!url) return null;
+  const title = typeof share.title === "string" ? share.title : "";
+  const label = el("span", "Share");
+  const button = el("button.share", { type: "button", "aria-label": `Share ${title || "this"}` }, [shareGlyph(), label]);
+  let timer = 0;
+  button.addEventListener("click", async () => {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (e) {
+        if (e?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      label.textContent = "Copied";
+      clearTimeout(timer);
+      timer = setTimeout(() => { label.textContent = "Share"; }, 1500);
+    } catch {
+      // The clipboard refused; the item's menu has Copy link.
+    }
+  });
+  return button;
 }
 
 function preview(host, p) {
