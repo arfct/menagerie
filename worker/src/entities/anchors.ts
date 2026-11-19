@@ -149,6 +149,8 @@ export interface AnchorRow {
   image_height: number | null;
   /** 0 for a link no source recognized when it was added (plans/56). */
   canonical: number;
+  /** The picture's ThumbHash (plans/64), kept for the primary link with a picture; '' when the picture gave none. */
+  image_hash: string | null;
 }
 
 export async function anchorsOf(env: Env, entityId: string): Promise<AnchorRow[]> {
@@ -189,6 +191,7 @@ export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
     description: a.description,
     image_url: a.image_src ? sizedImage(a.image_src, 640) : null,
     ...imageShape(a),
+    image_hash: a.image_hash && a.image_hash !== "~" ? a.image_hash : null,
     rating: a.rating,
     rating_count: a.rating_count,
     read_at: a.fetched_at,
@@ -334,10 +337,11 @@ export async function readAnchor(env: Env, entityId: string, src: AnchorSource, 
   if (!preview) return false;
   await env.DB.prepare(
     `UPDATE entity_anchor SET site_name = coalesce(?, site_name), title = ?, description = ?, image_src = coalesce(?, image_src),
+       image_hash = CASE WHEN ? IS NOT NULL AND (? IS NOT image_src OR image_hash = '') THEN NULL ELSE image_hash END,
        image_width = CASE WHEN ? IS NOT NULL THEN ? ELSE image_width END, image_height = CASE WHEN ? IS NOT NULL THEN ? ELSE image_height END,
        rating = coalesce(?, rating), rating_count = coalesce(?, rating_count), fetched_at = ? WHERE entity_id = ? AND url = ?`,
   )
-    .bind(preview.site_name, preview.title, preview.description, preview.image_src, preview.image_src, preview.image_width ?? null, preview.image_src, preview.image_height ?? null, preview.rating ?? null, preview.rating_count ?? null, preview.read_at, entityId, src.url)
+    .bind(preview.site_name, preview.title, preview.description, preview.image_src, preview.image_src, preview.image_src, preview.image_src, preview.image_width ?? null, preview.image_src, preview.image_height ?? null, preview.rating ?? null, preview.rating_count ?? null, preview.read_at, entityId, src.url)
     .run();
   return true;
 }
@@ -382,13 +386,13 @@ export async function upgradeAnchor(env: Env, row: Pick<EntityRow, "id" | "media
  * Brings a stored thing's anchors up to date (plans/50): its canonical page
  * first (plans/38), then every anchor its data names is kept, a link no
  * source recognized is upgraded if one now does (plans/56), and any whose
- * preview is missing or a week old is read again. The first anchor's
- * picture is offered as the thing's at the page rank, where plans/38 offers
- * a place's.
+ * preview is missing or a week old is read again. The primary link with a
+ * picture that loads gives the thing its picture and blurred thumbnail
+ * (pictureFromLinks, plans/64).
  */
 export async function syncAnchors(env: Env, row: EntityRow, aliases: string[], fetcher: typeof fetch = fetch): Promise<void> {
   await loadSources(env);
-  if (canonicalPage(row, aliases)) await applyCanonicalPage(env, row, null, fetcher);
+  if (canonicalPage(row, aliases)) await applyCanonicalPage(env, row, null, fetcher, aliases);
   const named = anchorsFromData(row, aliases);
   for (const src of named) await putAnchor(env, row.id, src);
   const kept = await anchorsOf(env, row.id);
@@ -407,11 +411,60 @@ export async function syncAnchors(env: Env, row: EntityRow, aliases: string[], f
     const src = anchorSource(a.url) ?? { kind: a.kind, url: a.url, site: a.site_name ?? "" };
     await readAnchor(env, row.id, { ...src, kind: a.kind, url: a.url }, fetcher).catch((err) => console.warn("anchor", a.url, (err as Error).message));
   }
-  const first = (await anchorsOf(env, row.id))[0];
-  if (first?.image_src && first.kind !== "google-maps" && first.canonical !== 0) {
-    const { offerPicture } = await import("./preview");
-    await offerPicture(env, row, first.image_src, "page", fetcher);
+  await pictureFromLinks(env, row, await anchorsOf(env, row.id), fetcher);
+}
+
+/** The links whose pictures a thing may take, in order: recognized links (plans/56), first position first, each with a picture not already found dead. */
+export const pictureCandidates = <T extends Pick<AnchorRow, "image_src" | "image_hash" | "canonical">>(kept: T[]): T[] => kept.filter((a) => a.image_src && a.canonical !== 0 && a.image_hash !== "");
+
+/** Whether a thing's picture lags its links (plans/64): a link has a picture to try, and the thing has none or that link's picture was never hashed. */
+export function pictureBehind(row: Pick<EntityRow, "media_type" | "preview_src" | "preview_key">, kept: Pick<AnchorRow, "image_src" | "image_hash" | "canonical">[]): boolean {
+  const first = pictureCandidates(kept)[0];
+  if (!first) return false;
+  return first.image_hash == null || (!row.media_type.startsWith("image/") && !row.preview_src && !row.preview_key);
+}
+
+/** An anchor's image_hash for a picture that fetched but can't be decoded into a hash (an AVIF): it shows, with no blur. Not base64, so never a hash. */
+const UNHASHED = "~";
+
+/**
+ * Gives a thing the picture of its primary link with one (plans/64): the
+ * links are tried in position order, recognized ones only, and the first
+ * picture that fetches and hashes is kept. Its blurred thumbnail goes on
+ * the link, so the link's card paints before the picture arrives or if it
+ * fails, and the picture is offered as the thing's at the page rank
+ * (plans/50), which a picture in the thing's own data still outranks. A
+ * picture that won't fetch is marked ('') and the next link is tried, so
+ * one dead image doesn't leave the thing blank while another link has one;
+ * the mark is cleared when the link is read again. A picture that fetches
+ * but won't hash is kept only when no later link's does.
+ */
+export async function pictureFromLinks(env: Env, row: Pick<EntityRow, "id">, kept: AnchorRow[], fetcher: typeof fetch = fetch): Promise<void> {
+  const { fetchAndHash, offerPicture } = await import("./preview");
+  const candidates = pictureCandidates(kept);
+  // Tests and local runs without outbound fetches keep the first picture, unhashed.
+  if (env.PREVIEW_FETCH === "0") {
+    if (candidates[0]) await offerPicture(env, row, candidates[0].image_src!, "page", fetcher);
+    return;
   }
+  let fallback: AnchorRow | null = null;
+  for (const a of candidates) {
+    let hash = a.image_hash;
+    if (hash == null) {
+      const hashed = await fetchAndHash(a.image_src!, fetcher);
+      hash = hashed ? (hashed.hash ?? UNHASHED) : "";
+      await env.DB.prepare("UPDATE entity_anchor SET image_hash = ? WHERE entity_id = ? AND url = ? AND image_src IS ?").bind(hash, row.id, a.url, a.image_src).run();
+      if (hashed?.hash) {
+        await offerPicture(env, row, a.image_src!, "page", fetcher, hashed);
+        return;
+      }
+    } else if (hash !== UNHASHED) {
+      await offerPicture(env, row, a.image_src!, "page", fetcher);
+      return;
+    }
+    if (hash === UNHASHED) fallback ??= a;
+  }
+  if (fallback) await offerPicture(env, row, fallback.image_src!, "page", fetcher);
 }
 
 /** Whether a thing's anchors lag its data: a link its data names isn't kept, a kept one was never read or is a week old, or a source now recognizes a link none did (plans/56). */

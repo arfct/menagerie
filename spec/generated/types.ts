@@ -2718,6 +2718,8 @@ export type components = {
             /** @description The image's width, to show it whole at its own shape. For a Google composite, read from its URL. */
             image_width: number | null;
             image_height: number | null;
+            /** @description The picture's ThumbHash, base64 (plans/29), kept for the thing's primary link with a picture: paint it before the picture loads and when it fails (plans/64). */
+            image_hash: string | null;
             /** @description When the image is a matrix of other pictures, such as Google's 2x2 composite of a film's posters and stills: its rows and columns. */
             image_grid: {
                 rows: number;
