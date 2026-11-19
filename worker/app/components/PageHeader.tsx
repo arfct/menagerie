@@ -7,7 +7,10 @@ import { Icon } from "./Icon";
 // the title; optionally a title in place of the view's; a
 // caption beside the title, on the column line after it; and actions at the
 // band's right end. On a phone the band has no room for a caption, so it
-// and the actions head the page instead; the title stays in the bar.
+// and the actions head the page instead, on one row; the title stays in the
+// bar. There the caption is `brief` when the page gives one: the one fact
+// that matters most (a count), on one line and cut short with an ellipsis
+// before it would wrap. What it leaves out goes in a menu's status line.
 
 const noSubscribe = () => () => {};
 
@@ -15,7 +18,7 @@ function useSlot(id: string): HTMLElement | null {
   return useSyncExternalStore(noSubscribe, () => document.getElementById(id), () => null);
 }
 
-export function PageHeader({ title, back, caption, actions }: { title?: ReactNode; back?: string; caption?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, back, caption, brief, actions }: { title?: ReactNode; back?: string; caption?: ReactNode; /** The caption on a phone: one line. */ brief?: ReactNode; actions?: ReactNode }) {
   const titleSlot = useSlot("band-title");
   const backSlot = useSlot("band-back");
   const captionSlot = useSlot("band-caption");
@@ -27,9 +30,9 @@ export function PageHeader({ title, back, caption, actions }: { title?: ReactNod
       {caption && captionSlot && createPortal(caption, captionSlot)}
       {actions && actionsSlot && createPortal(actions, actionsSlot)}
       {(caption || actions) && (
-        <div className="relative z-10 mb-4 flex items-start gap-3 expanded:hidden">
-          {caption && <p className="pointer-events-none grow body-medium muted">{caption}</p>}
-          {actions && <div className="band-actions-inline ml-auto flex items-center">{actions}</div>}
+        <div className="page-meta expanded:hidden">
+          {(brief ?? caption) && <p className={`page-caption body-medium muted${brief ? " brief" : ""}`}>{brief ?? caption}</p>}
+          {actions && <div className="band-actions-inline">{actions}</div>}
         </div>
       )}
     </>

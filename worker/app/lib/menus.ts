@@ -1,6 +1,7 @@
 import type { MenuEntry } from "../components/ContextMenu";
 import { canRender } from "../components/Renderer";
 import { makeFromPath, makesFrom } from "./madeFrom";
+import { shareLink } from "./share";
 import { markWordsFor, typeMeta, type CollectionSummary, type Item } from "./types";
 
 // The context menus' entries (ContextMenu), one builder per kind of thing.
@@ -67,6 +68,8 @@ export function itemEntries(o: {
   canRerank?: boolean;
   /** The signed-in person's id: Report is offered on items someone else added (plans/10). */
   viewerId?: string | null;
+  /** The address to send someone for this item (lib/share.ts); Copy link copies it too. None in Saved. */
+  shareUrl?: string | null;
 }, deps: MenuDeps): MenuEntry[] {
   const { item, collection, to, canEdit, signedIn, collections } = o;
   const e = item.entity;
@@ -173,7 +176,12 @@ export function itemEntries(o: {
       },
     });
   }
-  out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(`${deps.origin}${to.split("?")[0]}`, deps) });
+  // Share opens the system sheet (Messages among its targets) where the browser has one; elsewhere Copy link does the same work.
+  if (o.shareUrl && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    const url = o.shareUrl;
+    out.push({ label: "Share", icon: "share", onSelect: () => void shareLink(url, e.title ?? typeMeta(e).label).then((r) => r === "copied" && deps.snack("Link copied")) });
+  }
+  out.push({ label: "Copy link", icon: "link", onSelect: () => void copy(o.shareUrl ?? `${deps.origin}${to.split("?")[0]}`, deps) });
   if (signedIn && o.viewerId && item.added_by.id !== o.viewerId)
     out.push({
       label: "Report",

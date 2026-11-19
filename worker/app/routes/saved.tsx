@@ -28,7 +28,7 @@ function Saved() {
   const types = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   // The types saved, as a filter set in type: the selected one in green.
   const chips = types.length > 1 ? (
-    <nav className="mt-5 flex flex-wrap gap-x-6 gap-y-2" aria-label="Type">
+    <nav className="filter-strip mt-5 flex gap-x-6 gap-y-2 expanded:flex-wrap" aria-label="Type">
       <Link to="/saved" className="type-filter" aria-current={!type ? "true" : undefined}>All</Link>
       {types.map(([k, n]) => {
         const [media_type, subtype] = k.split(";");
@@ -52,7 +52,7 @@ function Saved() {
     return q.size ? `/saved?${q}` : "/saved";
   };
   const marks = markCounts.length ? (
-    <nav className="mt-3 flex flex-wrap gap-x-6 gap-y-2" aria-label="Marks">
+    <nav className="filter-strip mt-3 flex gap-x-6 gap-y-2 expanded:flex-wrap" aria-label="Marks">
       {markCounts.map(([k, n]) => <Link key={k} to={here(chosen === k ? null : k)} className="type-filter" aria-current={chosen === k ? "true" : undefined}>{name(k)} {n}</Link>)}
     </nav>
   ) : null;

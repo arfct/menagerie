@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CollectionCard } from "../components/Cards";
 import { CoverMosaic, TypeTile } from "../components/Cover";
 import { Icon } from "../components/Icon";
-import { Menu } from "../components/Menu";
+import { Menu, MenuStatus } from "../components/Menu";
 import { ViewSettings } from "../components/ViewSettings";
 import { useAction } from "../lib/action";
 import { saveCollectionsSort, type CollectionSort } from "../server/collections";
@@ -40,15 +40,19 @@ function Collections() {
   // A choice lasts for the visit, in the address; saving keeps it as the person's own (plans/11).
   const choose = (s: CollectionSort) => void navigate({ search: { sort: s === savedSort ? undefined : s }, replace: true, resetScroll: false });
   const things = own.reduce((n, c) => n + c.item_count, 0);
+  const totals = [`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ");
   return (
     <main className="page">
       <h1 className="sr-only">Collections</h1>
       <PageHeader
-        caption={<>{plural(own.length, "collection")}<br />{[`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ")}</>}
+        caption={<>{plural(own.length, "collection")}<br />{totals}</>}
+        brief={plural(own.length, "collection")}
         actions={
           <PageActions addTo="/new" before={
             // The same View settings as a collection's, with the order alone (plans/11).
             <Menu trigger={<Icon name="tune" />} label="View settings" triggerClassName="band-action">
+              {/* What the phone's one-line caption leaves out. */}
+              <MenuStatus className="unfold-640" lines={[plural(own.length, "collection"), totals]} />
               <ViewSettings
                 sort={{ value: sort, options: SORTS, onSort: choose }}
                 canSave

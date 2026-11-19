@@ -58,6 +58,8 @@ export interface RenderParams {
   people?: Record<string, RenderRecord>;
   /** Mode one: who made a personal thing (a Recast), for a renderer to credit. */
   maker?: { name: string | null; handle: string };
+  /** Mode one: the address to send someone for this item and its title (plans/59). A renderer may draw its own Share control with it, which opens the share sheet or copies the address. */
+  share?: { url: string; title: string };
   next?: string | null;
   /** Where the renderer's own assets live: the render origin. */
   base: string;

@@ -105,7 +105,8 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="e-content margin-note small mt-1 line-clamp-3">{item.note}</p>}
+        {/* Two lines in a phone's half-width column, three where a card is wider. */}
+        {item.note && <p className="e-content margin-note small mt-1 line-clamp-2 compact:line-clamp-3">{item.note}</p>}
       </div>
     </>
   );
@@ -218,7 +219,7 @@ export function ItemListRow({ item, to, selected, onSelect, selecting, trailing,
         {item.tags && item.tags.length > 0 && <TagLine tags={item.tags} />}
         <SourceLine source={item.source} />
         <HeartSummary reactions={item.reactions} className="heart-card" />
-        {item.note && <p className="e-content margin-note medium mt-1.5 line-clamp-3">{item.note}</p>}
+        {item.note && <p className="e-content margin-note medium mt-1.5 line-clamp-2 compact:line-clamp-3">{item.note}</p>}
       </div>
       {trailing}
     </>

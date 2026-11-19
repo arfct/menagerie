@@ -62,10 +62,10 @@ function Row({ icon, children, end }: { icon?: IconName; children: ReactNode; en
   );
 }
 
-export function MenuItem({ icon, children, onClick, danger, type = "button", disabled, keepOpen }: { icon?: IconName; children: ReactNode; onClick?: () => void; danger?: boolean; type?: "button" | "submit"; disabled?: boolean; keepOpen?: boolean }) {
+export function MenuItem({ icon, children, onClick, danger, type = "button", disabled, keepOpen, className = "" }: { icon?: IconName; children: ReactNode; onClick?: () => void; danger?: boolean; type?: "button" | "submit"; disabled?: boolean; keepOpen?: boolean; className?: string }) {
   return (
     <Base.Item
-      className={`menu-item ${danger ? "error" : ""}`}
+      className={`menu-item ${danger ? "error" : ""} ${className}`}
       disabled={disabled}
       onClick={onClick}
       closeOnClick={!keepOpen}
@@ -78,16 +78,30 @@ export function MenuItem({ icon, children, onClick, danger, type = "button", dis
   );
 }
 
-export function MenuLink({ icon, children, to, href }: { icon?: IconName; children: ReactNode; to?: string; href?: string }) {
+export function MenuLink({ icon, children, to, href, end, className = "" }: { icon?: IconName; children: ReactNode; to?: string; href?: string; /** What sits at the row's end: a count. */ end?: ReactNode; className?: string }) {
   return (
-    <Base.LinkItem className="menu-item" closeOnClick render={to ? <Link to={to} /> : <a href={href} />}>
-      <Row icon={icon}>{children}</Row>
+    <Base.LinkItem className={`menu-item ${className}`} closeOnClick render={to ? <Link to={to} /> : <a href={href} />}>
+      <Row icon={icon} end={end}>{children}</Row>
     </Base.LinkItem>
   );
 }
 
-export function MenuSeparator() {
-  return <Base.Separator className="menu-sep" />;
+export function MenuSeparator({ className = "" }: { className?: string }) {
+  return <Base.Separator className={`menu-sep ${className}`} />;
+}
+
+/**
+ * A status line at the head of a menu: what the page's caption has no room for on a phone (the kind, who shares
+ * it, when it changed). Words only, one line each, cut short with an ellipsis; not an item, so the keys pass it.
+ */
+export function MenuStatus({ lines, className = "" }: { lines: ReactNode[]; className?: string }) {
+  const shown = lines.filter(Boolean);
+  if (shown.length === 0) return null;
+  return (
+    <div className={`menu-status ${className}`} role="note">
+      {shown.map((line, i) => <div key={i} className="menu-status-line">{line}</div>)}
+    </div>
+  );
 }
 
 /** Items under a label. */
@@ -125,11 +139,11 @@ export function MenuRadio<T extends string>({ label, value, options, onChange, k
 }
 
 /** A row that opens another menu beside it (over it, on a touch screen, with this one stepping back). */
-export function Submenu({ icon, label, value, children, disabled }: { icon?: IconName; label: ReactNode; /** The current choice, shown at the end of the row: a pulldown selector's face. */ value?: ReactNode; children: ReactNode; disabled?: boolean }) {
+export function Submenu({ icon, label, value, children, disabled, className = "" }: { icon?: IconName; label: ReactNode; /** The current choice, shown at the end of the row: a pulldown selector's face. */ value?: ReactNode; children: ReactNode; disabled?: boolean; className?: string }) {
   return (
     <Base.SubmenuRoot disabled={disabled}>
-      <Base.SubmenuTrigger className="menu-item menu-submenu">
-        <Row icon={icon} end={<>{value !== undefined && <span className="muted">{value}</span>}<Icon name="next" className="menu-chevron" /></>}>{label}</Row>
+      <Base.SubmenuTrigger className={`menu-item menu-submenu ${className}`}>
+        <Row icon={icon} end={<>{value !== undefined && <span className="menu-value muted">{value}</span>}<Icon name="next" className="menu-chevron" /></>}>{label}</Row>
       </Base.SubmenuTrigger>
       <Base.Portal>
         <Base.Positioner className="menu-positioner" side="inline-end" align="start" sideOffset={2} alignOffset={-8} collisionPadding={8}>

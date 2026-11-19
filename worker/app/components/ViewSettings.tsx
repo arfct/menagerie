@@ -24,15 +24,20 @@ const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Po
 export interface SortChoice<T extends string> { value: T; options: [T, string][]; onSort: (v: T) => void }
 
 /** A setting as a row: the label, its current value, and the choices in a submenu. */
-function Setting<T extends string>({ icon, label, value, options, onChange }: { icon?: IconName; label: string; value: T; options: [T, string, IconName?][]; onChange: (v: T) => void }) {
+function Setting<T extends string>({ icon, label, value, options, onChange, className }: { icon?: IconName; label: string; value: T; options: [T, string, IconName?][]; onChange: (v: T) => void; className?: string }) {
   return (
-    <Submenu icon={icon} label={label} value={options.find((o) => o[0] === value)?.[1] ?? value}>
+    <Submenu icon={icon} label={label} value={options.find((o) => o[0] === value)?.[1] ?? value} className={className}>
       <MenuRadio value={value} options={options.map(([v, l, i]) => ({ value: v, label: l, icon: i }))} onChange={onChange} />
     </Submenu>
   );
 }
 
-export function ViewSettings<S extends string>({ view, views, onView, sort, display, onDisplay, canSave, onSave, saved, savedLabel = "Saved as this collection's default", onReset, resetLabel = "Use type's defaults" }: {
+/**
+ * `part` draws some of it, for a page's own menu on a phone, where the view's button has no row to itself:
+ * `primary` is the view and the order, as rows of that menu (`rowClassName` goes on each); `display` is the
+ * rest, for a submenu.
+ */
+export function ViewSettings<S extends string>({ view, views, onView, sort, display, onDisplay, canSave, onSave, saved, savedLabel = "Saved as this collection's default", onReset, resetLabel = "Use type's defaults", part = "all", rowClassName }: {
   view?: ViewName;
   views?: ViewChoice[];
   onView?: (v: ViewName) => void;
@@ -45,14 +50,22 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
   savedLabel?: ReactNode;
   onReset: () => void;
   resetLabel?: ReactNode;
+  part?: "all" | "primary" | "display";
+  rowClassName?: string;
 }) {
   const cards = view === "grid";
   // The many view's own label (Map, Swatches), for where it stands on a wide screen (plans/53).
   const manyLabel = views?.find((v) => v.value === "many")?.label;
+  const primary = (
+    <>
+      {view && views && onView && <Setting icon={views.find((v) => v.value === view)?.icon ?? "grid"} label="View" value={view} options={views.map((v) => [v.value, v.label, v.icon] as [ViewName, string, IconName?])} onChange={onView} className={rowClassName} />}
+      {sort && <Setting icon="filter" label="Sort" value={sort.value} options={sort.options} onChange={sort.onSort} className={rowClassName} />}
+    </>
+  );
+  if (part === "primary") return primary;
   return (
     <>
-      {view && views && onView && <Setting icon={views.find((v) => v.value === view)?.icon ?? "grid"} label="View" value={view} options={views.map((v) => [v.value, v.label, v.icon] as [ViewName, string, IconName?])} onChange={onView} />}
-      {sort && <Setting icon="filter" label="Sort" value={sort.value} options={sort.options} onChange={sort.onSort} />}
+      {part === "all" && primary}
       {display && onDisplay && (
         <>
           {view === "many" && manyLabel && <Setting icon="map" label={`${manyLabel} sits`} value={display.pane} options={PANES} onChange={(pane) => onDisplay({ pane })} />}
