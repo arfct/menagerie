@@ -14,7 +14,8 @@ final class AppModel {
 
     private(set) var state: State
     var error: String?
-    var showingSite = false
+    /// The guides open on the home screen's navigation stack.
+    var guides: [GuideKind] = []
     /// The item open natively, with its Links tab (plans/55).
     var openItem: OpenItem?
     /// What the last inbox drain did, for the settings screen.
@@ -28,6 +29,8 @@ final class AppModel {
     private var webAuth: ASWebAuthenticationSession?
     /// The PKCE pair and state of the sign-in in flight; the return must match.
     private var pending: (pkce: PKCE, state: String)?
+    /// A DEBUG launch drew the signed-in screen with no account.
+    private var isPreview = false
 
     init() {
         session = AuthSession(store: store, flow: flow)
@@ -39,6 +42,13 @@ final class AppModel {
         let env = ProcessInfo.processInfo.environment
         if let id = env["MENAGERIE_OPEN_ITEM"], !id.isEmpty {
             openItem = OpenItem(id: id, tab: env["MENAGERIE_ITEM_TAB"] == "links" ? .links : .details)
+        }
+        // Open a guide at launch (`share` or `safari`), and draw the home
+        // screen signed in with no account, for screenshots.
+        if let guide = env["MENAGERIE_GUIDE"].flatMap(GuideKind.init(rawValue:)) { guides = [guide] }
+        if env["MENAGERIE_PREVIEW_SIGNED_IN"] == "1" {
+            state = .signedIn(try? JSONDecoder().decode(Person.self, from: Data(#"{"id":"preview","handle":"ada","displayName":"Ada Yonath"}"#.utf8)))
+            isPreview = true
         }
         #endif
     }
@@ -141,8 +151,14 @@ final class AppModel {
 
     // MARK: - Foreground
 
+    /// The website in Safari itself, where the person's session, passkeys,
+    /// and share sheet are.
+    func openSite() {
+        UIApplication.shared.open(Menagerie.origin)
+    }
+
     func becameActive() async {
-        guard isSignedIn else { return }
+        guard isSignedIn, !isPreview else { return }
         await drainInbox()
         do {
             state = .signedIn(try await api.me())
