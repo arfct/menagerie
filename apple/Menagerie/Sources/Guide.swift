@@ -9,7 +9,8 @@
 // - `GuideView(steps:)` loops the steps in the app, beside the written list.
 // - `GuidePlayer.open(_:)` opens a URL (a Settings link, a web page) and arms
 //   picture in picture, which loops the same drawings while the app is in
-//   the background. Call `stop()` when the app becomes active again.
+//   the background. Call `stop()` when the app becomes active again. The
+//   window's skip buttons move a step at a time (`skipsBySteps`).
 //
 // Requirements for picture in picture: `UIBackgroundModes` includes `audio`
 // (the Audio, AirPlay and Picture in Picture capability), and the host view
@@ -17,6 +18,7 @@
 // only from a layer that is on screen.
 
 import AVKit
+import os
 import SwiftUI
 import UIKit
 
@@ -107,11 +109,22 @@ final class GuidePlayer: NSObject {
     let steps: [GuideStep]
     /// Seconds each step shows before the next.
     var secondsPerStep: Double = 2.5
+    /// Seconds the first step holds, resting, before the loop starts.
+    /// Picture in picture draws its controls over the window for about this
+    /// long when it opens, and the first step shouldn't play under them.
+    var leadIn: Double = 3
+    /// The window's skip buttons move to the next or previous step instead
+    /// of by seconds, and its play button pauses on the current step. When
+    /// false, the guide plays as a live stream: no skip, pause, or scrubber.
+    var skipsBySteps = true
 
     fileprivate let layerView = SampleLayerView()
     private var pip: AVPictureInPictureController?
     private var frames: [CVPixelBuffer] = []
     private var isArmed = false
+    private var refresh: Timer?
+    /// What the delegate reads off the main actor.
+    private let playback = OSAllocatedUnfairLock(initialState: GuidePlayback())
 
     /// Pixel size of the PiP picture; its aspect sets the window's shape.
     private let pixelSize = CGSize(width: 720, height: 540)
@@ -137,6 +150,8 @@ final class GuidePlayer: NSObject {
     func stop() {
         guard isArmed else { return }
         isArmed = false
+        refresh?.invalidate()
+        refresh = nil
         pip?.canStartPictureInPictureAutomaticallyFromInline = false
         if pip?.isPictureInPictureActive == true { pip?.stopPictureInPicture() }
         layerView.sampleLayer.sampleBufferRenderer.flush(removingDisplayedImage: true) {}
@@ -150,16 +165,27 @@ final class GuidePlayer: NSObject {
         try? AVAudioSession.sharedInstance().setActive(true)
 
         if frames.isEmpty { frames = renderFrames() }
-        enqueueLoop()
+        play(GuideTimeline(frameCount: frames.count, half: secondsPerStep / 2, leadIn: max(leadIn, 0), startFrame: 0),
+             paused: false)
 
         if pip == nil {
             let source = AVPictureInPictureController.ContentSource(
                 sampleBufferDisplayLayer: layerView.sampleLayer, playbackDelegate: self)
             let controller = AVPictureInPictureController(contentSource: source)
-            controller.requiresLinearPlayback = true
+            controller.requiresLinearPlayback = !skipsBySteps
             pip = controller
         }
         pip?.canStartPictureInPictureAutomaticallyFromInline = true
+        pip?.invalidatePlaybackState()
+
+        // The window's progress bar covers one pass of the loop; tell it
+        // when a pass ends so it starts the next.
+        if skipsBySteps {
+            refresh?.invalidate()
+            refresh = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pip?.invalidatePlaybackState() }
+            }
+        }
     }
 
     /// Two frames per step: the target as it is, then as it should end up.
@@ -179,28 +205,57 @@ final class GuidePlayer: NSObject {
         return out
     }
 
-    /// Queues ten minutes of the loop ahead on the layer's own clock, so the
-    /// guide keeps moving while the app is in the background and runs no code.
-    private func enqueueLoop() {
+    /// Queues the timeline's lead-in and ten minutes of its loop on the
+    /// layer's own clock, starting from zero, so the guide keeps moving while
+    /// the app is in the background and runs no code.
+    private func play(_ timeline: GuideTimeline, paused: Bool) {
         let layer = layerView.sampleLayer
         layer.sampleBufferRenderer.flush()
         var timebase: CMTimebase?
         CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebase)
         guard let timebase, !frames.isEmpty else { return }
         CMTimebaseSetTime(timebase, time: .zero)
-        CMTimebaseSetRate(timebase, rate: 1)
+        CMTimebaseSetRate(timebase, rate: paused ? 0 : 1)
         layer.controlTimebase = timebase
 
-        let half = secondsPerStep / 2
-        let total = Int(600 / half)
+        // The start step resting, held under the controls, then the loop.
+        if timeline.leadIn > 0, let sample = Self.sampleBuffer(
+            from: frames[timeline.startFrame], at: .zero,
+            duration: CMTime(seconds: timeline.leadIn, preferredTimescale: 600)) {
+            layer.sampleBufferRenderer.enqueue(sample)
+        }
+        let total = Int(600 / timeline.half)
         for i in 0..<total {
-            let buffer = frames[i % frames.count]
-            let start = CMTime(seconds: Double(i) * half, preferredTimescale: 600)
-            let duration = CMTime(seconds: half, preferredTimescale: 600)
+            let buffer = frames[(timeline.startFrame + i) % frames.count]
+            let start = CMTime(seconds: timeline.leadIn + Double(i) * timeline.half, preferredTimescale: 600)
+            let duration = CMTime(seconds: timeline.half, preferredTimescale: 600)
             if let sample = Self.sampleBuffer(from: buffer, at: start, duration: duration) {
                 layer.sampleBufferRenderer.enqueue(sample)
             }
         }
+        let state = GuidePlayback(timeline: timeline, timebase: timebase, paused: paused, skipsBySteps: skipsBySteps)
+        playback.withLock { $0 = state }
+    }
+
+    /// Restarts the loop at the next step (forward) or the previous one.
+    fileprivate func skip(forward: Bool) {
+        let (timeline, now, paused) = playback.withLock { ($0.timeline, $0.now, $0.paused) }
+        guard let timeline, timeline.frameCount >= 2 else { return }
+        let stepCount = timeline.frameCount / 2
+        let step = timeline.step(at: now)
+        let target = (step + (forward ? 1 : stepCount - 1)) % stepCount
+        play(GuideTimeline(frameCount: timeline.frameCount, half: timeline.half, leadIn: 0, startFrame: target * 2),
+             paused: paused)
+        pip?.invalidatePlaybackState()
+    }
+
+    fileprivate func setPaused(_ paused: Bool) {
+        let timebase = playback.withLock { state -> CMTimebase? in
+            state.paused = paused
+            return state.timebase
+        }
+        if let timebase { CMTimebaseSetRate(timebase, rate: paused ? 0 : 1) }
+        pip?.invalidatePlaybackState()
     }
 
     private static func pixelBuffer(from image: CGImage) -> CVPixelBuffer? {
@@ -236,15 +291,72 @@ final class GuidePlayer: NSObject {
     }
 }
 
-extension GuidePlayer: AVPictureInPictureSampleBufferPlaybackDelegate {
-    // A live stream: no scrubber, no skip buttons, never paused.
-    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {}
-    nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
-        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+/// Where the loop starts and how it's timed. Frames alternate resting and
+/// done, two per step; the loop starts at `startFrame` after `leadIn`
+/// seconds holding that frame.
+struct GuideTimeline: Sendable, Equatable {
+    var frameCount: Int
+    /// Seconds per frame: half a step.
+    var half: Double
+    var leadIn: Double
+    var startFrame: Int
+
+    var loopLength: Double { Double(frameCount) * half }
+
+    func frame(at time: Double) -> Int {
+        guard time >= leadIn, frameCount > 0 else { return startFrame }
+        return (startFrame + Int((time - leadIn) / half)) % frameCount
     }
-    nonisolated func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool { false }
+
+    func step(at time: Double) -> Int { frame(at: time) / 2 }
+
+    /// The pass of the loop that holds `time`, which the window's progress
+    /// bar shows. The first pass includes the lead-in.
+    func pass(at time: Double) -> (start: Double, duration: Double) {
+        guard loopLength > 0 else { return (0, leadIn) }
+        let n = max(0, Int((time - leadIn) / loopLength))
+        if n == 0 { return (0, leadIn + loopLength) }
+        return (leadIn + Double(n) * loopLength, loopLength)
+    }
+}
+
+/// The playback state the delegate reads from any thread.
+private struct GuidePlayback: @unchecked Sendable {
+    var timeline: GuideTimeline?
+    var timebase: CMTimebase?
+    var paused = false
+    var skipsBySteps = true
+
+    var now: Double { timebase.map { CMTimebaseGetTime($0).seconds } ?? 0 }
+}
+
+extension GuidePlayer: AVPictureInPictureSampleBufferPlaybackDelegate {
+    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
+        Task { @MainActor in self.setPaused(!playing) }
+    }
+
+    nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
+        playback.withLock { state in
+            // Live: no scrubber and no skip buttons.
+            guard state.skipsBySteps, let timeline = state.timeline else {
+                return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+            }
+            let pass = timeline.pass(at: state.now)
+            return CMTimeRange(start: CMTime(seconds: pass.start, preferredTimescale: 600),
+                               duration: CMTime(seconds: pass.duration, preferredTimescale: 600))
+        }
+    }
+
+    nonisolated func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
+        playback.withLock { $0.paused }
+    }
+
     nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
-    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval skipInterval: CMTime) async {}
+
+    // The skip buttons move by steps, whatever interval they show.
+    nonisolated func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval skipInterval: CMTime) async {
+        await MainActor.run { self.skip(forward: skipInterval.seconds >= 0) }
+    }
 }
 
 /// The layer PiP takes its picture from. It stays in the window, nearly
