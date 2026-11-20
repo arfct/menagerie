@@ -132,9 +132,9 @@ export function ItemCard({ item, to, selected, onSelect, selecting, menu, hero, 
   );
 }
 
-/** The item's thing with the item's own picture in place of the shared one, when it has one (plans/38). */
+/** The item's thing with the item's own picture in place of the shared one, when it has one (plans/38), with its chosen link's blur and size (plans/65). */
 export function shownEntity(item: Item): Item["entity"] {
-  return item.image ? { ...item.entity, preview_url: item.image, preview_hash: null } : item.entity;
+  return item.image ? { ...item.entity, preview_url: item.image, preview_hash: item.image_hash ?? null, preview_width: item.image_width ?? null, preview_height: item.image_height ?? null } : item.entity;
 }
 
 /**

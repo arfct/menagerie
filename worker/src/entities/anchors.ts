@@ -168,7 +168,7 @@ export async function anchorsOf(env: Env, entityId: string): Promise<AnchorRow[]
  * matrix from its URL (the page's width tags describe another picture),
  * else what the source stated.
  */
-function imageShape(a: Pick<AnchorRow, "image_src" | "image_width" | "image_height">): { image_width: number | null; image_height: number | null; image_grid: { rows: number; cols: number } | null } {
+export function imageShape(a: Pick<AnchorRow, "image_src" | "image_width" | "image_height">): { image_width: number | null; image_height: number | null; image_grid: { rows: number; cols: number } | null } {
   const composite = googleComposite(a.image_src);
   if (composite?.width && composite.height) return { image_width: composite.width, image_height: composite.height, image_grid: composite.grid };
   return { image_width: a.image_width, image_height: a.image_height, image_grid: composite?.grid ?? null };
@@ -373,6 +373,9 @@ export async function upgradeAnchor(env: Env, row: Pick<EntityRow, "id" | "media
   const elsewhere = await env.DB.prepare("SELECT 1 AS x FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(m.url, row.id).first();
   if (elsewhere) return null;
   const have = m.url !== a.url && (await env.DB.prepare("SELECT 1 AS x FROM entity_anchor WHERE entity_id = ? AND url = ?").bind(row.id, m.url).first());
+  // An item whose picture is this link's keeps it under the link's new address (plans/65).
+  if (m.url !== a.url)
+    await env.DB.prepare("UPDATE relation SET attrs = json_set(attrs, '$.link', ?) WHERE kind = 'member' AND to_id = ? AND json_extract(attrs, '$.link') = ?").bind(m.url, row.id, a.url).run();
   if (have) {
     await env.DB.prepare("DELETE FROM entity_anchor WHERE entity_id = ? AND url = ?").bind(row.id, a.url).run();
   } else {

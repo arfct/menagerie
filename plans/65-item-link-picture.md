@@ -1,6 +1,6 @@
 # A link's picture for one item
 
-_Plan 65. 2026-11-19. Proposed. Builds on [38](38-canonical-pages.md) (an item's own picture), [50](50-anchors.md) (anchors), [51](51-cover-item.md) (the cover item), [56](56-link-sources.md) (recognized and unrecognized links) and [64](64-pictures-from-links.md) (a thing's picture from its links)._
+_Plan 65. 2026-11-19. Built 2026-11-19 (API, web). Builds on [38](38-canonical-pages.md) (an item's own picture), [50](50-anchors.md) (anchors), [51](51-cover-item.md) (the cover item), [56](56-link-sources.md) (recognized and unrecognized links) and [64](64-pictures-from-links.md) (a thing's picture from its links)._
 
 ## Why
 
@@ -29,6 +29,12 @@ A thing's picture comes from its primary link with a picture (plans/64), and it 
 - Exports and the self-contained link (plans/02) carry no pictures today and are unchanged.
 - An editor's choice. Editors can still set the item's own picture by address (plans/38), which replaces an admin's chosen link, as it replaced the shared picture before.
 - An activity entry for the change; changing the own picture never had one.
+
+## As built
+
+- The resolution is one module, `worker/src/collections/picture.ts` (`itemPicture`, `chosenLinks`), read by the item list, the summary's mosaic and cover (a join on the member's `attrs.link`), and `og.png`. The item list makes one more statement only when an item on the page has a chosen link.
+- The choice waits up to 1.5 s for the picture's hash and finishes it in the background past that.
+- Checked on the local dev server with three links inserted into local D1 by hand (a Yelp link, the place's own site, and an unrecognized blog link, each with a picsum picture), since the local Worker doesn't read outside pages: choosing the site's link from the Links tab and from the item menu's chooser changed the item's card and the collection's mosaic, left the same place's card in another collection as it was, and hashed the picture on choosing.
 
 ## Tests
 

@@ -62,7 +62,7 @@ export function itemEntries(o: {
   canEdit: boolean;
   signedIn: boolean;
   collections: CollectionSummary[];
-  /** Admins choose the collection's thumbnail (plans/51). */
+  /** Admins choose the collection's thumbnail (plans/51) and an item's picture from its links (plans/65). */
   admin?: boolean;
   /** The viewer can rank here and has placed this thing (plans/54). */
   canRerank?: boolean;
@@ -160,6 +160,28 @@ export function itemEntries(o: {
         if (!res.ok) return failed(deps, isCover ? "remove the thumbnail" : "set the thumbnail", res);
         deps.revalidate();
         deps.snack(isCover ? "The thumbnail is the mosaic again" : `${e.title ?? "It"} is the thumbnail`);
+      },
+    });
+  }
+  // Which of the thing's links gives the item its picture here (plans/65); the chooser lists the links with pictures.
+  if (o.admin) {
+    out.push({
+      label: "Choose picture…",
+      icon: "image",
+      onSelect: async () => {
+        const res = await call("GET", `/entities/${e.id}/anchors`);
+        const anchors = ((res.data as { anchors?: { url: string; site_name: string | null; domain: string; title: string | null; image_url: string | null; canonical?: boolean }[] } | null)?.anchors ?? []).filter((a) => a.image_url);
+        if (!res.ok || anchors.length === 0) return deps.snack(res.ok ? "None of its links has a picture" : "Could not read its links");
+        const AUTO = "automatic";
+        const options = [
+          { value: AUTO, label: "Automatic", hint: item.link ? "The thing's own picture" : "In use" },
+          ...anchors.map((a) => ({ value: a.url, label: a.site_name || a.domain, hint: item.link === a.url ? "In use" : a.canonical === false ? "Unrecognized" : (a.title ?? undefined) })),
+        ];
+        const picked = await deps.ask.choose({ title: `Picture for ${e.title ?? "this"} here`, options });
+        if (picked === null || picked === (item.link ?? AUTO)) return;
+        const set = await call("PATCH", `/collections/${collection.id}/items/${item.id}`, { link: picked === AUTO ? null : picked });
+        if (!set.ok) return failed(deps, "change the picture", set);
+        deps.revalidate();
       },
     });
   }
