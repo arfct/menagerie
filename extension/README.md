@@ -75,7 +75,7 @@ The side panel is the website (plans/41): a bar with the name, Settings, and Sig
 - Save: `/panel` posts `save`; the panel reads the tab through the content script, builds the share payload, points the frame at `/share`, and sends the payload on its `ready`. Done or cancel points the frame back at `/panel`. Open and browse open a tab.
 - Following the tab: `tabs.onActivated` and `tabs.onUpdated` feed `follow.ts`; a new page or a new title goes to the panel.
 - Sign-in and sign-out stay native: the worker runs the OAuth flow, and the panel watches the token key in `storage.local`. The frame's session comes from the token, exchanged as the share sheet does.
-- Framing: every page of the site may be framed by the Menagerie extensions' origins and no other (`frame-ancestors`), so the panel can show any page the person opens; only `/panel` and `/share` listen to their frame, and only to those origins.
+- Framing: every page of the site may be framed by the Menagerie extensions' origins (`frame-ancestors`), so the panel can show any page the person opens; Hatch's origins may frame it too (plans/66). Only `/panel` and `/share` listen to their frame, and only to the extensions' origins.
 
 The Chrome target declares `side_panel.default_path` (`sidepanel.html`) and the `sidePanel` permission; Vite builds the panel only for `--mode chrome`. To open it: ⌥⇧M (Alt+Shift+M), "Open side panel" in the popup's footer, or the toolbar button's own menu; with the setting "The toolbar button opens: the side panel", the button itself.
 

@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { ApiEnv } from "../api";
 import { nowIso, secret, sha256Hex } from "../db/ids";
 import type { Viewer } from "./viewer";
+import { framedSameSite, SESSION_UPGRADED } from "../framing";
 
 // Browser sessions. The cookie carries a random secret; the table stores its
 // sha256. A session viewer holds every scope and no "via".
@@ -39,16 +40,15 @@ export function readSessionCookie(c: Context<ApiEnv>): string | undefined {
   return getCookie(c, SESSION_COOKIE);
 }
 
+/** SameSite=None over https, so a page framed by Hatch or the extensions keeps the session (plans/66). */
 export function writeSessionCookie(c: Context<ApiEnv>, value: string, expiresAt: string): void {
-  setCookie(c, SESSION_COOKIE, value, {
-    path: "/",
-    httpOnly: true,
-    secure: new URL(c.env.PUBLIC_ORIGIN).protocol === "https:",
-    sameSite: "Lax",
-    expires: new Date(expiresAt),
-  });
+  const secure = new URL(c.env.PUBLIC_ORIGIN).protocol === "https:";
+  const options = { path: "/", httpOnly: true, secure, sameSite: framedSameSite(secure), expires: new Date(expiresAt) } as const;
+  setCookie(c, SESSION_COOKIE, value, options);
+  if (secure) setCookie(c, SESSION_UPGRADED, "1", options);
 }
 
 export function clearSessionCookie(c: Context<ApiEnv>): void {
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
+  deleteCookie(c, SESSION_UPGRADED, { path: "/" });
 }
