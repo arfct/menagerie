@@ -249,16 +249,19 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const signedIn = Boolean(me);
   const collaborators = (data.acl?.grants ?? []).filter((g) => g.principal_kind === "person" && (g.role === "edit" || g.role === "admin")).map((g) => g.principal as { id: string; handle: string; display_name: string; avatar?: string | null }).filter(Boolean);
 
-  const close = () => {
+  const leave = (transition: boolean) => {
     setSelected(new Set());
     // The open item's dialog turns back into its thumbnail (ItemOverlay), which carries the name until the transition is done.
     // Back to the list where the reader left it.
     // The item's tab stays with the item (plans/67).
     const q = new URLSearchParams(search);
     q.delete("tab");
-    void navigate(basePath + (q.size ? `?${q}` : ""), { viewTransition: mode === "item", preventScrollReset: true });
+    void navigate(basePath + (q.size ? `?${q}` : ""), { viewTransition: transition && mode === "item", preventScrollReset: true });
     hero.release();
   };
+  const close = () => leave(true);
+  // A dialog dragged off the screen has already left; growing back into its thumbnail would start from below the screen.
+  const dismiss = () => leave(false);
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
   const heroId = useHero();
   const openSegment = (matches.find((m) => (m.params as { entityId?: string }).entityId)?.params as { entityId?: string } | undefined)?.entityId;
@@ -266,7 +269,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const heroFor = (i: Item) => (i.entity.id === openId ? "none" : heroId === i.entity.id ? "hero" : "auto");
   // Opening an item shows what this list already holds, with no call (plans/17).
   useEffect(() => rememberItems(items), [items]);
-  const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
+  const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close, dismiss };
   // What an embedding host is told (plans/67): the collection, narrowed as shown, and its first things in the order shown.
   const narrowedBy = [tag ? `#${tag}` : null, typeFilter ? typeMeta({ media_type: typeFilter.split(";")[0]!, subtype: typeFilter.split(";")[1] || null }).plural : null, markFilter ? MARK_NAMES[markFilter] : null];
   const inOrder = sectioned ? sections.flatMap((sec) => bySection.get(sec.id) ?? []) : items;
