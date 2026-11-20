@@ -20,8 +20,9 @@ export function linkKeyFor(request: Request, collectionId: string): string | nul
   return readCookie(request, linkKeyCookieName(collectionId));
 }
 
+/** SameSite=None over https, so a framed collection keeps its link key (plans/66). */
 export function setLinkKeyCookie(collectionId: string, key: string, secure: boolean): string {
-  return `${linkKeyCookieName(collectionId)}=${encodeURIComponent(key)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+  return `${linkKeyCookieName(collectionId)}=${encodeURIComponent(key)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=${secure ? "None; Secure" : "Lax"}`;
 }
 
 export function tokenQuery(token: string | null, first = true): string {

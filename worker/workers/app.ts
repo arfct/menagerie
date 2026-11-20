@@ -12,6 +12,8 @@ import { isWorkersDevHost, withHsts, workersDevResponse } from "../src/hosts";
 
 export { TokenRateLimiter } from "../src/auth/ratelimit";
 import { APP_IDS } from "../src/oauth/firstparty";
+import { crossSiteWrite, frameAncestors, sessionUpgrade, withoutAmbientCookies } from "../src/framing";
+import { SESSION_DAYS } from "../src/auth/session";
 import { oauthApp } from "../src/oauth/server";
 import type { Env } from "./env";
 
@@ -31,19 +33,6 @@ const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.reque
 const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi", "www.menagerie.fyi"]);
 
 /** The document's security headers, as plans/13 set them for page-trusted renderers. */
-/**
- * Who may frame a page: the Menagerie browser extensions and nobody else
- * (plans/41). The popup frames the share sheet; the side panel frames /panel
- * and whatever page of the site the person opens from it. Only the bridge
- * pages (/share, /panel) listen to their frame, and only to these origins.
- * Safari's extension origins carry a per-install id, so its scheme stands
- * in, and a Safari frame's payload is acted on only with the extension's own
- * token (app/lib/hostAuth.ts, #224).
- */
-function frameAncestors(): string {
-  return `frame-ancestors chrome-extension://${APP_IDS.chromeExtension} safari-web-extension:`;
-}
-
 function secure(res: Response, env: Env): Response {
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
   const out = new Response(res.body, res);
@@ -71,7 +60,7 @@ function secure(res: Response, env: Env): Response {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com https://appleid.apple.com",
-      frameAncestors(),
+      frameAncestors(APP_IDS.chromeExtension),
     ].join("; "),
   );
   out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -84,7 +73,16 @@ export default {
     const url = new URL(request.url);
     // The workers.dev address is outside the zone's rules (#226); wrangler.jsonc turns it off, and this holds if it comes back.
     if (isWorkersDevHost(url.hostname)) return workersDevResponse();
-    return withHsts(await route(request, env, ctx, url), url);
+    // The session cookie is SameSite=None so a framed page keeps it (plans/66), so a write from another site goes in without it.
+    const req = crossSiteWrite(request, env.PUBLIC_ORIGIN) ? withoutAmbientCookies(request) : request;
+    const res = withHsts(await route(req, env, ctx, url), url);
+    // A session cookie from before plan 66 is Lax; a first-party page load re-sets it as None, once.
+    const upgrade = sessionUpgrade(req, SESSION_DAYS);
+    // A response that sets the session itself (a magic link's sign-in) wins over the old one.
+    if (!upgrade || res.headers.getSetCookie().some((c) => c.startsWith("session="))) return res;
+    const out = new Response(res.body, res);
+    for (const c of upgrade) out.headers.append("set-cookie", c);
+    return out;
   },
   // The daily cron (wrangler.jsonc triggers.crons): Recently deleted past 30 days, expired sign-in rows.
   scheduled,
