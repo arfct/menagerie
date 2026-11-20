@@ -7,6 +7,7 @@ import { entityWrite } from "../server/entities";
 import { collectionWrite } from "../server/collections";
 import type { Entity } from "../lib/types";
 import { Icon } from "./Icon";
+import { useContextMenu } from "./ContextMenu";
 
 // Links (plans/50, plans/55): the pages that define a thing and supply its
 // data, each drawn the way Messages draws a link: the picture across the top,
@@ -76,8 +77,17 @@ export function LinkCard({ anchor: a, onRemove, busy, pick }: { anchor: Anchor; 
   // A picture that fails keeps its blurred thumbnail when it has one (plans/64); without one the card goes text-only.
   const picture = a.image_url && (!broken || a.image_hash);
   const shape = shapeOf(a, measured);
+  // A long press, or a right click, on the card holds its actions (plans/65): the picture choice first.
+  const menu = useContextMenu(() => [
+    ...(pick ? [pick.chosen
+      ? { label: "Use the automatic picture", icon: "image" as const, disabled: pick.busy, onSelect: pick.onReset }
+      : { label: "Use as this item's picture", icon: "image" as const, disabled: pick.busy, onSelect: pick.onChoose }, "separator" as const] : []),
+    { label: "Open link", icon: "open" as const, onSelect: () => void window.open(a.url, "_blank", "noopener,noreferrer") },
+    { label: "Copy link", icon: "link" as const, onSelect: () => void navigator.clipboard?.writeText(a.url) },
+    ...(onRemove ? ["separator" as const, { label: "Remove link", icon: "close" as const, danger: true, disabled: busy, onSelect: onRemove }] : []),
+  ]);
   return (
-    <li className="anchor-card">
+    <li className="anchor-card" {...menu}>
       <a className="link-preview imsg" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
         {picture && (
           <span className={`${shape.className}${a.image_hash ? " has-placeholder" : ""}`} style={{ aspectRatio: shape.ratio, ...placeholder }}>
@@ -92,18 +102,7 @@ export function LinkCard({ anchor: a, onRemove, busy, pick }: { anchor: Anchor; 
           {!picture && <span className="lp-icon" aria-hidden="true"><Icon name="link" /></span>}
         </span>
       </a>
-      {pick && (
-        <div className="anchor-pick">
-          {pick.chosen ? (
-            <>
-              <span className="anchor-pick-mark label-medium"><Icon name="check" />This item's picture</span>
-              <button type="button" className="btn btn-text btn-sm" disabled={pick.busy} onClick={pick.onReset}>Automatic</button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-text btn-sm" disabled={pick.busy} onClick={pick.onChoose}><Icon name="image" />Use for this item</button>
-          )}
-        </div>
-      )}
+      {pick?.chosen && <span className="anchor-pick-mark label-medium"><Icon name="check" />This item's picture</span>}
       {onRemove && (
         <button type="button" className="anchor-remove btn btn-icon" aria-label={`Remove ${site}`} title="Remove this link" disabled={busy} onClick={onRemove}>
           <Icon name="close" />

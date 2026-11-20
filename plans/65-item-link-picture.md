@@ -20,8 +20,7 @@ A thing's picture comes from its primary link with a picture (plans/64), and it 
 
 ## Web
 
-- **Links tab.** For an admin, each link with a picture gets "Use for this item" under its card. The link in use is marked "This item's picture" and offers "Automatic", which goes back to the thing's own picture.
-- **Item menu.** "Choose picture…" for admins, next to "Use as thumbnail": a chooser with "Automatic" and each of the thing's links with a picture, by site, the one in use hinted. Rows stay one line.
+- **On the link.** A long press on a link card, or a right click, opens its context menu (plans/31). For an admin, on a link with a picture, its first row is "Use as this item's picture", or "Use the automatic picture" on the link in use, which goes back to the thing's own picture. The menu also holds Open link, Copy link and, where allowed, Remove link. The link in use is marked "This item's picture" under its card. The choice lives only on the link: there are no buttons on the card and no row in the item's menu.
 
 ## Not in this plan
 

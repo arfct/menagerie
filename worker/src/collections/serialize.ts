@@ -11,7 +11,7 @@ import { marksAndOverrides } from "../entities/override";
 import { commentCounts } from "../comments/routes";
 import { heartCounts, heartKey, noReactions, type Reactions } from "../hearts/store";
 import { firstPartyClientFor } from "../oauth/firstparty";
-import { partsOf, resolve as resolveType, sizedImage } from "@menagerie/spec/catalog";
+import { partsOf, resolve as resolveType } from "@menagerie/spec/catalog";
 import { collectionIdPath } from "../slug";
 import { chosenLinks, itemPicture, linkKey, type LinkPicture } from "./picture";
 
