@@ -15,6 +15,7 @@ import { useContextMenu, useMenuDeps } from "./ContextMenu";
 import { collectionEntries } from "../lib/menus";
 import type { NavCollection } from "../server/session";
 import { Icon } from "./Icon";
+import { SignIn } from "./SignIn";
 import { DndProvider, useRailTarget } from "./ItemDnd";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
@@ -116,7 +117,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
                 </Menu>
               </div>
             ) : (
-              !bare && <Link to={`/login?next=${encodeURIComponent(pathname)}`} className="btn btn-filled">Sign in</Link>
+              !bare && <SignIn next={pathname} className="btn btn-filled">Sign in</SignIn>
             )}
           </div>
         </header>

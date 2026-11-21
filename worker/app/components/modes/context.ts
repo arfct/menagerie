@@ -36,13 +36,17 @@ export interface CollectionSearch {
   token?: string;
   /** The items' order for this visit (position, added, updated, name); the collection's default when absent. */
   sort?: string;
+  /** The open item's tab (plans/67): links, or details when absent. */
+  tab?: string;
+  /** The collection's comment thread is open (plans/67). */
+  comments?: string;
 }
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 export function collectionSearch(s: Record<string, unknown>): CollectionSearch {
   const out: CollectionSearch = {};
-  for (const k of ["view", "tag", "type", "mark", "edit", "token", "sort"] as const) {
+  for (const k of ["view", "tag", "type", "mark", "edit", "token", "sort", "tab", "comments"] as const) {
     const v = str(s[k]);
     if (v !== undefined) out[k] = v;
   }

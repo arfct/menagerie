@@ -10,6 +10,7 @@ import { PageActions } from "../components/PageActions";
 import { PageHeader } from "../components/PageHeader";
 import { SaveAnywhere } from "../components/SaveAnywhere";
 import { plural } from "../lib/format";
+import { collectionsView, useEmbedContext } from "../lib/embedContext";
 import { titleHead } from "../lib/meta";
 import { Link } from "../lib/nav";
 import { collectionsPageQuery } from "../lib/queries";
@@ -39,6 +40,7 @@ function Collections() {
   const keep = useAction(saveCollectionsSort, { scope: "collections" });
   // A choice lasts for the visit, in the address; saving keeps it as the person's own (plans/11).
   const choose = (s: CollectionSort) => void navigate({ search: { sort: s === savedSort ? undefined : s }, replace: true, resetScroll: false });
+  useEmbedContext(collectionsView("Collections", [...own, ...shared, ...followed].map((c) => ({ id: c.id, name: c.title, saved: c.kind === "saved" }))));
   const things = own.reduce((n, c) => n + c.item_count, 0);
   const totals = [`${plural(things, "thing")} in all`, shared.length ? `${shared.length} shared with you` : null, followed.length ? `${followed.length} followed` : null].filter(Boolean).join(", ");
   return (

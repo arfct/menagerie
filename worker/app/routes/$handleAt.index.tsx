@@ -7,6 +7,7 @@ import { Menu, MenuItem } from "../components/Menu";
 import { useAction } from "../lib/action";
 import { friendLinkHead, originOf } from "../lib/meta";
 import { Link } from "../lib/nav";
+import { personView, useEmbedContext } from "../lib/embedContext";
 import { personQuery } from "../lib/queries";
 import { openFriendLink, personWrite } from "../server/people";
 import { useRoot } from "../lib/session";
@@ -44,6 +45,7 @@ function PersonPage() {
   const act = useAction(personWrite, { extra: { handle: p.handle }, scope: "person" });
   const own = me?.id === p.id;
   const r = p.relationship;
+  useEmbedContext(personView({ handle: p.handle, name: p.display_name }, collections.map((c) => ({ id: c.id, name: c.title }))));
   return (
     <main className="page">
       <header className="h-card flex max-w-3xl flex-col items-start gap-3 pt-4 sm:pt-8">
