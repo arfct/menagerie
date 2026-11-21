@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAction } from "../lib/action";
 import { Link } from "../lib/nav";
 import { collectionWrite } from "../server/collections";
@@ -15,6 +15,7 @@ import { canRender, DraftDrawing, drawsMap, entryFor, Renderer } from "./Rendere
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
+import { SignIn } from "./SignIn";
 import { Links, useAnchors } from "./Anchors";
 import { useRoot } from "../lib/session";
 import { makeFromPath, makesFrom } from "../lib/madeFrom";
@@ -97,7 +98,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const [editingSource, setEditingSource] = useState(false);
   const [editingPicture, setEditingPicture] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
-  const search = useSearch({ strict: false }) as { edit?: string };
+  const search = useSearch({ strict: false }) as { edit?: string; tab?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
   const [draft, setDraft] = useState<Draft | null>(null);
   const canEditThing = Boolean(canEditNote && item && collectionId && canRender(e, "edit"));
@@ -122,7 +123,10 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   // Details and Links (plans/55): the thing and what you can do with it, and the pages it comes from, as their link previews.
   const links = useAnchors(e);
   const linkCount = links.data?.anchors.length ?? 0;
-  const [tab, setTab] = useState<"details" | "links">("details");
+  // The tab is in the address (?tab=links, plans/67), replaced so Back still leaves the thing, and a reload comes back to it.
+  const navigate = useNavigate();
+  const tab: "details" | "links" = search.tab === "links" ? "links" : "details";
+  const setTab = (t: "details" | "links") => void navigate({ search: (prev: Record<string, unknown>) => ({ ...prev, tab: t === "links" ? "links" : undefined }), replace: true, resetScroll: false } as never);
   const showTabs = !editing && (signedIn || linkCount > 0);
   const columns = !editing && drawsMap(e);
 
@@ -187,7 +191,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         ) : (
           <>
             <span className="grow" />
-            <Link to={`/login?next=/e/${e.id}`} className="btn item-action"><Icon name="person" />Sign in to save</Link>
+            <SignIn next={`/e/${e.id}`} className="btn item-action"><Icon name="person" />Sign in to save</SignIn>
           </>
         )}
         {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}

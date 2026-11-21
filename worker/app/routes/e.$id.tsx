@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { EntityDetail, provenanceOf } from "../components/EntityDetail";
 import { Icon } from "../components/Icon";
 import { drawsMap } from "../components/Renderer";
+import { thingView, useEmbedContext } from "../lib/embedContext";
 import { entityHead } from "../lib/meta";
 import { entityQuery } from "../lib/queries";
 import { typeMeta } from "../lib/types";
@@ -11,6 +12,8 @@ import { typeMeta } from "../lib/types";
 // EntityDetail.
 
 export const Route = createFileRoute("/e/$id")({
+  // The thing's tab (plans/67), read by EntityDetail.
+  validateSearch: (s: Record<string, unknown>): { tab?: "links" } => (s.tab === "links" ? { tab: "links" } : {}),
   loader: ({ context, params }) => context.queryClient.fetchQuery(entityQuery(params.id)),
   head: ({ loaderData }) => (loaderData ? entityHead(loaderData.entity, true) : { meta: [{ title: "Not found" }] }),
   component: EntityPage,
@@ -18,6 +21,8 @@ export const Route = createFileRoute("/e/$id")({
 
 function EntityPage() {
   const { entity: e, marks, friends, collections, signedIn, linkExport } = Route.useLoaderData();
+  const { tab } = Route.useSearch();
+  useEmbedContext(thingView({ id: e.id, name: e.title ?? typeMeta(e).label }, tab ?? "details"));
   return (
     <main className={`page ${drawsMap(e) ? "max-w-6xl" : "max-w-3xl"}`}>
       <header className="page-header">

@@ -7,6 +7,22 @@
 // so a write that arrives cross-site loses its session and link-key cookies
 // here instead (crossSiteWrite, withoutAmbientCookies).
 
+/**
+ * The embedding hosts, as CSP host sources: who may frame the site besides
+ * the extensions, and who a framed page tells what is on screen (plans/67).
+ */
+export const EMBED_HOSTS: readonly string[] = [
+  // Hatch's production origins. www.muse.ai only redirects to muse.ai.
+  "https://muse.ai",
+  "https://production.museai.com",
+  "https://agent.meta.ai",
+  // Hatch's PR previews.
+  "https://*.preview.museai.com",
+  "https://*.preview.muse.ai",
+  // Hatch's local development, on ports 3000 to 3005.
+  "http://localhost:*",
+];
+
 /** The Chrome extension's pinned id (APP_IDS.chromeExtension in src/oauth/firstparty.ts). */
 export function frameAncestors(chromeExtensionId: string): string {
   return [
@@ -14,16 +30,29 @@ export function frameAncestors(chromeExtensionId: string): string {
     // The extensions (plans/41). Safari's ids are per install, so its scheme stands in.
     `chrome-extension://${chromeExtensionId}`,
     "safari-web-extension:",
-    // Hatch's production origins. www.muse.ai only redirects to muse.ai.
-    "https://muse.ai",
-    "https://production.museai.com",
-    "https://agent.meta.ai",
-    // Hatch's PR previews.
-    "https://*.preview.museai.com",
-    "https://*.preview.muse.ai",
-    // Hatch's local development, on ports 3000 to 3005.
-    "http://localhost:*",
+    ...EMBED_HOSTS,
   ].join(" ");
+}
+
+/**
+ * Whether an origin is one of the embedding hosts, read as CSP reads a host
+ * source: `*.` is any subdomain (not the bare domain), `:*` any port, and a
+ * source without a port means the scheme's default one.
+ */
+export function isEmbedHost(origin: string): boolean {
+  return EMBED_HOSTS.some((source) => sourceMatches(source, origin));
+}
+
+function sourceMatches(source: string, origin: string): boolean {
+  const m = /^(https?):\/\/(\*\.)?([a-z0-9.-]+)(?::(\*|\d+))?$/.exec(source);
+  const o = /^(https?):\/\/([a-z0-9.-]+)(?::(\d+))?$/.exec(origin);
+  if (!m || !o) return false;
+  const [, scheme, wild, host, port] = m;
+  const [, oScheme, oHost, oPort] = o;
+  if (scheme !== oScheme) return false;
+  if (wild ? !(oHost!.endsWith(`.${host}`) && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(oHost!.slice(0, -host!.length - 1))) : oHost !== host) return false;
+  if (port === "*") return true;
+  return (oPort ?? "") === (port ?? "");
 }
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);

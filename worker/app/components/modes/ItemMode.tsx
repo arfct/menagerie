@@ -15,6 +15,7 @@ import { drawsMap } from "../Renderer";
 import { Icon } from "../Icon";
 import { ItemOverlay } from "../ItemOverlay";
 import { useCollectionContext } from "./context";
+import { itemView, useEmbedContext } from "../../lib/embedContext";
 
 // The open item, a child of its list (plans/10, URLs): a dialog over the
 // list, grown from the clicked thumbnail by a view transition, with previous
@@ -44,6 +45,9 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
   const marks = item ? (item.marks ?? null) : loadedMarks;
   const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true, preventScrollReset: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
+  // The open item speaks over its collection to an embedding host (plans/67).
+  const tab = new URLSearchParams(search).get("tab") === "links" ? "links" : "details";
+  useEmbedContext(itemView({ entityId: entity.id, itemId: item?.id ?? null, name: entity.title ?? typeMeta(entity).label }, { id: ctx.data.collection.id, name: ctx.data.collection.title, saved: ctx.data.savedMode }, tab), 2);
   const drop = () => {
     if (!item) return;
     void act.submit({ intent: "remove", item_id: item.id });
