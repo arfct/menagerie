@@ -49,6 +49,10 @@ import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edg
 
 export type { View } from "./modes/context";
 import { Heart } from "./Heart";
+import { SignIn } from "./SignIn";
+import { collectionView, useEmbedContext } from "../lib/embedContext";
+
+const MARK_NAMES = { want: "Want", done: "Done", own: "Own", like: "Liked" } as const;
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
 const asView = (v: string | null | undefined): View | null => (v === "map" ? "many" : v === "ranked" ? "list" : v === "list" || v === "grid" || v === "many" || v === "stack" ? v : null);
 
@@ -164,7 +168,12 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // The row the pointer is on, which the side map centers (Handle.focus).
   const [pointed, setPointed] = useState<string | null>(null);
   // The collection's thread (plans/22) stands at the page's right edge while open; the band's count follows it.
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  // In the address (?comments=1, plans/67), replaced, so a reload reopens it.
+  const commentsOpen = params.comments === "1";
+  const setCommentsOpen = (open: boolean | ((v: boolean) => boolean)) => {
+    const next = typeof open === "function" ? open(commentsOpen) : open;
+    void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, comments: next ? "1" : undefined }), replace: true, resetScroll: false } as never);
+  };
   const [commentCount, setCommentCount] = useState<number | null>(null);
   // Who changed what, as a dialog: opened from the More menu on a phone, where the caption's "Updated …" isn't.
   const [changesOpen, setChangesOpen] = useState(false);
@@ -243,7 +252,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     setSelected(new Set());
     // The open item's dialog turns back into its thumbnail (ItemOverlay), which carries the name until the transition is done.
     // Back to the list where the reader left it.
-    void navigate(basePath + search, { viewTransition: mode === "item", preventScrollReset: true });
+    // The item's tab stays with the item (plans/67).
+    const q = new URLSearchParams(search);
+    q.delete("tab");
+    void navigate(basePath + (q.size ? `?${q}` : ""), { viewTransition: mode === "item", preventScrollReset: true });
     hero.release();
   };
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
@@ -253,6 +265,10 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // Opening an item shows what this list already holds, with no call (plans/17).
   useEffect(() => rememberItems(items), [items]);
   const ctx: CollectionContext = { data, items, view, selected, setSelected, collections, close };
+  // What an embedding host is told (plans/67): the collection, narrowed as shown, and its first things in the order shown.
+  const narrowedBy = [tag ? `#${tag}` : null, typeFilter ? typeMeta({ media_type: typeFilter.split(";")[0]!, subtype: typeFilter.split(";")[1] || null }).plural : null, markFilter ? MARK_NAMES[markFilter] : null];
+  const inOrder = sectioned ? sections.flatMap((sec) => bySection.get(sec.id) ?? []) : items;
+  useEmbedContext(collectionView({ id: c.id, name: c.title, saved: savedMode }, inOrder.slice(0, 19).map((i) => ({ id: i.id, name: i.entity.title ?? typeMeta(i.entity).label })), narrowedBy));
   const setView = (v: View) => {
     const view = v === defaultView(c, many, display) ? undefined : v;
     void setSearch({ search: (prev: Record<string, unknown>) => ({ ...prev, view }), replace: true } as never);
@@ -536,7 +552,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                 {collaborators.length > 0 && (admin && !savedMode
                   ? <Link to={`${basePath}/share${search}`} className="band-people rounded-full" aria-label="Who has access" title="Who has access" viewTransition><AvatarGroup people={collaborators} size={28} /></Link>
                   : <span className="band-people"><AvatarGroup people={collaborators} size={28} /></span>)}
-                {!signedIn && <Link to={`/login?next=${encodeURIComponent(basePath)}`} className="btn btn-filled mr-2">Sign in to save</Link>}
+                {!signedIn && <SignIn next={basePath} className="btn btn-filled mr-2">Sign in to save</SignIn>}
               </>
             }
             add={canEdit ? <AddPopover collection={c} collections={collections} /> : undefined}

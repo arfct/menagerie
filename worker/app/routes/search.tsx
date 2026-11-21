@@ -4,6 +4,7 @@ import { Avatar } from "../components/Avatar";
 import { CollectionCard } from "../components/Cards";
 import { Thumb } from "../components/Cover";
 import { LoadMore } from "../components/LoadMore";
+import { searchView, useEmbedContext } from "../lib/embedContext";
 import { titleHead } from "../lib/meta";
 import { Link, useGo } from "../lib/nav";
 import { searchQuery } from "../lib/queries";
@@ -34,6 +35,9 @@ export const Route = createFileRoute("/search")({
 function Search() {
   const data = Route.useLoaderData();
   const go = useGo();
+  // What an embedding host is told (plans/67): the query, then what the page shows first.
+  const shown = data.within ? Infinity : FIRST;
+  useEmbedContext(searchView(data.q, (data.collections?.items ?? []).slice(0, shown).map((c) => ({ id: c.id, name: c.title })), data.sections.flatMap((s) => s.items.slice(0, shown)).map((h) => ({ id: h.entity.id, name: h.entity.title ?? typeMeta(h.entity).label }))));
   const live = (value: string) => go(value.trim() ? `/search?q=${encodeURIComponent(value)}` : "/search", { replace: true, preventScrollReset: true });
   return (
     <main className="page">

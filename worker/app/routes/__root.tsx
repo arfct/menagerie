@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation, useRouter } from "@tanstack/react-router";
+import { useEffect, type ReactNode } from "react";
 import appCss from "../app.css?url";
 import { AgentDialogProvider } from "../components/AgentDialog";
 import { AskProvider } from "../components/Ask";
@@ -8,8 +9,10 @@ import { BackSwipe } from "../components/BackSwipe";
 import { ContextMenuProvider } from "../components/ContextMenu";
 import { Shell } from "../components/Shell";
 import { SnackbarProvider } from "../components/Snackbar";
+import { startEmbedContext } from "../lib/embedContext";
+import { installFramedLinks } from "../lib/framed";
 import { Link } from "../lib/nav";
-import { sessionQuery } from "../lib/queries";
+import { afterWrite, sessionQuery } from "../lib/queries";
 import { RAIL_SCRIPT } from "../lib/rail";
 import { THEME_SCRIPT } from "../lib/theme";
 import { isRootPath } from "../lib/urls";
@@ -69,6 +72,11 @@ const BARE = new Set(["/login"]);
 function App() {
   const { pathname } = useLocation();
   const session = Route.useLoaderData();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  // An embedding host hears what is on screen, and links that would navigate a frame open a new tab (plans/67).
+  useEffect(() => startEmbedContext(router.history), [router]);
+  useEffect(() => installFramedLinks(() => void afterWrite(queryClient, router, "all")), [queryClient, router]);
   return (
     <SnackbarProvider>
       <AskProvider>
