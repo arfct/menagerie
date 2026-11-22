@@ -13,6 +13,11 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
+    // The feedback sheet, copied from arfct/ops plugins/artifact/skills/feedback (#253).
+    files: ["worker/app/lib/feedback/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ["renderers/scripts/**/*.js"],
     languageOptions: { globals: { ...globals.browser, el: "readonly" } },
   },

@@ -35,4 +35,8 @@ export interface Env {
   ADMIN_TOKEN?: string;
   /** "1" enables POST /api/auth/dev on a localhost origin. */
   DEV_LOGIN?: string;
+  /** Comma-separated handles that see "Send feedback" (#253); empty shows it to nobody outside `npm run dev`. */
+  FEEDBACK_HANDLES?: string;
+  /** The feedback relay's origin, allowed in connect-src and handed to the sheet (#253). */
+  FEEDBACK_RELAY?: string;
 }
