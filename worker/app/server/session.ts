@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { apiCall, env } from "../lib/api.server";
+import { feedbackEnabled } from "../lib/feedback/gate";
 import type { Person } from "../lib/types";
 
 // The viewer and the rail (plans/23): what every page needs, loaded once
@@ -18,10 +19,14 @@ export interface Session {
   origin: string;
   renderOrigin: string;
   devLogin: boolean;
+  /** Whether the viewer sees "Send feedback" (#253). */
+  feedback: boolean;
+  /** Where the feedback sheet sends reports. */
+  feedbackRelay: string;
 }
 
 export const getSession = createServerFn().handler(async (): Promise<Session> => {
   const [me, nav] = await Promise.all([apiCall<Person>("/me"), apiCall<{ collections: NavCollection[]; waiting: { friends: number; inbox: number } }>("/me/nav")]);
   const e = env();
-  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], waiting: nav.ok ? nav.data.waiting.friends : 0, inbox: nav.ok ? nav.data.waiting.inbox : 0, origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1" };
+  return { me: me.ok ? me.data : null, nav: nav.ok ? nav.data.collections : [], waiting: nav.ok ? nav.data.waiting.friends : 0, inbox: nav.ok ? nav.data.waiting.inbox : 0, origin: e.PUBLIC_ORIGIN, renderOrigin: e.RENDER_ORIGIN, devLogin: e.DEV_LOGIN === "1", feedback: feedbackEnabled(e.FEEDBACK_HANDLES, me.ok ? me.data.handle : undefined, import.meta.env.DEV), feedbackRelay: e.FEEDBACK_RELAY ?? "https://feedback.artifact.com" };
 });
