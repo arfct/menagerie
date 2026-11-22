@@ -338,7 +338,7 @@ describe("emailed invites (plans/44)", () => {
     const { token } = await invite(a, list.id as string, email, "comment");
     const res = await call("POST", `/auth/invite/${token}`);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`/welcome?next=${encodeURIComponent(`/c/${list.id}`)}`);
+    expect(res.headers.get("location")).toBe(`/welcome?next=${encodeURIComponent(`/c/picnic-${(list.id as string).toLowerCase()}`)}`);
     const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
     expect((await call("GET", `/collections/${list.id}`, { headers: { cookie } })).json.role).toBe("comment");
     expect((await call("POST", `/auth/invite/${token}`)).status).toBe(404);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonicalThingPath, collectionBase, entityPath, itemPathIn } from "../app/lib/urls";
 import { slugify } from "../src/collections/store";
-import { idOfSegment, thingSegment, titleSlug } from "../src/slug";
+import { collectionIdPath, idOfSegment, thingSegment, titleSlug } from "../src/slug";
 
 // Title slugs (plans/68): a thing's address carries its title before its id,
 // and every older form (the bare id, an earlier title) still finds it.
@@ -62,5 +62,12 @@ describe("thingSegment and idOfSegment", () => {
     expect(path).toBe(`/@ty/ramen/e/ichiran-shibuya-${id}`);
     expect(collectionBase(path)).toBe("/@ty/ramen");
     expect(collectionBase(`/saved/e/${ID}`)).toBe("/saved");
+  });
+
+  it("gives a collection's permanent address its title before its id", () => {
+    expect(collectionIdPath({ id: ID, title: "Tokyo ramen" })).toBe(`/c/tokyo-ramen-${id}`);
+    expect(collectionIdPath({ id: ID, title: "一蘭" })).toBe(`/c/${id}`);
+    // A guessed slug with no id stays a slug, for /c/{slug}.
+    expect(idOfSegment("tokyo-ramen")).toBe("tokyo-ramen");
   });
 });

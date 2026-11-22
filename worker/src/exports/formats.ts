@@ -4,7 +4,7 @@ import { descriptionOf, parseBody, sectionIdOf, sectionsOf, type CollectionRow, 
 import { getPerson } from "../auth/people";
 import { getEntity, readBytes, type EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
-import { thingSegment } from "../slug";
+import { collectionIdPath, thingSegment } from "../slug";
 
 // export_collection (plans/05, Promises): JSON, GeoJSON, KML, CSV, markdown,
 // and the ephemeral link. The JSON form is the collection with every item's bytes
@@ -59,7 +59,7 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
       media_type: LIST_MEDIA_TYPE,
       kind: row.subtype,
       id: row.id,
-      url: `${origin}/c/${row.id}`,
+      url: `${origin}${collectionIdPath({ id: row.id, title: body.title })}`,
       name: body.title,
       description: descriptionOf(body) ?? undefined,
       // The sections as written (plans/30); each item names its own.

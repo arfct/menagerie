@@ -12,11 +12,12 @@ const CANONICAL = `${ORIGIN}/@ty/recasts`;
 const CID = "01M7GWKV6XZ4A6XBGT5BQ3FMMB";
 const EID = "01M7GWKVZS2SMXARPND7YV3FEJ";
 const SEG = `rope-recast-${EID.toLowerCase()}`;
+const CSEG = `recasts-${CID.toLowerCase()}`;
 
 const recast = { id: EID, media_type: "application/ld+json", subtype: "DreamCast", title: "Rope, recast", body: JSON.stringify(rope), preview_url: null } as unknown as Entity;
 
 function collectionWith(madeBy: { handle: string; display_name: string } | null, image: string | null = null) {
-  return { id: CID, items: [{ id: "item", entity: recast, made_by: madeBy, image }] } as unknown as Collection;
+  return { id: CID, title: "Recasts", items: [{ id: "item", entity: recast, made_by: madeBy, image }] } as unknown as Collection;
 }
 
 describe("itemShareUrl", () => {
@@ -27,8 +28,9 @@ describe("itemShareUrl", () => {
 
   it("carries the link key through the permanent form when access is by link", () => {
     const link = `${ORIGIN}/c/${CID}?key=abc-123`;
-    expect(itemShareUrl({ canonical: CANONICAL, collectionId: CID, entityId: EID, title: "Rope, recast", link })).toBe(`${ORIGIN}/c/${CID}/e/${SEG}?key=abc-123`);
-    expect(itemShareUrl({ canonical: CANONICAL, collectionId: CID, entityId: EID, title: "Rope, recast", token: "from-visit" })).toBe(`${ORIGIN}/c/${CID}/e/${SEG}?key=from-visit`);
+    expect(itemShareUrl({ canonical: CANONICAL, collectionId: CID, collectionTitle: "Recasts", entityId: EID, title: "Rope, recast", link })).toBe(`${ORIGIN}/c/${CSEG}/e/${SEG}?key=abc-123`);
+    expect(itemShareUrl({ canonical: CANONICAL, collectionId: CID, collectionTitle: "Recasts", entityId: EID, title: "Rope, recast", token: "from-visit" })).toBe(`${ORIGIN}/c/${CSEG}/e/${SEG}?key=from-visit`);
+    expect(itemShareUrl({ canonical: CANONICAL, collectionId: CID, entityId: EID, token: "k" })).toBe(`${ORIGIN}/c/${CID.toLowerCase()}/e/${EID.toLowerCase()}?key=k`);
   });
 });
 
@@ -55,6 +57,6 @@ describe("itemShareHead", () => {
     const head = itemShareHead(recast, [{ loaderData: { collection: collectionWith(null, "https://example.com/mine.jpg"), canonical: CANONICAL, token: "k" } }]);
     expect(tag(head, "og:image")).toEqual(["https://example.com/mine.jpg"]);
     expect(tag(head, "og:image:alt")).toEqual(["Rope, recast"]);
-    expect(tag(head, "og:url")).toEqual([`${ORIGIN}/c/${CID}/e/${SEG}?key=k`]);
+    expect(tag(head, "og:url")).toEqual([`${ORIGIN}/c/${CSEG}/e/${SEG}?key=k`]);
   });
 });

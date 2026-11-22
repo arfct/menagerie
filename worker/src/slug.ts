@@ -32,8 +32,13 @@ export function thingSegment(e: { id: string; title?: string | null }): string {
 
 const ID_TAIL = /(?:^|-)([0-9a-hjkmnp-tv-z]{26})$/i;
 
-/** The id a thing's segment ends with, in the stored (uppercase) form; any other segment comes back as given, so an unknown id still reads as not found. */
+/** The id a thing's or collection's segment ends with, in the stored (uppercase) form; any other segment comes back as given, so an unknown id still reads as not found. */
 export function idOfSegment(segment: string): string {
   const m = ID_TAIL.exec(segment);
   return m ? m[1]!.toUpperCase() : segment;
+}
+
+/** A collection's permanent address (plans/68): `/c/{title-slug}-{id}`. It works for anyone the collection is shared with, after a rename, and after the owner is gone, and redirects to the readable form. */
+export function collectionIdPath(c: { id: string; title?: string | null }): string {
+  return `/c/${thingSegment(c)}`;
 }

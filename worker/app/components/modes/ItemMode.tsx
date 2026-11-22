@@ -111,7 +111,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
         onRemove={remove}
         menuInHeader
         // Saved is its owner's alone, so an address from it opens for no one else.
-        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, entityId: entity.id, title: entity.title, link: ctx.data.acl?.link, token: ctx.data.token })}
+        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, collectionTitle: ctx.data.collection.title, entityId: entity.id, title: entity.title, link: ctx.data.acl?.link, token: ctx.data.token })}
       />
     </ItemOverlay>
     </>

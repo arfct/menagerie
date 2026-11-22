@@ -1,10 +1,10 @@
-import { idOfSegment, thingSegment } from "../../src/slug";
+import { collectionIdPath, idOfSegment, thingSegment } from "../../src/slug";
 import type { CollectionSummary } from "./types";
 
-export { idOfSegment, thingSegment };
+export { collectionIdPath, idOfSegment, thingSegment };
 
 // Addresses (plans/10, URLs). A collection's readable form is canonical;
-// /c/{id} is the permanent form and redirects; Saved is its own root.
+// /c/{title-slug}-{id} is the permanent form and redirects; Saved is its own root.
 
 export function collectionPath(c: Pick<CollectionSummary, "kind" | "slug" | "owner" | "id">, viewerIsOwner = true): string {
   if (c.kind === "saved" && viewerIsOwner) return "/saved";

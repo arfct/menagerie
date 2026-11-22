@@ -1,4 +1,4 @@
-import { thingSegment } from "../../src/slug";
+import { collectionIdPath, thingSegment } from "../../src/slug";
 
 // Sending one item's address to someone (a Recast to a friend over
 // iMessage): through the system share sheet where the browser has one
@@ -31,12 +31,12 @@ export async function shareLink(url: string, title: string): Promise<Shared> {
 /**
  * The address an item in a collection is shared at. Where access is by link,
  * the collection's permanent link with the item's path after it
- * (`/c/{id}/e/{entity}?key=…`), which trades the key for a cookie and lands on
+ * (`/c/{title-slug}-{id}/e/{title-slug}-{entity}?key=…`, plans/68), which trades the key for a cookie and lands on
  * the item, so whoever opens it can see it; `link` is that link as the share
  * settings give it, `token` the key the viewer came in with. Otherwise the
  * item's page in the collection.
  */
-export function itemShareUrl(o: { canonical: string; collectionId: string; entityId: string; title?: string | null; link?: string | null; token?: string | null }): string {
+export function itemShareUrl(o: { canonical: string; collectionId: string; collectionTitle?: string | null; entityId: string; title?: string | null; link?: string | null; token?: string | null }): string {
   const segment = thingSegment({ id: o.entityId, title: o.title });
   const origin = new URL(o.canonical).origin;
   let key = o.token ?? null;
@@ -47,5 +47,5 @@ export function itemShareUrl(o: { canonical: string; collectionId: string; entit
       key = null;
     }
   }
-  return key ? `${origin}/c/${o.collectionId}/e/${segment}?key=${encodeURIComponent(key)}` : `${o.canonical}/e/${segment}`;
+  return key ? `${origin}${collectionIdPath({ id: o.collectionId, title: o.collectionTitle })}/e/${segment}?key=${encodeURIComponent(key)}` : `${o.canonical}/e/${segment}`;
 }
