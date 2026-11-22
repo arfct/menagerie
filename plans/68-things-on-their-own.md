@@ -62,7 +62,7 @@ The pieces that already exist:
 3. **Without a Wikidata item, the source's own id joins.** A place joins on `google-place:` (Maps, then Yelp, Tripadvisor, and OpenTable through the place they name, plan 38), and a person on `imdb:nm…`. A link that names no id is kept on the thing as an anchor and never joins two things.
 4. **The type comes from the item, not the page.** Wikidata's `P31` maps to the catalog's class (film Q11424 → Movie, human Q5 → Person, and so on, a table in `spec/vocab/`), so a Knowledge Graph link is a film without the caller's `expect`, and an IMDb page that refuses the fetcher is still a film. A page's own JSON-LD comes second and the Knowledge Graph's subtitle third.
 5. **Rotten Tomatoes and TCM become link sources**, as two rows (plan 56: data, no deploy): Rotten Tomatoes `/m/<slug>` and `/tv/<slug>`, TCM `/watchtcm/titles/<n>` and `/tcmdb/title/<n>/…`. TCM's second form is a guess until a page is read.
-6. **Who may anchor a public record: anyone signed in.** `holdsEntity` widens for public records to the row's owner, anyone holding it in a collection, and anyone with a mark on it. Anchors already never change identity (#228, plan 50 as amended by 56), each carries its author, and only the author removes theirs. This is the decision most open to the owner (Open, 1).
+6. **Who may anchor a public record** (settled by the owner, 2026-11-21). A link from a recognized source: anyone signed in. Decision 11 and the conflict check guard it, and anchors never change identity (#228, plan 50 as amended by 56). An unrecognized link: the row's owner, anyone holding it in a collection, or anyone with a mark on it, because it is any URL and everyone sees it. Each anchor carries its author, and only the author removes theirs.
 7. **One call makes a thing from links.** `resolve_entity` takes `hint.urls` (up to 10) and answers one candidate with `anchors`: each link with `joined`, `unrecognized`, or `conflict` and the item it named. `create_entity` takes `anchors: [url]` and adds them in the same call, so an agent makes the film in two calls and the web in one round. This is generic over types, as plan 63 wants.
 8. **The web gets "New thing from links".** On `/add`, pasting more than one link onto lines of their own offers "Make one thing from these" beside the existing save. It shows the candidate and each link's state, then creates the thing and opens `/e/:id`. No collection picker; "Add to a collection" stays on the thing's page.
 9. **`/e/:id` is the share.** It gets the Share button (`shareLink` with its canonical URL), the Links tab signed out as well as signed in, and the share image the item pages already use (`entityHead` with the anchor's picture when the thing has none). A public record with a canonical anchor drops `noindex`; one without stays `noindex`.
@@ -96,7 +96,7 @@ The pieces that already exist:
         anchors: { type: array, maxItems: 10, items: { type: string, format: uri } }  # new
 /entities/{id}/anchors:
   post:
-    description: "A public record: anyone signed in (decision 6). Anything else: someone who holds it in a collection of theirs, as now."
+    description: "A public record: anyone signed in for a link from a recognized source; its owner, a holder, or someone who marked it for any other link (decision 6). Anything else: someone who holds it in a collection of theirs, as now."
 ```
 
 `link_source` gains `wikidata_property TEXT` and `title_pattern TEXT`, with a migration that fills the rows named in decisions 2 and 11 and adds Rotten Tomatoes and TCM. `entity_anchor` gains `title_checked INTEGER` (1, 0 for `title_unread`, null for links added by hand).
@@ -107,7 +107,7 @@ The pieces that already exist:
 2. **Join through Wikidata.** The migration, `P646` and `P31` in `worker/src/wikidata/things.ts`, and the IMDb, Rotten Tomatoes, and TCM URL rules.
 3. **Titles on source-id joins** (decision 11): a pure `titlesMatch(name, linkTitle)` in `worker/src/entities/`, unit-tested on its own, and `title_pattern` per source.
 4. **`hint.urls` and `anchors`.** Spec first, then the resolver and `createEntity`; regenerate `spec/generated`.
-5. **Anchoring a public record without a collection** (decision 6), after the owner's answer to Open 1.
+5. **Anchoring a public record without a collection** (decision 6).
 6. **`/e/:id`:** Share, the Links tab signed out, `noindex` by decision 9, the share image.
 7. **`/add`:** "Make one thing from these", and "Made by you".
 8. **iOS and Android** open `/e/:id` in their web host; nothing native changes.
@@ -132,11 +132,11 @@ With the four links from the owner's test as fixtures (their Wikidata answers re
 
 The agent's recommendation for each, given in the thread on 2026-11-21, follows it.
 
-1. **Who may anchor a public record** (decision 6): anyone signed in, or only its creator and the people who hold or marked it. The first lets a friend add the TCM link to your film; the second keeps the current rule's shape. Recommended: anyone signed in for links from a recognized source, which decision 11 and the conflict check already guard; the current rule for unrecognized links, which are any URL shown to everyone.
+1. Settled 2026-11-21: who may anchor a public record is decision 6.
 2. **Indexing** (decision 9): drop `noindex` on public records with a canonical anchor, or keep every `/e/:id` unindexed until there is a reason to be found by search. Recommended: keep `noindex`. Plan 05 refuses discovery, and link previews in Messages, Slack, and Discord work with `noindex`.
 3. **Saved** (decision 10): "Made by you" as a filter, or every thing you make also lands in Saved, as a save from the share sheet does (plan 40). Recommended: Saved. It is private, so sharing `/e/:id` shows nothing of it; the thing is found again with no new screen; and the creator then passes the collection rule.
 
 ## Reopens when
 
 - **Wikidata lacks the item for a kind of thing people make often** (local restaurants, small bands). Then decision 3's source ids carry the join for that type, and a source without an id stays an anchor.
-- **Someone abuses open anchoring.** Then decision 6 narrows to Open 1's second answer.
+- **Someone abuses open anchoring.** Then decision 6 narrows recognized links to the owner, holders, and markers too.
