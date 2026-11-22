@@ -154,7 +154,7 @@ export interface AnchorRow {
   canonical: number;
   /** The picture's ThumbHash (plans/64), kept for the primary link with a picture; '' when the picture gave none. */
   image_hash: string | null;
-  /** 1 when the link joined the thing after its title matched (plans/68, decision 11), 0 when its page gave none; null otherwise. */
+  /** 1 when the link joined the thing after its title matched (plans/68, decision 11); null otherwise. */
   title_checked?: number | null;
 }
 

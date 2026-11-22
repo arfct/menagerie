@@ -12,8 +12,9 @@
 -- kinds need no rebuild.
 --
 -- entity_anchor gains title_checked: 1 when a link joined a thing after its
--- title matched the thing's name, 0 when its page gave no title, null for a
--- link that joined through Wikidata or was added by hand.
+-- title matched the thing's name, null for a link that joined through
+-- Wikidata or was added by hand. A link whose title couldn't be read is not
+-- added, so 0 is unused for now.
 --
 -- The values below are printed by
 -- `node scripts/link-sources-sql.mjs --update google-kg,yelp,imdb,openlibrary`
