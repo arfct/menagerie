@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
 import { AgentsPanel } from "../components/AgentsPanel";
+import { openFeedback } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { useAction } from "../lib/action";
 import { timeAgo } from "../lib/format";
 import { titleHead } from "../lib/meta";
 import { settingsQuery } from "../lib/queries";
+import { useRoot } from "../lib/session";
 import { applyTheme, readTheme, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
 import type { Token } from "../lib/types";
 import { settingsWrite } from "../server/pages";
@@ -34,6 +36,7 @@ const SIGN_IN_LABEL = { google: "Google", apple: "Apple", email: "Email link" } 
 
 function Settings() {
   const { me, tokens, emails, shareEmails, origin } = Route.useLoaderData();
+  const { feedback } = useRoot();
   const act = useAction(settingsWrite, { scope: "settings" });
   const [showToken, setShowToken] = useState(true);
   const personal = tokens.filter((t) => t.client_id === "personal");
@@ -158,6 +161,14 @@ function Settings() {
         <h2 className="title-medium mb-1">Export everything</h2>
         <p className="body-medium muted">Each collection exports from its own menu.</p>
       </section>
+
+      {feedback && (
+        <section className="mt-8">
+          <h2 className="title-medium mb-1">Feedback</h2>
+          <p className="body-small muted mb-3">Option-Shift-F (Alt-Shift-F on Windows) opens it from any page, with a screenshot of that page.</p>
+          <button className="btn btn-tonal" type="button" onClick={openFeedback}><Icon name="comment" />Send feedback</button>
+        </section>
+      )}
 
       <section className="mt-8">
         <h2 className="title-medium mb-1">Terms and privacy</h2>

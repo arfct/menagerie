@@ -49,7 +49,8 @@ function secure(res: Response, env: Env): Response {
       // Page-trusted renderers (plans/13) fetch the map's basemap and tiles
       // from the render origin and its glyphs and sprites from Protomaps, and
       // MapLibre starts its worker from a blob.
-      `connect-src 'self' blob: ${env.RENDER_ORIGIN} https://protomaps.github.io`,
+      // The feedback sheet (#253) posts reports to the feedback relay.
+      `connect-src 'self' blob: ${env.RENDER_ORIGIN} https://protomaps.github.io${env.FEEDBACK_RELAY ? ` ${env.FEEDBACK_RELAY}` : ""}`,
       "worker-src 'self' blob:",
       // The render origin's sandboxed frames, and any https page a reader
       // asks to see in place (plans/42): the page renderer frames the live

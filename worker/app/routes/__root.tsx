@@ -7,6 +7,7 @@ import { AgentDialogProvider } from "../components/AgentDialog";
 import { AskProvider } from "../components/Ask";
 import { BackSwipe } from "../components/BackSwipe";
 import { ContextMenuProvider } from "../components/ContextMenu";
+import { Feedback } from "../components/Feedback";
 import { Shell } from "../components/Shell";
 import { SnackbarProvider } from "../components/Snackbar";
 import { startEmbedContext } from "../lib/embedContext";
@@ -90,6 +91,7 @@ function App() {
             </Shell>
           )}
           <BackSwipe enabled={!isRootPath(pathname)} />
+          {session.feedback && <Feedback relay={session.feedbackRelay} />}
           </AgentDialogProvider>
         </ContextMenuProvider>
       </AskProvider>
