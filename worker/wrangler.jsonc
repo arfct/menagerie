@@ -62,7 +62,7 @@
     "ANDROID_CERT_SHA256": "E1:6C:B3:75:AA:FD:BD:7D:DA:62:7C:37:5A:CF:00:57:B3:DD:A7:D1:11:10:FB:32:BD:85:D4:91:7D:9C:6A:E2",
     // Handles that see "Send feedback" (#253), comma-separated. Menagerie has
     // no staging site, so this list is its beta gate; `npm run dev` always shows it.
-    "FEEDBACK_HANDLES": "",
+    "FEEDBACK_HANDLES": "alcor",
     // Where the sheet sends reports (arfct/feedback); .dev.vars can point it at a local relay.
     "FEEDBACK_RELAY": "https://feedback.artifact.com"
   },
