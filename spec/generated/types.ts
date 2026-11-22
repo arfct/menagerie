@@ -709,6 +709,17 @@ export type paths = {
          *     photo when one was read, else its website's og:image);
          *     adding it, or `add_items` with `resolve`, keeps that image as the
          *     preview.
+         *
+         *     Several links to one thing (plans/69): send them as `hint.urls`, up
+         *     to 10, and the answer is one candidate with `anchors`, what became
+         *     of each link. Links whose ids name the same Wikidata item are one
+         *     thing (a Google share link, an IMDb page, a Rotten Tomatoes page,
+         *     and a TCM page of one film), stored under `wikidata:Q…` with the
+         *     other ids as aliases, and the type comes from the item. A link
+         *     Wikidata can't place (most cafes and shops) joins on its source's
+         *     own id only when its page's title names the thing (`name`). Then
+         *     create_entity with the candidate's `entity_input` and `anchors` set
+         *     to the links whose state is `joined` or `unrecognized`.
          */
         post: operations["resolveEntity"];
         delete?: never;
@@ -756,7 +767,7 @@ export type paths = {
         put?: never;
         /**
          * Store typed bytes, idempotent on (media type, content hash)
-         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them.
+         * @description Before writing a type for the first time, call get_type_schema: it says which media type and subtype to write, the properties a body takes and what each means in that type, and an example. A Recast (subtype DreamCast) is written this way too. A body that misses an Artifact type's schema is stored anyway and the answer carries `problems`. A marble (plans/12, plans/43) is application/ld+json with subtype Marble and a body such as {"@context": "https://types.artifact.com/context.jsonld", "@type": "Marble", "baseColor": "#2563eb", "seed": 7}: a hex color and a whole-number seed from 0 to 4294967295, plus optional "marbleStyle" (SwirlMarble, CatseyeMarble, or RibbonMarble), "swirlCount" (1 or 2), "secondColor" (a hex color), and "name"; get_type_schema for Marble gives the whole schema. The seed draws everything else. Without a name or a title, it is named by color and style, such as "Blue swirl". The former media types (text/vnd.menagerie.colors, application/vnd.menagerie.marble+json, text/vnd.menagerie.prompt) are still accepted and stored as their JSON-LD class. Storing a shared record (a place, film, book) that already exists answers that record as it is: aliases sent with it are not added, and the response header `X-Aliases-Not-Added` names them. A public record (a place, person, film, book, album, track, product, app, typeface) stands alone: it needs no collection, and it lands in your Saved when you hold it in no collection of yours (plans/69). `anchors` adds links to it in the same call, each checked as add_anchor and resolve_entity's `hint.urls` check them; the answer's `links` says what became of each.
          */
         post: operations["createEntity"];
         delete?: never;
@@ -838,7 +849,7 @@ export type paths = {
         put?: never;
         /**
          * Anchor a thing to a link that defines it
-         * @description Plans/50, plans/56. For someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing.
+         * @description Plans/50, plans/56, plans/69. Who may: for a public record (a place, person, film, book, album, track, product, app, or typeface), anyone signed in may add a link from a known source, and its owner, someone who holds it in a collection, or someone who marked it may add any other link; for anything else, someone who holds the thing in a collection of theirs. Takes any web link. A link from a known source that may anchor the thing's type (Google Knowledge Graph and share.google links, Google Maps, Yelp, Tripadvisor, OpenTable, Wikipedia, IMDb, Open Library, Rotten Tomatoes, TCM, and any the service adds) is kept in its canonical form; any other is kept as given with canonical false, shown to everyone marked as such, and upgraded when a source comes to recognize it (where its page redirects is tried at once). The preview is read before the answer. A link is not an identifier: adding one never changes the thing's aliases. 409 when a canonical link anchors another thing, or names a Wikidata item other than the thing's.
          */
         post: operations["addAnchor"];
         /**
@@ -2597,6 +2608,8 @@ export type components = {
              * @description An https image to keep as the preview after the save, referenced at its source (plans/29): a page's og:image, or a place's website image. Ignored when the bytes name their own image.
              */
             image?: string;
+            /** @description Links that define the thing, added in the same call (plans/69): a link whose Wikidata item is the thing's, or whose title names it, is kept in its source's canonical form; a link no source recognizes is kept as given, marked; a link to something else is not added. The answer's `links` says which. */
+            anchors?: string[];
         };
         /** @description What the caller already has of the page at the hint's url (plans/10): the extension, the share sheet, or an agent that read it. Used when the Worker cannot fetch the page or need not; never cached for others. */
         PageHint: {
@@ -2646,6 +2659,24 @@ export type components = {
             warnings?: string[];
             /** @description On create only: where the body misses its type's schema (get_type_schema). Stored anyway. */
             problems?: components["schemas"]["BodyProblem"][];
+            /** @description On create with `anchors` only: what became of each link (plans/69). Links in state joined or unrecognized were added. */
+            links?: components["schemas"]["LinkJoin"][];
+        };
+        /** @description What became of one link given with others for one thing (plans/69): `joined`, it names the thing (the same Wikidata item, or its title matched on a join Wikidata can't make); `unrecognized`, no source knows it, so it is kept as a plain link and never joins; `conflict`, it names another thing (another Wikidata item, another id of the same kind, or a source that can't anchor the type); `title_mismatch`, its page's title doesn't name the thing; `title_unread`, its page gave no title to check. */
+        LinkJoin: {
+            /**
+             * Format: uri
+             * @description The link as it is kept: its source's canonical form, else as given.
+             */
+            url: string;
+            /** @enum {string} */
+            state: "joined" | "unrecognized" | "conflict" | "title_mismatch" | "title_unread";
+            /** @description The Wikidata item the link names, `wikidata:Q…`. */
+            item: string | null;
+            /** @description The source's name, or the host of a link no source recognizes. */
+            site: string;
+            /** @description The title read from the link's page for the check; null when none was read (a Wikidata join compares no titles). */
+            title: string | null;
         };
         EntityPeople: {
             /** @description Shared records by the id a body names (`wikidata:Q…`, `imdb:…`). */
@@ -2704,7 +2735,7 @@ export type components = {
              * @description The canonical link.
              */
             url: string;
-            /** @description The source, one of the link sources the service knows (plans/56), which can grow without a release: google-kg, google-maps, yelp, tripadvisor, opentable, wikipedia, imdb, and openlibrary to begin with. "web" is the thing's own page, or a link no source recognizes. */
+            /** @description The source, one of the link sources the service knows (plans/56), which can grow without a release: google-kg, google-maps, yelp, tripadvisor, opentable, wikipedia, imdb, openlibrary, rottentomatoes, and tcm to begin with. "web" is the thing's own page, or a link no source recognizes. */
             kind: string;
             domain: string;
             site_name: string | null;
@@ -2778,6 +2809,10 @@ export type components = {
             page?: components["schemas"]["LinkPreview"];
             /** @description What createEntity would store, when no entity exists yet; its image, when set, is the picture the candidate was found with. */
             entity_input?: components["schemas"]["EntityInput"];
+            /** @description For `hint.urls` only: each link, in order, and what it came to (plans/69). */
+            anchors?: components["schemas"]["LinkJoin"][];
+            /** @description For `hint.urls` only: the thing's name, which a link joined by title was checked against. */
+            name?: string;
         };
         CollectionInput: {
             /** @description At most 80 characters (plans/10). */
@@ -4463,6 +4498,8 @@ export interface operations {
                         text?: string;
                         /** Format: uri */
                         url?: string;
+                        /** @description Several links to one thing, joined into one candidate with `anchors` (plans/69). `url`, when sent too, comes first. */
+                        urls?: string[];
                         /** @description An identifier URI such as google-place:ChIJ..., isbn:978..., or nintendo:AGB-BPEE-USA; the schemes each type accepts are in GET /types. */
                         uri?: string;
                         /** @description The bytes as text, for hash-identified types. */

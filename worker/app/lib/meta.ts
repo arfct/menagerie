@@ -122,10 +122,16 @@ export function collectionHead(data: { collection: Collection; canonical: string
  * type's subtitle and its own description ("Guy Gavriel Kay · 1990. A
  * kingdom's name, stolen."), as link previews and search results show it.
  */
-export function entityHead(e: Entity, noindex = false): Head {
+/**
+ * A thing's preview tags. `url`, when given, is its address (`og:url`), the
+ * one its Share button sends (plans/69). A thing with no preview of its own
+ * shows its first link's picture, so a film made from links sends a poster.
+ */
+export function entityHead(e: Entity, noindex = false, url: string | null = null): Head {
   const words = describeEntity(e);
   const title = words.title ?? typeMeta(e).label;
   const description = [words.subtitle, words.description].filter(Boolean).join(". ").slice(0, 300) || typeMeta(e).label;
+  const image = e.preview_url ?? e.anchors?.find((a) => a.image_url && !a.image_grid)?.image_url ?? null;
   return {
     meta: [
       { title: `${title} · Menagerie` },
@@ -133,7 +139,8 @@ export function entityHead(e: Entity, noindex = false): Head {
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:site_name", content: "Menagerie" },
-      ...(e.preview_url ? [{ property: "og:image", content: e.preview_url }, { name: "twitter:card", content: "summary_large_image" }] : []),
+      ...(url ? [{ property: "og:url", content: url }] : []),
+      ...(image ? [{ property: "og:image", content: image }, { name: "twitter:card", content: "summary_large_image" }] : []),
       ...(noindex ? [{ name: "robots", content: "noindex" }] : []),
     ],
   };

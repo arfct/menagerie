@@ -43,6 +43,8 @@ const LETTERBOXD: Omit<LinkSource, "kind"> = {
   rating_scale: 5,
   about_rank: 45,
   position: 70,
+  wikidata_property: null,
+  title_pattern: null,
 };
 
 describe("link sources", () => {

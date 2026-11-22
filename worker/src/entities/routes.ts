@@ -6,7 +6,11 @@ import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { aliasScopes, canSeeEntity, visibleWhere } from "./access";
 import { EntityTooLarge, InvalidEntity, getAliases, getEntity, identityWarning, putEntity, readBytes, searchEntities, type EntityRow } from "./store";
-import { anchorSource, anchorsBehind, pictureBehind, pictureFromLinks, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
+import { anchorSource, anchorsBehind, pictureBehind, pictureFromLinks, anchorsOf, canonicalAnchor, holdsEntity, looseAnchor, mayAnchor, putAnchor, readAnchor, serializeAnchor, syncAnchors, upgradeAnchor, type AnchorRow } from "./anchors";
+import { isPublicRecord } from "./access";
+import { judgeLink, readLinks, targetOf } from "./joins";
+import { itemForLink, linkRef } from "../wikidata/things";
+import type { LinkReport } from "../resolvers/types";
 import { loadSources } from "./link-sources";
 import { fetchSnapshot } from "../pages/snapshot";
 import { bodyProblems } from "../vocab";
@@ -105,6 +109,34 @@ interface EntityInput {
   title?: string;
   aliases?: string[];
   image?: string;
+  anchors?: string[];
+}
+
+/**
+ * Adds links to a thing just stored (plans/69, decision 7), each judged as
+ * hint.urls judges it against the thing: a link naming the thing's Wikidata
+ * item, or one whose title names it on a join Wikidata can't make, is kept
+ * in its source's canonical form; one no source recognizes is kept as given
+ * when the person may add such a link (decision 6); anything else, and a
+ * canonical link that already anchors another thing, is left off.
+ */
+async function anchorNew(env: ApiEnv["Bindings"], personId: string, row: EntityRow, urls: string[]): Promise<LinkReport[]> {
+  const aliases = await getAliases(env, row.id);
+  const kept = (await anchorsOf(env, row.id)).map((a) => a.url);
+  const target = targetOf(row, aliases, kept);
+  const out: LinkReport[] = [];
+  for (const read of await readLinks(env, fetch, urls)) {
+    const v = await judgeLink(env, fetch, read, target);
+    let state = v.state;
+    if (state === "unrecognized" && !(await mayAnchor(env, personId, row, false))) state = "conflict";
+    if (v.src && v.src.canonical !== false && (state === "joined" || state === "unrecognized")) {
+      const elsewhere = await env.DB.prepare("SELECT 1 AS x FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(v.src.url, row.id).first();
+      if (elsewhere) state = "conflict";
+    }
+    if (v.src && (state === "joined" || state === "unrecognized")) await putAnchor(env, row.id, v.src, { addedBy: personId, titleChecked: v.title_checked });
+    out.push({ url: v.url, state, item: v.item, site: v.site, title: v.title });
+  }
+  return out;
 }
 
 /**
@@ -144,8 +176,12 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       ownerId: c.var.viewer!.personId,
     });
     // Storing bytes someone else stored first: the same row, and it goes into
-    // this person's Saved so it stays visible to them (plans/04, Saved).
-    if (!result.created && result.entity.owner_id !== c.var.viewer!.personId) {
+    // this person's Saved so it stays visible to them (plans/04, Saved). A
+    // public record someone makes lands in their Saved too, unless a
+    // collection of theirs holds it already (plans/69, decision 10).
+    const viewerId = c.var.viewer!.personId;
+    const standalone = isPublicRecord(result.entity) && !(await holdsEntity(c.env, viewerId, result.entity.id));
+    if ((!result.created && result.entity.owner_id !== viewerId) || standalone) {
       const saved = await savedFor(c.env, c.var.viewer!);
       const { addMembers } = await import("../collections/store");
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
@@ -153,6 +189,17 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     schedulePreview(c.env, c.executionCtx, result.entity, input.image);
     await savePeople(c.env, c.executionCtx, result.entity, c.var.viewer!.personId);
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
+    // Links sent with it are added now, and their previews read behind the answer (plans/69).
+    const links = input.anchors?.length ? await anchorNew(c.env, viewerId, result.entity, input.anchors) : null;
+    if (links?.some((l) => l.state === "joined" || l.state === "unrecognized")) {
+      const row = result.entity;
+      c.executionCtx.waitUntil(
+        (async () => {
+          const fresh = (await getEntity(c.env, row.id)) ?? row;
+          await syncAnchors(c.env, fresh, await getAliases(c.env, row.id));
+        })().catch((err) => console.warn("anchors", row.id, (err as Error).message)),
+      );
+    }
     const body = await serializeEntity(c.env, result.entity);
     c.header("X-Alias-Conflicts", result.aliasConflicts.join(" "));
     // A shared record someone else defined keeps its own aliases; the ones sent are named here (#228).
@@ -160,7 +207,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     const warning = identityWarning(input.media_type, input.subtype ?? null, input.aliases ?? []);
     // Reported, not refused (plans/43): the thing is stored, and the answer says where it misses its type's schema.
     const problems = bodyProblems(input.media_type, input.subtype ?? null, bodyText(input, bytes));
-    return c.json({ ...body, ...(warning ? { warnings: [warning] } : {}), ...(problems.length ? { problems } : {}) }, result.created ? 201 : 200);
+    return c.json({ ...body, ...(warning ? { warnings: [warning] } : {}), ...(problems.length ? { problems } : {}), ...(links ? { links } : {}) }, result.created ? 201 : 200);
   } catch (err) {
     if (err instanceof EntityTooLarge) return c.json({ error: "too_large", message: err.message }, 413);
     if (err instanceof InvalidEntity) return c.json({ error: "invalid", message: err.message }, 400);
@@ -262,7 +309,10 @@ const ANCHOR_BUDGET_MS = 3000;
 
 /**
  * POST /entities/{id}/anchors: anchors the thing to a link (plans/50), by
- * someone who holds it in a collection of theirs. A link from a known source
+ * someone who holds it in a collection of theirs, or, for a public record,
+ * by anyone signed in for a recognized link and by its owner, a holder, or
+ * someone who marked it for any other (plans/69, decision 6). A link that
+ * names a Wikidata item other than the thing's is refused. A link from a known source
  * that may anchor this type is kept in its canonical form; any other web link
  * is kept as given, marked not canonical, and upgraded when a source comes
  * to recognize it (plans/56). Its preview is read before the answer so the
@@ -272,12 +322,18 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
   const viewer = c.var.viewer!;
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(viewer, row, viaCollection(c.env)))) return c.json({ error: "not_found" }, 404);
-  if (!(await holdsEntity(c.env, viewer.personId, row.id))) return c.json({ error: "forbidden", message: "Add the thing to a collection of yours first" }, 403);
   const { url } = c.var.validated.body as { url: string };
   await loadSources(c.env);
   const src = (await canonicalAnchor(url, row.subtype)) ?? looseAnchor(url);
   if (!src) return c.json({ error: "invalid", message: "Anchor a web link" }, 400);
+  if (!(await mayAnchor(c.env, viewer.personId, row, src.canonical !== false))) {
+    return c.json({ error: "forbidden", message: isPublicRecord(row) ? "Mark it or add it to a collection of yours to add a link no source recognizes" : "Add the thing to a collection of yours first" }, 403);
+  }
   if (src.canonical !== false) {
+    // A link naming another Wikidata item is another thing (plans/69, decision 2).
+    const own = (await getAliases(c.env, row.id)).find((a) => a.startsWith("wikidata:"));
+    const item = own ? await itemForLink(c.env, fetch, await linkRef(url, fetch)).catch(() => null) : null;
+    if (own && item && `wikidata:${item}` !== own) return c.json({ error: "conflict", message: "That link is to another thing on Wikidata", item: `wikidata:${item}` }, 409);
     const elsewhere = await c.env.DB.prepare("SELECT entity_id FROM entity_anchor WHERE url = ? AND entity_id <> ? AND canonical = 1 LIMIT 1").bind(src.url, row.id).first<{ entity_id: string }>();
     if (elsewhere) return c.json({ error: "conflict", message: "That link already anchors another thing", entity_id: elsewhere.entity_id }, 409);
   }

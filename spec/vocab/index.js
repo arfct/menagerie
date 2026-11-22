@@ -6,6 +6,7 @@
 // and the agent-facing answers alike.
 import overlay from "./types.json" with { type: "json" };
 import schemaorg from "./schemaorg.json" with { type: "json" };
+import wikidataTable from "./wikidata-classes.json" with { type: "json" };
 
 /** @typedef {import("./index.d.ts").Term} Term */
 
@@ -250,4 +251,26 @@ export function validate() {
     }
   }
   return problems;
+}
+
+/**
+ * The catalog type a Wikidata item is kept as, by the classes its `instance
+ * of` (P31) names, in the item's order (plans/69, decision 4): film Q11424 is
+ * Movie, human Q5 is Person. Null when no class is in the table; a caller
+ * then asks the query service whether a class reaches one of the catalog's
+ * own (`wikidataClasses`, plans/58).
+ * @param {string[]} classes
+ * @returns {string | null}
+ */
+export function wikidataType(classes) {
+  for (const q of classes) {
+    const hit = /** @type {Record<string, { type: string }>} */ (wikidataTable.classes)[q];
+    if (hit) return hit.type;
+  }
+  return null;
+}
+
+/** The table itself: Wikidata class to catalog type and Wikidata's label for it. */
+export function wikidataTypes() {
+  return /** @type {Record<string, { type: string; label: string }>} */ (wikidataTable.classes);
 }

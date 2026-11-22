@@ -20,7 +20,8 @@ export const getEntity = createServerFn()
     if (res.status === 404) throw notFound();
     if (!res.ok) throw new Error(`Could not load the thing (${res.status})`);
     const { friends, ...marks } = mine.ok ? mine.data : { friends: [] };
-    return { entity: res.data, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
+    // The public origin (plans/69): the thing's address, which its Share button sends and its preview names.
+    return { entity: res.data, origin: env().PUBLIC_ORIGIN, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
   });
 
 /** An item opened by address when its list is not on screen: the entity and the viewer's marks. */

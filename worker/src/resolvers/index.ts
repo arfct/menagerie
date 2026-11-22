@@ -19,6 +19,7 @@ import { productsResolver } from "./products";
 import { recipesResolver } from "./recipes";
 import type { Candidate, Hint, Resolver } from "./types";
 import { pageOf } from "../entities/page";
+import { joinLinks, MAX_LINKS } from "../entities/joins";
 
 // resolve_entity: exact identity first (alias URI, URL, bytes) against what
 // is stored, then the type's resolver for anything new, then a title search.
@@ -111,8 +112,24 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count, embeddable: page.embeddable } } : {}), ...extra });
   };
 
-  // 1. Exact identity against the store.
-  for (const uri of [req.hint.uri, req.hint.url]) if (uri) for (const row of await findByAlias(env, uri, scopes)) await fromRow(row, 1);
+  // Several links to one thing (plans/69, decision 7): one candidate, with what became of each link.
+  if (req.hint.urls?.length) {
+    const urls = [...new Set([req.hint.url, ...req.hint.urls].filter((u): u is string => Boolean(u)))].slice(0, MAX_LINKS);
+    const one = async (url: string) => (await resolveHint(env, viewer, { type: req.type, subtype: req.subtype, hint: { url, ...(req.hint.expect ? { expect: req.hint.expect } : {}) } }, { ...opts, fetcher, limit: 1 }))[0] ?? null;
+    const joined = await joinLinks(env, viewer, urls, fetcher, one);
+    if (!joined) return [];
+    const { anchors, name } = joined.candidate;
+    // A thing stored under any of its ids is that thing.
+    for (const alias of joined.candidate.aliases ?? []) {
+      for (const row of await findByAlias(env, alias, scopes)) await fromRow(row, 1);
+      if (out.length) return [{ ...out[0]!, anchors, name }];
+    }
+    return [joined.candidate];
+  }
+
+  // 1. Exact identity against the store: the identifier, the link, and the identifier a known source's link names (an IMDb page's imdb:tt…, plans/69).
+  const known = req.hint.url ? anchorSource(req.hint.url) : null;
+  for (const uri of [req.hint.uri, req.hint.url, known?.alias]) if (uri) for (const row of await findByAlias(env, uri, scopes)) await fromRow(row, 1);
   if (req.hint.body) {
     const byHash = await findByHash(env, req.type, new TextEncoder().encode(req.hint.body), scopes);
     if (byHash) await fromRow(byHash, 1, true);
