@@ -5,7 +5,7 @@ import { apiCall, env, errorOf, passCookies, requestUrl } from "../lib/api.serve
 import { worker } from "../lib/cloudflare.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
 import { typeFromKey, type AccessRequest, type Collection, type CollectionSummary, type Grant, type Item, type PendingGrant, type Preview } from "../lib/types";
-import { collectionPath } from "../lib/urls";
+import { collectionPath, idOfSegment, thingSegment } from "../lib/urls";
 
 // Collections, as the pages read and write them (plans/23): each call runs
 // on the server against the API in process.
@@ -208,11 +208,13 @@ export const acceptEmailInvite = createServerFn({ method: "POST" })
     return { error: errorOf(res, "Could not accept this invite") ?? "Could not accept this invite" };
   });
 
-/** /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */
+/** /c/{title-slug}-{id} (plans/68), or /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */
 export const resolveCollectionId = createServerFn()
   .validator((d: { id: string; rest: string; key?: string | null }) => d)
-  .handler(async ({ data: { id, rest, key } }) => {
+  .handler(async ({ data: { id: segment, rest, key } }) => {
     const { request } = worker();
+    // The trailing id is the address; the title before it is for people to read.
+    const id = idOfSegment(segment);
     // /c/{slug}, the address people guess from /@{handle}/{slug}: one of the signed-in person's own collections by that slug, or not found.
     if (!/^[0-9A-HJKMNP-TV-Z]{26}$/i.test(id)) {
       const me = readCookie(request, "session") ? await apiCall<{ handle: string }>("/me") : null;
@@ -313,7 +315,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
         // A thing edited in its renderer: the draft becomes a new entity in the item's place (plans/13, Edit).
         const entity = { media_type: String(form.get("media_type")), subtype: String(form.get("subtype") ?? "") || undefined, body: String(form.get("body") ?? ""), title: String(form.get("title") ?? "") || undefined };
         const res = await apiCall<Item>(`/collections/${id}/items/${form.get("item_id")}/entity`, { method: "PUT", json: { entity } });
-        if (res.ok && form.get("return_to")) return { redirect: `${form.get("return_to")}${res.data.entity.id}` };
+        if (res.ok && form.get("return_to")) return { redirect: `${form.get("return_to")}${thingSegment(res.data.entity)}` };
         return fail(res);
       }
       case "note":

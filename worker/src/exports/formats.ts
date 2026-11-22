@@ -4,6 +4,7 @@ import { descriptionOf, parseBody, sectionIdOf, sectionsOf, type CollectionRow, 
 import { getPerson } from "../auth/people";
 import { getEntity, readBytes, type EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
+import { collectionIdPath, thingSegment } from "../slug";
 
 // export_collection (plans/05, Promises): JSON, GeoJSON, KML, CSV, markdown,
 // and the ephemeral link. The JSON form is the collection with every item's bytes
@@ -58,7 +59,7 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
       media_type: LIST_MEDIA_TYPE,
       kind: row.subtype,
       id: row.id,
-      url: `${origin}/c/${row.id}`,
+      url: `${origin}${collectionIdPath({ id: row.id, title: body.title })}`,
       name: body.title,
       description: descriptionOf(body) ?? undefined,
       // The sections as written (plans/30); each item names its own.
@@ -152,7 +153,7 @@ export function exportCsv(row: CollectionRow, items: ExportItem[], origin: strin
         url = "";
       }
     }
-    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", ...(secs ? [it.section] : []), g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${it.entity.id}`, it.entity.id, it.source?.name ?? "", it.source?.url ?? "", it.source?.person ?? ""].map(csvCell).join(",");
+    return [i + 1, it.entity.title ?? "", it.entity.subtype ?? it.entity.media_type, it.note ?? "", ...(secs ? [it.section] : []), g?.lat ?? "", g?.lng ?? "", g?.address ?? "", url || `${origin}/e/${thingSegment(it.entity)}`, it.entity.id, it.source?.name ?? "", it.source?.url ?? "", it.source?.person ?? ""].map(csvCell).join(",");
   });
   return [header.join(","), ...lines].join("\n") + "\n";
 }
@@ -179,7 +180,7 @@ export function exportMarkdown(row: CollectionRow, items: ExportItem[], origin: 
     const s = it.source;
     const named = s?.name || s?.url ? (s.url ? `[${(s.name ?? s.url).replace(/[[\]]/g, "")}](${s.url})` : s.name) : null;
     const via = s ? `via ${[s.person, named].filter(Boolean).join(", ")}` : null;
-    const parts = [`[${title}](${url || `${origin}/e/${it.entity.id}`})`, d.subtitle, it.note ? `— ${it.note}` : null, via].filter(Boolean);
+    const parts = [`[${title}](${url || `${origin}/e/${thingSegment(it.entity)}`})`, d.subtitle, it.note ? `— ${it.note}` : null, via].filter(Boolean);
     const text = it.entity.media_type === "text/markdown" || it.entity.media_type === "text/plain" ? it.body?.trim() : null;
     // A note's own words go in, indented under its line.
     return `- ${parts.join(" · ")}${text ? `\n${text.split("\n").map((l) => `  ${l}`).join("\n")}` : ""}`;

@@ -9,7 +9,7 @@ import { titleHead } from "../lib/meta";
 import { Link, useGo } from "../lib/nav";
 import { searchQuery } from "../lib/queries";
 import { describeEntity, typeMeta, type CollectionSummary, type Person } from "../lib/types";
-import { personPath } from "../lib/urls";
+import { entityPath, personPath } from "../lib/urls";
 import { useRoot } from "../lib/session";
 import { search, type SearchHit, type SearchSection } from "../server/pages";
 
@@ -132,7 +132,7 @@ function Things({ section, hits }: { section: SearchSection; hits: SearchHit[] }
           const words = describeEntity(e);
           const line = note ?? words.subtitle;
           return (
-            <li key={e.id}><Link to={`/e/${e.id}`} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{words.title ?? typeMeta(e).label}</span>{line && <span className="label-medium muted block truncate">{line}</span>}</span></Link></li>
+            <li key={e.id}><Link to={entityPath(e)} className="row-item specimen !items-center"><Thumb entity={e} size={48} rounded="rounded-squircle-md" /><span className="min-w-0 grow"><span className="title-medium block truncate">{words.title ?? typeMeta(e).label}</span>{line && <span className="label-medium muted block truncate">{line}</span>}</span></Link></li>
           );
         })}
       </ul>
