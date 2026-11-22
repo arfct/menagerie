@@ -9,18 +9,20 @@ import { typeMeta } from "../lib/types";
 
 // An entity on its own (plans/10, URLs): the same content as the dialog,
 // with provenance and the friends' marks. Marks and add-to-list post from
-// EntityDetail.
+// EntityDetail. A public record is shared from here, by this address
+// (plans/68): its Share button sends it, signed in or out.
 
 export const Route = createFileRoute("/e/$id")({
   // The thing's tab (plans/67), read by EntityDetail.
   validateSearch: (s: Record<string, unknown>): { tab?: "links" } => (s.tab === "links" ? { tab: "links" } : {}),
   loader: ({ context, params }) => context.queryClient.fetchQuery(entityQuery(params.id)),
-  head: ({ loaderData }) => (loaderData ? entityHead(loaderData.entity, true) : { meta: [{ title: "Not found" }] }),
+  // Never indexed (plans/68): a thing's page is reached by its link.
+  head: ({ loaderData }) => (loaderData ? entityHead(loaderData.entity, true, `${loaderData.origin}/e/${loaderData.entity.id}`) : { meta: [{ title: "Not found" }] }),
   component: EntityPage,
 });
 
 function EntityPage() {
-  const { entity: e, marks, friends, collections, signedIn, linkExport } = Route.useLoaderData();
+  const { entity: e, marks, friends, collections, signedIn, linkExport, origin } = Route.useLoaderData();
   const { tab } = Route.useSearch();
   useEmbedContext(thingView({ id: e.id, name: e.title ?? typeMeta(e).label }, tab ?? "details"));
   return (
@@ -35,7 +37,7 @@ function EntityPage() {
         </div>
       </header>
       <div className="mt-6">
-        <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} />
+        <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} shareUrl={`${origin}/e/${e.id}`} />
       </div>
       <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={linkExport}>ephemeral link</a></p>
     </main>

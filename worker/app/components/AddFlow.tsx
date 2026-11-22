@@ -11,7 +11,7 @@ import { useSnackbar } from "./Snackbar";
 import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft, MadeFrom } from "@menagerie/renderers/index";
-import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type TypeRef } from "../lib/types";
+import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type LinkJoin, type TypeRef } from "../lib/types";
 import { collectionPath } from "../lib/urls";
 import { ACCEPT, textType } from "../lib/file-types";
 import { useSeen } from "../lib/seen";
@@ -85,7 +85,29 @@ function placeholderFor(t: TypeRef | null): string {
 /** Set by the collection page; the global Add defaults to the collection last open. */
 export const LAST_OPEN_KEY = "menagerie:last-collection";
 
-type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "saving" };
+type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "joined"; candidate: Candidate } | { kind: "saving" };
+
+/** At most this many links make one thing (plans/68). */
+const MAX_JOINED = 10;
+
+/** The links in the field when it holds two or more and nothing else, one per line (plans/68). */
+export function linesOfLinks(text: string): string[] | null {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2 || lines.length > MAX_JOINED) return null;
+  return lines.every((l) => /^https?:\/\/\S+$/i.test(l)) ? lines : null;
+}
+
+/** Each link's state, in words (plans/68, decision 7). */
+const LINK_STATE: Record<LinkJoin["state"], string> = {
+  joined: "Joined",
+  unrecognized: "Kept as a link",
+  conflict: "Another thing",
+  title_mismatch: "Title doesn't match",
+  title_unread: "No title to check",
+};
+
+/** Whether a link goes onto the thing that is made: one that joined, or one no source recognizes. */
+const kept = (a: LinkJoin) => a.state === "joined" || a.state === "unrecognized";
 
 const confidenceWord = (c: number) => (c >= 0.9 ? "exact" : c >= 0.6 ? "likely" : "possible");
 
@@ -319,6 +341,57 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     }
   }
 
+  /** Several links to one thing (plans/68): one candidate, with what each link came to. */
+  async function joinLinks(urls: string[]) {
+    setError(null);
+    setPhase({ kind: "resolving" });
+    try {
+      const res = await fetch("/api/entities/resolve", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "application/ld+json", hint: { urls } }) });
+      if (!res.ok) throw new Error(`Could not resolve (${res.status})`);
+      const [candidate] = ((await res.json()) as { candidates: Candidate[] }).candidates;
+      if (!candidate) {
+        setPhase({ kind: "field" });
+        setError("These links don't make a thing Menagerie knows.");
+        return;
+      }
+      setPhase({ kind: "joined", candidate });
+    } catch (e) {
+      setPhase({ kind: "field" });
+      setError((e as Error).message);
+    }
+  }
+
+  /**
+   * Makes the thing the links joined into, with the links that joined, and
+   * opens it (plans/68). It lands in Saved, as the share sheet's saves do
+   * (decision 10): create_entity puts a new public record there, and a
+   * thing that already exists is saved there.
+   */
+  async function makeJoined(c: Candidate) {
+    setPhase({ kind: "saving" });
+    const urls = (c.anchors ?? []).filter(kept).map((a) => a.url);
+    const json = { method: "POST", credentials: "same-origin" as const, headers: { "content-type": "application/json" } };
+    try {
+      let id = c.entity_id ?? null;
+      if (id) {
+        const saved = collections.find((x) => x.kind === "saved");
+        if (saved) await fetch(`/api/collections/${saved.id}/items`, { ...json, body: JSON.stringify({ items: [{ entity_id: id }] }) });
+        for (const url of urls) await fetch(`/api/entities/${id}/anchors`, { ...json, body: JSON.stringify({ url }) });
+      } else {
+        const res = await fetch("/api/entities", { ...json, body: JSON.stringify({ ...c.entity_input, anchors: urls }) });
+        if (!res.ok) throw new Error(`Could not make it (${res.status})`);
+        id = ((await res.json()) as { id: string }).id;
+      }
+      void afterWrite(queryClient, router, "items");
+      setText("");
+      setPhase({ kind: "field" });
+      navigate(`/e/${id}`);
+    } catch (e) {
+      setPhase({ kind: "joined", candidate: c });
+      setError((e as Error).message);
+    }
+  }
+
   async function addFiles(files: File[]) {
     if (files.length === 0) return;
     setError(null);
@@ -421,7 +494,32 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
   };
   const makerKeys = new Set(MAKERS.map((m) => typeMeta({ media_type: m.media_type, subtype: m.subtype }).key));
   const kindIcon: IconName = making ? typeMeta(MAKERS.find((m) => m.key === making)!).icon : noteMode ? "note" : picked ? typeMeta(picked).icon : "add";
-  const candidatesInPlay = phase.kind === "pick" ? phase.candidates : [];
+  const candidatesInPlay = phase.kind === "pick" ? phase.candidates : phase.kind === "joined" ? [phase.candidate] : [];
+  const links = !noteMode && !making ? linesOfLinks(text) : null;
+
+  const joinedView = phase.kind === "joined" && (
+    <section className="flex flex-col gap-3" aria-label="One thing from these links">
+      <div className="min-w-0">
+        <p className="title-medium truncate">{phase.candidate.title ?? typeLabel({ media_type: phase.candidate.media_type, subtype: null })}</p>
+        <p className="label-medium muted truncate">{typeLabel({ media_type: phase.candidate.media_type, subtype: phase.candidate.entity_input?.subtype ?? (phase.candidate as { subtype?: string | null }).subtype ?? null })}{phase.candidate.subtitle ? ` · ${phase.candidate.subtitle}` : ""}</p>
+      </div>
+      <ul className="flex flex-col gap-1" aria-label="Links">
+        {(phase.candidate.anchors ?? []).map((a) => (
+          <li key={a.url} className="flex items-baseline gap-3">
+            <span className="min-w-0 grow">
+              <span className="body-medium block truncate">{a.site}</span>
+              <span className="label-small muted block truncate">{a.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
+            </span>
+            <span className={`label-medium flex-none ${kept(a) ? "muted" : "text-error"}`}>{LINK_STATE[a.state]}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn btn-text" onClick={() => setPhase({ kind: "field" })}>Back</button>
+        <button type="button" className="btn btn-filled" onClick={() => void makeJoined(phase.candidate)}>Make it</button>
+      </div>
+    </section>
+  );
 
   const pickList = phase.kind === "pick" && (
         <section className="flex flex-col gap-2">
@@ -455,6 +553,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
         {busy && <p className="body-medium muted">{phase.kind === "saving" ? "Saving…" : "Finding it…"}</p>}
         {error && <p className="body-medium text-error">{error}</p>}
         {pickList}
+        {joinedView}
       </div>
     );
   }
@@ -476,7 +575,10 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
           <Icon name="down" className="add-box-chevron" />
         </label>
         <span className="grow" />
-        {!making && phase.kind !== "pick" && (
+        {links && phase.kind === "field" && (
+          <button type="button" className="btn btn-tonal btn-sm" disabled={busy} onClick={() => void joinLinks(links)}>Make one thing from these</button>
+        )}
+        {!making && phase.kind !== "pick" && phase.kind !== "joined" && (
           <button type="button" className="btn btn-filled btn-sm" disabled={busy || !text.trim()} onClick={submit}>{phase.kind === "resolving" ? "Inspecting…" : phase.kind === "saving" ? "Saving…" : noteMode ? "Save" : "Add"}</button>
         )}
       </div>
@@ -511,6 +613,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
       {error && <p className="body-medium text-error">{error}</p>}
 
       {pickList}
+      {joinedView}
 
       <div className="add-box-bottom">
         <div className="add-actions" role="group" aria-label="Other ways to add">
