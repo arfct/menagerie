@@ -20,6 +20,8 @@ export interface Hint {
   page?: PageHint;
   /** The type the caller expects, such as its collection's (plans/50): a link that doesn't say what it is (a Knowledge Graph link) is kept as this. Unlike the requested subtype, it stops no other resolver. */
   expect?: { subtype: string };
+  /** Several links to one thing (plans/69): joined through Wikidata, or by a source's id and the title, into one candidate with `anchors`. */
+  urls?: string[];
 }
 
 export interface EntityInput {
@@ -45,6 +47,25 @@ export interface Candidate {
   /** The thing's link preview (plans/38): its canonical page, that page's domain and site, the rating it gives, and whether it may be framed (plans/42). */
   page?: { url: string; domain: string; site_name: string | null; rating: number | null; rating_count: number | null; embeddable: boolean | null };
   entity_input?: EntityInput;
+  /** For links joined into one thing (plans/69, decision 7): what became of each link. */
+  anchors?: LinkReport[];
+  /** The thing's name the links' titles were checked against (plans/69, decision 11). */
+  name?: string;
+}
+
+/** What one link given with others came to (plans/69, decision 7). */
+export type LinkState = "joined" | "unrecognized" | "conflict" | "title_mismatch" | "title_unread";
+
+export interface LinkReport {
+  /** The link as it would be kept: a source's canonical form, else as given. */
+  url: string;
+  state: LinkState;
+  /** The Wikidata item the link names, `wikidata:Q…`, or null. */
+  item: string | null;
+  /** The source's name, or the link's host for a link no source recognizes. */
+  site: string;
+  /** The title read from the link's page for the title check; null when not read. */
+  title: string | null;
 }
 
 export interface ResolveContext {

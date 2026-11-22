@@ -8,6 +8,9 @@ import { googleComposite } from "../images/collage";
 import { applyCanonicalPage, canonicalPage, recallMapsPreview } from "./page";
 import type { EntityRow } from "./store";
 import { loadSources, matchLink, sourceOf, WEB_ABOUT_RANK } from "./link-sources";
+import { isPublicRecord } from "./access";
+import { marksFor, statusOf } from "../marks/store";
+import type { Viewer } from "../auth/viewer";
 
 // Anchors (plans/50): the links that define a thing and supply its data, a
 // Knowledge Graph page for a film, a Maps or Yelp page for a place, a
@@ -151,6 +154,8 @@ export interface AnchorRow {
   canonical: number;
   /** The picture's ThumbHash (plans/64), kept for the primary link with a picture; '' when the picture gave none. */
   image_hash: string | null;
+  /** 1 when the link joined the thing after its title matched (plans/69, decision 11); null otherwise. */
+  title_checked?: number | null;
 }
 
 export async function anchorsOf(env: Env, entityId: string): Promise<AnchorRow[]> {
@@ -203,13 +208,13 @@ export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
   };
 }
 
-/** Keeps an anchor for a thing, after the ones it has unless a position is given; an existing one stays as it is. */
-export async function putAnchor(env: Env, entityId: string, src: AnchorSource, opts: { addedBy?: string | null; position?: number } = {}): Promise<void> {
+/** Keeps an anchor for a thing, after the ones it has unless a position is given; an existing one stays as it is. `titleChecked` records a join by title (plans/69, decision 11). */
+export async function putAnchor(env: Env, entityId: string, src: AnchorSource, opts: { addedBy?: string | null; position?: number; titleChecked?: 0 | 1 | null } = {}): Promise<void> {
   await env.DB.prepare(
-    `INSERT OR IGNORE INTO entity_anchor (entity_id, url, kind, position, site_name, added_by, created_at, canonical)
-     VALUES (?1, ?2, ?3, coalesce(?4, (SELECT coalesce(max(position) + 1, 0) FROM entity_anchor WHERE entity_id = ?1)), ?5, ?6, ?7, ?8)`,
+    `INSERT OR IGNORE INTO entity_anchor (entity_id, url, kind, position, site_name, added_by, created_at, canonical, title_checked)
+     VALUES (?1, ?2, ?3, coalesce(?4, (SELECT coalesce(max(position) + 1, 0) FROM entity_anchor WHERE entity_id = ?1)), ?5, ?6, ?7, ?8, ?9)`,
   )
-    .bind(entityId, src.url, src.kind, opts.position ?? null, src.site.slice(0, 100), opts.addedBy ?? null, nowIso(), src.canonical === false ? 0 : 1)
+    .bind(entityId, src.url, src.kind, opts.position ?? null, src.site.slice(0, 100), opts.addedBy ?? null, nowIso(), src.canonical === false ? 0 : 1, opts.titleChecked ?? null)
     .run();
 }
 
@@ -485,4 +490,19 @@ export async function holdsEntity(env: Env, personId: string, entityId: string):
     .bind(entityId, personId)
     .first();
   return row !== null;
+}
+
+/**
+ * Who may anchor a thing to a link (plans/69, decision 6). A public record
+ * stands alone: a link a source recognizes, anyone signed in; any other
+ * link, the row's owner, someone holding it in a collection, or someone with
+ * a mark on it. Anything else: someone holding it in a collection, as
+ * plans/50 has it.
+ */
+export async function mayAnchor(env: Env, personId: string, row: Pick<EntityRow, "id" | "owner_id" | "media_type" | "subtype" | "scope">, recognized: boolean): Promise<boolean> {
+  if (!isPublicRecord(row)) return holdsEntity(env, personId, row.id);
+  if (recognized || row.owner_id === personId) return true;
+  if (await holdsEntity(env, personId, row.id)) return true;
+  const marks = (await marksFor(env, { personId } as Viewer, [row.id])).get(row.id);
+  return statusOf(marks) !== null;
 }

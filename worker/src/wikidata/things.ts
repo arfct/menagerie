@@ -1,10 +1,14 @@
 import { resolve as resolveType, wikidataClasses } from "@menagerie/spec/catalog";
+import { wikidataType } from "@menagerie/spec/vocab";
+import { matchLink, type SourceMatch } from "../entities/link-sources";
+import { expandGoogleLink, isGoogleShortLink } from "../resolvers/google";
+import { parseMapsUrl } from "../resolvers/places";
 import type { Env } from "../../workers/env";
 import { findByAlias, putEntity, type EntityRow } from "../entities/store";
 import { LD_JSON } from "../entities/types";
 import { imagesForItems } from "./portraits";
 import type { Candidate, Resolver } from "../resolvers/types";
-import { classesOf, commonsUrl, dateValue, description, enwikiTitle, enwikiUrl, getItems, itemByStatement, itemForArticle, itemIds, label, qid, stringValue, type WikidataItem } from "./client";
+import { cached, classesOf, commonsUrl, dateValue, description, enwikiTitle, enwikiUrl, getItems, itemByStatement, itemForArticle, itemIds, label, qid, statements, stringValue, type WikidataItem } from "./client";
 
 // Wikidata as an identity for any type (plans/58, decisions 1 and 3). An item
 // is a thing of the catalog type whose Wikidata class its `instance of`
@@ -60,6 +64,88 @@ export async function catalogTypeOf(fetcher: typeof fetch, id: string, known?: S
   return all.find((c) => reached.has(c.q))?.type ?? null;
 }
 
+/**
+ * The catalog type an item is kept as (plans/69, decision 4): the classes
+ * its `instance of` names, through the table in spec/vocab, then the
+ * catalog's own classes reached through `subclass of` (plans/58).
+ */
+export async function typeOfItem(fetcher: typeof fetch, item: WikidataItem): Promise<string | null> {
+  return wikidataType(itemIds(item, "P31")) ?? (await catalogTypeOf(fetcher, item.id));
+}
+
+/** A month, as the other Wikimedia reads are kept; an id Wikidata doesn't know is asked again next time. */
+const STATEMENT_TTL_MS = 30 * 86_400_000;
+
+/**
+ * The item that states `property` = `value` (plans/69, decision 2): a link's
+ * own id, such as a Knowledge Graph mid under P646 or a Rotten Tomatoes id
+ * under P1258, finds the one item it names. Kept for a month in BYTES.
+ */
+export async function itemForStatement(env: Env | null, fetcher: typeof fetch, property: string, value: string): Promise<string | null> {
+  if (!/^P\d+$/.test(property) || !value || value.length > 400 || /["\s]/.test(value)) return null;
+  const load = async () => {
+    const id = await itemByStatement(fetcher, property, value);
+    return id ? { id } : null;
+  };
+  const got = env ? await cached(env, "wikidata-statement", `${property}=${value}`, STATEMENT_TTL_MS, load) : await load();
+  return got?.id ?? null;
+}
+
+/** A link as a source names it: Google's short links expanded first (share.google, g.co/kgs). */
+export interface LinkRef {
+  /** The link as given. */
+  given: string;
+  /** Where a short link leads, else the link as given. */
+  long: string;
+  /** The source and the link in its canonical form, or null for a link no source recognizes. */
+  match: SourceMatch | null;
+}
+
+/** Whether a link is a Google short link that may name a Knowledge Graph entity; Maps' own short links are places. */
+export function kgShortLink(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    return host === "share.google" || (host === "g.co" && u.pathname.startsWith("/kgs/"));
+  } catch {
+    return false;
+  }
+}
+
+/** Reads a link as its source names it, expanding a Google short link from its redirects. */
+export async function linkRef(raw: string, fetcher: typeof fetch): Promise<LinkRef> {
+  const given = raw.trim();
+  const long = isGoogleShortLink(given) ? ((await expandGoogleLink(given, fetcher)) ?? given) : given;
+  return { given, long, match: matchLink(long) };
+}
+
+/**
+ * The Wikidata item a link names, or null (plans/69, decision 2): a
+ * wikidata.org link or a Wikipedia article by itself, any other source by
+ * its id under the source's `wikidata_property`.
+ */
+export async function itemForLink(env: Env | null, fetcher: typeof fetch, ref: LinkRef): Promise<string | null> {
+  const direct = parseWikidataRef(ref.long);
+  if (direct) return direct;
+  const wiki = parseWikipediaUrl(ref.long);
+  if (wiki) return itemForArticle(fetcher, wiki.site, wiki.title);
+  const m = ref.match;
+  if (m?.source.wikidata_property && m.id) return itemForStatement(env, fetcher, m.source.wikidata_property, m.id);
+  return null;
+}
+
+/**
+ * Whether the Wikidata resolver takes a link: a source with a Wikidata
+ * property, a Knowledge Graph short link, Wikipedia, or Wikidata. Open
+ * Library's own resolver keeps its links, since it gives a book the ids
+ * that dedupe editions (isbn:); its property still joins links (plans/69).
+ */
+export function mayNameItem(raw: string): boolean {
+  if (parseWikidataRef(raw) || parseWikipediaUrl(raw) || kgShortLink(raw)) return true;
+  const m = matchLink(raw);
+  return Boolean(m?.source.wikidata_property && m.id && m.source.kind !== "openlibrary");
+}
+
 const names = (items: Map<string, WikidataItem>, ids: string[], type = "Person") =>
   ids.map((i) => items.get(i)).filter((e): e is WikidataItem => Boolean(e && label(e))).map((e) => ({ "@type": type, name: label(e)!, sameAs: `wikidata:${e.id}` }));
 
@@ -89,6 +175,11 @@ export function bodyFor(type: string, item: WikidataItem, people: Map<string, Wi
     body.sameAs = `wikidata:${item.id}`;
     const born = dateValue(item, "P569");
     if (born) body.birthDate = born;
+    return body;
+  }
+  if (type === "Place") {
+    const at = statements(item, "P625")[0]?.mainsnak.datavalue?.value as { latitude?: number; longitude?: number } | undefined;
+    if (typeof at?.latitude === "number" && typeof at.longitude === "number") body.geo = { "@type": "GeoCoordinates", latitude: at.latitude, longitude: at.longitude };
     return body;
   }
   const published = dateValue(item, "P577");
@@ -136,26 +227,31 @@ export async function candidateFor(fetcher: typeof fetch, type: string, item: Wi
 
 /**
  * Pasted Wikidata and Wikipedia links, and `wikidata:` ids, become things
- * of the catalog type the item is (plans/58, decision 3). An item of no
- * catalog type gives nothing, so the link resolver keeps it as a link.
+ * of the catalog type the item is (plans/58, decision 3). So does a link
+ * from any source Wikidata keeps an id for (plans/69, decision 2): a
+ * Knowledge Graph link by its mid (P646), an IMDb page (P345), Rotten
+ * Tomatoes (P1258), TCM (P2631). An item of no catalog type gives nothing,
+ * so the link resolver keeps it as a link; a place named by a Google link
+ * is left to the places resolver, which gives its Google place id.
  */
 export const wikidataResolver: Resolver = {
   key: "wikidata",
   accepts(type, _subtype, hint) {
     if (type !== LD_JSON && type !== "text/uri-list") return false;
     const link = hint.url ?? hint.page?.url;
-    return Boolean(parseWikidataRef(hint.uri) ?? parseImdbRef(hint.uri) ?? parseWikidataRef(link) ?? parseWikipediaUrl(link));
+    return Boolean(parseWikidataRef(hint.uri) ?? parseImdbRef(hint.uri) ?? (link && mayNameItem(link)));
   },
   async resolve(ctx, hint) {
     const link = hint.url ?? hint.page?.url;
-    const wiki = parseWikipediaUrl(link);
     const imdb = parseImdbRef(hint.uri);
-    const id = parseWikidataRef(hint.uri) ?? parseWikidataRef(link) ?? (wiki ? await itemForArticle(ctx.fetcher, wiki.site, wiki.title) : imdb ? await itemByStatement(ctx.fetcher, "P345", imdb) : null);
+    let id = parseWikidataRef(hint.uri) ?? (imdb ? await itemForStatement(ctx.env, ctx.fetcher, "P345", imdb) : null);
+    if (!id && link) id = await itemForLink(ctx.env, ctx.fetcher, await linkRef(link, ctx.fetcher));
     if (!id) return [];
     const [item] = await getItems(ctx.fetcher, [id]);
     if (!item) return [];
-    const type = await catalogTypeOf(ctx.fetcher, id);
-    if (!type) return [];
+    const type = await typeOfItem(ctx.fetcher, item);
+    if (!type || (ctx.wanted && ctx.wanted !== type)) return [];
+    if (type === "Place" && link && (kgShortLink(link) || parseMapsUrl(link))) return [];
     return [await candidateFor(ctx.fetcher, type, item, ctx.env)];
   },
 };

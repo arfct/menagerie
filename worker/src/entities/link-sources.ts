@@ -30,6 +30,8 @@ export interface LinkRule {
   lower?: string[];
   /** An identifier the link names, joined to the thing's aliases when its type takes it: `imdb:{tt}`. */
   alias?: string;
+  /** The source's own id for the thing, as Wikidata states it under the source's `wikidata_property` (plans/69): `{kgmid}`, `{kind}/{slug}`. */
+  id?: string;
 }
 
 /** How a source's page is read into a preview. Every field is optional; without any, the page's link preview and JSON-LD rating are read. */
@@ -59,6 +61,10 @@ export interface LinkSource {
   about_rank: number | null;
   /** Order sources are tried in, lowest first. */
   position: number;
+  /** The Wikidata property whose value is the id a link names (its rule's `id`), so a link finds its item (plans/69, decision 2): P646 for Google's Knowledge Graph, P345 for IMDb. Null when Wikidata has none. */
+  wikidata_property: string | null;
+  /** A pattern with a `title` group that takes the thing's name out of the page's title ("That's Dancing! | Rotten Tomatoes"), for the title check on a join Wikidata can't make (plans/69, decision 11). Null to use the title as it is. */
+  title_pattern: string | null;
 }
 
 export { SEED_SOURCES, WEB_ABOUT_RANK } from "./link-sources-seed";
@@ -114,6 +120,8 @@ interface SourceRow {
   rating_scale: number;
   about_rank: number | null;
   position: number;
+  wikidata_property: string | null;
+  title_pattern: string | null;
 }
 
 export function sourceFromRow(r: SourceRow): LinkSource {
@@ -126,6 +134,8 @@ export function sourceFromRow(r: SourceRow): LinkSource {
     rating_scale: r.rating_scale,
     about_rank: r.about_rank,
     position: r.position,
+    wikidata_property: r.wikidata_property ?? null,
+    title_pattern: r.title_pattern ?? null,
   };
 }
 
@@ -168,6 +178,8 @@ export interface SourceMatch {
   source: LinkSource;
   url: string;
   alias?: string;
+  /** The source's own id for the thing (the rule's `id`), to find its Wikidata item by the source's property. */
+  id?: string;
 }
 
 const fill = (template: string, groups: Record<string, string>) => template.replace(/\{([a-z_][a-z0-9_]*)\}/gi, (_, name: string) => groups[name] ?? "");
@@ -217,7 +229,8 @@ export function matchLink(raw: string, subtype?: string | null): SourceMatch | n
       } catch {
         continue;
       }
-      return { source: c.source, url, ...(r.rule.alias ? { alias: fill(r.rule.alias, groups) } : {}) };
+      const id = r.rule.id ? fill(r.rule.id, groups) : "";
+      return { source: c.source, url, ...(r.rule.alias ? { alias: fill(r.rule.alias, groups) } : {}), ...(id ? { id } : {}) };
     }
   }
   return null;
@@ -262,7 +275,8 @@ export function sourceProblems(s: LinkSource): string[] {
       else for (const m of p.matchAll(/\(\?<([a-zA-Z_][a-zA-Z0-9_]*)>/g)) groups.add(m[1]!);
     }
     if (typeof r.url !== "string" || !/^https:\/\//.test(r.url)) out.push(`${at}.url is an https template`);
-    for (const t of [r.url, r.alias].filter((x): x is string => typeof x === "string")) {
+    if (r.id !== undefined && (typeof r.id !== "string" || !r.id || r.id.length > 200)) out.push(`${at}.id is a template of 1 to 200 characters`);
+    for (const t of [r.url, r.alias, r.id].filter((x): x is string => typeof x === "string")) {
       for (const m of t.matchAll(/\{([a-z_][a-z0-9_]*)\}/gi)) if (!groups.has(m[1]!)) out.push(`${at} names {${m[1]}}, which no pattern captures`);
     }
   }
@@ -279,17 +293,25 @@ export function sourceProblems(s: LinkSource): string[] {
   if (!Number.isInteger(s.rating_scale) || s.rating_scale < 1 || s.rating_scale > 10) out.push("rating_scale is 1 to 10");
   if (s.about_rank !== null && !Number.isInteger(s.about_rank)) out.push("about_rank is an integer or null");
   if (!Number.isInteger(s.position)) out.push("position is an integer");
+  if (s.wikidata_property != null && (typeof s.wikidata_property !== "string" || !/^P[1-9]\d{0,8}$/.test(s.wikidata_property))) out.push("wikidata_property is a property id, P646, or null");
+  if (s.wikidata_property != null && !(Array.isArray(s.rules) && s.rules.some((r) => r && typeof r.id === "string"))) out.push("wikidata_property needs a rule with an id");
+  if (s.title_pattern != null) {
+    const problem = patternProblem("title_pattern", s.title_pattern);
+    if (problem) out.push(problem);
+    else if (!/\(\?<title>/.test(s.title_pattern)) out.push("title_pattern has a title group");
+  }
   return out;
 }
 
 /** Writes a source to the table and reloads this Worker's copy. Other Workers pick it up within a minute. */
 export async function putSource(env: Env, s: LinkSource): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO link_source (kind, site, rules, types, read, rating_scale, about_rank, position, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO link_source (kind, site, rules, types, read, rating_scale, about_rank, position, wikidata_property, title_pattern, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (kind) DO UPDATE SET site = excluded.site, rules = excluded.rules, types = excluded.types, read = excluded.read,
-       rating_scale = excluded.rating_scale, about_rank = excluded.about_rank, position = excluded.position, updated_at = excluded.updated_at`,
+       rating_scale = excluded.rating_scale, about_rank = excluded.about_rank, position = excluded.position,
+       wikidata_property = excluded.wikidata_property, title_pattern = excluded.title_pattern, updated_at = excluded.updated_at`,
   )
-    .bind(s.kind, s.site, JSON.stringify(s.rules), s.types ? JSON.stringify(s.types) : null, JSON.stringify(s.read ?? {}), s.rating_scale, s.about_rank, s.position, new Date().toISOString())
+    .bind(s.kind, s.site, JSON.stringify(s.rules), s.types ? JSON.stringify(s.types) : null, JSON.stringify(s.read ?? {}), s.rating_scale, s.about_rank, s.position, s.wikidata_property ?? null, s.title_pattern ?? null, new Date().toISOString())
     .run();
   await loadSources(env, { force: true });
 }

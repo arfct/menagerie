@@ -1,6 +1,6 @@
 import type { LinkSource } from "./link-sources";
 
-// The sources migrations 0021 and 0022 seed link_source with (plans/56). The table is
+// The sources migrations 0021, 0022, and 0034 seed link_source with (plans/56, plans/69). The table is
 // the record; this copy serves a request made before the table is read, and
 // tests hold the two equal. No imports beyond types, so
 // scripts/link-sources-sql.mjs can print the migration's rows from it.
@@ -15,12 +15,14 @@ export const SEED_SOURCES: LinkSource[] = [
   {
     kind: "google-kg",
     site: "Google",
-    rules: [{ host: "^(?:www\\.|m\\.)?google\\.com$", path: "^/(?:search|knowledgegraphshares)$", query: { kgmid: "^(?<kgmid>/[gm]/[0-9a-z_]+)$" }, flags: "i", url: "https://www.google.com/search?kgmid={kgmid}" }],
+    rules: [{ host: "^(?:www\\.|m\\.)?google\\.com$", path: "^/(?:search|knowledgegraphshares)$", query: { kgmid: "^(?<kgmid>/[gm]/[0-9a-z_]+)$" }, flags: "i", url: "https://www.google.com/search?kgmid={kgmid}", id: "{kgmid}" }],
     types: null,
     read: { image_meta: "twitter:image", reject_title: "(^|\\s-\\s)Google Search$" },
     rating_scale: 5,
     about_rank: 20,
     position: 10,
+    wikidata_property: "P646",
+    title_pattern: null,
   },
   {
     kind: "google-maps",
@@ -31,6 +33,8 @@ export const SEED_SOURCES: LinkSource[] = [
     rating_scale: 5,
     about_rank: null,
     position: 20,
+    wikidata_property: null,
+    title_pattern: null,
   },
   {
     kind: "yelp",
@@ -41,6 +45,8 @@ export const SEED_SOURCES: LinkSource[] = [
     rating_scale: 5,
     about_rank: 50,
     position: 30,
+    wikidata_property: null,
+    title_pattern: "^(?<title>.+?)(?: - [^-]+, [A-Z]{2})?(?: - Yelp)?$",
   },
   {
     kind: "tripadvisor",
@@ -58,6 +64,8 @@ export const SEED_SOURCES: LinkSource[] = [
     rating_scale: 5,
     about_rank: 55,
     position: 35,
+    wikidata_property: null,
+    title_pattern: null,
   },
   {
     kind: "opentable",
@@ -79,6 +87,8 @@ export const SEED_SOURCES: LinkSource[] = [
     rating_scale: 5,
     about_rank: 57,
     position: 36,
+    wikidata_property: null,
+    title_pattern: null,
   },
   {
     kind: "wikipedia",
@@ -89,28 +99,67 @@ export const SEED_SOURCES: LinkSource[] = [
     rating_scale: 5,
     about_rank: 10,
     position: 40,
+    wikidata_property: null,
+    title_pattern: null,
   },
   {
     kind: "imdb",
     site: "IMDb",
-    rules: [{ host: "^(?:www\\.|m\\.)?imdb\\.com$", path: "^/title/(?<tt>tt\\d{7,8})", url: "https://www.imdb.com/title/{tt}/", alias: "imdb:{tt}" }],
+    rules: [
+      { host: "^(?:www\\.|m\\.)?imdb\\.com$", path: "^/title/(?<tt>tt\\d{7,8})", url: "https://www.imdb.com/title/{tt}/", alias: "imdb:{tt}", id: "{tt}" },
+      // A person's page (plans/69): the nm id is a Person's identifier, and Wikidata's P345 holds it too.
+      { host: "^(?:www\\.|m\\.)?imdb\\.com$", path: "^/name/(?<nm>nm\\d{7,8})", url: "https://www.imdb.com/name/{nm}/", alias: "imdb:{nm}", id: "{nm}" },
+    ],
     types: null,
     read: { title_rating: "^(?<title>.*?)\\s*⭐\\s*(?<rating>\\d+(?:\\.\\d)?)\\s*(?:\\|.*)?$" },
     rating_scale: 10,
     about_rank: 60,
     position: 50,
+    wikidata_property: "P345",
+    title_pattern: null,
+  },
+  // Films' review and archive sites (plans/69, decision 5), each joined to its film through Wikidata.
+  {
+    kind: "rottentomatoes",
+    site: "Rotten Tomatoes",
+    rules: [{ host: "^(?:www\\.)?rottentomatoes\\.com$", path: "^/(?<kind>m|tv)/(?<slug>[a-z0-9_-]+)", flags: "i", lower: ["kind", "slug"], url: "https://www.rottentomatoes.com/{kind}/{slug}", id: "{kind}/{slug}" }],
+    types: ["Movie", "TVSeries"],
+    read: {},
+    rating_scale: 5,
+    about_rank: 65,
+    position: 55,
+    wikidata_property: "P1258",
+    title_pattern: "^(?<title>.+?)(?: \\| Rotten Tomatoes)?$",
+  },
+  {
+    kind: "tcm",
+    site: "TCM",
+    rules: [
+      { host: "^(?:www\\.)?tcm\\.com$", path: "^/watchtcm/titles/(?<n>\\d+)", url: "https://www.tcm.com/watchtcm/titles/{n}", id: "{n}" },
+      // The film database's form; a guess until one of its pages is read (plans/69, decision 5).
+      { host: "^(?:www\\.)?tcm\\.com$", path: "^/tcmdb/title/(?<n>\\d+)(?:/(?<slug>[a-z0-9-]+))?", flags: "i", lower: ["slug"], url: "https://www.tcm.com/tcmdb/title/{n}/{slug}", id: "{n}" },
+    ],
+    types: ["Movie"],
+    read: {},
+    rating_scale: 5,
+    about_rank: 66,
+    position: 56,
+    wikidata_property: "P2631",
+    title_pattern: "^(?:Watch )?(?<title>.+?)(?: \\| TCM)?$",
   },
   {
     kind: "openlibrary",
     site: "Open Library",
     rules: [
-      { host: "^(?:www\\.)?openlibrary\\.org$", path: "^/works/(?<id>OL\\d+W)", url: "https://openlibrary.org/works/{id}", alias: "olwork:{id}" },
-      { host: "^(?:www\\.)?openlibrary\\.org$", path: "^/books/(?<id>OL\\d+M)", url: "https://openlibrary.org/books/{id}" },
+      { host: "^(?:www\\.)?openlibrary\\.org$", path: "^/works/(?<id>OL\\d+W)", url: "https://openlibrary.org/works/{id}", alias: "olwork:{id}", id: "{id}" },
+      { host: "^(?:www\\.)?openlibrary\\.org$", path: "^/books/(?<id>OL\\d+M)", url: "https://openlibrary.org/books/{id}", id: "{id}" },
     ],
     types: null,
     read: {},
     rating_scale: 5,
     about_rank: 30,
     position: 60,
+    wikidata_property: "P648",
+    title_pattern: null,
   },
 ];
