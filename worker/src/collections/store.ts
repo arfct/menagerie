@@ -1,3 +1,4 @@
+import { collectionIdPath, titleSlug } from "../slug";
 import type { Env } from "../../workers/env";
 import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
@@ -166,15 +167,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$/;
 
 /** A slug from a title: lowercase ASCII words joined by hyphens, at most 80 characters. */
 export function slugify(title: string): string {
-  const s = title
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/g, "");
-  return s || "list";
+  return titleSlug(title, 80) || "list";
 }
 
 export function isSlug(s: string): boolean {
@@ -986,9 +979,9 @@ export async function ensureLink(env: Env, viewer: Viewer, collectionId: string,
   return token;
 }
 
-/** The shareable form: the collection's permanent URL with the key, which the product exchanges once for a cookie (plans/10). */
-export function linkUrl(env: Env, collectionId: string, token: string): string {
-  return `${env.PUBLIC_ORIGIN}/c/${collectionId}?key=${token}`;
+/** The shareable form: the collection's permanent URL, its title before its id (plans/68), with the key, which the product exchanges once for a cookie (plans/10). */
+export function linkUrl(env: Env, row: CollectionRow, token: string): string {
+  return `${env.PUBLIC_ORIGIN}${collectionIdPath({ id: row.id, title: parseBody(row).title })}?key=${token}`;
 }
 
 /** Writes the grants a visibility preset means (plans/03, Access). */

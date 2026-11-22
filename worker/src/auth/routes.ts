@@ -4,6 +4,8 @@ import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { firstPartyClientFor } from "../oauth/firstparty";
 import { secret } from "../db/ids";
+import { parseBody } from "../collections/store";
+import { collectionIdPath } from "../slug";
 import { sign, verify } from "./crypto";
 import { consumeLoginToken, createLoginToken, LOGIN_RATE_PER_HOUR, loginTokenUsable, loginEmail, recentLoginRequests, resendMailer, type Mailer } from "./email";
 import { changeHandle, findOrCreatePerson } from "./people";
@@ -174,7 +176,7 @@ export function authRoutes(deps: AuthDeps = {}) {
     const session = await createSession(c.env.DB, person.id);
     writeSessionCookie(c, session.cookieValue, session.expiresAt);
     // The welcome page (plans/45) says where things are, then goes on to what the invite opened.
-    const next = invite.kind === "collection" ? `/c/${invite.collection.id}` : "/friends";
+    const next = invite.kind === "collection" ? collectionIdPath({ id: invite.collection.id, title: parseBody(invite.collection).title }) : "/friends";
     return c.redirect(`/welcome?next=${encodeURIComponent(next)}`, 302);
   });
 
