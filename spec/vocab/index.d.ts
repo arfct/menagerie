@@ -48,3 +48,5 @@ export function classForMediaType(mediaType: string, subtype?: string | null): s
 export function isFormerMediaType(mediaType: string): boolean;
 export function context(): { "@context": Record<string, unknown> };
 export function validate(): string[];
+export function wikidataType(classes: string[]): string | null;
+export function wikidataTypes(): Record<string, { type: string; label: string }>;

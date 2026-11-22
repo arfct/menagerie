@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as vocab from "./index.js";
 import { checkBody, catalogTypes, findType, shapeLine, typeSchema, validateAgainstVocabulary } from "../catalog/schema.js";
-import { entries } from "../catalog/index.js";
+import { entries, isKnown, wikidataClasses } from "../catalog/index.js";
 
 // The vocabulary (plans/43): Artifact's overlay on schema.org, one name space with media types.
 
@@ -184,5 +184,19 @@ describe("the catalog as agents list it", () => {
       assert.ok(t.schema_url?.startsWith("https://"), `${t.subtype} has a schema page`);
     }
     assert.equal(types.find((t) => t.subtype === "Route")?.shape?.startsWith("name, url, activity?"), true);
+  });
+});
+
+describe("Wikidata classes (plans/68, decision 4)", () => {
+  it("map each class an item names to a catalog type, and agree with the catalog's own lists", () => {
+    assert.equal(vocab.wikidataType(["Q11424"]), "Movie");
+    assert.equal(vocab.wikidataType(["Q5"]), "Person");
+    assert.equal(vocab.wikidataType(["Q999999999", "Q571"]), "Book");
+    assert.equal(vocab.wikidataType(["Q999999999"]), null);
+    for (const [q, { type }] of Object.entries(vocab.wikidataTypes())) {
+      assert.match(q, /^Q\d+$/);
+      assert.ok(isKnown(type), `${q}: ${type} is not a catalog type`);
+    }
+    for (const { q, type } of wikidataClasses()) assert.equal(vocab.wikidataTypes()[q]?.type, type, `${q} is ${type} in the catalog`);
   });
 });

@@ -1,0 +1,155 @@
+{
+ "$comment": "Plan 68's owner's test, recorded 2026-11-21: Wikidata's item for That's Dancing! (Q7710886, trimmed to the statements the Worker reads) and its director's label; share.google's redirects as the Worker sees them; the heads of the Rotten Tomatoes and TCM pages as a Safari user agent read them. IMDb refused the request, and Google's search page answers the Worker with the plain \"Google Search\" title.",
+ "items": {
+  "Q7710886": {
+   "id": "Q7710886",
+   "type": "item",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "That's Dancing!"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "1985 film by Jack Haley, Jr."
+    }
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 11424,
+         "id": "Q11424"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P646": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P646",
+       "datavalue": {
+        "value": "/m/04jkjs",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P345": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P345",
+       "datavalue": {
+        "value": "tt0090152",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P1258": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1258",
+       "datavalue": {
+        "value": "m/thats_dancing",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P2631": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P2631",
+       "datavalue": {
+        "value": "2069",
+        "type": "string"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1985-01-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 3157197,
+         "id": "Q3157197"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "enwiki": {
+     "site": "enwiki",
+     "title": "That's Dancing!",
+     "badges": []
+    }
+   }
+  },
+  "Q3157197": {
+   "type": "item",
+   "id": "Q3157197",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Jack Haley Jr."
+    }
+   }
+  }
+ },
+ "redirects": {
+  "https://share.google/EO7g2ZMaxvlCFdeBz": "https://www.google.com/share.google?q=EO7g2ZMaxvlCFdeBz",
+  "https://www.google.com/share.google?q=EO7g2ZMaxvlCFdeBz": "https://www.google.com/search?kgmid=/m/04jkjs&hl=en-US&q=That's+Dancing!&shem=dlvs1,epsd1,esd2e,rimspwouoe,sdpie&shndl=17&source=sh/x/kp/osrp/m5/1&kgs=f4ac4290fba2fbb1&utm_source=dlvs1,epsd1,esd2e,rimspwouoe,sdpie,sh/x/kp/osrp/m5/1"
+ },
+ "pages": {
+  "https://www.rottentomatoes.com/m/thats_dancing": "<head><title>That&#39;s Dancing! | Rotten Tomatoes</title><meta name=\"twitter:image\" content=\"https://resizing.flixster.com/xsDVZiJ8vLwC41-y69hWXKY_Q74=/206x305/v2/https://resizing.flixster.com/-XZAfHZM39UwaGJIFWKAE8fS0ak=/v3/t/assets/p8869_p_v10_ab.jpg\" /><meta property=\"og:site_name\" content=\"Rotten Tomatoes\" /><meta property=\"og:title\" content=\"That&#39;s Dancing! | Rotten Tomatoes\" /><meta property=\"og:description\" content=\"Discover reviews, ratings, and trailers for That&#39;s Dancing! on Rotten Tomatoes. Stay updated with critic and audience scores today!\" /><meta property=\"og:type\" content=\"video.movie\" /><meta property=\"og:url\" content=\"https://www.rottentomatoes.com/m/thats_dancing\" /><meta property=\"og:image\" content=\"https://resizing.flixster.com/xsDVZiJ8vLwC41-y69hWXKY_Q74=/206x305/v2/https://resizing.flixster.com/-XZAfHZM39UwaGJIFWKAE8fS0ak=/v3/t/assets/p8869_p_v10_ab.jpg\" /></head>",
+  "https://www.tcm.com/watchtcm/titles/2069": "<head><title data-next-head=\"\">Watch That&#x27;s Dancing! | TCM</title><meta property=\"og:title\" content=\"Watch That&#x27;s Dancing! | TCM\" data-next-head=\"\"/><meta property=\"og:type\" content=\"video.movie\" data-next-head=\"\"/><meta property=\"og:image\" content=\"https://static.tcm.com/movie-images/2069_3x2.jpg?w=1200\" data-next-head=\"\"/><meta property=\"og:image:width\" content=\"1200\" data-next-head=\"\"/><meta property=\"og:image:height\" content=\"800\" data-next-head=\"\"/><meta property=\"og:image:alt\" content=\"That&#x27;s Dancing!\" data-next-head=\"\"/><meta name=\"twitter:image\" content=\"https://static.tcm.com/movie-images/2069_3x2.jpg?w=1200\" data-next-head=\"\"/><meta name=\"twitter:image:alt\" content=\"That&#x27;s Dancing!\" data-next-head=\"\"/><meta property=\"og:description\" content=\"Gene Kelly, Liza Minnelli, and Mikhail Baryshnikov host this compilation of some of the greatest dance numbers in movie history. \" data-next-head=\"\"/><meta property=\"og:url\" content=\"https://www.tcm.com/watchtcm/titles/2069\" data-next-head=\"\"/><meta property=\"og:site_name\" content=\"Turner Classic Movies\" data-next-head=\"\"/></head>",
+  "https://www.google.com/search?kgmid=/m/04jkjs": "<html><head><title>Google Search</title></head><body></body></html>"
+ }
+}

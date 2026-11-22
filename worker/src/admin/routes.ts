@@ -98,6 +98,8 @@ export function adminApp() {
       rating_scale: body.rating_scale ?? 5,
       about_rank: body.about_rank ?? null,
       position: body.position ?? 100,
+      wikidata_property: body.wikidata_property ?? null,
+      title_pattern: body.title_pattern ?? null,
     };
     const problems = sourceProblems(source);
     if (problems.length) return c.json({ error: "invalid", message: problems.join("; "), problems }, 400);

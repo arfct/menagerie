@@ -263,7 +263,7 @@ export function parseMapsUrl(raw: string): { name?: string; lat?: number; lng?: 
   return null;
 }
 
-async function searchText(ctx: ResolveContext, key: string, query: string, near?: { lat: number; lng: number }): Promise<GooglePlace[]> {
+export async function searchText(ctx: Pick<ResolveContext, "fetcher">, key: string, query: string, near?: { lat: number; lng: number }): Promise<GooglePlace[]> {
   const body: Record<string, unknown> = { textQuery: query, maxResultCount: 5 };
   if (near) body.locationBias = { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 2000 } };
   const res = await fetchWithTimeout(ctx.fetcher, `${PLACES}/places:searchText`, {
