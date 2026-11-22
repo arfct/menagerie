@@ -11,9 +11,28 @@ export function openFeedback(): void {
   void sheet?.open();
 }
 
-/** Option-Shift-F on a Mac, Alt-Shift-F elsewhere; matched by key position, since Option changes the character. */
-export function isFeedbackShortcut(e: Pick<KeyboardEvent, "altKey" | "shiftKey" | "metaKey" | "ctrlKey" | "code">): boolean {
-  return e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === "KeyF";
+/** A key code to the character the active layout puts on it (navigator.keyboard.getLayoutMap). */
+export type KeyLayout = Pick<Map<string, string>, "get">;
+
+let layout: KeyLayout | null = null;
+
+// Chromium only; Safari and Firefox have no layout map, and the shortcut falls back to the key's position there.
+async function loadLayout(): Promise<void> {
+  const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<KeyLayout> } }).keyboard;
+  layout = (await keyboard?.getLayoutMap?.().catch(() => null)) ?? null;
+}
+
+/**
+ * Option-Shift-F on a Mac, Alt-Shift-F elsewhere, on the key labelled F in
+ * whatever layout is active (arfct/ops primer/shortcuts.md). Option changes
+ * event.key (Option-Shift-F is "Ï"), so the letter comes from the layout map,
+ * and from the US QWERTY position where there's no map. Ctrl is excluded so
+ * AltGr typing on Windows, reported as Ctrl+Alt, never matches.
+ */
+export function isFeedbackShortcut(e: Pick<KeyboardEvent, "altKey" | "shiftKey" | "metaKey" | "ctrlKey" | "code">, keys: KeyLayout | null = layout): boolean {
+  if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return false;
+  const letter = keys ? keys.get(e.code) : e.code === "KeyF" ? "f" : undefined;
+  return letter?.toLowerCase() === "f";
 }
 
 export function Feedback({ relay }: { relay: string }) {
@@ -29,6 +48,9 @@ export function Feedback({ relay }: { relay: string }) {
       document.body.appendChild(el);
       sheet = el;
     });
+    // Loaded ahead of the key press, so the handler can stop Option's character from being typed; reloaded on focus in case the layout changed.
+    void loadLayout();
+    window.addEventListener("focus", loadLayout);
     const onKey = (e: KeyboardEvent) => {
       if (!isFeedbackShortcut(e)) return;
       e.preventDefault();
@@ -38,6 +60,7 @@ export function Feedback({ relay }: { relay: string }) {
     return () => {
       cancelled = true;
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("focus", loadLayout);
       sheet?.remove();
       sheet = null;
     };
