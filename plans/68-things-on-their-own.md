@@ -1,6 +1,6 @@
 # Things on their own: made from links, shared without a collection
 
-_Plan 68. 2026-11-21; decision 11, titles check joins that Wikidata can't make, added the same day at the owner's request. Proposed, not built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
+_Plan 68. 2026-11-21; decision 11, titles check joins that Wikidata can't make, added the same day at the owner's request, and decisions 6, 9, and 10 settled by the owner the same day. Proposed, not built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
 
 ## Summary
 
@@ -66,7 +66,7 @@ The pieces that already exist:
 7. **One call makes a thing from links.** `resolve_entity` takes `hint.urls` (up to 10) and answers one candidate with `anchors`: each link with `joined`, `unrecognized`, or `conflict` and the item it named. `create_entity` takes `anchors: [url]` and adds them in the same call, so an agent makes the film in two calls and the web in one round. This is generic over types, as plan 63 wants.
 8. **The web gets "New thing from links".** On `/add`, pasting more than one link onto lines of their own offers "Make one thing from these" beside the existing save. It shows the candidate and each link's state, then creates the thing and opens `/e/:id`. No collection picker; "Add to a collection" stays on the thing's page.
 9. **`/e/:id` is the share.** It gets the Share button (`shareLink` with its canonical URL), the Links tab signed out as well as signed in, and the share image the item pages already use (`entityHead` with the anchor's picture when the thing has none). Every `/e/:id` keeps `noindex` (settled by the owner, 2026-11-21): plan 05 refuses discovery, and link previews in Messages, Slack, and Discord work with it.
-10. **Things you made are found again by who made them, not through Saved.** Creating a standalone thing writes no `member` row. It is listed in a "Made by you" filter over `owner_id`, which needs no new table. A person who wants it in a list adds it.
+10. **A thing you make lands in your Saved** (settled by the owner, 2026-11-21), as a save from the share sheet does (plan 40). Saved is private, so sharing `/e/:id` shows nothing of it, and the thing is found again with no new screen. Sharing still needs no collection: the address is the thing's own, and a reader needs no grant.
 11. **Titles check a join that Wikidata can't make.** Links that name the same Wikidata item join on that alone (decision 2); their titles are not compared. A join on a source's own id (decision 3: a place's `google-place:`, a person's `imdb:nm…`) also needs the link's title to match the thing's name, allowing small errors, because nothing outside the two pages confirms the id. Places are the main case: most cafes, shops, and restaurants have no Wikidata item.
     - **The thing's name** is the title of the first recognized link, or the name the source's own record gives (a Google place's `displayName`).
     - **A link's name** is its `og:title`, else its `<title>`, after the link source's own pattern. A new `title_pattern` column on `link_source` holds it as data, for example `^(?<title>.*?) - Yelp$`, or `^(?<title>.*?) \| Rotten Tomatoes$` should a film ever reach this path.
@@ -109,7 +109,7 @@ The pieces that already exist:
 4. **`hint.urls` and `anchors`.** Spec first, then the resolver and `createEntity`; regenerate `spec/generated`.
 5. **Anchoring a public record without a collection** (decision 6).
 6. **`/e/:id`:** Share, the Links tab signed out, the share image.
-7. **`/add`:** "Make one thing from these", and "Made by you".
+7. **`/add`:** "Make one thing from these", saving into Saved.
 8. **iOS and Android** open `/e/:id` in their web host; nothing native changes.
 
 ## Exit test
@@ -118,7 +118,7 @@ The pieces that already exist:
 cd worker && npx vitest run tests/things-on-their-own.test.ts
 ```
 
-With the four links from the owner's test as fixtures (their Wikidata answers recorded, no network), the test makes one Movie whose aliases include `wikidata:Q7710886` and `imdb:tt0090152`, with four anchors, all canonical (Google, IMDb, and, by step 2's rows, Rotten Tomatoes and TCM). The creator's Saved stays empty. Signed out, `/e/:id` answers 200 with `og:title` "That's Dancing!", an `og:image`, `noindex`, and a Share button. A second person adds a fifth link and the thing's aliases don't change. A link to another film among the five comes back `conflict` and is not added. The four film links join with no title compared. The title check, in `titlesMatch.test.ts`, passes "That's Dancing! | Rotten Tomatoes" and "Watch That's Dancing! | TCM" after their patterns, passes "Thats Dancing" and "That's Dancin!" against "That's Dancing!", fails "That's Entertainment!", and fails "Mud Bay" against "Mud". A place from a Google Maps link and a Yelp page that name the same place id joins when the Yelp title matches, and a Yelp page for a same-id place under another name comes back `title_mismatch` and adds nothing. A person follows from two links, an IMDb `nm` page and a Wikipedia article, joined through Wikidata.
+With the four links from the owner's test as fixtures (their Wikidata answers recorded, no network), the test makes one Movie whose aliases include `wikidata:Q7710886` and `imdb:tt0090152`, with four anchors, all canonical (Google, IMDb, and, by step 2's rows, Rotten Tomatoes and TCM). The creator's Saved holds it. Signed out, `/e/:id` answers 200 with `og:title` "That's Dancing!", an `og:image`, `noindex`, and a Share button. A second person adds a fifth link and the thing's aliases don't change. A link to another film among the five comes back `conflict` and is not added. The four film links join with no title compared. The title check, in `titlesMatch.test.ts`, passes "That's Dancing! | Rotten Tomatoes" and "Watch That's Dancing! | TCM" after their patterns, passes "Thats Dancing" and "That's Dancin!" against "That's Dancing!", fails "That's Entertainment!", and fails "Mud Bay" against "Mud". A place from a Google Maps link and a Yelp page that name the same place id joins when the Yelp title matches, and a Yelp page for a same-id place under another name comes back `title_mismatch` and adds nothing. A person follows from two links, an IMDb `nm` page and a Wikipedia article, joined through Wikidata.
 
 ## Not in this plan
 
@@ -130,11 +130,7 @@ With the four links from the owner's test as fixtures (their Wikidata answers re
 
 ## Open
 
-The agent's recommendation for each, given in the thread on 2026-11-21, follows it.
-
-1. Settled 2026-11-21: who may anchor a public record is decision 6.
-2. Settled 2026-11-21: `/e/:id` stays unindexed, decision 9.
-3. **Saved** (decision 10): "Made by you" as a filter, or every thing you make also lands in Saved, as a save from the share sheet does (plan 40). Recommended: Saved. It is private, so sharing `/e/:id` shows nothing of it; the thing is found again with no new screen; and the creator then passes the collection rule.
+None. The owner settled the three open questions on 2026-11-21, one at a time: who may anchor (decision 6), indexing (decision 9), and Saved (decision 10).
 
 ## Reopens when
 
