@@ -2,7 +2,7 @@ import type { Env } from "../../workers/env";
 import { isBlocked } from "../access/roleFor";
 import { resendMailer } from "../auth/email";
 import { getPerson } from "../auth/people";
-import type { CollectionRow } from "../collections/store";
+import { ensureSlug, type CollectionRow } from "../collections/store";
 import { isUnsubscribed, unsubscribeHeaders, unsubscribeLinks } from "./unsubscribe";
 
 // Share emails (decided 2026-10-17): when a collection is shared with a
@@ -33,7 +33,9 @@ export async function emailShare(env: Env, input: { sharerId: string; personId: 
   const sharer = await getPerson(env, input.sharerId);
   if (!sharer) return;
   const title = (JSON.parse(input.collection.body ?? "{}") as { title?: string }).title ?? "a collection";
-  const link = `${env.PUBLIC_ORIGIN}/c/${input.collection.id}`;
+  // The readable address (plans/68), /@{owner}/{slug}; the permanent /c/{id} when the owner is gone.
+  const owner = input.collection.owner_id === sharer.id ? sharer : await getPerson(env, input.collection.owner_id);
+  const link = owner ? `${env.PUBLIC_ORIGIN}/@${owner.handle}/${await ensureSlug(env, input.collection)}` : `${env.PUBLIC_ORIGIN}/c/${input.collection.id}`;
   const subject = input.approved ? `${sharer.display_name} let you into “${title}”` : `${sharer.display_name} shared “${title}” with you`;
   const line = input.approved ? `${sharer.display_name} (@${sharer.handle}) said yes: you can open “${title}” on Menagerie.` : `${sharer.display_name} (@${sharer.handle}) shared “${title}” with you on Menagerie.`;
   const { page: stop } = await unsubscribeLinks(env, to.email);

@@ -1,4 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { redirect } from "@tanstack/react-router";
+import { canonicalThingPath, idOfSegment, itemPathIn } from "../../lib/urls";
 import { useAction } from "../../lib/action";
 import { knownItem } from "../../lib/known";
 import { itemShareHead } from "../../lib/meta";
@@ -23,8 +25,16 @@ import { itemView, useEmbedContext } from "../../lib/embedContext";
 
 export interface ItemData { entity: Entity; marks: Marks | null }
 
-export function itemLoader({ context, params }: { context: { queryClient: QueryClient }; params: { entityId: string } }): Promise<ItemData> | ItemData {
-  return knownItem(params.entityId) ?? context.queryClient.fetchQuery(itemQuery(params.entityId));
+/** The item named by the last segment, `{title-slug}-{id}` (plans/68); a bare id or an older slug redirects to that form. */
+export function itemLoader({ context, params, location }: { context: { queryClient: QueryClient }; params: { entityId: string }; location: { pathname: string; searchStr: string } }): Promise<ItemData> | ItemData {
+  const id = idOfSegment(params.entityId);
+  const settle = (data: ItemData): ItemData => {
+    const canonical = data?.entity ? canonicalThingPath(location.pathname, data.entity) : null;
+    if (canonical) throw redirect({ href: `${canonical}${location.searchStr}`, replace: true, statusCode: 301 });
+    return data;
+  };
+  const known = knownItem(id);
+  return known ? settle(known) : context.queryClient.fetchQuery(itemQuery(id)).then(settle);
 }
 
 /** The item's tags, with the link preview Messages and other apps draw for its address (lib/meta.ts). */
@@ -43,7 +53,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
   // The list is what refreshes after a write; the loader's copy serves an item opened by address.
   const entity = item?.entity ?? loaded;
   const marks = item ? (item.marks ?? null) : loadedMarks;
-  const step = (i: number) => go(`${ctx.data.basePath}/e/${ctx.items[i]!.entity.id}${search}`, { replace: true, preventScrollReset: true });
+  const step = (i: number) => go(`${itemPathIn(ctx.data.basePath, ctx.items[i]!.entity)}${search}`, { replace: true, preventScrollReset: true });
   const canEdit = ctx.data.collection.role === "edit" || ctx.data.collection.role === "admin";
   // The open item speaks over its collection to an embedding host (plans/67).
   const tab = new URLSearchParams(search).get("tab") === "links" ? "links" : "details";
@@ -101,7 +111,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
         onRemove={remove}
         menuInHeader
         // Saved is its owner's alone, so an address from it opens for no one else.
-        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, entityId: entity.id, link: ctx.data.acl?.link, token: ctx.data.token })}
+        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, entityId: entity.id, title: entity.title, link: ctx.data.acl?.link, token: ctx.data.token })}
       />
     </ItemOverlay>
     </>

@@ -1,3 +1,4 @@
+import { titleSlug } from "../slug";
 import type { Env } from "../../workers/env";
 import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
@@ -166,15 +167,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,78}[a-z0-9]$|^[a-z0-9]$/;
 
 /** A slug from a title: lowercase ASCII words joined by hyphens, at most 80 characters. */
 export function slugify(title: string): string {
-  const s = title
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80)
-    .replace(/-+$/g, "");
-  return s || "list";
+  return titleSlug(title, 80) || "list";
 }
 
 export function isSlug(s: string): boolean {

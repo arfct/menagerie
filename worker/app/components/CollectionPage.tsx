@@ -51,6 +51,7 @@ export type { View } from "./modes/context";
 import { Heart } from "./Heart";
 import { SignIn } from "./SignIn";
 import { collectionView, useEmbedContext } from "../lib/embedContext";
+import { idOfSegment, itemPathIn } from "../lib/urls";
 
 const MARK_NAMES = { want: "Want", done: "Done", own: "Own", like: "Liked" } as const;
 /** The stored name for a view; "map" is the older name of the type's own view (plans/13). */
@@ -260,7 +261,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   };
   // The open item's thumbnail never carries the name while its dialog does: one element per name per snapshot.
   const heroId = useHero();
-  const openId = (matches.find((m) => (m.params as { entityId?: string }).entityId)?.params as { entityId?: string } | undefined)?.entityId ?? null;
+  const openSegment = (matches.find((m) => (m.params as { entityId?: string }).entityId)?.params as { entityId?: string } | undefined)?.entityId;
+  const openId = openSegment ? idOfSegment(openSegment) : null;
   const heroFor = (i: Item) => (i.entity.id === openId ? "none" : heroId === i.entity.id ? "hero" : "auto");
   // Opening an item shows what this list already holds, with no call (plans/17).
   useEffect(() => rememberItems(items), [items]);
@@ -285,9 +287,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     const s = q.toString();
     return s ? `?${s}` : "";
   })();
-  const itemPath = (i: Item) => `${basePath}/e/${i.entity.id}${search}`;
+  const itemPath = (i: Item) => `${itemPathIn(basePath, i.entity)}${search}`;
+  // A renderer names the thing by id; the address carries its title too (plans/68).
+  const selectPath = (id: string) => `${itemPathIn(basePath, items.find((i) => i.entity.id === id)?.entity ?? { id })}${search}`;
   // The address each item is sent at (lib/share.ts): none in Saved, which only its owner can open.
-  const shareUrlOf = (item: Item) => (savedMode ? null : itemShareUrl({ canonical: data.canonical, collectionId: c.id, entityId: item.entity.id, link: data.acl?.link, token: data.token }));
+  const shareUrlOf = (item: Item) => (savedMode ? null : itemShareUrl({ canonical: data.canonical, collectionId: c.id, entityId: item.entity.id, title: item.entity.title, link: data.acl?.link, token: data.token }));
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null, shareUrl: shareUrlOf(item) }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";
@@ -709,7 +713,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                       <div className="section-many mt-4">
                         {/* A map keeps the page's box for it; a wall or a tray of cards is as tall as it draws. */}
                         <div className={secMany!.script === "/r/map.js" ? "many-pane" : "many-flow"}>
-                          <Renderer entity={{ id: c.id, media_type: list[0]!.entity.media_type, subtype: list[0]!.entity.subtype ?? null, title: sec.header ?? c.title }} mode="many" items={renderItems.filter((r) => list.some((i) => i.entity.id === r.id))} height={secMany!.script === "/r/map.js" ? "100%" : undefined} className={secMany!.script === "/r/map.js" ? "[height:100%]" : ""} focus={list.some((i) => i.entity.id === pointed) ? pointed : null} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
+                          <Renderer entity={{ id: c.id, media_type: list[0]!.entity.media_type, subtype: list[0]!.entity.subtype ?? null, title: sec.header ?? c.title }} mode="many" items={renderItems.filter((r) => list.some((i) => i.entity.id === r.id))} height={secMany!.script === "/r/map.js" ? "100%" : undefined} className={secMany!.script === "/r/map.js" ? "[height:100%]" : ""} focus={list.some((i) => i.entity.id === pointed) ? pointed : null} onMessage={(m) => { if (m.select) navigate(selectPath(m.select), { preventScrollReset: true }); }} />
                         </div>
                         <ol className="mt-2 flex flex-col">
                           {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!secShared} dnd={itemDnd("vertical")} />)}
@@ -737,7 +741,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className={`many-split ${manySide ? "side" : "top"}${mapExpanded ? " expanded" : ""}`}>
               <div className="many-side">
                 <div className="many-pane" ref={pane}>
-                  <Renderer entity={{ id: c.id, media_type: renderItems[0]?.media_type ?? c.item_type!, subtype: renderItems[0]?.subtype ?? c.item_subtype ?? null, title: c.title }} mode="many" items={renderItems} height="100%" className="[height:100%]" focus={pointed} onMessage={(m) => { if (m.select) navigate(`${basePath}/e/${m.select}${search}`, { preventScrollReset: true }); }} />
+                  <Renderer entity={{ id: c.id, media_type: renderItems[0]?.media_type ?? c.item_type!, subtype: renderItems[0]?.subtype ?? c.item_subtype ?? null, title: c.title }} mode="many" items={renderItems} height="100%" className="[height:100%]" focus={pointed} onMessage={(m) => { if (m.select) navigate(selectPath(m.select), { preventScrollReset: true }); }} />
                   {/* Wider beside the list, taller above it (plans/34): one button, neutral words. */}
                   <button type="button" className="btn btn-icon many-toggle" aria-label={mapExpanded ? "Smaller map" : "Bigger map"} title={mapExpanded ? "Smaller map" : "Bigger map"} onClick={toggleMap}><Icon name={mapExpanded ? "collapse" : "expand"} /></button>
                 </div>

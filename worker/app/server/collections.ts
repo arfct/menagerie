@@ -5,7 +5,7 @@ import { apiCall, env, errorOf, passCookies, requestUrl } from "../lib/api.serve
 import { worker } from "../lib/cloudflare.server";
 import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
 import { typeFromKey, type AccessRequest, type Collection, type CollectionSummary, type Grant, type Item, type PendingGrant, type Preview } from "../lib/types";
-import { collectionPath } from "../lib/urls";
+import { collectionPath, thingSegment } from "../lib/urls";
 
 // Collections, as the pages read and write them (plans/23): each call runs
 // on the server against the API in process.
@@ -313,7 +313,7 @@ export const collectionWrite = createServerFn({ method: "POST" })
         // A thing edited in its renderer: the draft becomes a new entity in the item's place (plans/13, Edit).
         const entity = { media_type: String(form.get("media_type")), subtype: String(form.get("subtype") ?? "") || undefined, body: String(form.get("body") ?? ""), title: String(form.get("title") ?? "") || undefined };
         const res = await apiCall<Item>(`/collections/${id}/items/${form.get("item_id")}/entity`, { method: "PUT", json: { entity } });
-        if (res.ok && form.get("return_to")) return { redirect: `${form.get("return_to")}${res.data.entity.id}` };
+        if (res.ok && form.get("return_to")) return { redirect: `${form.get("return_to")}${thingSegment(res.data.entity)}` };
         return fail(res);
       }
       case "note":

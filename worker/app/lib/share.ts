@@ -1,3 +1,5 @@
+import { thingSegment } from "../../src/slug";
+
 // Sending one item's address to someone (a Recast to a friend over
 // iMessage): through the system share sheet where the browser has one
 // (Safari on iPhone, iPad and Mac lists Messages there), else copied. The
@@ -34,7 +36,8 @@ export async function shareLink(url: string, title: string): Promise<Shared> {
  * settings give it, `token` the key the viewer came in with. Otherwise the
  * item's page in the collection.
  */
-export function itemShareUrl(o: { canonical: string; collectionId: string; entityId: string; link?: string | null; token?: string | null }): string {
+export function itemShareUrl(o: { canonical: string; collectionId: string; entityId: string; title?: string | null; link?: string | null; token?: string | null }): string {
+  const segment = thingSegment({ id: o.entityId, title: o.title });
   const origin = new URL(o.canonical).origin;
   let key = o.token ?? null;
   if (!key && o.link) {
@@ -44,5 +47,5 @@ export function itemShareUrl(o: { canonical: string; collectionId: string; entit
       key = null;
     }
   }
-  return key ? `${origin}/c/${o.collectionId}/e/${o.entityId}?key=${encodeURIComponent(key)}` : `${o.canonical}/e/${o.entityId}`;
+  return key ? `${origin}/c/${o.collectionId}/e/${segment}?key=${encodeURIComponent(key)}` : `${o.canonical}/e/${segment}`;
 }

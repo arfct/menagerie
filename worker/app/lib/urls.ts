@@ -1,4 +1,7 @@
+import { idOfSegment, thingSegment } from "../../src/slug";
 import type { CollectionSummary } from "./types";
+
+export { idOfSegment, thingSegment };
 
 // Addresses (plans/10, URLs). A collection's readable form is canonical;
 // /c/{id} is the permanent form and redirects; Saved is its own root.
@@ -12,13 +15,26 @@ export function personPath(handle: string): string {
   return `/@${handle}`;
 }
 
-export function entityPath(id: string): string {
-  return `/e/${id}`;
+/** A thing on its own (plans/68): `/e/{title-slug}-{id}`. */
+export function entityPath(e: { id: string; title?: string | null }): string {
+  return `/e/${thingSegment(e)}`;
+}
+
+/** A thing open in a collection, under the collection's path. */
+export function itemPathIn(base: string, e: { id: string; title?: string | null }): string {
+  return `${base}/e/${thingSegment(e)}`;
+}
+
+/** The canonical form of `pathname` whose last segment addresses `e`, or null when it already is. */
+export function canonicalThingPath(pathname: string, e: { id: string; title?: string | null }): string | null {
+  const at = pathname.lastIndexOf("/");
+  const segment = thingSegment(e);
+  return pathname.slice(at + 1) === segment ? null : `${pathname.slice(0, at + 1)}${segment}`;
 }
 
 /** Strips a trailing child segment (an open item or a mode) from a collection URL. */
 export function collectionBase(pathname: string): string {
-  return pathname.replace(/\/(e\/[0-9A-Z]{26}|select|reorder|add|share)\/?$/, "");
+  return pathname.replace(/\/(e\/[^/]+|select|reorder|add|share)\/?$/, "");
 }
 
 export type Destination = "gallery" | "collections" | "saved" | "friends";
