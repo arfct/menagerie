@@ -1,6 +1,6 @@
 # Things on their own: made from links, shared without a collection
 
-_Plan 68. 2026-11-21; decision 11, titles must match, added the same day at the owner's request. Proposed, not built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
+_Plan 68. 2026-11-21; decision 11, titles check joins that Wikidata can't make, added the same day at the owner's request. Proposed, not built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
 
 ## Summary
 
@@ -37,7 +37,7 @@ Measured on `main` at 2026-11-21 against the local Worker (`vite dev`, signed in
 
 Four links make three types of thing and four records.
 
-The titles each link's page gives, fetched with a Safari user agent on 2026-11-21 (Wikidata's English label for Q7710886 is "That's Dancing!", with no aliases):
+The titles each link's page gives, fetched with a Safari user agent on 2026-11-21 (for the record; under decision 11 a Wikidata join doesn't compare them) (Wikidata's English label for Q7710886 is "That's Dancing!", with no aliases):
 
 1. Google: "Google Search" as the page title. The name is only in the expanded URL's `q` parameter, `That's Dancing!`.
 2. IMDb: no title; the page refused the request. Production reads IMDb through the fetcher, whose answer the IMDb row's `title_rating` pattern splits into title and rating.
@@ -67,14 +67,15 @@ The pieces that already exist:
 8. **The web gets "New thing from links".** On `/add`, pasting more than one link onto lines of their own offers "Make one thing from these" beside the existing save. It shows the candidate and each link's state, then creates the thing and opens `/e/:id`. No collection picker; "Add to a collection" stays on the thing's page.
 9. **`/e/:id` is the share.** It gets the Share button (`shareLink` with its canonical URL), the Links tab signed out as well as signed in, and the share image the item pages already use (`entityHead` with the anchor's picture when the thing has none). A public record with a canonical anchor drops `noindex`; one without stays `noindex`.
 10. **Things you made are found again by who made them, not through Saved.** Creating a standalone thing writes no `member` row. It is listed in a "Made by you" filter over `owner_id`, which needs no new table. A person who wants it in a list adds it.
-11. **Titles must match.** A link joins a thing only when the name its page gives matches the thing's name, allowing small errors. An id match through Wikidata is not enough by itself, because a wrong statement on Wikidata, or a slug reused for a remake, would join the wrong page.
-    - **The thing's names** are Wikidata's label and aliases in English and in the item's original language (`P1476`, title), or, with no Wikidata item, the title of the first recognized link.
-    - **A link's name** is its `og:title`, else its `<title>`, after the link source's own pattern. A new `title_pattern` column on `link_source` holds it as data: IMDb's existing `title_rating`, `^(?:Watch )?(?<title>.*?) \| TCM$` for TCM, `^(?<title>.*?) \| Rotten Tomatoes$` for Rotten Tomatoes. A Google Knowledge Graph link's name is the `q` parameter of the search it expands to, because the page's title is "Google Search".
-    - **Both sides are normalized** before comparing: Unicode NFKD with diacritics removed, lowercase, `&` read as "and", punctuation and apostrophes removed, whitespace collapsed, a leading "the", "a", or "an" dropped, and a trailing year in brackets dropped. "That's Dancing! (1985)" becomes `thats dancing`.
-    - **A match** is either one name appearing as a whole run of words in the other ("watch thats dancing" holds `thats dancing`), or an edit distance (Damerau-Levenshtein) of at most 1 per 8 characters of the shorter name, at least 1. "Thats Dancin" matches; "That's Entertainment!" does not.
-    - **Short names match exactly.** A normalized name of one word or under 5 characters ("Up", "Her", "Heat") matches only when the two are equal, because containment would let "Up" match "Up in the Air".
+11. **Titles check a join that Wikidata can't make.** Links that name the same Wikidata item join on that alone (decision 2); their titles are not compared. A join on a source's own id (decision 3: a place's `google-place:`, a person's `imdb:nm…`) also needs the link's title to match the thing's name, allowing small errors, because nothing outside the two pages confirms the id. Places are the main case: most cafes, shops, and restaurants have no Wikidata item.
+    - **The thing's name** is the title of the first recognized link, or the name the source's own record gives (a Google place's `displayName`).
+    - **A link's name** is its `og:title`, else its `<title>`, after the link source's own pattern. A new `title_pattern` column on `link_source` holds it as data, for example `^(?<title>.*?) - Yelp$`, or `^(?<title>.*?) \| Rotten Tomatoes$` should a film ever reach this path.
+    - **Both sides are normalized** before comparing: Unicode NFKD with diacritics removed, lowercase, `&` read as "and", punctuation and apostrophes removed, whitespace collapsed, a leading "the", "a", or "an" dropped, and a trailing year in brackets dropped.
+    - **A match** is either one name appearing as a whole run of words in the other, or an edit distance (Damerau-Levenshtein) of at most 1 per 8 characters of the shorter name, at least 1.
+    - **Short names match exactly.** A normalized name of one word or under 5 characters matches only when the two are equal, so a cafe called "Mud" doesn't match "Mud Bay".
     - **A mismatch is reported, not joined.** The link comes back as `title_mismatch` with both names, and nothing is stored from it. Someone who still wants it on the thing adds it by hand as a link, under decision 6's rule, where it never touches identity.
-    - **A page that gives no title** (refused, or a client-rendered page) comes back `title_unread`. It joins only when its id names the same Wikidata item as a link whose title did match, and the anchor records that its title was not checked, so a later read checks it.
+    - **A page that gives no title**, on this path, comes back `title_unread` and does not join.
+    - The owner settled this on 2026-11-21: "wikidata is good enough, titles useful for places where it's not possible." An earlier draft of this decision checked titles on every join.
 
 ## API
 
@@ -104,7 +105,7 @@ The pieces that already exist:
 
 1. **Measure production.** Run the four links through production's `resolve_entity` with the agent account's token, to learn what the fetcher changes about links 1 and 2. Record the answers here under Measured.
 2. **Join through Wikidata.** The migration, `P646` and `P31` in `worker/src/wikidata/things.ts`, and the IMDb, Rotten Tomatoes, and TCM URL rules.
-3. **Titles must match** (decision 11): a pure `titlesMatch(names, linkTitle)` in `worker/src/entities/`, unit-tested on its own, and `title_pattern` per source.
+3. **Titles on source-id joins** (decision 11): a pure `titlesMatch(name, linkTitle)` in `worker/src/entities/`, unit-tested on its own, and `title_pattern` per source.
 4. **`hint.urls` and `anchors`.** Spec first, then the resolver and `createEntity`; regenerate `spec/generated`.
 5. **Anchoring a public record without a collection** (decision 6), after the owner's answer to Open 1.
 6. **`/e/:id`:** Share, the Links tab signed out, `noindex` by decision 9, the share image.
@@ -117,7 +118,7 @@ The pieces that already exist:
 cd worker && npx vitest run tests/things-on-their-own.test.ts
 ```
 
-With the four links from the owner's test as fixtures (their Wikidata answers recorded, no network), the test makes one Movie whose aliases include `wikidata:Q7710886` and `imdb:tt0090152`, with four anchors, all canonical (Google, IMDb, and, by step 2's rows, Rotten Tomatoes and TCM). The creator's Saved stays empty. Signed out, `/e/:id` answers 200 with `og:title` "That's Dancing!", an `og:image`, no `noindex`, and a Share button. A second person adds a fifth link and the thing's aliases don't change. A link to another film among the five comes back `conflict` and is not added. The title check, in `titlesMatch.test.ts`, passes all four measured titles above against "That's Dancing!", passes "Thats Dancing" and "That's Dancin!", fails "That's Entertainment!", and fails "Up in the Air" against "Up". A fixture where a link's id names the film but its page title names another film comes back `title_mismatch` and adds nothing. A person and a place follow, each from two links (an IMDb `nm` page and a Wikipedia article; a Google Maps short link and a Yelp page).
+With the four links from the owner's test as fixtures (their Wikidata answers recorded, no network), the test makes one Movie whose aliases include `wikidata:Q7710886` and `imdb:tt0090152`, with four anchors, all canonical (Google, IMDb, and, by step 2's rows, Rotten Tomatoes and TCM). The creator's Saved stays empty. Signed out, `/e/:id` answers 200 with `og:title` "That's Dancing!", an `og:image`, no `noindex`, and a Share button. A second person adds a fifth link and the thing's aliases don't change. A link to another film among the five comes back `conflict` and is not added. The four film links join with no title compared. The title check, in `titlesMatch.test.ts`, passes "That's Dancing! | Rotten Tomatoes" and "Watch That's Dancing! | TCM" after their patterns, passes "Thats Dancing" and "That's Dancin!" against "That's Dancing!", fails "That's Entertainment!", and fails "Mud Bay" against "Mud". A place from a Google Maps link and a Yelp page that name the same place id joins when the Yelp title matches, and a Yelp page for a same-id place under another name comes back `title_mismatch` and adds nothing. A person follows from two links, an IMDb `nm` page and a Wikipedia article, joined through Wikidata.
 
 ## Not in this plan
 
