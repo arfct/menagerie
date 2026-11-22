@@ -65,7 +65,7 @@ export async function catalogTypeOf(fetcher: typeof fetch, id: string, known?: S
 }
 
 /**
- * The catalog type an item is kept as (plans/68, decision 4): the classes
+ * The catalog type an item is kept as (plans/69, decision 4): the classes
  * its `instance of` names, through the table in spec/vocab, then the
  * catalog's own classes reached through `subclass of` (plans/58).
  */
@@ -77,7 +77,7 @@ export async function typeOfItem(fetcher: typeof fetch, item: WikidataItem): Pro
 const STATEMENT_TTL_MS = 30 * 86_400_000;
 
 /**
- * The item that states `property` = `value` (plans/68, decision 2): a link's
+ * The item that states `property` = `value` (plans/69, decision 2): a link's
  * own id, such as a Knowledge Graph mid under P646 or a Rotten Tomatoes id
  * under P1258, finds the one item it names. Kept for a month in BYTES.
  */
@@ -120,7 +120,7 @@ export async function linkRef(raw: string, fetcher: typeof fetch): Promise<LinkR
 }
 
 /**
- * The Wikidata item a link names, or null (plans/68, decision 2): a
+ * The Wikidata item a link names, or null (plans/69, decision 2): a
  * wikidata.org link or a Wikipedia article by itself, any other source by
  * its id under the source's `wikidata_property`.
  */
@@ -138,7 +138,7 @@ export async function itemForLink(env: Env | null, fetcher: typeof fetch, ref: L
  * Whether the Wikidata resolver takes a link: a source with a Wikidata
  * property, a Knowledge Graph short link, Wikipedia, or Wikidata. Open
  * Library's own resolver keeps its links, since it gives a book the ids
- * that dedupe editions (isbn:); its property still joins links (plans/68).
+ * that dedupe editions (isbn:); its property still joins links (plans/69).
  */
 export function mayNameItem(raw: string): boolean {
   if (parseWikidataRef(raw) || parseWikipediaUrl(raw) || kgShortLink(raw)) return true;
@@ -228,7 +228,7 @@ export async function candidateFor(fetcher: typeof fetch, type: string, item: Wi
 /**
  * Pasted Wikidata and Wikipedia links, and `wikidata:` ids, become things
  * of the catalog type the item is (plans/58, decision 3). So does a link
- * from any source Wikidata keeps an id for (plans/68, decision 2): a
+ * from any source Wikidata keeps an id for (plans/69, decision 2): a
  * Knowledge Graph link by its mid (P646), an IMDb page (P345), Rotten
  * Tomatoes (P1258), TCM (P2631). An item of no catalog type gives nothing,
  * so the link resolver keeps it as a link; a place named by a Google link

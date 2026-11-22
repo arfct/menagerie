@@ -113,7 +113,7 @@ interface EntityInput {
 }
 
 /**
- * Adds links to a thing just stored (plans/68, decision 7), each judged as
+ * Adds links to a thing just stored (plans/69, decision 7), each judged as
  * hint.urls judges it against the thing: a link naming the thing's Wikidata
  * item, or one whose title names it on a join Wikidata can't make, is kept
  * in its source's canonical form; one no source recognizes is kept as given
@@ -178,7 +178,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     // Storing bytes someone else stored first: the same row, and it goes into
     // this person's Saved so it stays visible to them (plans/04, Saved). A
     // public record someone makes lands in their Saved too, unless a
-    // collection of theirs holds it already (plans/68, decision 10).
+    // collection of theirs holds it already (plans/69, decision 10).
     const viewerId = c.var.viewer!.personId;
     const standalone = isPublicRecord(result.entity) && !(await holdsEntity(c.env, viewerId, result.entity.id));
     if ((!result.created && result.entity.owner_id !== viewerId) || standalone) {
@@ -189,7 +189,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
     schedulePreview(c.env, c.executionCtx, result.entity, input.image);
     await savePeople(c.env, c.executionCtx, result.entity, c.var.viewer!.personId);
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
-    // Links sent with it are added now, and their previews read behind the answer (plans/68).
+    // Links sent with it are added now, and their previews read behind the answer (plans/69).
     const links = input.anchors?.length ? await anchorNew(c.env, viewerId, result.entity, input.anchors) : null;
     if (links?.some((l) => l.state === "joined" || l.state === "unrecognized")) {
       const row = result.entity;
@@ -311,7 +311,7 @@ const ANCHOR_BUDGET_MS = 3000;
  * POST /entities/{id}/anchors: anchors the thing to a link (plans/50), by
  * someone who holds it in a collection of theirs, or, for a public record,
  * by anyone signed in for a recognized link and by its owner, a holder, or
- * someone who marked it for any other (plans/68, decision 6). A link that
+ * someone who marked it for any other (plans/69, decision 6). A link that
  * names a Wikidata item other than the thing's is refused. A link from a known source
  * that may anchor this type is kept in its canonical form; any other web link
  * is kept as given, marked not canonical, and upgraded when a source comes
@@ -330,7 +330,7 @@ entities.post("/:id/anchors", validated("addAnchor"), requireScope("write:collec
     return c.json({ error: "forbidden", message: isPublicRecord(row) ? "Mark it or add it to a collection of yours to add a link no source recognizes" : "Add the thing to a collection of yours first" }, 403);
   }
   if (src.canonical !== false) {
-    // A link naming another Wikidata item is another thing (plans/68, decision 2).
+    // A link naming another Wikidata item is another thing (plans/69, decision 2).
     const own = (await getAliases(c.env, row.id)).find((a) => a.startsWith("wikidata:"));
     const item = own ? await itemForLink(c.env, fetch, await linkRef(url, fetch)).catch(() => null) : null;
     if (own && item && `wikidata:${item}` !== own) return c.json({ error: "conflict", message: "That link is to another thing on Wikidata", item: `wikidata:${item}` }, 409);

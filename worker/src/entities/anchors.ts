@@ -154,7 +154,7 @@ export interface AnchorRow {
   canonical: number;
   /** The picture's ThumbHash (plans/64), kept for the primary link with a picture; '' when the picture gave none. */
   image_hash: string | null;
-  /** 1 when the link joined the thing after its title matched (plans/68, decision 11); null otherwise. */
+  /** 1 when the link joined the thing after its title matched (plans/69, decision 11); null otherwise. */
   title_checked?: number | null;
 }
 
@@ -208,7 +208,7 @@ export function serializeAnchor(a: AnchorRow, viewerId: string | null) {
   };
 }
 
-/** Keeps an anchor for a thing, after the ones it has unless a position is given; an existing one stays as it is. `titleChecked` records a join by title (plans/68, decision 11). */
+/** Keeps an anchor for a thing, after the ones it has unless a position is given; an existing one stays as it is. `titleChecked` records a join by title (plans/69, decision 11). */
 export async function putAnchor(env: Env, entityId: string, src: AnchorSource, opts: { addedBy?: string | null; position?: number; titleChecked?: 0 | 1 | null } = {}): Promise<void> {
   await env.DB.prepare(
     `INSERT OR IGNORE INTO entity_anchor (entity_id, url, kind, position, site_name, added_by, created_at, canonical, title_checked)
@@ -493,7 +493,7 @@ export async function holdsEntity(env: Env, personId: string, entityId: string):
 }
 
 /**
- * Who may anchor a thing to a link (plans/68, decision 6). A public record
+ * Who may anchor a thing to a link (plans/69, decision 6). A public record
  * stands alone: a link a source recognizes, anyone signed in; any other
  * link, the row's owner, someone holding it in a collection, or someone with
  * a mark on it. Anything else: someone holding it in a collection, as

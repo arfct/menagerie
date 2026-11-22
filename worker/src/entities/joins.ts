@@ -9,7 +9,7 @@ import { looseAnchor, titleRating, type AnchorSource } from "./anchors";
 import { loadSources, matchLink } from "./link-sources";
 import { titleByPattern, titlesMatch } from "./titles-match";
 
-// Links to one thing, joined into one (plans/68). Links whose ids name the
+// Links to one thing, joined into one (plans/69). Links whose ids name the
 // same Wikidata item are one thing, stored under `wikidata:Q…` with the
 // other ids as aliases, and their titles are not compared (decision 2). A
 // link Wikidata can't place joins on its source's own id, or on nothing,
@@ -107,7 +107,7 @@ async function placeOf(env: Env, fetcher: typeof fetch, read: LinkRead): Promise
 }
 
 /**
- * The place a review site's page names (plans/38 through plans/68, decision
+ * The place a review site's page names (plans/38 through plans/69, decision
  * 3): the page's name and street address searched on Google's Places API, the
  * hit at that address first. Null without the API, a name, or a hit.
  */
@@ -197,7 +197,7 @@ export interface Joined {
 }
 
 /**
- * One candidate from several links (plans/68, decision 7). The thing is the
+ * One candidate from several links (plans/69, decision 7). The thing is the
  * first link's Wikidata item that is a catalog type; without one, what the
  * first recognized link makes by itself (a place from its Maps link), else
  * what the first link makes. `resolveOne` resolves a single link the usual

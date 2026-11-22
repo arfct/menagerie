@@ -20,7 +20,7 @@ import { DndProvider, useRailTarget } from "./ItemDnd";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
 import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
-import { collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
+import { collectionIdPath, collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
 import { readRail, serverRail, setRail, subscribeRail } from "../lib/rail";
 
 // The shell (plans/11, The shell). Desktop: an 80-pixel band over a
@@ -205,9 +205,9 @@ function RailAll({ count }: { count: number }) {
   );
 }
 
-/** A collection's address from the rail's light record: its readable path when it has a slug, its id otherwise. */
+/** A collection's address from the rail's light record: its readable path when it has a slug, its permanent one otherwise. */
 function navPath(c: NavCollection, me: Person | null): string {
-  return c.slug && me ? `/@${me.handle}/${c.slug}` : `/c/${c.id}`;
+  return c.slug && me ? `/@${me.handle}/${c.slug}` : collectionIdPath(c);
 }
 
 function RailCollection({ c, me, current, collapsed }: { c: NavCollection; me: Person; current: boolean; collapsed: boolean }) {

@@ -1,6 +1,6 @@
 # Things on their own: made from links, shared without a collection
 
-_Plan 68. 2026-11-21; decision 11, titles check joins that Wikidata can't make, added the same day at the owner's request, and decisions 6, 9, and 10 settled by the owner the same day. Built 2026-11-21 on branch `things-on-their-own`, except step 1; see As built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
+_Plan 69. 2026-11-21. Drafted as plan 68 and renumbered on merge, because [68](68-title-slugs.md) reached `main` first; the thing's address is `/e/{title-slug}-{id}` by that plan, and the Share button sends that form; decision 11, titles check joins that Wikidata can't make, added the same day at the owner's request, and decisions 6, 9, and 10 settled by the owner the same day. Built 2026-11-21 on branch `things-on-their-own`, except step 1; see As built. Asked for by the owner on 2026-11-21: "create and share aggregate entities without being in a collection, so a place, a person, a piece of media." Builds on [50](50-anchors.md) (a thing is an aggregate of the links that define it), [56](56-link-sources.md) (link sources as data), [58](58-public-people-and-credits.md) (`wikidata:` as an identity for any type), and [10](10-urls-layout-structure.md) (`/e/:id`). Amends 50's rule that only someone who holds a thing in a collection may anchor it._
 
 ## Summary
 
@@ -46,7 +46,7 @@ The titles each link's page gives, fetched with a Safari user agent on 2026-11-2
 
 Storing the film directly works without a collection. `POST /entities` with `wikidata:Q7710886` and `imdb:tt0090152` made a Movie, and the creator's Saved stayed empty. Signed out, `GET /api/entities/{id}` answered 200 and `/e/{id}` drew the film with `og:title` and `og:description`, `robots: noindex`, no Share button, and no Links tab (picture below). Anchoring it then failed: all four `POST /entities/{id}/anchors` answered 403, "Add the thing to a collection of yours first" (`holdsEntity`, `worker/src/entities/anchors.ts:480`, which counts only `member` rows from the person's own collections). The creator of the row was refused too.
 
-![The film at /e/:id, signed out, on main](../docs/images/68-signed-out-thing.png)
+![The film at /e/:id, signed out, on main](../docs/images/69-signed-out-thing.png)
 
 The pieces that already exist:
 

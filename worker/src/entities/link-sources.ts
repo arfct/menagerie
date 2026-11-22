@@ -30,7 +30,7 @@ export interface LinkRule {
   lower?: string[];
   /** An identifier the link names, joined to the thing's aliases when its type takes it: `imdb:{tt}`. */
   alias?: string;
-  /** The source's own id for the thing, as Wikidata states it under the source's `wikidata_property` (plans/68): `{kgmid}`, `{kind}/{slug}`. */
+  /** The source's own id for the thing, as Wikidata states it under the source's `wikidata_property` (plans/69): `{kgmid}`, `{kind}/{slug}`. */
   id?: string;
 }
 
@@ -61,9 +61,9 @@ export interface LinkSource {
   about_rank: number | null;
   /** Order sources are tried in, lowest first. */
   position: number;
-  /** The Wikidata property whose value is the id a link names (its rule's `id`), so a link finds its item (plans/68, decision 2): P646 for Google's Knowledge Graph, P345 for IMDb. Null when Wikidata has none. */
+  /** The Wikidata property whose value is the id a link names (its rule's `id`), so a link finds its item (plans/69, decision 2): P646 for Google's Knowledge Graph, P345 for IMDb. Null when Wikidata has none. */
   wikidata_property: string | null;
-  /** A pattern with a `title` group that takes the thing's name out of the page's title ("That's Dancing! | Rotten Tomatoes"), for the title check on a join Wikidata can't make (plans/68, decision 11). Null to use the title as it is. */
+  /** A pattern with a `title` group that takes the thing's name out of the page's title ("That's Dancing! | Rotten Tomatoes"), for the title check on a join Wikidata can't make (plans/69, decision 11). Null to use the title as it is. */
   title_pattern: string | null;
 }
 

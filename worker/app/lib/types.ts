@@ -11,7 +11,7 @@ export type CollectionSummary = components["schemas"]["CollectionSummary"];
 export type Section = Omit<components["schemas"]["Section"], "id"> & { id: string };
 export type Preview = components["schemas"]["Preview"];
 export type Candidate = components["schemas"]["Candidate"];
-/** What one of several links to one thing came to (plans/68). */
+/** What one of several links to one thing came to (plans/69). */
 export type LinkJoin = components["schemas"]["LinkJoin"];
 export type Grant = components["schemas"]["Grant"];
 export type AccessRequest = components["schemas"]["AccessRequest"];

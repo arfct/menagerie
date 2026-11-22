@@ -1,6 +1,6 @@
 import type { LinkSource } from "./link-sources";
 
-// The sources migrations 0021, 0022, and 0034 seed link_source with (plans/56, plans/68). The table is
+// The sources migrations 0021, 0022, and 0034 seed link_source with (plans/56, plans/69). The table is
 // the record; this copy serves a request made before the table is read, and
 // tests hold the two equal. No imports beyond types, so
 // scripts/link-sources-sql.mjs can print the migration's rows from it.
@@ -107,7 +107,7 @@ export const SEED_SOURCES: LinkSource[] = [
     site: "IMDb",
     rules: [
       { host: "^(?:www\\.|m\\.)?imdb\\.com$", path: "^/title/(?<tt>tt\\d{7,8})", url: "https://www.imdb.com/title/{tt}/", alias: "imdb:{tt}", id: "{tt}" },
-      // A person's page (plans/68): the nm id is a Person's identifier, and Wikidata's P345 holds it too.
+      // A person's page (plans/69): the nm id is a Person's identifier, and Wikidata's P345 holds it too.
       { host: "^(?:www\\.|m\\.)?imdb\\.com$", path: "^/name/(?<nm>nm\\d{7,8})", url: "https://www.imdb.com/name/{nm}/", alias: "imdb:{nm}", id: "{nm}" },
     ],
     types: null,
@@ -118,7 +118,7 @@ export const SEED_SOURCES: LinkSource[] = [
     wikidata_property: "P345",
     title_pattern: null,
   },
-  // Films' review and archive sites (plans/68, decision 5), each joined to its film through Wikidata.
+  // Films' review and archive sites (plans/69, decision 5), each joined to its film through Wikidata.
   {
     kind: "rottentomatoes",
     site: "Rotten Tomatoes",
@@ -136,7 +136,7 @@ export const SEED_SOURCES: LinkSource[] = [
     site: "TCM",
     rules: [
       { host: "^(?:www\\.)?tcm\\.com$", path: "^/watchtcm/titles/(?<n>\\d+)", url: "https://www.tcm.com/watchtcm/titles/{n}", id: "{n}" },
-      // The film database's form; a guess until one of its pages is read (plans/68, decision 5).
+      // The film database's form; a guess until one of its pages is read (plans/69, decision 5).
       { host: "^(?:www\\.)?tcm\\.com$", path: "^/tcmdb/title/(?<n>\\d+)(?:/(?<slug>[a-z0-9-]+))?", flags: "i", lower: ["slug"], url: "https://www.tcm.com/tcmdb/title/{n}/{slug}", id: "{n}" },
     ],
     types: ["Movie"],

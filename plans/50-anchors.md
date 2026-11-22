@@ -46,7 +46,7 @@ A new resolver, before the places resolver, takes a Google link that names a Kno
 ## API
 
 - `Entity.anchors`: on `GET /entities/{id}` only, so the lists keep their request budget.
-- `POST /entities/{id}/anchors` `{url}` adds a link (MCP `add_anchor`, scope `write:collections`). The person must hold the thing in a collection of theirs. (Plan 68 proposes that a public record needs no collection.) The link must be a known source. Its preview is read before the answer, so the card shows at once. A link that already anchors another thing is refused (409), and the answer names that thing.
+- `POST /entities/{id}/anchors` `{url}` adds a link (MCP `add_anchor`, scope `write:collections`). The person must hold the thing in a collection of theirs. (Plan 69 proposes that a public record needs no collection.) The link must be a known source. Its preview is read before the answer, so the card shows at once. A link that already anchors another thing is refused (409), and the answer names that thing.
 - `DELETE /entities/{id}/anchors?url=` takes off a link its adder added (MCP `remove_anchor`).
 
 ## On the thing's page

@@ -12,7 +12,7 @@ import registry from "@menagerie/renderers/renderers.json";
 import { makers } from "@menagerie/renderers/registry";
 import type { Draft, MadeFrom } from "@menagerie/renderers/index";
 import { sameType, TYPE_OPTIONS, typeFromKey, typeKey, typeLabel, typeMeta, type Candidate, type CollectionSummary, type IconName, type LinkJoin, type TypeRef } from "../lib/types";
-import { collectionPath } from "../lib/urls";
+import { collectionPath, entityPath } from "../lib/urls";
 import { ACCEPT, textType } from "../lib/file-types";
 import { useSeen } from "../lib/seen";
 import { takePending } from "../lib/pending";
@@ -87,17 +87,17 @@ export const LAST_OPEN_KEY = "menagerie:last-collection";
 
 type Phase = { kind: "field" } | { kind: "resolving" } | { kind: "pick"; candidates: Candidate[]; chosen: Set<number> } | { kind: "joined"; candidate: Candidate } | { kind: "saving" };
 
-/** At most this many links make one thing (plans/68). */
+/** At most this many links make one thing (plans/69). */
 const MAX_JOINED = 10;
 
-/** The links in the field when it holds two or more and nothing else, one per line (plans/68). */
+/** The links in the field when it holds two or more and nothing else, one per line (plans/69). */
 export function linesOfLinks(text: string): string[] | null {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2 || lines.length > MAX_JOINED) return null;
   return lines.every((l) => /^https?:\/\/\S+$/i.test(l)) ? lines : null;
 }
 
-/** Each link's state, in words (plans/68, decision 7). */
+/** Each link's state, in words (plans/69, decision 7). */
 const LINK_STATE: Record<LinkJoin["state"], string> = {
   joined: "Joined",
   unrecognized: "Kept as a link",
@@ -341,7 +341,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     }
   }
 
-  /** Several links to one thing (plans/68): one candidate, with what each link came to. */
+  /** Several links to one thing (plans/69): one candidate, with what each link came to. */
   async function joinLinks(urls: string[]) {
     setError(null);
     setPhase({ kind: "resolving" });
@@ -363,7 +363,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
 
   /**
    * Makes the thing the links joined into, with the links that joined, and
-   * opens it (plans/68). It lands in Saved, as the share sheet's saves do
+   * opens it (plans/69). It lands in Saved, as the share sheet's saves do
    * (decision 10): create_entity puts a new public record there, and a
    * thing that already exists is saved there.
    */
@@ -373,6 +373,7 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
     const json = { method: "POST", credentials: "same-origin" as const, headers: { "content-type": "application/json" } };
     try {
       let id = c.entity_id ?? null;
+      let title = c.entity_input?.title ?? null;
       if (id) {
         const saved = collections.find((x) => x.kind === "saved");
         if (saved) await fetch(`/api/collections/${saved.id}/items`, { ...json, body: JSON.stringify({ items: [{ entity_id: id }] }) });
@@ -380,12 +381,15 @@ export function AddFlow({ collections, inCollection, section = null, initial = "
       } else {
         const res = await fetch("/api/entities", { ...json, body: JSON.stringify({ ...c.entity_input, anchors: urls }) });
         if (!res.ok) throw new Error(`Could not make it (${res.status})`);
-        id = ((await res.json()) as { id: string }).id;
+        const made = (await res.json()) as { id: string; title?: string | null };
+        id = made.id;
+        title = made.title ?? title;
       }
       void afterWrite(queryClient, router, "items");
       setText("");
       setPhase({ kind: "field" });
-      navigate(`/e/${id}`);
+      // The readable address (plans/68), so the page needn't redirect.
+      navigate(entityPath({ id, title }));
     } catch (e) {
       setPhase({ kind: "joined", candidate: c });
       setError((e as Error).message);

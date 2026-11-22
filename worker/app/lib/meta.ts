@@ -124,7 +124,7 @@ export function collectionHead(data: { collection: Collection; canonical: string
  */
 /**
  * A thing's preview tags. `url`, when given, is its address (`og:url`), the
- * one its Share button sends (plans/68). A thing with no preview of its own
+ * one its Share button sends (plans/69). A thing with no preview of its own
  * shows its first link's picture, so a film made from links sends a poster.
  */
 export function entityHead(e: Entity, noindex = false, url: string | null = null): Head {
@@ -203,7 +203,7 @@ export function itemShareHead(e: Entity, matches: readonly { loaderData?: unknow
       { property: "og:description", content: description },
       { property: "og:type", content: "article" },
       // The address the Share button sends, key and all where access is by link, so an app that follows og:url lands where the link did.
-      { property: "og:url", content: itemShareUrl({ canonical: data.canonical, collectionId: data.collection.id, entityId: e.id, token: data.token }) },
+      { property: "og:url", content: itemShareUrl({ canonical: data.canonical, collectionId: data.collection.id, collectionTitle: data.collection.title, entityId: e.id, title: e.title, token: data.token }) },
       ...(image ? [{ property: "og:image", content: image }, { property: "og:image:alt", content: image === about.image && about.name ? `${about.name} poster` : (e.title ?? typeMeta(e).label) }, { name: "twitter:card", content: "summary_large_image" }] : []),
     ],
   };

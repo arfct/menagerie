@@ -117,7 +117,7 @@ describe("sections", () => {
     await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { items: [{ entity_id: note.json.id }] } });
     const md = await call("GET", `/collections/${id}/export?format=markdown`, { headers: a.headers });
     expect(md.status).toBe(200);
-    expect(md.text).toBe(`# Trip\n\n# Kyoto\n\nFour *days*.\n\n- [Packing](http://localhost:5173/e/${note.json.id})\n  - passport\n  - shoes\n\n## Where to eat\n\n- [Kikunoi](http://localhost:5173/e/${x}) · — book ahead\n`);
+    expect(md.text).toBe(`# Trip\n\n# Kyoto\n\nFour *days*.\n\n- [Packing](http://localhost:5173/e/packing-${(note.json.id as string).toLowerCase()})\n  - passport\n  - shoes\n\n## Where to eat\n\n- [Kikunoi](http://localhost:5173/e/kikunoi-${x.toLowerCase()}) · — book ahead\n`);
     const json = await call("GET", `/collections/${id}/export?format=json`, { headers: a.headers });
     expect((json.json.sections as Json[]).map((s) => s.id)).toEqual(["intro", "eat"]);
     expect((json.json.itemListElement as Json[]).map((i) => i.section)).toEqual(["intro", "eat"]);

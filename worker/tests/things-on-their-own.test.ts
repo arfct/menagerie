@@ -10,7 +10,7 @@ import thatsDancing from "./fixtures/things/thats-dancing.json";
 import { call, makePerson, type Json } from "./helpers";
 import { ITEMS as ROPE_ITEMS } from "./wikimedia";
 
-// Plan 68's exit test: a thing made from the links someone has for it, and
+// Plan 69's exit test: a thing made from the links someone has for it, and
 // shared by its own address with no collection. The owner's four links to
 // That's Dancing! (1985), recorded on 2026-11-21, join through Wikidata; a
 // place's links join on its Google place id and its title; a person's join

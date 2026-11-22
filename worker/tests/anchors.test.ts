@@ -127,7 +127,7 @@ describe("a thing's anchors", () => {
       throw new TypeError("fetch failed");
     });
     const wiki = "https://en.m.wikipedia.org/wiki/Coyote_vs._Acme?useskin=x";
-    // A film is a public record (plans/68, decision 6): a bystander may add a link a source recognizes, but not just any link.
+    // A film is a public record (plans/69, decision 6): a bystander may add a link a source recognizes, but not just any link.
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: other.headers, body: { url: "https://example.com/bystander" } })).status).toBe(403);
     // Any web link is kept (plans/56); one no source recognizes is marked not canonical, for everyone to see.
     expect((await call("POST", `/entities/${entity.id}/anchors`, { headers: owner.headers, body: { url: "mailto:coyote@example.com" } })).status).toBe(400);

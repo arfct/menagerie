@@ -1,4 +1,4 @@
--- 0034_things_on_their_own (plans/68): links join through Wikidata, and a
+-- 0034_things_on_their_own (plans/69): links join through Wikidata, and a
 -- join Wikidata can't make is checked by title.
 --
 -- link_source gains wikidata_property, the property whose value is the id a

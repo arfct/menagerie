@@ -14,7 +14,7 @@ export type MemberCheck = (viewer: Viewer | null, entityId: string) => Promise<b
 
 export const PUBLIC_RECORD_TYPES = TYPES.filter((t) => t.publicRecord);
 
-/** A shared public record (plans/68, decision 1): a type whose records anyone may read, kept in the shared scope. Such a thing stands alone, with no collection. */
+/** A shared public record (plans/69, decision 1): a type whose records anyone may read, kept in the shared scope. Such a thing stands alone, with no collection. */
 export const isPublicRecord = (row: Pick<EntityRow, "media_type" | "subtype" | "scope">): boolean => row.scope === "" && typeFor(row.media_type, row.subtype).publicRecord;
 
 export async function canSeeEntity(viewer: Viewer | null, row: EntityRow, viaCollection: MemberCheck = async () => false): Promise<boolean> {

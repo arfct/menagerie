@@ -112,7 +112,7 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     out.push({ entity_id: row.id, media_type: row.media_type, subtype: row.subtype ?? undefined, title: row.title ?? undefined, aliases, confidence, ...(page ? { page: { url: page.url, domain: page.domain, site_name: page.site_name, rating: page.rating, rating_count: page.rating_count, embeddable: page.embeddable } } : {}), ...extra });
   };
 
-  // Several links to one thing (plans/68, decision 7): one candidate, with what became of each link.
+  // Several links to one thing (plans/69, decision 7): one candidate, with what became of each link.
   if (req.hint.urls?.length) {
     const urls = [...new Set([req.hint.url, ...req.hint.urls].filter((u): u is string => Boolean(u)))].slice(0, MAX_LINKS);
     const one = async (url: string) => (await resolveHint(env, viewer, { type: req.type, subtype: req.subtype, hint: { url, ...(req.hint.expect ? { expect: req.hint.expect } : {}) } }, { ...opts, fetcher, limit: 1 }))[0] ?? null;
@@ -127,7 +127,7 @@ export async function resolveHint(env: Env, viewer: Viewer | null, req: ResolveR
     return [joined.candidate];
   }
 
-  // 1. Exact identity against the store: the identifier, the link, and the identifier a known source's link names (an IMDb page's imdb:tt…, plans/68).
+  // 1. Exact identity against the store: the identifier, the link, and the identifier a known source's link names (an IMDb page's imdb:tt…, plans/69).
   const known = req.hint.url ? anchorSource(req.hint.url) : null;
   for (const uri of [req.hint.uri, req.hint.url, known?.alias]) if (uri) for (const row of await findByAlias(env, uri, scopes)) await fromRow(row, 1);
   if (req.hint.body) {

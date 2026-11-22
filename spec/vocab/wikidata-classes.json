@@ -1,5 +1,5 @@
 {
-  "$comment": "Plan 68, decision 4: the catalog type a Wikidata item is kept as, by the classes its `instance of` (P31) names directly. Read before the catalog's own `wikidata` lists, which are reached through `subclass of` by a query (plans/58); a class here needs no query. Labels as Wikidata gave them on 2026-11-21.",
+  "$comment": "Plan 69, decision 4: the catalog type a Wikidata item is kept as, by the classes its `instance of` (P31) names directly. Read before the catalog's own `wikidata` lists, which are reached through `subclass of` by a query (plans/58); a class here needs no query. Labels as Wikidata gave them on 2026-11-21.",
   "classes": {
     "Q5": {
       "type": "Person",

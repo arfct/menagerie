@@ -68,7 +68,7 @@ describe("slugs", () => {
     const a = await makePerson("ada");
     const c = await call("POST", "/collections", { headers: a.headers, body: { title: "Shared" } });
     const link = await call("POST", `/collections/${c.json.id}/link`, { headers: a.headers, body: {} });
-    expect(link.json.url).toMatch(new RegExp(`/c/${c.json.id}\\?key=`));
+    expect(link.json.url).toMatch(new RegExp(`/c/shared-${(c.json.id as string).toLowerCase()}\\?key=`));
   });
 });
 

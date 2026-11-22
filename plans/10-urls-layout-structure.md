@@ -42,9 +42,9 @@ What the reference does: one prefix, nouns under it, an opaque 22-character id p
 | `/@{handle}` | a person | `/p/{handle}` redirects |
 | `/@{handle}/{slug}` | a collection, readable form | canonical for every list; the slug exists from creation |
 | `/c/{id}` | a collection, permanent form | always redirects to the readable form; `/c/{slug}` (the form people guess) redirects to the signed-in person's own collection by that slug, otherwise not found. Every collection the API returns carries `url`, the readable form, so no client composes one (added 2026-10-28) |
-| `…/e/{entity_id}` | an item open in the side sheet, under either collection form | server-rendered; back closes |
+| `…/e/{title-slug}-{entity_id}` | an item open in the side sheet, under either collection form | server-rendered; back closes; the bare id redirects (plans/68) |
 | `…/reorder`, `…/select`, `…/add`, `…/share` | modes of a collection | each a child route with its own bar and Done |
-| `/e/{id}` | an entity on its own | "In your lists," provenance, export |
+| `/e/{title-slug}-{id}` | an entity on its own | "In your lists," provenance, export; the bare id and older titles redirect (plans/68) |
 | `/add` | the global Add flow and the share target | query prefill |
 | `/search?q=` | results | sections by kind |
 | `/following`, `/settings`, `/import`, `/new`, `/login` | as plan 09 | `/new` stays a page so the share target can land on it |

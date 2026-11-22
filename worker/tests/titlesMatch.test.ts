@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { editDistance, normalizeTitle, titleByPattern, titlesMatch } from "../src/entities/titles-match";
 import { SEED_SOURCES } from "../src/entities/link-sources";
 
-// Plan 68, decision 11: a join on a source's own id needs the link's title to
+// Plan 69, decision 11: a join on a source's own id needs the link's title to
 // name the thing, with small errors allowed; short names match only exactly.
 
 const pattern = (kind: string) => SEED_SOURCES.find((s) => s.kind === kind)!.title_pattern;

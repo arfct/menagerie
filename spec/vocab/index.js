@@ -255,7 +255,7 @@ export function validate() {
 
 /**
  * The catalog type a Wikidata item is kept as, by the classes its `instance
- * of` (P31) names, in the item's order (plans/68, decision 4): film Q11424 is
+ * of` (P31) names, in the item's order (plans/69, decision 4): film Q11424 is
  * Movie, human Q5 is Person. Null when no class is in the table; a caller
  * then asks the query service whether a class reaches one of the catalog's
  * own (`wikidataClasses`, plans/58).

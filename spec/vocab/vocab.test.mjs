@@ -187,7 +187,7 @@ describe("the catalog as agents list it", () => {
   });
 });
 
-describe("Wikidata classes (plans/68, decision 4)", () => {
+describe("Wikidata classes (plans/69, decision 4)", () => {
   it("map each class an item names to a catalog type, and agree with the catalog's own lists", () => {
     assert.equal(vocab.wikidataType(["Q11424"]), "Movie");
     assert.equal(vocab.wikidataType(["Q5"]), "Person");

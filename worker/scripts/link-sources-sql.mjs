@@ -2,7 +2,7 @@
 // src/entities/link-sources-seed.ts, so the migrations and the code's copy
 // start equal. Run: node scripts/link-sources-sql.mjs prints an INSERT for
 // every source; with --update kind,kind it prints an UPDATE of every column
-// for those sources instead (migration 0034, plans/68).
+// for those sources instead (migration 0034, plans/69).
 import { SEED_SOURCES } from "../src/entities/link-sources-seed.ts";
 
 const q = (v) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replace(/'/g, "''")}'`);

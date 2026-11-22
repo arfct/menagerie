@@ -6,6 +6,7 @@ import { importPageQuery } from "../lib/queries";
 import { parseTakeout, takeoutItems } from "../lib/takeout";
 import { MapsListImport } from "../components/MapsListImport";
 import type { CollectionSummary, Entity } from "../lib/types";
+import { entityPath } from "../lib/urls";
 
 // Ephemeral link import: the fragment is decoded in the browser and the
 // bytes are stored through the API. The fragment never reaches a server
@@ -53,7 +54,7 @@ function Import() {
     if (!res.ok) return setState((s) => ({ ...s, phase: "error", error: `Could not store (${res.status})` }));
     const entity = (await res.json()) as Entity;
     setState((s) => ({ ...s, phase: "done", entity }));
-    navigate(`/e/${entity.id}`);
+    navigate(entityPath(entity));
   }
 
   return (

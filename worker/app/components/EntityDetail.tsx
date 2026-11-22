@@ -20,6 +20,7 @@ import { Links, useAnchors } from "./Anchors";
 import { useRoot } from "../lib/session";
 import { makeFromPath, makesFrom } from "../lib/madeFrom";
 import { shareLink } from "../lib/share";
+import { entityPath } from "../lib/urls";
 
 // The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
 // renderer first, then the note, the status, provenance,
@@ -73,7 +74,7 @@ export function EntityMenuItems({ entity: e, onRemove, standalone = true }: { en
   const source = e.aliases?.find((a) => /^https?:\/\//.test(a)) ?? null;
   return (
     <>
-      {standalone && <MenuLink icon="open" to={`/e/${e.id}`}>Open on its own</MenuLink>}
+      {standalone && <MenuLink icon="open" to={entityPath(e)}>Open on its own</MenuLink>}
       {source && <MenuLink icon="link" href={source}>Open source</MenuLink>}
       <MenuLink icon="download" href={`/api/entities/${e.id}/export?format=native`}>Export</MenuLink>
       {entryFor(e).text && <MenuLink icon="text" href={`/api/entities/${e.id}/export?format=text`}>Export as text</MenuLink>}
@@ -191,7 +192,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         ) : (
           <>
             <span className="grow" />
-            <SignIn next={`/e/${e.id}`} className="btn item-action"><Icon name="person" />Sign in to save</SignIn>
+            <SignIn next={entityPath(e)} className="btn item-action"><Icon name="person" />Sign in to save</SignIn>
           </>
         )}
         {!menuInHeader && <Menu><EntityMenuItems entity={e} onRemove={onRemove} standalone={Boolean(item)} /></Menu>}

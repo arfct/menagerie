@@ -1,4 +1,4 @@
-// The title check on a join Wikidata can't make (plans/68, decision 11). A
+// The title check on a join Wikidata can't make (plans/69, decision 11). A
 // link that joins a thing on a source's own id (a place's google-place:, a
 // person's imdb:nm…) joins only when its page's title names the thing, with
 // small errors allowed, because nothing outside the two pages confirms the id.
@@ -64,7 +64,7 @@ export function titlesMatch(name: string, linkTitle: string): boolean {
   return editDistance(a, b) <= Math.max(1, Math.floor(shorter / 8));
 }
 
-/** A page's title after its source's pattern (plans/68: `link_source.title_pattern`, with a `title` group); the title as it is when the pattern doesn't match. */
+/** A page's title after its source's pattern (plans/69: `link_source.title_pattern`, with a `title` group); the title as it is when the pattern doesn't match. */
 export function titleByPattern(title: string | null | undefined, pattern: string | null | undefined): string | null {
   const t = title?.trim();
   if (!t) return null;
