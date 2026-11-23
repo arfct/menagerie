@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFramed } from "../lib/framed";
 import { Link } from "../lib/nav";
 import type { TypeRef } from "../lib/types";
 import { Gallery } from "./Gallery";
@@ -12,7 +13,8 @@ export const EXAMPLES_HANDLE = "menagerie";
 // field of types behind the page, fogging under the band and the column,
 // with every type at full color, and the pitch set in the 280-pixel column
 // at the column's own sizes. On a phone the text comes first and the field
-// follows as a strip.
+// follows as a strip. In a frame (plans/70) the field is left out: it is
+// decoration, and a frame is short on room; the pitch and the way in stay.
 
 const STEPS: [string, string][] = [
   ["Collect", "Anything, from anywhere. Your agent can fill in the details."],
@@ -24,6 +26,7 @@ const STEPS: [string, string][] = [
 export function About({ signedIn = false }: { signedIn?: boolean }) {
   // What was pasted lights its type in the field behind (#126).
   const [pasted, setPasted] = useState<TypeRef | null>(null);
+  const framed = useFramed();
   return (
     <main className="page about-page">
       <aside className="about-aside">
@@ -54,7 +57,7 @@ export function About({ signedIn = false }: { signedIn?: boolean }) {
           )}
         </p>
       </aside>
-      <Gallery types={[]} variant="about" caption="" highlight={pasted} />
+      {!framed && <Gallery types={[]} variant="about" caption="" highlight={pasted} />}
     </main>
   );
 }

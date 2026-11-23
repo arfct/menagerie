@@ -476,6 +476,9 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 .rail-reveal .rail-hint { opacity: 0; transition: opacity 150ms var(--ease-standard); }
 .rail-reveal:hover .rail-hint, .rail-reveal[aria-expanded="true"] .rail-hint { opacity: 1; }
 .push-menu, .push-scrim { display: none; }
+/* The account and the bell in the band: on a phone, and from 640 up only when a frame hides the column (plans/70); otherwise at the column's foot. */
+.band-account { display: flex; align-items: center; gap: 4px; }
+@media (min-width: 640px) { .band-account { display: none; } }
 @media (max-width: 639px) {
   .shell { --band-h: 64px; }
   .band { grid-template-columns: minmax(0, 1fr); padding: 0 16px; }
@@ -529,6 +532,28 @@ html[data-dimmed].has-side-pane .shell { transform: none; }
 @media (min-width: 640px) and (max-height: 520px) {
   .shell { --band-h: 64px; }
   :root { --band-top: 64px; }
+}
+/* Framed by an embedding host (plans/70): html[data-framed], set before paint
+   by lib/rail.ts. The band is a phone's height at every width, and from 640
+   up the column is hidden (data-rail="hidden") until the person opens it:
+   the mark sits where the wordmark was, the account and the bell come back
+   to the band's end, and the page takes the frame's width with a 24-pixel
+   gutter. Under 640 the phone shell is unchanged; the mark opens the push menu. */
+html[data-framed] { --band-top: 64px; }
+html[data-framed] .shell { --band-h: 64px; }
+html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display: none; }
+@media (min-width: 640px) {
+  html[data-framed] .page { padding: 24px calc(24px + env(safe-area-inset-right)) 40px 24px; }
+  html[data-framed] .shell.with-rail .page { padding-left: 0; }
+  html[data-framed] .band-view { padding-right: calc(24px + env(safe-area-inset-right)); }
+  html[data-framed] .view-title { min-width: 0; margin-right: 24px; }
+  html[data-rail="hidden"] .shell.with-rail { --rail-w: 0px; }
+  html[data-rail="hidden"] .shell.with-rail .band { grid-template-columns: auto minmax(0, 1fr); }
+  html[data-rail="hidden"] .shell.with-rail .shell-columns { grid-template-columns: minmax(0, 1fr); }
+  html[data-rail="hidden"] .shell.with-rail .rail, html[data-rail="hidden"] .shell.with-rail .band-wordmark, html[data-rail="hidden"] .shell.with-rail .rail-close { display: none; }
+  html[data-rail="hidden"] .shell.with-rail .band-mark { display: inline-flex; height: 100%; margin: 0; padding: 0 12px 0 20px; }
+  html[data-rail="hidden"] .shell.with-rail .page { padding-left: 24px; }
+  html[data-rail="hidden"] .shell.with-rail .band-account { display: flex; }
 }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 8px; }
 
