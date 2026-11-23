@@ -1,4 +1,4 @@
-import { resolve as resolveType, sizedImage } from "@menagerie/spec/catalog";
+import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { Hono, type Context } from "hono";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
@@ -11,7 +11,7 @@ import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bodyText, bytesFromInput } from "../entities/routes";
-import { CARD_WIDTH, previewOf, schedulePreview } from "../entities/preview";
+import { previewOf, schedulePreview } from "../entities/preview";
 import { savePeople } from "../entities/recast-people";
 import { getEntity, identityWarning, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { carryStatements } from "../entities/carry";
@@ -24,14 +24,15 @@ import { allScores, everyone } from "../ranking";
 import { collectItems, exportCsv, exportGeoJson, exportJson, exportKml, exportMarkdown, FORMATS, latestSeq, type Format } from "../exports/formats";
 import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
-  addMembers, applyPreset, attrsOf, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
+  addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMembers, replaceEntity, sectionMemberIds, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
   normalizeSource, normalizeTags, placeable, placeableMembers, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
 import { trashCollection, trashItems } from "../trash/store";
 import { bodyProblems } from "../vocab";
 import { contactInput } from "../vocab/convert";
-import { previewSource } from "../entities/preview";
+import { fetchAndHash, previewSource } from "../entities/preview";
+import { pictureOfItem, usableLink } from "./picture";
 
 // /api/collections and the collection parts of /api/me. Every write records
 // activity; every read passes collectionRole (roleFor).
@@ -171,12 +172,12 @@ async function collectionReactions(c: Ctx, row: CollectionRow) {
 
 /**
  * What an item carries to another collection when moved or duplicated: its
- * entity, note, tags, source, and its own picture. Who added it and through what agent are the
+ * entity, note, tags, source, and its own picture or chosen link (plans/65). Who added it and through what agent are the
  * mover's, since they added it there (plans/37).
  */
 const carried = (m: { to_id: string | null; attrs: string | null }) => {
-  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource; image?: string };
-  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null, image: a.image ?? null };
+  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource; image?: string; link?: string };
+  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null, image: a.image ?? null, link: a.link ?? null };
 };
 
 type SentSource = { name?: string | null; url?: string | null; person?: string | null } | null;
@@ -536,21 +537,49 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   return c.json({ added: await serializeItems(c.env, viewer, added), skipped, unresolved, results });
 });
 
+/**
+ * The link an admin chose for an item's picture (plans/65): one of the
+ * thing's links, recognized or not, with a picture not known to be dead.
+ * A picture never hashed is fetched and hashed now, once, so the item paints
+ * its blur (plans/64). Null clears the choice.
+ */
+export async function chooseLink(env: ApiEnv["Bindings"], ctx: Pick<ExecutionContext, "waitUntil">, entityId: string, url: string | null, fetcher: typeof fetch = fetch): Promise<string | null | Response> {
+  if (url === null) return null;
+  const a = await env.DB.prepare("SELECT url, image_src, image_hash FROM entity_anchor WHERE entity_id = ? AND url = ?").bind(entityId, url).first<{ url: string; image_src: string | null; image_hash: string | null }>();
+  if (!a) return Response.json({ error: "invalid", message: "link must be one of the thing's links, as list_anchors gives it" }, { status: 400 });
+  if (!usableLink(a)) return Response.json({ error: "invalid", message: a.image_src ? "That link's picture doesn't load" : "That link has no picture" }, { status: 400 });
+  if (a.image_hash == null && env.PREVIEW_FETCH !== "0") {
+    const hashing = fetchAndHash(a.image_src!, fetcher).then(async (hashed) => {
+      const hash = hashed ? (hashed.hash ?? "~") : "";
+      await env.DB.prepare("UPDATE entity_anchor SET image_hash = ? WHERE entity_id = ? AND url = ? AND image_src IS ? AND image_hash IS NULL").bind(hash, entityId, a.url, a.image_src).run();
+    });
+    // The answer waits a moment for the blur; a slow picture finishes after it.
+    ctx.waitUntil(hashing.catch(() => undefined));
+    await Promise.race([hashing.catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
+  }
+  return a.url;
+}
+
 collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null; cover?: boolean };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null; cover?: boolean; link?: string | null };
   // The cover is the collection's picture, so choosing it takes what changing the title takes (plans/51).
   if ("cover" in body && !roleAtLeast(r.role, "admin")) return c.json({ error: "forbidden", message: "Needs admin to choose the cover" }, 403);
+  // So is the link whose picture stands for an item here (plans/65).
+  if ("link" in body && !roleAtLeast(r.role, "admin")) return c.json({ error: "forbidden", message: "Needs admin to choose the item's picture" }, 403);
+  if ("link" in body && "image" in body) return c.json({ error: "invalid", message: "Send image or link, not both" }, 400);
+  const link = "link" in body ? await chooseLink(c.env, c.executionCtx, item.to_id!, body.link ?? null) : undefined;
+  if (link instanceof Response) return link;
   const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
   // The item's own picture, in place of the thing's shared one (plans/38); null puts the shared one back.
   const image = "image" in body ? (body.image ? previewSource(body.image) : null) : undefined;
   if (body.image && !image) return c.json({ error: "invalid", message: "image must be an http or https image link on a public host" }, 400);
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
-  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source, ...(image !== undefined ? { image: image?.src ?? null } : {}) });
+  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source, ...(image !== undefined ? { image: image?.src ?? null } : {}), ...(link !== undefined ? { link } : {}) });
   const viewer = c.var.viewer!;
   if ("section" in body) {
     // To the end of that section (plans/30).
@@ -835,9 +864,9 @@ collections.get("/:id/og.png", validated("collectionOgImage"), async (c) => {
   const coverItem = body.cover_entity_id ? await memberOf(c.env, r.row.id, body.cover_entity_id) : null;
   if (coverItem) {
     const cover = await getEntity(c.env, body.cover_entity_id!);
-    // The item's own picture (plans/38), or a fetched cover, is referenced at its source (plans/29); crawlers follow the redirect.
-    const own = attrsOf<{ image?: string }>(coverItem).image;
-    if (own) return c.redirect(sizedImage(own, CARD_WIDTH), 302);
+    // The item's own picture (plans/38) or its chosen link's (plans/65), or a fetched cover, is referenced at its source (plans/29); crawlers follow the redirect.
+    const own = await pictureOfItem(c.env, coverItem);
+    if (own) return c.redirect(own.image, 302);
     if (cover?.preview_src) return c.redirect(previewOf(c.env, cover).preview_url!, 302);
     if (cover?.preview_key) {
       const obj = await c.env.BYTES.get(cover.preview_key);

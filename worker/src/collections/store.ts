@@ -508,6 +508,8 @@ export interface NewMember {
   source?: ItemSource | null;
   /** The item's own picture (plans/38), in place of the thing's shared one. */
   image?: string | null;
+  /** The url of the thing's link whose picture is the item's (plans/65). */
+  link?: string | null;
 }
 
 /**
@@ -608,11 +610,20 @@ export function normalizeTags(tags: readonly string[] | null | undefined): strin
  * An item's attrs with the note, tags, and source it carries, or null when it
  * carries nothing. Undefined leaves a field as it is; null clears it.
  */
-function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined, source?: ItemSource | null, image?: string | null): string | null {
+function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined, source?: ItemSource | null, image?: string | null, link?: string | null): string | null {
   const attrs = { ...base };
+  // The item's own picture and its chosen link are one slot (plans/65): setting either clears the other.
   if (image !== undefined) {
-    if (image) attrs.image = image;
-    else delete attrs.image;
+    if (image) {
+      attrs.image = image;
+      delete attrs.link;
+    } else delete attrs.image;
+  }
+  if (link !== undefined) {
+    if (link) {
+      attrs.link = link;
+      delete attrs.image;
+    } else delete attrs.link;
   }
   if (source !== undefined) {
     if (source) attrs.source = source;
@@ -674,7 +685,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     section,
     position: positions[i] ?? null,
     // The agent rides in attrs as its name when it was added (plans/37), so the item keeps saying who helped.
-    attrs: memberAttrs(viewer.agent ? { agent: viewer.agent } : {}, w.note ?? null, w.tags ?? null, w.source ?? null, w.image ?? null),
+    attrs: memberAttrs(viewer.agent ? { agent: viewer.agent } : {}, w.note ?? null, w.tags ?? null, w.source ?? null, w.image ?? null, w.link ?? null),
     visibility: "inherit",
     created_at: now,
     updated_at: now,
@@ -692,8 +703,8 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
 }
 
 /** Changes an item's note, its tags, or both; a field left undefined stays as it is. */
-export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null }): Promise<RelationRow> {
-  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags, change.source, change.image), nowIso(), item.id).run();
+export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null; link?: string | null }): Promise<RelationRow> {
+  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags, change.source, change.image, change.link), nowIso(), item.id).run();
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 

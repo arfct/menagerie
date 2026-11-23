@@ -1077,6 +1077,8 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
 .source-facts > div { display: contents; }
 .source-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .source-facts a { color: inherit; }
+.anchor-pick-mark { display: inline-flex; padding: 6px 4px 0; align-items: center; gap: 4px; color: var(--md-primary); white-space: nowrap; }
+.anchor-pick-mark .icon { width: 18px; height: 18px; }
 .anchor-remove { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--md-surface) 85%, transparent); }
 .link-preview-button:active { filter: brightness(0.96); }
 .link-preview .lp-domain { display: flex; align-items: center; gap: 6px; }
