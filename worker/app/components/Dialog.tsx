@@ -1,6 +1,7 @@
 import { Dialog as Base } from "@base-ui/react/dialog";
 import { useEffect, useId, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useDimPage } from "../lib/dim";
+import { useScrollLock } from "../lib/scrollLock";
 
 // A modal (plans/31), on Base UI's Dialog: focus is trapped and returned on
 // close; it grows in as it opens; a click outside it, or Escape, closes it;
@@ -8,6 +9,8 @@ import { useDimPage } from "../lib/dim";
 // scrim. A dialog opened over a dialog steps the one beneath back as a
 // stack: every open dialog knows how many opened after it, whatever part
 // of the tree they were opened from, and sets --nested-dialogs for the CSS.
+// Base UI holds the page's scroll while a modal is open; useScrollLock adds
+// the touch guard iOS needs and shares its count with the open item's.
 
 const stack: string[] = [];
 const listeners = new Set<() => void>();
@@ -32,6 +35,7 @@ function useDepthBelow(id: string): number {
 
 export function Dialog({ title, children, onClose, wide, actions }: { title: ReactNode; children: ReactNode; onClose: () => void; wide?: boolean; actions?: ReactNode }) {
   useDimPage();
+  useScrollLock();
   const id = useId();
   const below = useDepthBelow(id);
   return (

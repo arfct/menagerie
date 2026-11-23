@@ -15,6 +15,8 @@ export interface CollectionContext {
   setSelected: (s: Set<string>) => void;
   collections: CollectionSummary[];
   close: () => void;
+  /** Close with no transition back into the thumbnail: the open item was dragged away (ItemOverlay). */
+  dismiss: () => void;
 }
 
 export const CollectionCtx = createContext<CollectionContext | null>(null);
