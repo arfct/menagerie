@@ -21,7 +21,8 @@ import { Menu, MenuItem, MenuLink, MenuSeparator } from "./Menu";
 import { Mark, Wordmark } from "./Wordmark";
 import { typeMeta, type CollectionSummary, type IconName, type Person } from "../lib/types";
 import { collectionIdPath, collectionPath, personPath, tabFor, viewTitle, type Destination } from "../lib/urls";
-import { readRail, serverRail, setRail, subscribeRail } from "../lib/rail";
+import { closedRail, isFramedPage, readRail, serverRail, setRail, subscribeRail, type Rail } from "../lib/rail";
+import { useFramed } from "../lib/framed";
 
 // The shell (plans/11, The shell). Desktop: an 80-pixel band over a
 // 240-pixel column and the content, everything in the band centered
@@ -30,10 +31,17 @@ import { readRail, serverRail, setRail, subscribeRail } from "../lib/rail";
 // pushes the page over, and the view's title centered. From 640 up the
 // column collapses to its icons (plans/53): the button at the column's end
 // closes it, and the mark, which takes the wordmark's place, opens it again.
+// In a frame (plans/70) the column is hidden until the person opens it with
+// the mark, for the tab's session, and the same button hides it again.
 
-/** Whether the wide screen's column shows only its icons (lib/rail.ts). */
+/** The wide screen's column: open, its icons, or hidden in a frame (lib/rail.ts). */
+function useRail(): Rail {
+  return useSyncExternalStore(subscribeRail, readRail, serverRail);
+}
+
+/** Whether the wide screen's column shows only its icons. */
 function useRailCollapsed(): boolean {
-  return useSyncExternalStore(subscribeRail, readRail, serverRail) === "collapsed";
+  return useRail() === "collapsed";
 }
 
 const DESTINATIONS: { key: Destination; to: string; label: string; icon: IconName }[] = [
@@ -58,6 +66,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
   const inbox = useRoot()?.inbox ?? 0;
   const refreshing = useRefreshOnRefocus();
   const collapsed = useRailCollapsed();
+  const framed = useFramed();
   // The mark opens the push menu on a phone and the collapsed column on a wider screen.
   const onMark = () => {
     if (window.matchMedia("(min-width: 640px)").matches) setRail("open");
@@ -93,7 +102,7 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
             <Link to="/" className={`band-wordmark ${withRail ? "" : "always"}`} aria-label="Menagerie">
               <Wordmark size={28} />
             </Link>
-            {withRail && <button type="button" className="btn btn-icon rail-close" aria-label="Collapse sidebar" title="Collapse sidebar" onClick={() => setRail("collapsed")}><Icon name="sidebar" /></button>}
+            {withRail && <button type="button" className="btn btn-icon rail-close" aria-label={framed ? "Hide sidebar" : "Collapse sidebar"} title={framed ? "Hide sidebar" : "Collapse sidebar"} onClick={() => setRail(closedRail(isFramedPage()))}><Icon name="sidebar" /></button>}
             {!withRail && <Link to="/" className="band-mark-plain" aria-label="Menagerie"><Mark size={28} /></Link>}
             {/* While the page loads again after coming back to it: beside the mark on a phone, at the band's end on desktop. */}
             {refreshing && <span className="band-spinner expanded:hidden" role="status" aria-label="Refreshing" />}
@@ -109,8 +118,8 @@ export function Shell({ me, nav = [], bare, children }: { me: Person | null; nav
             <div id="band-actions" className="band-actions" />
             {refreshing && <span className="band-spinner hidden expanded:block" role="status" aria-label="Refreshing" />}
             {me ? (
-              // On desktop the account sits at the foot of the column; the phone keeps it here.
-              <div className="flex items-center gap-1 expanded:hidden">
+              // On desktop the account sits at the foot of the column; the phone, and a frame with the column hidden, keep it here.
+              <div className="band-account">
                 <Bell unread={inbox} variant="band" />
                 <Menu trigger={<Avatar person={me} size={32} />} label="Account">
                   <AccountMenu me={me} />

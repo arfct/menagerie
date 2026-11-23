@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRoot } from "../lib/session";
 import { useSeen } from "../lib/seen";
+import { useFramed } from "../lib/framed";
 import { Icon } from "./Icon";
 
 // "Save from anywhere" (#128; plans/38, item 4): after a person's first
@@ -9,7 +10,8 @@ import { Icon } from "./Icon";
 // share_target); the bookmarklet saves the page it is pressed on; an agent
 // saves for you. On an iPhone the web cannot be a share target, so it says
 // so and points at the bookmarklet in Safari. The browser extension joins
-// this list when it ships (plans/14).
+// this list when it ships (plans/14). Not in a frame (plans/70): installing the app
+// and a bookmarklet are about the browser, not the host the page sits in.
 
 interface InstallPrompt extends Event { prompt(): Promise<void> }
 
@@ -38,13 +40,14 @@ export function bookmarklet(origin: string): string {
 export function SaveAnywhere({ className = "" }: { className?: string }) {
   const { origin } = useRoot();
   const seen = useSeen();
+  const framed = useFramed();
   const known = useSyncExternalStore(noSubscribe, deviceNow, () => null);
   const [prompted, setPrompted] = useState(false);
   const device = known === null ? null : { iphone: known.includes("iphone"), installed: known.includes("installed"), canPrompt: known.includes("prompt") && !prompted };
   const [copied, setCopied] = useState(false);
   const code = bookmarklet(origin);
 
-  if (!seen.signedIn || !seen.has("first_save") || seen.has("save_anywhere")) return null;
+  if (framed || !seen.signedIn || !seen.has("first_save") || seen.has("save_anywhere")) return null;
 
   const install = async () => {
     if (!offered) return;
