@@ -91,6 +91,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
       icon={<Icon name={typeMeta(entity).icon} className="muted" />}
       menu={<EntityMenuItems entity={entity} onRemove={remove} />}
       onClose={ctx.close}
+      onDismiss={ctx.dismiss}
       onPrev={idx > 0 ? () => step(idx - 1) : undefined}
       onNext={idx >= 0 && idx < ctx.items.length - 1 ? () => step(idx + 1) : undefined}
       wide={drawsMap(entity)}
