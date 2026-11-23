@@ -1319,7 +1319,7 @@ export type paths = {
         head?: never;
         /**
          * Change an item's note, tags, source, or picture, or make it the cover
-         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Link gives the item the picture of one of the thing's links, in this collection only; null puts the thing's own back. Image and link replace each other. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -3181,8 +3181,15 @@ export type components = {
             } | null;
             /** @description Where the thing came from, when the item records it. */
             source?: components["schemas"]["ItemSourceView"] | null;
-            /** @description The item's own picture, sized for a card, when one was set for it (plans/38); show it in place of entity.preview_url. */
+            /** @description The item's own picture, sized for a card, when one was set for it (plans/38) or one of the thing's links was chosen for it (plans/65); show it in place of entity.preview_url. */
             image?: string | null;
+            /** @description The ThumbHash of the chosen link's picture, base64 (plans/29); paint it before the picture loads and when it fails. Null for a picture set by its address. */
+            image_hash?: string | null;
+            /** @description The chosen link's picture's width, when its source gave one. */
+            image_width?: number | null;
+            image_height?: number | null;
+            /** @description The url of the thing's link whose picture is the item's in this collection (plans/65); null when none is chosen or the chosen link is gone, and the thing's own picture shows. */
+            link?: string | null;
             /** @description Deprecated: the OAuth client's name, any client, including the Menagerie apps. Use agent. */
             via?: string | null;
             reactions?: components["schemas"]["Reactions"];
@@ -5561,6 +5568,8 @@ export interface operations {
                     section?: string | null;
                     /** @description true makes this item the collection's cover, replacing any other; false clears the cover if it is this item (plans/51). Needs admin. */
                     cover?: boolean;
+                    /** @description The url of one of the thing's links (list_anchors) whose picture is this item's picture in this collection only, recognized or not; null goes back to the thing's own picture (plans/65). Clears image. Needs admin. */
+                    link?: string | null;
                 };
             };
         };

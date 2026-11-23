@@ -326,6 +326,9 @@ export const collectionWrite = createServerFn({ method: "POST" })
         if (image && !/^[a-z][a-z0-9+.-]*:/i.test(image)) image = `https://${image}`;
         return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { image: form.get("clear") === "1" || !image ? null : image } }));
       }
+      case "item_link":
+        // The link whose picture is the item's in this collection (plans/65); empty goes back to the thing's.
+        return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { link: String(form.get("url") ?? "") || null } }));
       case "source": {
         // A link typed without its scheme gets https; both fields empty, or Remove, clears the source (plans/37).
         const name = String(form.get("source_name") ?? "").trim();

@@ -4,8 +4,10 @@ import { useAction } from "../lib/action";
 import { aggregateSources, ratingScale, siteOf, type Anchor } from "../lib/sources";
 import { usePlaceholder } from "../lib/placeholder";
 import { entityWrite } from "../server/entities";
+import { collectionWrite } from "../server/collections";
 import type { Entity } from "../lib/types";
 import { Icon } from "./Icon";
+import { useContextMenu } from "./ContextMenu";
 
 // Links (plans/50, plans/55): the pages that define a thing and supply its
 // data, each drawn the way Messages draws a link: the picture across the top,
@@ -52,8 +54,19 @@ function shapeOf(a: Anchor, measured?: number | null): { className: string; rati
   return { className: clamped < 1 ? "lp-media tall" : "lp-media", ratio: String(Math.round(clamped * 1000) / 1000) };
 }
 
+/**
+ * Choosing a link's picture for one item (plans/65): the link in use, and a way to choose or reset it.
+ * Given only to a collection's admin, on a link with a picture.
+ */
+export interface PicturePick {
+  chosen: boolean;
+  onChoose: () => void;
+  onReset: () => void;
+  busy?: boolean;
+}
+
 /** One link as Messages shows it. */
-export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemove?: () => void; busy?: boolean }) {
+export function LinkCard({ anchor: a, onRemove, busy, pick }: { anchor: Anchor; onRemove?: () => void; busy?: boolean; pick?: PicturePick }) {
   const [broken, setBroken] = useState(false);
   const [noIcon, setNoIcon] = useState(false);
   // A picture with no stored size takes its shape from the pixels once they arrive.
@@ -64,8 +77,17 @@ export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemo
   // A picture that fails keeps its blurred thumbnail when it has one (plans/64); without one the card goes text-only.
   const picture = a.image_url && (!broken || a.image_hash);
   const shape = shapeOf(a, measured);
+  // A long press, or a right click, on the card holds its actions (plans/65): the picture choice first.
+  const menu = useContextMenu(() => [
+    ...(pick ? [pick.chosen
+      ? { label: "Use the automatic picture", icon: "image" as const, disabled: pick.busy, onSelect: pick.onReset }
+      : { label: "Use as this item's picture", icon: "image" as const, disabled: pick.busy, onSelect: pick.onChoose }, "separator" as const] : []),
+    { label: "Open link", icon: "open" as const, onSelect: () => void window.open(a.url, "_blank", "noopener,noreferrer") },
+    { label: "Copy link", icon: "link" as const, onSelect: () => void navigator.clipboard?.writeText(a.url) },
+    ...(onRemove ? ["separator" as const, { label: "Remove link", icon: "close" as const, danger: true, disabled: busy, onSelect: onRemove }] : []),
+  ]);
   return (
-    <li className="anchor-card">
+    <li className="anchor-card" {...menu}>
       <a className="link-preview imsg" href={a.url} target="_blank" rel="noopener noreferrer" title={a.url}>
         {picture && (
           <span className={`${shape.className}${a.image_hash ? " has-placeholder" : ""}`} style={{ aspectRatio: shape.ratio, ...placeholder }}>
@@ -80,6 +102,7 @@ export function LinkCard({ anchor: a, onRemove, busy }: { anchor: Anchor; onRemo
           {!picture && <span className="lp-icon" aria-hidden="true"><Icon name="link" /></span>}
         </span>
       </a>
+      {pick?.chosen && <span className="anchor-pick-mark label-medium"><Icon name="check" />This item's picture</span>}
       {onRemove && (
         <button type="button" className="anchor-remove btn btn-icon" aria-label={`Remove ${site}`} title="Remove this link" disabled={busy} onClick={onRemove}>
           <Icon name="close" />
@@ -131,21 +154,35 @@ function Gathered({ entity, anchors }: { entity: Entity; anchors: Anchor[] }) {
   );
 }
 
+/** The item the Links tab is shown for, when its collection's admin may choose its picture (plans/65). */
+export interface PictureHere {
+  collectionId: string;
+  itemId: string;
+  /** The link in use for the item's picture, or null for the thing's own. */
+  link: string | null;
+}
+
 /** The Links tab: the gathered view, each link as a card, and for someone signed in, a way to add one. */
-export function Links({ entity: e, signedIn }: { entity: Entity; signedIn: boolean }) {
+export function Links({ entity: e, signedIn, here }: { entity: Entity; signedIn: boolean; here?: PictureHere | null }) {
   const read = useAnchors(e);
   const anchors = read.data?.anchors ?? [];
   const [adding, setAdding] = useState(false);
   // A link added closes the field; the anchors come back with its card.
   const act = useAction(entityWrite, { extra: { entity_id: e.id }, scope: "items", onDone: (r) => r?.message === "Added" && setAdding(false) });
   const waiting = Boolean(read.data?.syncing);
+  // An admin picks the link whose picture stands for the item in this collection (plans/65).
+  const pictureAct = useAction(collectionWrite, { extra: { collection_id: here?.collectionId ?? "" }, scope: "items" });
+  const pickFor = (a: Anchor): PicturePick | undefined =>
+    here && a.image_url
+      ? { chosen: here.link === a.url, busy: pictureAct.busy, onChoose: () => void pictureAct.submit({ intent: "item_link", item_id: here.itemId, url: a.url }), onReset: () => void pictureAct.submit({ intent: "item_link", item_id: here.itemId, url: "" }) }
+      : undefined;
   return (
     <div className="flex flex-col gap-5">
       <Gathered entity={e} anchors={anchors} />
       {anchors.length > 0 && (
         <ul className="anchor-grid" aria-label="Links">
           {anchors.map((a) => (
-            <LinkCard key={a.url} anchor={a} busy={act.busy} onRemove={a.removable ? () => void act.submit({ intent: "remove_anchor", url: a.url }) : undefined} />
+            <LinkCard key={a.url} anchor={a} busy={act.busy} pick={pickFor(a)} onRemove={a.removable ? () => void act.submit({ intent: "remove_anchor", url: a.url }) : undefined} />
           ))}
         </ul>
       )}
@@ -162,6 +199,7 @@ export function Links({ entity: e, signedIn }: { entity: Entity; signedIn: boole
           <div><button type="button" className="btn btn-text btn-sm" onClick={() => setAdding(true)}><Icon name="link" />Add a link</button></div>
         ))}
       {act.error && <p className="body-small text-error">{act.error}</p>}
+      {pictureAct.error && <p className="body-small text-error">{pictureAct.error}</p>}
     </div>
   );
 }

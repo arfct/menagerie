@@ -129,6 +129,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const tab: "details" | "links" = search.tab === "links" ? "links" : "details";
   const setTab = (t: "details" | "links") => void navigate({ search: (prev: Record<string, unknown>) => ({ ...prev, tab: t === "links" ? "links" : undefined }), replace: true, resetScroll: false } as never);
   const showTabs = !editing && (signedIn || linkCount > 0);
+  // A collection's admin chooses which link's picture stands for the item there (plans/65).
+  const here = item && collectionId && role === "admin" ? { collectionId, itemId: item.id, link: item.link ?? null } : null;
   const columns = !editing && drawsMap(e);
 
   const tabs = showTabs && (
@@ -262,7 +264,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         {showTabs && (
           <section className="detail-map-links" aria-labelledby={`links-head-${e.id}`}>
             <h2 id={`links-head-${e.id}`} className="detail-map-links-head title-medium">Links</h2>
-            <Links entity={e} signedIn={Boolean(signedIn)} />
+            <Links entity={e} signedIn={Boolean(signedIn)} here={here} />
           </section>
         )}
       </div>
@@ -274,7 +276,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       {tabs}
       {showTabs && tab === "links" ? (
         <div id={`panel-${e.id}`} role="tabpanel" aria-labelledby={`tab-links-${e.id}`}>
-          <Links entity={e} signedIn={Boolean(signedIn)} />
+          <Links entity={e} signedIn={Boolean(signedIn)} here={here} />
         </div>
       ) : (
         <>

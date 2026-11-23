@@ -3,7 +3,7 @@ import { visibilityPreset, type Role } from "../access/roleFor";
 import { serializePerson, type PersonRow } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
-import { CARD_WIDTH, PREVIEW_COLUMNS, previewOf } from "../entities/preview";
+import { PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
 import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { NO_MARKS, statusOf } from "../marks/store";
@@ -11,8 +11,9 @@ import { marksAndOverrides } from "../entities/override";
 import { commentCounts } from "../comments/routes";
 import { heartCounts, heartKey, noReactions, type Reactions } from "../hearts/store";
 import { firstPartyClientFor } from "../oauth/firstparty";
-import { partsOf, resolve as resolveType, sizedImage } from "@menagerie/spec/catalog";
+import { partsOf, resolve as resolveType } from "@menagerie/spec/catalog";
 import { collectionIdPath } from "../slug";
+import { chosenLinks, itemPicture, linkKey, type LinkPicture } from "./picture";
 
 // Shapes from spec/openapi.yaml: CollectionSummary, Collection, Item.
 //
@@ -121,13 +122,15 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       ).bind(...c),
     );
     kinds.push("types");
-    // The first four members by list order, then the live ones among them, as previewsFor did one by one.
+    // The first four members by list order, then the live ones among them, as previewsFor did one by one,
+    // each with the item's own picture or its chosen link's (plans/65).
     stmts.push(
       env.DB.prepare(
-        `SELECT p.from_id, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}
-           FROM (SELECT from_id, to_id, ROW_NUMBER() OVER (PARTITION BY from_id ORDER BY position IS NULL, position, id) AS rn
+        `SELECT p.from_id, p.attrs, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}, ${LINK_COLUMNS}
+           FROM (SELECT from_id, to_id, attrs, ROW_NUMBER() OVER (PARTITION BY from_id ORDER BY position IS NULL, position, id) AS rn
                    FROM relation WHERE kind = 'member' AND from_id IN (${list})) p
            JOIN entity e ON e.id = p.to_id AND e.deleted_at IS NULL
+           ${linkJoin("p")}
           WHERE p.rn <= 4
           ORDER BY p.from_id, p.rn`,
       ).bind(...c),
@@ -168,8 +171,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
   for (const c of chunks(withCover, PER / 2)) {
     stmts.push(
       env.DB.prepare(
-        `SELECT r.id AS item_id, r.from_id, r.attrs, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}
+        `SELECT r.id AS item_id, r.from_id, r.attrs, e.id, e.media_type, e.subtype, e.title, ${PREVIEW_COLUMNS("e")}, ${LINK_COLUMNS}
            FROM relation r JOIN entity e ON e.id = r.to_id AND e.deleted_at IS NULL
+           ${linkJoin("r")}
           WHERE r.kind = 'member' AND r.from_id IN (${inList(c.length)}) AND r.to_id IN (${inList(c.length)})`,
       ).bind(...c.map((x) => x.id), ...c.map((x) => x.entityId)),
     );
@@ -197,8 +201,8 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
         const { from_id, ...t } = r as unknown as TypeCount & { from_id: string };
         types.set(from_id, [...(types.get(from_id) ?? []), t]);
       } else if (kind === "previews") {
-        const e = r as PreviewRow & { from_id: string; subtype: string | null; title: string | null };
-        const preview: Preview = { entity_id: e.id, media_type: e.media_type, subtype: e.subtype, title: e.title, ...previewOf(env, e) };
+        const e = r as ItemPreviewRow & { from_id: string };
+        const preview = itemPreview(env, e);
         previews.set(e.from_id, [...(previews.get(e.from_id) ?? []), preview]);
       } else if (kind === "derived") {
         const d = r as { from_id: string; to_id: string };
@@ -219,9 +223,9 @@ export async function summarize(env: Env, rows: CollectionRow[], roles: Role[]) 
       } else if (kind === "owners") {
         owners.set((r as unknown as PersonRow).id, r as unknown as PersonRow);
       } else {
-        const c = r as PreviewRow & { item_id: string; from_id: string; attrs: string | null; subtype: string | null; title: string | null };
+        const c = r as ItemPreviewRow & { item_id: string; from_id: string };
         if (coverOf.get(c.from_id) !== c.id) continue;
-        covers.set(c.from_id, { item_id: c.item_id, preview: coverPreview(env, c) });
+        covers.set(c.from_id, { item_id: c.item_id, preview: itemPreview(env, c) });
       }
     }
   });
@@ -286,16 +290,24 @@ function agentOf(env: Env, r: RelationRow, clientName: string | null): { name: s
   return { name: clientName };
 }
 
-/** The cover item's picture: its own when it has one (plans/38), else the thing's. */
-function coverPreview(env: Env, c: PreviewRow & { attrs: string | null; subtype: string | null; title: string | null }): Preview {
-  const own = imageOf(c as unknown as RelationRow);
+/** The chosen link's picture columns (plans/65), joined to a member row aliased `m`. */
+const LINK_COLUMNS = "a.url AS link_url, a.image_src AS link_src, a.image_hash AS link_hash, a.image_width AS link_width, a.image_height AS link_height";
+const linkJoin = (m: string) => `LEFT JOIN entity_anchor a ON a.entity_id = e.id AND a.url = json_extract(${m}.attrs, '$.link')`;
+type ItemPreviewRow = PreviewRow & { attrs: string | null; subtype: string | null; title: string | null; link_url: string | null; link_src: string | null; link_hash: string | null; link_width: number | null; link_height: number | null };
+
+/** An item's picture in the mosaic and as the cover: its own or its chosen link's when it has one (plans/38, plans/65), else the thing's. */
+function itemPreview(env: Env, c: ItemPreviewRow): Preview {
+  const chosen: LinkPicture | null = c.link_url ? { url: c.link_url, image_src: c.link_src, image_hash: c.link_hash, image_width: c.link_width, image_height: c.link_height } : null;
+  const own = itemPicture(attrsOf<{ image?: string; link?: string }>(c as unknown as RelationRow), chosen);
   const shared = previewOf(env, c);
-  return { entity_id: c.id, media_type: c.media_type, subtype: c.subtype, title: c.title, ...(own ? { preview_url: own, preview_hash: null, preview_width: null, preview_height: null } : shared) };
+  return { entity_id: c.id, media_type: c.media_type, subtype: c.subtype, title: c.title, ...(own ? { preview_url: own.image, preview_hash: own.image_hash, preview_width: own.image_width, preview_height: own.image_height } : shared) };
 }
 
-function imageOf(r: RelationRow): string | null {
-  const image = attrsOf<{ image?: string }>(r).image;
-  return image ? sizedImage(image, CARD_WIDTH) : null;
+/** The item's picture fields: the picture, its blur and size, and the link in use; all null when the thing's picture shows. */
+function pictureFields(r: RelationRow, links: Map<string, LinkPicture>) {
+  const attrs = attrsOf<{ image?: string; link?: string }>(r);
+  const p = itemPicture(attrs, attrs.link ? links.get(linkKey(r.to_id!, attrs.link)) : null);
+  return { image: p?.image ?? null, image_hash: p?.image_hash ?? null, image_width: p?.image_width ?? null, image_height: p?.image_height ?? null, link: p?.link ?? null };
 }
 
 /** Where the thing came from, as the item records it (plans/37); a credited person who has left is dropped. */
@@ -315,7 +327,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
   const itemIds = rows.map((r) => r.id);
   // The viewer's marks (plans/25) take the round statuses took, and the hearts on items and their parts one statement (plans/61).
   // The viewer's title overrides on shared records (#228) ride in the marks' batch.
-  const [entities, [marks, overrides], hearts, aliases, [adders, makers], vias, comments] = await Promise.all([
+  const [entities, [marks, overrides], hearts, aliases, [adders, makers], vias, comments, links] = await Promise.all([
     entitiesById(env, entityIds),
     marksAndOverrides(env, viewer, entityIds),
     heartCounts(env, viewer, itemIds),
@@ -324,6 +336,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
     peopleAndMakers(env, [...rows.map((r) => r.author_id), ...rows.map((r) => attrsOf<{ source?: { person_id?: string } }>(r).source?.person_id ?? "")], entityIds),
     Promise.all(rows.map((r) => clientName(env, r.via_client_id))),
     commentCounts(env, itemIds),
+    // The links chosen for items' pictures (plans/65); no trip when none is.
+    chosenLinks(env, rows),
   ]);
   const out = [];
   for (const [i, r] of rows.entries()) {
@@ -358,8 +372,8 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       made_by: e.scope && e.scope === e.owner_id ? (makers.get(e.id) ? serializePerson(makers.get(e.id)!) : deletedPerson(e.owner_id)) : null,
       agent: agentOf(env, r, vias[i] ?? null),
       source: sourceOf(r, adders),
-      // The item's own picture, when it has one, sized as the thing's would be (plans/38).
-      image: imageOf(r),
+      // The item's own picture, by its address (plans/38) or its chosen link (plans/65), sized as the thing's would be.
+      ...pictureFields(r, links),
       via: vias[i] ?? null,
       // A heart belongs to the thing and remembers the item it was given on; it counts, and shows as the viewer's, where it was given.
       reactions,
