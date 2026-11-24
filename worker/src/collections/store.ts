@@ -3,7 +3,7 @@ import type { Env } from "../../workers/env";
 import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
 import type { Viewer } from "../auth/viewer";
-import { chunked, placeholders } from "../db/d1";
+import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, secret, sha256Hex, ulid } from "../db/ids";
 import { isPersonalRow, isProfileRow } from "../entities/access";
 import { getEntity, putEntity, readBytes, type EntityRow } from "../entities/store";
@@ -299,11 +299,21 @@ export async function touch(env: Env, collectionId: string): Promise<void> {
 
 /** The person's implicit Saved collection, created on first use (plans/04). */
 export async function savedFor(env: Env, viewer: Viewer): Promise<CollectionRow> {
-  const existing = await env.DB.prepare("SELECT * FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ? AND deleted_at IS NULL")
-    .bind(LIST_MEDIA_TYPE, viewer.personId)
-    .first<CollectionRow>();
+  const find = () =>
+    env.DB.prepare("SELECT * FROM entity WHERE media_type = ? AND subtype = 'saved' AND owner_id = ? AND deleted_at IS NULL")
+      .bind(LIST_MEDIA_TYPE, viewer.personId)
+      .first<CollectionRow>();
+  const existing = await find();
   if (existing) return existing;
-  return createCollection(env, viewer, "saved", { title: "Saved" });
+  try {
+    return await createCollection(env, viewer, "saved", { title: "Saved" });
+  } catch (err) {
+    // Two first saves at once both find no Saved; the slug index lets one
+    // create it, and the other uses that row.
+    const raced = isUniqueViolation(err) ? await find() : null;
+    if (raced) return raced;
+    throw err;
+  }
 }
 
 /** The rows a collection takes with it; Recently deleted snapshots the same rows first (src/trash/store.ts). */
