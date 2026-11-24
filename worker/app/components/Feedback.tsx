@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { ArtifactFeedback } from "../lib/feedback/feedback.js";
+import { holdScroll } from "../lib/scrollLock";
 
 // The feedback sheet (#253): a screenshot of the page, markup, and a
 // message, filed as an issue in arfct/menagerie through the feedback relay.
@@ -38,6 +39,8 @@ export function isFeedbackShortcut(e: Pick<KeyboardEvent, "altKey" | "shiftKey" 
 export function Feedback({ relay }: { relay: string }) {
   useEffect(() => {
     let cancelled = false;
+    let release: (() => void) | null = null;
+    let watch: MutationObserver | null = null;
     // The module defines a custom element, so it loads in the browser only.
     void import("../lib/feedback/feedback.js").then(() => {
       if (cancelled) return;
@@ -47,6 +50,21 @@ export function Feedback({ relay }: { relay: string }) {
       el.meta = () => ({ build: __BUILD_SHA__ });
       document.body.appendChild(el);
       sheet = el;
+      // The page holds still while the sheet is open (#270). The sheet is a
+      // native <dialog> in the element's open shadow root, and it also reopens
+      // by itself with a saved draft, so its open attribute is the signal.
+      const dialog = el.shadowRoot?.querySelector("dialog");
+      if (!dialog) return;
+      const sync = () => {
+        if (dialog.open && !release) release = holdScroll();
+        else if (!dialog.open && release) {
+          release();
+          release = null;
+        }
+      };
+      watch = new MutationObserver(sync);
+      watch.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+      sync();
     });
     // Loaded ahead of the key press, so the handler can stop Option's character from being typed; reloaded on focus in case the layout changed.
     void loadLayout();
@@ -59,6 +77,8 @@ export function Feedback({ relay }: { relay: string }) {
     document.addEventListener("keydown", onKey);
     return () => {
       cancelled = true;
+      watch?.disconnect();
+      release?.();
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("focus", loadLayout);
       sheet?.remove();
