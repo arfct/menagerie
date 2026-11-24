@@ -111,6 +111,16 @@ describe("collections", () => {
     expect([...positions].sort((x, y) => x - y)).toEqual(positions);
   });
 
+  it("creates one Saved when a new person's first saves arrive together", async () => {
+    const a = await makePerson("ada");
+    const names = Array.from({ length: 8 }, (_, i) => `Place ${i}`);
+    const results = await Promise.all(names.map((name) => call("POST", "/entities", { headers: a.headers, body: { media_type: LD_JSON, subtype: "Place", body: JSON.stringify({ name }), title: name } })));
+    expect(results.map((r) => r.status).every((s) => s === 200 || s === 201)).toBe(true);
+    const { env } = await import("cloudflare:workers");
+    const saved = await env.DB.prepare("SELECT COUNT(*) AS n FROM entity WHERE subtype = 'saved' AND owner_id = ? AND deleted_at IS NULL").bind(a.id).first<{ n: number }>();
+    expect(saved?.n).toBe(1);
+  });
+
   it("reorders with one row and inserts after an anchor", async () => {
     const a = await makePerson("ada");
     const c = await list(a.headers, "Order");
