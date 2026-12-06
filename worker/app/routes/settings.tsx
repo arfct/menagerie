@@ -8,7 +8,7 @@ import { timeAgo } from "../lib/format";
 import { titleHead } from "../lib/meta";
 import { settingsQuery } from "../lib/queries";
 import { useRoot } from "../lib/session";
-import { applyTheme, readTheme, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
+import { applySurface, applyTheme, readSurface, readTheme, serverSurface, serverTheme, subscribeTheme, type Theme } from "../lib/theme";
 import type { Token } from "../lib/types";
 import { settingsWrite } from "../server/pages";
 
@@ -22,12 +22,23 @@ export const Route = createFileRoute("/settings")({
 
 function Appearance() {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, serverTheme);
+  const surface = useSyncExternalStore(subscribeTheme, readSurface, serverSurface);
   const pick = (t: Theme) => applyTheme(t);
   return (
-    <div className="segmented" role="group" aria-label="Theme">
-      <button type="button" aria-pressed={theme === "system"} onClick={() => pick("system")}><Icon name="auto" />System</button>
-      <button type="button" aria-pressed={theme === "light"} onClick={() => pick("light")}><Icon name="sun" />Light</button>
-      <button type="button" aria-pressed={theme === "dark"} onClick={() => pick("dark")}><Icon name="moon" />Dark</button>
+    <div className="flex flex-col gap-4">
+      <div className="segmented" role="group" aria-label="Theme">
+        <button type="button" aria-pressed={theme === "system"} onClick={() => pick("system")}><Icon name="auto" />System</button>
+        <button type="button" aria-pressed={theme === "light"} onClick={() => pick("light")}><Icon name="sun" />Light</button>
+        <button type="button" aria-pressed={theme === "dark"} onClick={() => pick("dark")}><Icon name="moon" />Dark</button>
+      </div>
+      <div>
+        <p className="field-label">Background</p>
+        <div className="segmented" role="group" aria-label="Background">
+          <button type="button" aria-pressed={surface === "tinted"} onClick={() => applySurface("tinted")}>Tinted</button>
+          <button type="button" aria-pressed={surface === "neutral"} onClick={() => applySurface("neutral")}>Neutral</button>
+        </div>
+        <p className="body-small muted mt-1">Neutral sets every page on plain #fafafa, or #111111 in dark, so colors read true.</p>
+      </div>
     </div>
   );
 }

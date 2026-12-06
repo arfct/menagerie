@@ -2917,6 +2917,11 @@ export type components = {
              * @enum {string}
              */
             pane?: "side" | "top";
+            /**
+             * @description The page's background while the collection shows: the theme's tinted surface, or neutral #fafafa in light and #111111 in dark, for collections whose colors must read true (plans/71). A viewer's own Neutral setting turns every page neutral regardless.
+             * @enum {string}
+             */
+            surface?: "tinted" | "neutral";
         };
         CatalogType: {
             /** @description The schema.org type for JSON-LD, else the media type. */

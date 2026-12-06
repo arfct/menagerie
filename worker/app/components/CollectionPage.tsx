@@ -38,6 +38,7 @@ import { sharedType } from "../lib/listing";
 import type { Entry } from "@menagerie/renderers/registry";
 import { useRoot } from "../lib/session";
 import { useReveal } from "../lib/reveal";
+import { holdNeutralPage } from "../lib/theme";
 import { anchorFor, arrange, dropMessage, incoming, outgoing, type Dragged, type Effect } from "../lib/drop";
 import { moveWithin, spotsOf, transfer } from "../lib/dropActions";
 import { clipboardCut, DropSection, takeIn, useCollectionDrops, useDnd, type Edge, type ItemDndContext } from "./ItemDnd";
@@ -212,6 +213,8 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     setOverride(null);
   }
   const display: Display = { ...displayFor(c), ...(override ?? {}) };
+  // A color-sensitive collection sets its page, and the things opened in it, on the neutral background (plans/71).
+  useEffect(() => (display.surface === "neutral" ? holdNeutralPage() : undefined), [display.surface]);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const features = useMemo(() => placeFeatures(items), [items]);
   // What a many-mode renderer gets: every item with its bytes, in order.
@@ -520,7 +523,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   const defaultsKey = JSON.stringify({ view, display, sort });
   const saveDefaults = () => {
     // One person's ranking isn't a default; the owner's is what it stands for.
-    void act.submit({ intent: "edit", default_view: view, default_sort: sort.startsWith("rank@") ? "rank_owner" : sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size, display_pane: display.pane });
+    void act.submit({ intent: "edit", default_view: view, default_sort: sort.startsWith("rank@") ? "rank_owner" : sort, display_fields: "1", display_preview: display.preview, display_align: display.align, display_frame: display.frame ? "on" : "off", display_caption: display.caption, display_ratio: display.ratio, display_size: display.size, display_pane: display.pane, display_surface: display.surface });
     setSavedKey(defaultsKey);
   };
 
