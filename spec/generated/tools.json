@@ -1502,6 +1502,14 @@
                 "top"
               ],
               "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
+            },
+            "surface": {
+              "type": "string",
+              "enum": [
+                "tinted",
+                "neutral"
+              ],
+              "description": "The page's background while the collection shows: the theme's tinted surface, or neutral #fafafa in light and #111111 in dark, for collections whose colors must read true (plans/71). A viewer's own Neutral setting turns every page neutral regardless."
             }
           }
         },
@@ -1622,6 +1630,14 @@
                           "top"
                         ],
                         "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
+                      },
+                      "surface": {
+                        "type": "string",
+                        "enum": [
+                          "tinted",
+                          "neutral"
+                        ],
+                        "description": "The page's background while the collection shows: the theme's tinted surface, or neutral #fafafa in light and #111111 in dark, for collections whose colors must read true (plans/71). A viewer's own Neutral setting turns every page neutral regardless."
                       }
                     }
                   },
@@ -1942,6 +1958,14 @@
                           "top"
                         ],
                         "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
+                      },
+                      "surface": {
+                        "type": "string",
+                        "enum": [
+                          "tinted",
+                          "neutral"
+                        ],
+                        "description": "The page's background while the collection shows: the theme's tinted surface, or neutral #fafafa in light and #111111 in dark, for collections whose colors must read true (plans/71). A viewer's own Neutral setting turns every page neutral regardless."
                       }
                     }
                   },
@@ -2170,6 +2194,14 @@
                     "top"
                   ],
                   "description": "Where the type's own view of the whole collection (a map of places) stands on a wide screen: beside the list at the window's right edge, or above the list. A phone always puts it above (plans/53)."
+                },
+                "surface": {
+                  "type": "string",
+                  "enum": [
+                    "tinted",
+                    "neutral"
+                  ],
+                  "description": "The page's background while the collection shows: the theme's tinted surface, or neutral #fafafa in light and #111111 in dark, for collections whose colors must read true (plans/71). A viewer's own Neutral setting turns every page neutral regardless."
                 }
               }
             },

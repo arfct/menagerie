@@ -150,6 +150,67 @@
   --dialog-surface: #1f231d;
 }
 
+/* The neutral background (plans/71): the surface family without the green tint, #fafafa in light and
+   #111111 in dark. The viewer's setting sets data-surface; a color-sensitive collection sets
+   data-page-surface while it shows. Accents keep the seed. The dark rules carry one more attribute
+   than the light one, so dark wins whichever way it was chosen. */
+:root:is([data-surface="neutral"], [data-page-surface="neutral"]) {
+  --md-surface: #fafafa;
+  --md-surface-dim: #dadada;
+  --md-surface-bright: #ffffff;
+  --md-surface-container-lowest: #ffffff;
+  --md-surface-container-low: #f4f4f4;
+  --md-surface-container: #eeeeee;
+  --md-surface-container-high: #e8e8e8;
+  --md-surface-container-highest: #e2e2e2;
+  --md-on-surface: #1f1f1f;
+  --md-on-surface-variant: #474747;
+  --md-outline: #767676;
+  --md-outline-variant: #c6c6c6;
+  --md-inverse-surface: #303030;
+  --md-inverse-on-surface: #f2f2f2;
+  --menu-surface: #ffffff;
+  --dialog-surface: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:is([data-surface="neutral"], [data-page-surface="neutral"]):not([data-theme="light"]) {
+    --md-surface: #111111;
+    --md-surface-dim: #111111;
+    --md-surface-bright: #373737;
+    --md-surface-container-lowest: #0b0b0b;
+    --md-surface-container-low: #191919;
+    --md-surface-container: #1d1d1d;
+    --md-surface-container-high: #272727;
+    --md-surface-container-highest: #323232;
+    --md-on-surface: #e3e3e3;
+    --md-on-surface-variant: #c6c6c6;
+    --md-outline: #8f8f8f;
+    --md-outline-variant: #474747;
+    --md-inverse-surface: #e3e3e3;
+    --md-inverse-on-surface: #303030;
+    --menu-surface: #272727;
+    --dialog-surface: #1e1e1e;
+  }
+}
+:root:is([data-surface="neutral"], [data-page-surface="neutral"])[data-theme="dark"] {
+  --md-surface: #111111;
+  --md-surface-dim: #111111;
+  --md-surface-bright: #373737;
+  --md-surface-container-lowest: #0b0b0b;
+  --md-surface-container-low: #191919;
+  --md-surface-container: #1d1d1d;
+  --md-surface-container-high: #272727;
+  --md-surface-container-highest: #323232;
+  --md-on-surface: #e3e3e3;
+  --md-on-surface-variant: #c6c6c6;
+  --md-outline: #8f8f8f;
+  --md-outline-variant: #474747;
+  --md-inverse-surface: #e3e3e3;
+  --md-inverse-on-surface: #303030;
+  --menu-surface: #272727;
+  --dialog-surface: #1e1e1e;
+}
+
 @theme inline {
   --color-primary: var(--md-primary);
   --color-on-primary: var(--md-on-primary);
