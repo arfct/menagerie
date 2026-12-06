@@ -18,6 +18,8 @@ export interface Display {
   size: "small" | "medium" | "large";
   /** Where the many view (a map) stands on a wide screen: beside the list or above it (plans/53). */
   pane: "side" | "top";
+  /** The page's background while the collection shows: the theme's tint, or neutral #fafafa and #111111 (plans/71). */
+  surface: "tinted" | "neutral";
 }
 
 export interface Entry {

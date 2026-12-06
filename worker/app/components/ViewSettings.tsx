@@ -19,6 +19,7 @@ const FRAMES: [string, string][] = [["on", "On"], ["off", "Off"]];
 const CAPTIONS: [Display["caption"], string][] = [["start", "Left"], ["center", "Centered"]];
 const SIZES: [Display["size"], string][] = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
 const PANES: [Display["pane"], string][] = [["side", "Beside the list"], ["top", "Above the list"]];
+const SURFACES: [Display["surface"], string][] = [["tinted", "Tinted"], ["neutral", "Neutral"]];
 const RATIOS: [Display["ratio"], string][] = [["1 / 1", "Square"], ["4 / 5", "Portrait"], ["3 / 2", "Landscape"], ["1.91 / 1", "Wide"], ["2 / 3", "Tall"]];
 
 export interface SortChoice<T extends string> { value: T; options: [T, string][]; onSort: (v: T) => void }
@@ -75,6 +76,7 @@ export function ViewSettings<S extends string>({ view, views, onView, sort, disp
           {cards && display.preview === "image" && <Setting label="Pictures sit" value={display.align} options={ALIGNS} onChange={(align) => onDisplay({ align })} />}
           {((cards && display.preview !== "none") || view === "stack") && <Setting label="Frames" value={display.frame ? "on" : "off"} options={FRAMES} onChange={(f) => onDisplay({ frame: f === "on" })} />}
           {cards && <Setting label="Captions" value={display.caption} options={CAPTIONS} onChange={(caption) => onDisplay({ caption })} />}
+          <Setting icon="palette" label="Background" value={display.surface} options={SURFACES} onChange={(surface) => onDisplay({ surface })} />
         </>
       )}
       <MenuSeparator />
