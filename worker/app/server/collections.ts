@@ -339,6 +339,17 @@ export const collectionWrite = createServerFn({ method: "POST" })
         const source = form.get("clear") === "1" || (!name && !url) ? null : { name: handle ? null : name || null, url: url || null, ...(handle ? { person: handle } : {}) };
         return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { source } }));
       }
+      case "metadata": {
+        // One JSON object, replacing the item's metadata (plans/72); empty clears it. The editor checks it parses.
+        let metadata: unknown;
+        try {
+          const text = String(form.get("metadata") ?? "").trim();
+          metadata = text ? JSON.parse(text) : null;
+        } catch {
+          return { error: "Metadata isn't JSON" };
+        }
+        return fail(await apiCall(`/collections/${id}/items/${form.get("item_id")}`, { method: "PATCH", json: { metadata } }));
+      }
       case "tags": {
         // Comma-separated, as typed; the API normalizes them, so a space inside a tag becomes a hyphen (plans/20).
         const tags = String(form.get("tags") ?? "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean);

@@ -3904,6 +3904,15 @@
                   },
                   "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
                 },
+                "metadata": {
+                  "type": "object",
+                  "maxProperties": 50,
+                  "propertyNames": {
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "description": "Custom attributes on an item in this collection (plans/72): any JSON values under names of 1 to 64 characters, at most 50 names and 8 KB as JSON. The same thing can carry different metadata in another collection. Menagerie stores and returns them and never reads them."
+                },
                 "source": {
                   "type": "object",
                   "description": "Where the thing came from (plans/37): who or what pointed to it, such as an article, a newsletter, a shop, or a friend's name, with an optional http or https link. Either field alone is enough. Set it when the item was found somewhere worth crediting; it is not the thing's own website.",
@@ -4059,7 +4068,7 @@
     "path": "/collections/{id}/items/copy",
     "mount": "api",
     "summary": "Copy items to another collection",
-    "description": "Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped.",
+    "description": "Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, metadata, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped.",
     "tags": [
       "items"
     ],
@@ -4188,8 +4197,8 @@
     "method": "POST",
     "path": "/collections/{id}/items/update",
     "mount": "api",
-    "summary": "Change many items' notes, tags, or source",
-    "description": "The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. Fields left out stay as they are. To move items between sections, use move_items.",
+    "summary": "Change many items' notes, tags, metadata, or source",
+    "description": "The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. `metadata` replaces each item's metadata; `merge_metadata` patches it (RFC 7396), so one call can set `{\"condition\": \"mint\"}` on every item and keep the rest; send one, not both. Fields left out stay as they are. To move items between sections, use move_items.",
     "tags": [
       "items"
     ],
@@ -4266,6 +4275,26 @@
             },
             "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
           },
+          "metadata": {
+            "oneOf": [
+              {
+                "type": "object",
+                "maxProperties": 50,
+                "propertyNames": {
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "Custom attributes on an item in this collection (plans/72): any JSON values under names of 1 to 64 characters, at most 50 names and 8 KB as JSON. The same thing can carry different metadata in another collection. Menagerie stores and returns them and never reads them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merge_metadata": {
+            "type": "object",
+            "description": "A JSON Merge Patch (RFC 7396) over each item's metadata."
+          },
           "source": {
             "oneOf": [
               {
@@ -4317,8 +4346,8 @@
     "method": "PATCH",
     "path": "/collections/{id}/items/{item_id}",
     "mount": "api",
-    "summary": "Change an item's note, tags, source, or picture, or make it the cover",
-    "description": "Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Link gives the item the picture of one of the thing's links, in this collection only; null puts the thing's own back. Image and link replace each other. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.",
+    "summary": "Change an item's note, tags, metadata, source, or picture, or make it the cover",
+    "description": "Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Metadata replaces the item's metadata; null or an empty object clears it. merge_metadata changes it as a JSON Merge Patch (RFC 7396) and leaves the rest; a name set to null is removed. Send one of metadata and merge_metadata, not both. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Link gives the item the picture of one of the thing's links, in this collection only; null puts the thing's own back. Image and link replace each other. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.",
     "tags": [
       "items"
     ],
@@ -4372,6 +4401,26 @@
               "maxLength": 60
             },
             "description": "Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop."
+          },
+          "metadata": {
+            "oneOf": [
+              {
+                "type": "object",
+                "maxProperties": 50,
+                "propertyNames": {
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "description": "Custom attributes on an item in this collection (plans/72): any JSON values under names of 1 to 64 characters, at most 50 names and 8 KB as JSON. The same thing can carry different metadata in another collection. Menagerie stores and returns them and never reads them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merge_metadata": {
+            "type": "object",
+            "description": "A JSON Merge Patch (RFC 7396) over the item's metadata: names given are set, names set to null are removed, the rest stay."
           },
           "source": {
             "oneOf": [

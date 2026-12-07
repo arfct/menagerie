@@ -1244,7 +1244,7 @@ export type paths = {
         put?: never;
         /**
          * Copy items to another collection
-         * @description Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped.
+         * @description Adds the items' things to a target collection the viewer may edit and leaves them here (plans/52). From a collection the viewer can edit, each copy carries the item's note, tags, metadata, source, and picture; from one they only view, it credits whoever added the thing there. Comments, reactions, and likes stay with the original. Things already in the target are skipped.
          */
         post: operations["copyItems"];
         delete?: never;
@@ -1287,8 +1287,8 @@ export type paths = {
         get?: never;
         put?: never;
         /**
-         * Change many items' notes, tags, or source
-         * @description The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. Fields left out stay as they are. To move items between sections, use move_items.
+         * Change many items' notes, tags, metadata, or source
+         * @description The bulk form of update_item: the same change to each item, one activity row, and one write against the rate limit (its items count against the hourly budget). `tags` replaces each item's tags; `add_tags` and `remove_tags` change them and leave the rest, so they can't be sent with `tags`. `source` credits every item to one source, such as the article they all came from; null clears it. `metadata` replaces each item's metadata; `merge_metadata` patches it (RFC 7396), so one call can set `{"condition": "mint"}` on every item and keep the rest; send one, not both. Fields left out stay as they are. To move items between sections, use move_items.
          */
         post: operations["updateItems"];
         delete?: never;
@@ -1318,8 +1318,8 @@ export type paths = {
         options?: never;
         head?: never;
         /**
-         * Change an item's note, tags, source, or picture, or make it the cover
-         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Link gives the item the picture of one of the thing's links, in this collection only; null puts the thing's own back. Image and link replace each other. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.
+         * Change an item's note, tags, metadata, source, or picture, or make it the cover
+         * @description Fields left out stay as they are. Tags replace the item's tags; an empty list clears them. Metadata replaces the item's metadata; null or an empty object clears it. merge_metadata changes it as a JSON Merge Patch (RFC 7396) and leaves the rest; a name set to null is removed. Send one of metadata and merge_metadata, not both. Source replaces the item's source; null clears it. Image gives the item its own picture; null puts the thing's shared one back. Link gives the item the picture of one of the thing's links, in this collection only; null puts the thing's own back. Image and link replace each other. Cover true makes the item the collection's picture in place of the mosaic; false clears it if it was this item.
          */
         patch: operations["updateItem"];
         trace?: never;
@@ -2880,6 +2880,8 @@ export type components = {
         };
         /** @description A free-form label, lowercased, with spaces as hyphens and no leading #. */
         Tag: string;
+        /** @description Custom attributes on an item in this collection (plans/72): any JSON values under names of 1 to 64 characters, at most 50 names and 8 KB as JSON. The same thing can carry different metadata in another collection. Menagerie stores and returns them and never reads them. */
+        Metadata: Record<string, never>;
         /** @description Labels for the item. Each is trimmed, lowercased, stripped of a leading #, and has spaces turned into hyphens; duplicates drop. */
         Tags: string[];
         /** @description How a collection's items show (plans/20). Each type has defaults in the catalog; a collection's settings override them field by field. */
@@ -3148,6 +3150,7 @@ export type components = {
             entity?: components["schemas"]["EntityInput"];
             note?: string;
             tags?: components["schemas"]["Tags"];
+            metadata?: components["schemas"]["Metadata"];
             source?: components["schemas"]["ItemSource"];
             /** @description The item's own picture, an http or https image link (plans/38). It shows for this item in place of the thing's shared picture, which it never changes. */
             image?: string;
@@ -3165,6 +3168,8 @@ export type components = {
             note?: string | null;
             /** @description Free-form labels on this item in this collection, lowercased (plans/20). */
             tags?: components["schemas"]["Tag"][];
+            /** @description The item's custom attributes in this collection (plans/72); an empty object when it has none. */
+            metadata?: components["schemas"]["Metadata"];
             /** @description Deprecated: the status the viewer's marks stand for (plans/25). */
             status?: components["schemas"]["Status"] | null;
             /** @description The viewer's marks on the thing; null signed out (plans/25). */
@@ -3302,7 +3307,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */
@@ -5508,6 +5513,9 @@ export interface operations {
                     tags?: components["schemas"]["Tags"];
                     add_tags?: components["schemas"]["Tags"];
                     remove_tags?: components["schemas"]["Tags"];
+                    metadata?: components["schemas"]["Metadata"] | null;
+                    /** @description A JSON Merge Patch (RFC 7396) over each item's metadata. */
+                    merge_metadata?: Record<string, never>;
                     source?: components["schemas"]["ItemSource"] | null;
                 };
             };
@@ -5566,6 +5574,9 @@ export interface operations {
                 "application/json": {
                     note?: string | null;
                     tags?: components["schemas"]["Tags"];
+                    metadata?: components["schemas"]["Metadata"] | null;
+                    /** @description A JSON Merge Patch (RFC 7396) over the item's metadata: names given are set, names set to null are removed, the rest stay. */
+                    merge_metadata?: Record<string, never>;
                     source?: components["schemas"]["ItemSource"] | null;
                     /** @description The item's own picture, an http or https image link, in place of the thing's shared one (plans/38); null puts the shared one back. */
                     image?: string | null;
