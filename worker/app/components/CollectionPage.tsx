@@ -14,7 +14,7 @@ import { itemShareUrl } from "../lib/share";
 import { AddPopover } from "./AddPopover";
 import { PageActions } from "./PageActions";
 import { PageHeader } from "./PageHeader";
-import { ItemCard, ItemListRow } from "./Cards";
+import { ItemCard, ItemCardPlaceholder, ItemListRow, ItemRowPlaceholder } from "./Cards";
 import { CoverMosaic } from "./Cover";
 import { LoadMore } from "./LoadMore";
 import { AgentInvite } from "./AgentInvite";
@@ -195,6 +195,13 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     return [...c.items, ...more.filter((i) => !seen.has(i.id) && seen.add(i.id))];
   }, [c.items, pages.data]);
   const hasMore = Boolean(c.next) && pages.hasNextPage !== false;
+  // More is on its way: before the query's first answer, the route's cursor says so.
+  const toCome = Boolean(c.next) && (!pages.data || pages.hasNextPage);
+  // A small collection loads whole (plans/73): each page asks for the next as soon as it lands, without waiting for a scroll.
+  const eager = c.item_count <= LOAD_WHOLE;
+  useEffect(() => {
+    if (eager && pages.data && pages.hasNextPage && !pages.isFetching && !pages.isError) void pages.fetchNextPage();
+  }, [eager, pages]);
   // A drop shows at once (plans/52): the list as it was arranged lies over the loaded one until that changes.
   const [arranged, setArranged] = useState<{ over: Item[]; list: Item[] } | null>(null);
   const shownItems = arranged && arranged.over === allItems ? arranged.list : allItems;
@@ -237,6 +244,11 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
     for (const i of items) map.get(sectionOf(i, sections))!.push(i);
     return map;
   }, [items, sections]);
+  // The things a section holds that haven't loaded yet (plans/73), drawn as placeholders so its space is there before they are.
+  // Only unfiltered: a section's count is of all its things.
+  const unloaded = (sec: Section, list: Item[]) => (toCome && !filtered ? Math.min(PLACEHOLDERS, Math.max(0, (sec.item_count ?? 0) - list.length)) : 0);
+  // The first section still waiting is where loading has reached; the next page is asked for there, not under every placeholder below it.
+  const frontier = sectioned ? (sections.find((sec) => unloaded(sec, bySection.get(sec.id) ?? []) > 0)?.id ?? null) : null;
   const writeSections = (next: Section[], remove?: { id: string; things: "move" | "remove"; to?: string | null }) =>
     editNow(
       { sections: next as Collection["sections"] },
@@ -658,20 +670,25 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
             <div className="flex flex-col gap-10">
               {sections.map((sec, idx) => {
                 const list = bySection.get(sec.id) ?? [];
+                const waiting = unloaded(sec, list);
                 // The default section with nothing in it and nothing to say steps aside for the real ones. In hand order its things come
                 // first, so an empty first page means empty; in another order its things may be on a page not yet loaded, so only all of them can tell.
-                if (idx === 0 && list.length === 0 && !sec.header?.trim() && (sort === "position" || !hasMore)) return null;
+                if (idx === 0 && list.length === 0 && waiting === 0 && !sec.header?.trim() && (sort === "position" || !hasMore)) return null;
                 // The section's own many (plans/30): decided from its things, under its declared type or the collection's.
                 const secMany = root?.renderOrigin ? manyEntryFor(list, sec.item_type ? sec : c) : null;
                 // Its own view, else the one chosen for the page, else its many when it has one, as the page's is.
                 const want = asView(sec.view) ?? (asView(params.view) ? view : secMany ? "many" : view);
                 const secView: SectionView = want === "many" ? (secMany ? "many" : "list") : want === "stack" || want === "grid" ? want : "list";
                 const secDisplay: Display = { ...display, ...(sec.display ?? {}), view: display.view };
+                // The things still to come stand in the section's own grid or list, after the loaded ones, so nothing moves when they arrive.
+                const nearMore = sec.id === frontier ? () => { if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage(); } : undefined;
+                const cardsToCome = Array.from({ length: waiting }, (_, i) => <ItemCardPlaceholder key={`to-come-${i}`} display={secDisplay} onNear={i === 0 ? nearMore : undefined} />);
+                const rowsToCome = Array.from({ length: waiting }, (_, i) => <ItemRowPlaceholder key={`to-come-${i}`} onNear={i === 0 ? nearMore : undefined} />);
                 // A section is its own list (plans/35): one type across it is said once under the header, and its rows leave it out.
                 const secShared = sharedType(list.map((i) => i.entity));
                 const setSecView = (v: View) => void writeSections(sections.map((x, i) => (i === idx ? { ...x, view: v } : x)));
                 return (
-                  <DropSection key={sec.id || "default"} data={listDrop(idx === 0 ? null : sec.id)} data-section={idx === 0 ? "" : sec.id} id={anchorOf(sec)} className={`section ${list.length === 0 ? "section-empty" : ""}`} aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
+                  <DropSection key={sec.id || "default"} data={listDrop(idx === 0 ? null : sec.id)} data-section={idx === 0 ? "" : sec.id} id={anchorOf(sec)} className={`section ${list.length === 0 && waiting === 0 ? "section-empty" : ""}`} aria-label={sec.header ? undefined : `Section ${idx + 1}`}>
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 grow">
                         {idx === 0 ? (
@@ -707,14 +724,18 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         }
                       />
                     </div>
-                    {list.length === 0 ? null : secView === "grid" ? (
+                    {list.length === 0 && waiting === 0 ? null : secView === "grid" ? (
                       <ItemGrid className="mt-4" size={secDisplay.size}>
                         {list.map((item) => (
                           <li key={item.id}><ItemCard item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} display={secDisplay} showType={!secShared} dnd={itemDnd("horizontal")} /></li>
                         ))}
+                        {cardsToCome}
                       </ItemGrid>
                     ) : secView === "stack" ? (
-                      <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} shareUrlOf={shareUrlOf} />
+                      <>
+                        <StackList items={list} itemPath={itemPath} showType={!secShared} frame={secDisplay.frame} menuFor={stackMenu} react={stackReact} shareUrlOf={shareUrlOf} />
+                        {waiting > 0 && <ol className="mt-2 flex flex-col">{rowsToCome}</ol>}
+                      </>
                     ) : secView === "many" ? (
                       <div className="section-many mt-4">
                         {/* A map keeps the page's box for it; a wall or a tray of cards is as tall as it draws. */}
@@ -723,13 +744,16 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
                         </div>
                         <ol className="mt-2 flex flex-col">
                           {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} onPoint={setPointed} showType={!secShared} dnd={itemDnd("vertical")} />)}
+                          {rowsToCome}
                         </ol>
                       </div>
                     ) : (
                       <ol className="mt-2 flex flex-col">
                         {list.map((item) => <ItemListRow key={item.id} item={item} to={itemPath(item)} cover={item.id === c.cover_item_id} selecting={selecting} selected={selected.has(item.id)} onSelect={() => toggle(selected, setSelected, item.id)} menu={menuFor(item)} hero={heroFor(item)} showType={!secShared} dnd={itemDnd("vertical")} />)}
+                        {rowsToCome}
                       </ol>
                     )}
+                    {sec.id === frontier && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
                   </DropSection>
                 );
               })}
@@ -766,7 +790,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
               ))}
             </ol>
           )}
-          {!reordering && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
+          {!reordering && !frontier && <LoadMore hasMore={hasMore} busy={pages.isFetchingNextPage} onMore={() => void pages.fetchNextPage()} label={`More ${countOf(c, 2).replace(/^2 /, "")}`} />}
         </DropSection>
         {!selecting && !reordering && <CollectionCtx.Provider value={ctx}><Outlet /></CollectionCtx.Provider>}
       </div>
@@ -859,6 +883,11 @@ function CoverSetting({ collection: c, chosen, children }: { collection: Collect
 
 const KIND_LABEL: Record<string, string> = { list: "Collection", ranked: "Ranked collection", saved: "Saved" };
 
+
+/** At most this many things, a small collection, load whole without a scroll (plans/73). */
+const LOAD_WHOLE = 1000;
+/** At most this many placeholders stand for one section's unloaded things (plans/73). */
+const PLACEHOLDERS = 200;
 
 /** A grid of things, coming in from its middle outwards when it first shows (lib/reveal.ts). */
 function ItemGrid({ size, className = "", children }: { size: Display["size"]; className?: string; children: ReactNode }) {

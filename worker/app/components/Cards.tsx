@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { hero as heroStore } from "../lib/hero";
 import { Link } from "../lib/nav";
@@ -59,6 +60,58 @@ export function CollectionCard({ c, viewerId }: { c: CollectionSummary; viewerId
         </div>
       </Link>
     </div>
+  );
+}
+
+/** Calls `onNear` while the element is within 600px of the screen, as LoadMore's sentinel does; the latest callback, observed once. */
+function useNear<T extends Element>(onNear?: () => void) {
+  const ref = useRef<T>(null);
+  const latest = useRef(onNear);
+  useEffect(() => {
+    latest.current = onNear;
+  });
+  const watching = Boolean(onNear);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !watching) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) latest.current?.();
+    }, { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [watching]);
+  return ref;
+}
+
+/**
+ * Where a card will be, for a thing not loaded yet (plans/73): its cover at the display's shape and a title's line, in the grid the
+ * loaded cards are in. The first of a run asks for the next page as it nears the screen (`onNear`).
+ */
+export function ItemCardPlaceholder({ display = DEFAULT_DISPLAY, onNear }: { display?: Display; onNear?: () => void }) {
+  const ref = useNear<HTMLLIElement>(onNear);
+  return (
+    <li ref={ref} className="item-placeholder" aria-hidden="true">
+      {display.preview !== "none" && <div className="cover placeholder-block" style={{ aspectRatio: display.ratio }} />}
+      <div className={`title-medium ${display.preview === "none" ? "" : "mt-2"}`}>
+        <span className="placeholder-line w-1/2" />
+      </div>
+    </li>
+  );
+}
+
+/** Where a row will be, for a thing not loaded yet (plans/73): its picture and two lines of words. The first of a run asks for the next page (`onNear`). */
+export function ItemRowPlaceholder({ onNear }: { onNear?: () => void }) {
+  const ref = useNear<HTMLLIElement>(onNear);
+  return (
+    <li ref={ref} className="item-placeholder" aria-hidden="true">
+      <div className="row-item specimen">
+        <div className="placeholder-block h-14 w-14 flex-none rounded-squircle-md" />
+        <div className="min-w-0 grow pt-1">
+          <div className="placeholder-line w-1/4" />
+          <div className="placeholder-line mt-1.5 w-1/2" />
+        </div>
+      </div>
+    </li>
   );
 }
 
