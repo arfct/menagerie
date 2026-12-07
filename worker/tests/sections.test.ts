@@ -1,4 +1,6 @@
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { members, type CollectionRow } from "../src/collections/store";
 import { LD_JSON } from "../src/entities/types";
 import { call, makePerson, type Json } from "./helpers";
 
@@ -76,6 +78,35 @@ describe("sections", () => {
     const aId = items(got.json)[0]!.id;
     await call("POST", `/collections/${id}/reorder`, { headers: a.headers, body: { item_id: aId, after: null, section: "day2" } });
     expect(names((await call("GET", `/collections/${id}`, { headers: a.headers })).json)).toEqual(["C", "D", "A", "B"]);
+  });
+
+  it("pages hand order through many sections, under D1's 100 bound parameters", async () => {
+    const a = await makePerson("sectmany");
+    const sections = Array.from({ length: 18 }, (_, i) => ({ id: `s${i}`, header: `S${i}` }));
+    const c = await call("POST", "/collections", { headers: a.headers, body: { title: "Many", sections } });
+    const id = c.json.id as string;
+    // 12 things in each of the 18 sections, added out of section order: 216 in all, three pages.
+    for (const s of [...sections].reverse()) {
+      const added = await call("POST", `/collections/${id}/items`, { headers: a.headers, body: { section: s.id, items: Array.from({ length: 12 }, (_, i) => ({ entity: { media_type: LD_JSON, subtype: "Product", body: JSON.stringify({ name: `${s.id}-${i}` }), title: `${s.id}-${String(i).padStart(2, "0")}` } })) } });
+      expect(added.status).toBe(200);
+    }
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 5; page++) {
+      const r: Awaited<ReturnType<typeof call>> = await call("GET", `/collections/${id}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { headers: a.headers });
+      expect(r.status).toBe(200);
+      seen.push(...names(r.json));
+      cursor = r.json.next as string | null;
+      if (!cursor) break;
+    }
+    expect(seen).toEqual(sections.flatMap((s) => Array.from({ length: 12 }, (_, i) => `${s.id}-${String(i).padStart(2, "0")}`)));
+    // D1 refuses a statement with more than 100 bound parameters; the local database does not, so count them.
+    const row = (await env.DB.prepare("SELECT * FROM entity WHERE id = ?").bind(id).first<CollectionRow>())!;
+    let most = 0;
+    const counting = { ...env, DB: new Proxy(env.DB, { get: (db, k) => (k === "prepare" ? (sql: string) => { const st = db.prepare(sql); return new Proxy(st, { get: (t, m) => (m === "bind" ? (...args: unknown[]) => { most = Math.max(most, args.length); return t.bind(...args); } : (t as unknown as Record<string | symbol, unknown>)[m]) }); } : Reflect.get(db, k)) }) } as typeof env;
+    await members(counting, row, { limit: 100, after: { section: "s17", position: 1, id: "0" } });
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(100);
   });
 
   it("refuses to drop a section with things unless told where they go", async () => {
