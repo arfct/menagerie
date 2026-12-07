@@ -636,6 +636,14 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
 
 /* Grid of cards */
 .load-more { display: flex; justify-content: center; padding: 24px 0; }
+/* Things not loaded yet (plans/73): blocks in the place they'll take, breathing slowly until they arrive. */
+.placeholder-block { background: var(--md-surface-container-high); }
+.placeholder-line { display: inline-block; vertical-align: middle; height: 12px; border-radius: 6px; background: var(--md-surface-container-high); }
+.row-item .placeholder-line { display: block; }
+.item-placeholder { animation: placeholder-breathe 1.6s ease-in-out infinite alternate; }
+.item-placeholder .row-item:hover { background: none; }
+@keyframes placeholder-breathe { from { opacity: 1; } to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .item-placeholder { animation: none; } }
 .grid-cards { display: grid; gap: 28px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 600px) { .grid-cards { gap: 32px 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .grid-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
