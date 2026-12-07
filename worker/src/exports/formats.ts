@@ -15,6 +15,8 @@ export interface ExportItem {
   entity: EntityRow;
   body: string | null;
   note: string | null;
+  /** The item's custom attributes (plans/72); empty when it has none. */
+  metadata: Record<string, unknown>;
   /** Where the thing came from, as the item records it (plans/37), a credited person by handle. */
   source: { name?: string; url?: string; person?: string } | null;
   position: number | null;
@@ -38,8 +40,8 @@ export async function collectItems(env: Env, row: CollectionRow, rows: RelationR
     const entity = await getEntity(env, r.to_id!);
     if (!entity) continue;
     const bytes = await readBytes(env, entity);
-    const attrs = JSON.parse(r.attrs ?? "{}") as { note?: string; source?: { name?: string; url?: string; person_id?: string } };
-    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: attrs.note ?? null, source: await exportSource(env, attrs.source), position: r.position, section: sectionIdOf(body, r.section), added_at: r.created_at });
+    const attrs = JSON.parse(r.attrs ?? "{}") as { note?: string; metadata?: Record<string, unknown>; source?: { name?: string; url?: string; person_id?: string } };
+    out.push({ entity, body: bytes ? new TextDecoder().decode(bytes) : null, note: attrs.note ?? null, metadata: attrs.metadata ?? {}, source: await exportSource(env, attrs.source), position: r.position, section: sectionIdOf(body, r.section), added_at: r.created_at });
   }
   return out;
 }
@@ -73,6 +75,7 @@ export function exportJson(row: CollectionRow, items: ExportItem[], origin: stri
         position: i + 1,
         section: sectioned(row) ? it.section : undefined,
         note: it.note ?? undefined,
+        metadata: Object.keys(it.metadata).length ? it.metadata : undefined,
         source: it.source ?? undefined,
         item: {
           id: it.entity.id,

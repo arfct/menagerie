@@ -5,7 +5,7 @@ import type { Viewer } from "../auth/viewer";
 import { serializeEntity } from "../entities/routes";
 import { PREVIEW_COLUMNS, previewOf } from "../entities/preview";
 import { type EntityRow, getAliasesFor } from "../entities/store";
-import { attrsOf, descriptionOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
+import { attrsOf, descriptionOf, metadataOf, ensureSlug, parseBody, sectionsOf, type CollectionRow, type GrantRow, type RelationRow } from "./store";
 import { NO_MARKS, statusOf } from "../marks/store";
 import { marksAndOverrides } from "../entities/override";
 import { commentCounts } from "../comments/routes";
@@ -363,6 +363,7 @@ export async function serializeItems(env: Env, viewer: Viewer | null, rows: Rela
       section: r.section ?? null,
       note: attrsOf<{ note?: string }>(r).note ?? null,
       tags: attrsOf<{ tags?: string[] }>(r).tags ?? [],
+      metadata: metadataOf(r),
       status: statusOf(marks.get(e.id)),
       marks: viewer ? marks.get(e.id) ?? NO_MARKS : null,
       score: scores?.get(e.id)?.score ?? null,

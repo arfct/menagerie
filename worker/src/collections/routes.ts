@@ -26,7 +26,7 @@ import { cardSvg, coverSvg, rasterize } from "../exports/og";
 import {
   addMembers, applyPreset, collectionBySlug, collectionRole, createCollection, followedCollections, getCollection,
   appendToSection, memberById, memberCount, memberOf, members, moveMember, moveSectionMembers, parseBody, removeMembers, replaceEntity, sectionMemberIds, savedFor, sectionColumn, sectionsOf, setFollow, setSlug, updateCollectionBody, updateMember, updateMembers, orderMembers,
-  normalizeSource, normalizeTags, placeable, placeableMembers, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
+  normalizeSource, normalizeTags, metadataProblem, mergePatch, metadataOf, type Metadata, placeable, placeableMembers, visibleThroughCollection, decodeCursor, encodeCursor, type ItemSource, type CollectionBody, type CollectionKind, type CollectionRow, type ItemSort, type MemberCursor, type RelationRow, type MemberRow, type RankSort, isRankSort, rankCursor, } from "./store";
 import { schedulePage } from "../entities/page";
 import { trashCollection, trashItems } from "../trash/store";
 import { bodyProblems } from "../vocab";
@@ -176,8 +176,8 @@ async function collectionReactions(c: Ctx, row: CollectionRow) {
  * mover's, since they added it there (plans/37).
  */
 const carried = (m: { to_id: string | null; attrs: string | null }) => {
-  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource; image?: string; link?: string };
-  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null, image: a.image ?? null, link: a.link ?? null };
+  const a = JSON.parse(m.attrs ?? "{}") as { note?: string; tags?: string[]; source?: ItemSource; image?: string; link?: string; metadata?: Metadata };
+  return { entityId: m.to_id!, note: a.note ?? null, tags: a.tags ?? null, source: a.source ?? null, image: a.image ?? null, link: a.link ?? null, metadata: a.metadata ?? null };
 };
 
 type SentSource = { name?: string | null; url?: string | null; person?: string | null } | null;
@@ -403,6 +403,7 @@ interface ItemInput {
   entity?: { media_type: string; subtype?: string; body?: string; bytes_base64?: string; title?: string; aliases?: string[]; image?: string };
   note?: string;
   tags?: string[];
+  metadata?: Metadata;
   status?: "been" | "want" | "recommend" | "own";
 }
 
@@ -472,7 +473,12 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
   const { items, after, section } = c.var.validated.body as { items: ItemInput[]; after?: string | null; section?: string | null };
   if (section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === section)) return c.json({ error: "invalid", message: "No such section" }, 400);
   const viewer = c.var.viewer!;
-  const settled: { entityId: string; note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null; status?: ItemInput["status"] }[] = [];
+  const settled: { entityId: string; note?: string | null; tags?: string[] | null; metadata?: Metadata | null; source?: ItemSource | null; image?: string | null; status?: ItemInput["status"] }[] = [];
+  // Each item's metadata within its size (plans/72), checked before anything is stored.
+  for (const [index, item] of items.entries()) {
+    const problem = metadataProblem(item.metadata);
+    if (problem) return c.json({ error: "invalid", message: `items[${index}].${problem}` }, 400);
+  }
   // Each item's own picture (plans/38), checked like any picture source before anything is stored.
   const images: (string | null)[] = [];
   for (const [index, item] of items.entries()) {
@@ -497,7 +503,7 @@ collections.post("/:id/items", validated("addItems"), requireScope("write:collec
       // A thing saved from someone's item credits them, unless the input names its own source (plans/37).
       const from = (item as { from_item_id?: string }).from_item_id;
       const source = "source" in sources[index]! ? (sources[index]!.source ?? null) : from ? await creditFrom(c.env, viewer, from, s.entityId) : null;
-      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, source, image: images[index] ?? null, status: item.status });
+      settled.push({ entityId: s.entityId, note: item.note ?? null, tags: item.tags ?? null, metadata: item.metadata ?? null, source, image: images[index] ?? null, status: item.status });
       entityAt.set(index, s.entityId);
     } else unresolved.push({ index, candidates: s.candidates });
   }
@@ -565,7 +571,12 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if (r instanceof Response) return r;
   const item = await memberById(c.env, r.row.id, c.var.validated.params.item_id!);
   if (!item) return c.json({ error: "not_found" }, 404);
-  const body = c.var.validated.body as { note?: string | null; tags?: string[]; section?: string | null; source?: ItemSource | null; image?: string | null; cover?: boolean; link?: string | null };
+  const body = c.var.validated.body as { note?: string | null; tags?: string[]; metadata?: Metadata | null; merge_metadata?: Metadata; section?: string | null; source?: ItemSource | null; image?: string | null; cover?: boolean; link?: string | null };
+  // Metadata whole or as a merge patch (plans/72), checked at its size after the merge.
+  if ("metadata" in body && "merge_metadata" in body) return c.json({ error: "invalid", message: "Send metadata to replace it, or merge_metadata to change it, not both" }, 400);
+  const metadata = "merge_metadata" in body ? (mergePatch(metadataOf(item), body.merge_metadata) as Metadata) : "metadata" in body ? (body.metadata ?? null) : undefined;
+  const metadataIssue = metadataProblem(metadata);
+  if (metadataIssue) return c.json({ error: "invalid", message: metadataIssue }, 400);
   // The cover is the collection's picture, so choosing it takes what changing the title takes (plans/51).
   if ("cover" in body && !roleAtLeast(r.role, "admin")) return c.json({ error: "forbidden", message: "Needs admin to choose the cover" }, 403);
   // So is the link whose picture stands for an item here (plans/65).
@@ -579,7 +590,7 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   const image = "image" in body ? (body.image ? previewSource(body.image) : null) : undefined;
   if (body.image && !image) return c.json({ error: "invalid", message: "image must be an http or https image link on a public host" }, 400);
   // Only the fields sent change: tagging an item keeps its note, and the other way around.
-  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, ...source, ...(image !== undefined ? { image: image?.src ?? null } : {}), ...(link !== undefined ? { link } : {}) });
+  let updated = await updateMember(c.env, item, { note: "note" in body ? (body.note ?? null) : undefined, tags: "tags" in body ? body.tags : undefined, metadata, ...source, ...(image !== undefined ? { image: image?.src ?? null } : {}), ...(link !== undefined ? { link } : {}) });
   const viewer = c.var.viewer!;
   if ("section" in body) {
     // To the end of that section (plans/30).
@@ -598,6 +609,7 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   }
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
   if ("tags" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", targetKind: "entity", targetId: item.to_id!, attrs: { tags: normalizeTags(body.tags) } });
+  if (metadata !== undefined) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "described", targetKind: "entity", targetId: item.to_id!, attrs: { names: Object.keys(metadata ?? {}) } });
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
 });
 
@@ -738,22 +750,28 @@ collections.post("/:id/items/remove", validated("removeItems"), requireScope("wr
 collections.post("/:id/items/update", validated("updateItems"), requireScope("write:collections"), async (c) => {
   const r = await load(c, "edit");
   if (r instanceof Response) return r;
-  const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[]; source?: ItemSource | null };
+  const body = c.var.validated.body as { item_ids: string[]; note?: string | null; tags?: string[]; add_tags?: string[]; remove_tags?: string[]; metadata?: Metadata | null; merge_metadata?: Metadata; source?: ItemSource | null };
   const source = await sentSource(c.env, body);
   if (source instanceof Response) return source;
   const adjusting = "add_tags" in body || "remove_tags" in body;
   if ("tags" in body && adjusting) return c.json({ error: "invalid", message: "Send tags to replace them, or add_tags and remove_tags to change them, not both" }, 400);
-  if (!("note" in body) && !("tags" in body) && !("source" in body) && !adjusting) return c.json({ error: "invalid", message: "Nothing to change: send note, tags, add_tags, remove_tags, or source" }, 400);
-  const { updated, skipped } = await updateMembers(c.env, r.row.id, body.item_ids, {
+  if ("metadata" in body && "merge_metadata" in body) return c.json({ error: "invalid", message: "Send metadata to replace it, or merge_metadata to change it, not both" }, 400);
+  const describing = "metadata" in body || "merge_metadata" in body;
+  if (!("note" in body) && !("tags" in body) && !("source" in body) && !adjusting && !describing) return c.json({ error: "invalid", message: "Nothing to change: send note, tags, add_tags, remove_tags, metadata, merge_metadata, or source" }, 400);
+  const { updated, skipped, problem } = await updateMembers(c.env, r.row.id, body.item_ids, {
     note: "note" in body ? (body.note ?? null) : undefined,
     tags: "tags" in body ? body.tags : undefined,
     add: body.add_tags,
     remove: body.remove_tags,
+    metadata: "metadata" in body ? (body.metadata ?? null) : undefined,
+    mergeMetadata: body.merge_metadata,
     ...source,
   });
+  if (problem) return c.json({ error: "invalid", message: problem }, 400);
   const viewer = c.var.viewer!;
   if (updated && "note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", attrs: { count: updated } });
   if (updated && ("tags" in body || adjusting)) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", attrs: { count: updated, ...("tags" in body ? { tags: normalizeTags(body.tags) } : { added: normalizeTags(body.add_tags), removed: normalizeTags(body.remove_tags) }) } });
+  if (updated && describing) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "described", attrs: { count: updated, names: Object.keys(body.metadata ?? body.merge_metadata ?? {}) } });
   return c.json({ updated, skipped });
 });
 
