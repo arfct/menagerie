@@ -112,12 +112,16 @@ export function sectionIdOf(body: CollectionBody, column: string | null): string
   return column === null || !list.some((s) => s.id === column) ? list[0]!.id : column;
 }
 
-/** A SQL expression giving each member's section index in the collection's order, with the binds it needs. Unknown and null sections are the default. */
+/**
+ * A SQL expression giving each member's section index in the collection's order, with the binds it needs. Unknown and null sections are the default.
+ * The ids go in as one JSON array, one bind however many sections there are: D1 refuses a statement with more than 100 bound parameters, and hand
+ * order's resume uses this three times.
+ */
 function sectionIndexSql(body: CollectionBody, prefix = ""): { sql: string; binds: (string | number)[] } {
   const ids = sectionsOf(body).map((s) => s.id).filter(Boolean);
   // Not a bare literal: SQLite reads `ORDER BY 0` as a column number. Of the id, never null, so the product is 0 and not null.
   if (ids.length === 0) return { sql: `0 * length(${prefix}id)`, binds: [] };
-  return { sql: `CASE ${prefix}section ${ids.map(() => "WHEN ? THEN ?").join(" ")} ELSE 0 END`, binds: ids.flatMap((id, i) => [id, i]) };
+  return { sql: `coalesce((SELECT CAST(j.key AS INTEGER) FROM json_each(?) j WHERE j.value = ${prefix}section), 0)`, binds: [JSON.stringify(ids)] };
 }
 
 export interface CollectionRow extends EntityRow {
