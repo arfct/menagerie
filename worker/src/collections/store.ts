@@ -524,6 +524,8 @@ export interface NewMember {
   image?: string | null;
   /** The url of the thing's link whose picture is the item's (plans/65). */
   link?: string | null;
+  /** Custom attributes on the item in this collection (plans/72). */
+  metadata?: Metadata | null;
 }
 
 /**
@@ -620,12 +622,49 @@ export function normalizeTags(tags: readonly string[] | null | undefined): strin
   return out;
 }
 
+/** An item's custom attributes in its collection (plans/72): any JSON values by name. */
+export type Metadata = Record<string, unknown>;
+
+/** The most metadata an item carries, as JSON (plans/72). */
+export const METADATA_BYTES = 8192;
+
+/** The spec caps names and their count; the size of the whole is checked here, after a merge. */
+export function metadataProblem(m: Metadata | null | undefined): string | null {
+  if (!m) return null;
+  if (new TextEncoder().encode(JSON.stringify(m)).length > METADATA_BYTES) return `metadata is over ${METADATA_BYTES} bytes as JSON`;
+  if (Object.keys(m).length > 50) return "metadata has more than 50 names";
+  return null;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** RFC 7396: a patch's names set or, as null, remove; objects merge down; anything else replaces. */
+export function mergePatch(target: unknown, patch: unknown): unknown {
+  if (!isObject(patch)) return patch;
+  const out: Record<string, unknown> = isObject(target) ? { ...target } : {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === null) delete out[k];
+    else out[k] = mergePatch(out[k], v);
+  }
+  return out;
+}
+
+/** An item's metadata as stored; an empty object when it has none. */
+export function metadataOf(r: Pick<RelationRow, "attrs">): Metadata {
+  const m = attrsOf<{ metadata?: unknown }>(r as RelationRow).metadata;
+  return isObject(m) ? m : {};
+}
+
 /**
  * An item's attrs with the note, tags, and source it carries, or null when it
  * carries nothing. Undefined leaves a field as it is; null clears it.
  */
-function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined, source?: ItemSource | null, image?: string | null, link?: string | null): string | null {
+function memberAttrs(base: Record<string, unknown>, note: string | null | undefined, tags: string[] | null | undefined, source?: ItemSource | null, image?: string | null, link?: string | null, metadata?: Metadata | null): string | null {
   const attrs = { ...base };
+  if (metadata !== undefined) {
+    if (metadata && Object.keys(metadata).length) attrs.metadata = metadata;
+    else delete attrs.metadata;
+  }
   // The item's own picture and its chosen link are one slot (plans/65): setting either clears the other.
   if (image !== undefined) {
     if (image) {
@@ -699,7 +738,7 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
     section,
     position: positions[i] ?? null,
     // The agent rides in attrs as its name when it was added (plans/37), so the item keeps saying who helped.
-    attrs: memberAttrs(viewer.agent ? { agent: viewer.agent } : {}, w.note ?? null, w.tags ?? null, w.source ?? null, w.image ?? null, w.link ?? null),
+    attrs: memberAttrs(viewer.agent ? { agent: viewer.agent } : {}, w.note ?? null, w.tags ?? null, w.source ?? null, w.image ?? null, w.link ?? null, w.metadata ?? null),
     visibility: "inherit",
     created_at: now,
     updated_at: now,
@@ -717,8 +756,8 @@ export async function addMembers(env: Env, viewer: Viewer, collectionId: string,
 }
 
 /** Changes an item's note, its tags, or both; a field left undefined stays as it is. */
-export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null; link?: string | null }): Promise<RelationRow> {
-  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags, change.source, change.image, change.link), nowIso(), item.id).run();
+export async function updateMember(env: Env, item: RelationRow, change: { note?: string | null; tags?: string[] | null; source?: ItemSource | null; image?: string | null; link?: string | null; metadata?: Metadata | null }): Promise<RelationRow> {
+  await env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrsOf(item), change.note, change.tags, change.source, change.image, change.link, change.metadata), nowIso(), item.id).run();
   return (await env.DB.prepare("SELECT * FROM relation WHERE id = ?").bind(item.id).first<RelationRow>())!;
 }
 
@@ -781,17 +820,25 @@ async function membersByIds(env: Env, collectionId: string, itemIds: string[]): 
  * `tags` replaces each one's tags; `add` and `remove` change them and keep
  * the rest. One statement per member, sent in batches.
  */
-export async function updateMembers(env: Env, collectionId: string, itemIds: string[], change: { note?: string | null; tags?: string[]; add?: string[]; remove?: string[]; source?: ItemSource | null }): Promise<{ updated: number; skipped: string[] }> {
+export async function updateMembers(env: Env, collectionId: string, itemIds: string[], change: { note?: string | null; tags?: string[]; add?: string[]; remove?: string[]; source?: ItemSource | null; metadata?: Metadata | null; mergeMetadata?: Metadata }): Promise<{ updated: number; skipped: string[]; problem?: string }> {
   const rows = await membersByIds(env, collectionId, itemIds);
   const skipped = itemIds.filter((id) => !rows.has(id));
   const add = normalizeTags(change.add);
   const remove = normalizeTags(change.remove);
   const now = nowIso();
+  // Each item's metadata after the change, checked whole before anything is written (plans/72).
+  const metadata = new Map<string, Metadata | null | undefined>();
+  for (const row of rows.values()) {
+    const m = change.mergeMetadata ? (mergePatch(metadataOf(row), change.mergeMetadata) as Metadata) : change.metadata;
+    const problem = metadataProblem(m);
+    if (problem) return { updated: 0, skipped, problem };
+    metadata.set(row.id, m);
+  }
   const stmts = [...rows.values()].map((row) => {
     const attrs = attrsOf(row);
     const current = normalizeTags(Array.isArray(attrs.tags) ? (attrs.tags as string[]) : []);
     const tags = change.tags !== undefined ? change.tags : change.add || change.remove ? [...current.filter((t) => !remove.includes(t)), ...add] : undefined;
-    return env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrs, change.note, tags, change.source), now, row.id);
+    return env.DB.prepare("UPDATE relation SET attrs = ?, updated_at = ? WHERE id = ?").bind(memberAttrs(attrs, change.note, tags, change.source, undefined, undefined, metadata.get(row.id)), now, row.id);
   });
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
   if (stmts.length) await touch(env, collectionId);

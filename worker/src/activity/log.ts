@@ -10,7 +10,7 @@ import { currentContext } from "../api/context";
 
 export type Verb =
   | "created" | "renamed" | "changed_cover" | "deleted" | "restored" | "duplicated"
-  | "added" | "removed" | "reordered" | "noted" | "tagged" | "changed"
+  | "added" | "removed" | "reordered" | "noted" | "tagged" | "described" | "changed"
   | "status" | "marked" | "compared" | "commented" | "edited_comment" | "liked" | "reacted"
   | "granted" | "revoked" | "transferred" | "linked" | "unlinked" | "invited"
   | "followed" | "unfollowed" | "friend_added" | "befriended" | "requested_access" | "reported";

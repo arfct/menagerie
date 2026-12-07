@@ -96,6 +96,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
+  const [editingMetadata, setEditingMetadata] = useState(false);
   const [editingSource, setEditingSource] = useState(false);
   const [editingPicture, setEditingPicture] = useState(false);
   // "Edit" from a context menu arrives as ?edit=1.
@@ -165,6 +166,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
+      {item && collectionId && !editingMetadata && <ItemMetadata metadata={item.metadata ?? {}} itemId={item.id} collectionId={collectionId} editing={false} onDone={() => setEditingMetadata(false)} />}
       {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38); its sources show in full below. */}
       {linkCount === 0 && <PageLine page={e.page} link className="body-small muted" />}
       {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
@@ -184,6 +186,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           <>
             {canEditNote && !note && <button type="button" className="btn item-action" aria-pressed={editingNote} onClick={() => setEditingNote((v) => !v)}><Icon name="edit" />Add a note</button>}
             {canEditNote && item && collectionId && <button type="button" className="btn item-action" aria-pressed={editingTags} onClick={() => setEditingTags((v) => !v)}><Icon name="tag" />Tag</button>}
+            {canEditNote && item && collectionId && <button type="button" className="btn item-action" aria-pressed={editingMetadata} onClick={() => setEditingMetadata((v) => !v)}><Icon name="code" />Metadata</button>}
             <AddToListButton entityId={e.id} editable={editable} fromItemId={fromItemId} />
             {canEditThing && !editing && <button type="button" className="btn item-action" onClick={() => setEditing(true)}><Icon name="tune" />Edit</button>}
             {/* Types made from this thing (plans/58): each opens its editor, handed this thing. */}
@@ -213,6 +216,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </collectionAct.Form>
       )}
       {item && collectionId && editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing onDone={() => setEditingTags(false)} />}
+      {item && collectionId && editingMetadata && <ItemMetadata metadata={item.metadata ?? {}} itemId={item.id} collectionId={collectionId} editing onDone={() => setEditingMetadata(false)} />}
       {item && collectionId && editingPicture && (
         <collectionAct.Form className="flex flex-col gap-2" onSubmit={() => setEditingPicture(false)}>
           <input type="hidden" name="intent" value="image" />
@@ -363,6 +367,75 @@ function ItemTags({ tags, itemId, collectionId, basePath, editing, onDone }: { t
     <section className="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tags">
       {shown.map((t) => <Link key={t} to={`${basePath ?? ""}?tag=${encodeURIComponent(t)}`} className="chip">#{t}</Link>)}
     </section>
+  );
+}
+
+/** A metadata value as read: a string as written, anything else as compact JSON. */
+const metadataText = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+
+/**
+ * An item's metadata (plans/72), custom attributes in this collection: a list of names and values under the
+ * tags; Metadata in the row edits it as one JSON object. A pending save shows what was sent.
+ */
+function ItemMetadata({ metadata, itemId, collectionId, editing, onDone }: { metadata: Record<string, unknown>; itemId: string; collectionId: string; editing: boolean; onDone: () => void }) {
+  const act = useAction(collectionWrite, { extra: { collection_id: collectionId }, scope: "items" });
+  const [problem, setProblem] = useState<string | null>(null);
+  const pending = act.formData?.get("metadata");
+  let shown = metadata;
+  if (typeof pending === "string") {
+    try {
+      shown = (JSON.parse(pending || "{}") as Record<string, unknown> | null) ?? {};
+    } catch {
+      // The editor checks before it sends.
+    }
+  }
+  if (editing) {
+    const initial = Object.keys(metadata).length ? JSON.stringify(metadata, null, 2) : "";
+    return (
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const form = new FormData(ev.currentTarget);
+          const text = String(form.get("metadata") ?? "").trim();
+          try {
+            const parsed: unknown = text ? JSON.parse(text) : {};
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("Metadata is one JSON object, such as {\"condition\": \"mint\"}");
+            // The API's limits, checked here so the editor stays open to fix them.
+            if (Object.keys(parsed).length > 50) throw new Error("At most 50 names");
+            if (Object.keys(parsed).some((k) => k.length < 1 || k.length > 64)) throw new Error("Each name is 1 to 64 characters");
+            if (new TextEncoder().encode(JSON.stringify(parsed)).length > 8192) throw new Error("At most 8 KB as JSON");
+          } catch (err) {
+            setProblem(err instanceof SyntaxError ? `Not JSON: ${err.message}` : (err as Error).message);
+            return;
+          }
+          setProblem(null);
+          void act.submit(form);
+          onDone();
+        }}
+      >
+        <input type="hidden" name="intent" value="metadata" />
+        <input type="hidden" name="item_id" value={itemId} />
+        <textarea className="field font-mono body-small" name="metadata" aria-label="Metadata, as a JSON object" defaultValue={initial} rows={Math.min(14, Math.max(4, initial.split("\n").length + 1))} placeholder={'{"condition": "mint", "year": 1972}'} spellCheck={false} autoFocus />
+        {(problem ?? act.error) && <p className="body-medium text-error">{problem ?? act.error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn btn-text" onClick={onDone}>Cancel</button>
+          <button type="submit" className="btn btn-filled btn-sm">Save</button>
+        </div>
+      </form>
+    );
+  }
+  const entries = Object.entries(shown);
+  if (entries.length === 0) return null;
+  return (
+    <dl className="source-facts" aria-label="Metadata">
+      {entries.map(([k, v]) => (
+        <div key={k}>
+          <dt className="label-medium muted">{k}</dt>
+          <dd className={`body-medium ${typeof v === "string" ? "" : "font-mono"}`}>{metadataText(v)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
