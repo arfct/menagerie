@@ -90,3 +90,33 @@ export function surfaceColor(): number | undefined {
   const m = /^#([0-9a-f]{6})$/i.exec(v);
   return m ? parseInt(m[1]!, 16) : undefined;
 }
+
+/** Prints in the light palette whatever the screen shows (plans/74): paper is white, and the dark palette's text is pale on it. Returns the cleanup. */
+export function printInLight(): () => void {
+  const root = document.documentElement;
+  let before: string | undefined;
+  let printing = false;
+  const start = () => {
+    if (printing) return;
+    printing = true;
+    before = root.dataset.theme;
+    root.dataset.theme = "light";
+    root.dataset.printing = "";
+    window.dispatchEvent(new Event("themechange"));
+  };
+  const end = () => {
+    if (!printing) return;
+    printing = false;
+    if (before === undefined) delete root.dataset.theme;
+    else root.dataset.theme = before;
+    delete root.dataset.printing;
+    window.dispatchEvent(new Event("themechange"));
+  };
+  window.addEventListener("beforeprint", start);
+  window.addEventListener("afterprint", end);
+  return () => {
+    window.removeEventListener("beforeprint", start);
+    window.removeEventListener("afterprint", end);
+    end();
+  };
+}

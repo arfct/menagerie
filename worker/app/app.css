@@ -153,8 +153,9 @@
 /* The neutral background (plans/71): the surface family without the green tint, #fafafa in light and
    #111111 in dark. The viewer's setting sets data-surface; a color-sensitive collection sets
    data-page-surface while it shows. Accents keep the seed. The dark rules carry one more attribute
-   than the light one, so dark wins whichever way it was chosen. */
-:root:is([data-surface="neutral"], [data-page-surface="neutral"]) {
+   than the light one, so dark wins whichever way it was chosen. The class .surface-neutral gives one
+   element the same family: a document's dialog (plans/74). */
+:root:is([data-surface="neutral"], [data-page-surface="neutral"]), .surface-neutral {
   --md-surface: #fafafa;
   --md-surface-dim: #dadada;
   --md-surface-bright: #ffffff;
@@ -173,7 +174,7 @@
   --dialog-surface: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
-  :root:is([data-surface="neutral"], [data-page-surface="neutral"]):not([data-theme="light"]) {
+  :root:is([data-surface="neutral"], [data-page-surface="neutral"]):not([data-theme="light"]), :root:not([data-theme="light"]) .surface-neutral {
     --md-surface: #111111;
     --md-surface-dim: #111111;
     --md-surface-bright: #373737;
@@ -192,7 +193,7 @@
     --dialog-surface: #1e1e1e;
   }
 }
-:root:is([data-surface="neutral"], [data-page-surface="neutral"])[data-theme="dark"] {
+:root:is([data-surface="neutral"], [data-page-surface="neutral"])[data-theme="dark"], :root[data-theme="dark"] .surface-neutral {
   --md-surface: #111111;
   --md-surface-dim: #111111;
   --md-surface-bright: #373737;
@@ -856,12 +857,36 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
 :root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); }
 @media (max-width: 639px) { :root { --band-top: 64px; } }
 .item-overlay { position: fixed; z-index: 45; left: calc(50% + (var(--safe-l) - var(--safe-r)) / 2); top: var(--band-top); transform: translateX(-50%); width: min(720px, calc(100vw - 48px - var(--safe-l) - var(--safe-r))); max-height: calc(100dvh - var(--band-top) - 24px); overflow: auto; overscroll-behavior: contain; border-radius: 28px; background: var(--dialog-surface); color: var(--md-on-surface); box-shadow: var(--elev-popover); outline: none; view-transition-name: item-hero; }
-.item-overlay-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 20px; background: inherit; }
-.item-overlay-body { padding: 4px 24px 24px; }
+/* No title bar (plans/74): the controls float at the top right, each on its own chip, over the
+   picture of a document; the bar takes no height. The title opens the body. */
+.item-overlay-bar { position: sticky; top: 0; z-index: 2; height: 0; display: flex; align-items: flex-start; gap: 4px; padding: 0 12px; pointer-events: none; }
+.item-overlay-bar > * { margin-top: 12px; pointer-events: auto; }
+.item-overlay-bar > .grow { pointer-events: none; }
+.item-overlay-bar .btn-icon, .item-overlay-back { background: color-mix(in srgb, var(--dialog-surface) 84%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.item-overlay-bar .btn-icon:hover, .item-overlay-back:hover { background: var(--dialog-surface); }
+.item-overlay-back { display: inline-flex; align-items: center; gap: 6px; max-width: 60vw; height: 40px; padding: 0 16px 0 10px; border-radius: 20px; font-size: 14px; font-weight: 500; }
+.item-overlay-body { padding: 64px 24px 24px; }
+.item-overlay.doc { background: var(--md-surface); }
+.item-overlay.doc .item-overlay-body { padding-top: 0; }
+/* A full-screen item (plans/74): the window, on the page's surface, with the content in a column. */
+.item-overlay.full { inset: 0; left: 0; top: 0; transform: none; width: auto; max-height: none; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; background: var(--md-surface); view-transition-name: none; padding: 0 var(--safe-r) 0 var(--safe-l); }
+.item-overlay.full .item-overlay-bar { padding: 0 16px; }
+.item-overlay.full .item-overlay-bar > * { margin-top: calc(12px + env(safe-area-inset-top)); }
+.item-overlay.full .item-overlay-body { max-width: 760px; margin: 0 auto; padding: calc(72px + env(safe-area-inset-top)) 24px 64px; }
+.item-overlay.full.wide .item-overlay-body { max-width: 1200px; }
+.item-overlay.full.doc .item-overlay-body { padding-top: 0; }
+@media (min-width: 840px) {
+  .item-overlay.full.doc .item-overlay-body { padding-top: 72px; }
+  .item-overlay.full.doc .detail-hero { margin: 0; width: 100%; border-radius: 24px; }
+}
+.item-overlay.full .item-overlay-close { display: inline-flex; }
 @media (max-width: 599px) {
   .item-overlay { left: 0; top: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }
   .item-overlay { padding: 0 var(--safe-r) 0 var(--safe-l); }
-  .item-overlay-head { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .item-overlay-bar > * { margin-top: calc(12px + env(safe-area-inset-top)); }
+  .item-overlay-body { padding-top: calc(64px + env(safe-area-inset-top)); }
+  /* The dialog already fills a phone. */
+  .item-overlay-expand { display: none; }
   /* Pulled down by the finger, it shows itself as a sheet. */
   .item-overlay.dragging { border-radius: 20px 20px 0 0; }
 }
@@ -1120,6 +1145,20 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
 .link-preview.imsg:hover { filter: brightness(0.97); }
 :root[data-theme="dark"] .link-preview.imsg:hover { filter: brightness(1.12); }
 /* The Details and Links tabs over a thing. */
+/* The item (plans/09, 74): the title, the renderer, the note and the row, then the facts at the foot. */
+.detail { display: flex; flex-direction: column; gap: 20px; }
+.detail-title { overflow-wrap: anywhere; }
+.detail-doc { gap: 16px; }
+.detail-doc > .detail-title { margin-top: 8px; }
+/* A document's picture, edge to edge at the top (itty.bitty's recipe): wider than tall, never past half the window. */
+.detail-hero { display: block; width: calc(100% + 48px); margin: 0 -24px; aspect-ratio: 1.618; max-height: 50vh; max-height: 50dvh; overflow: hidden; background: var(--md-surface-container); }
+.detail-hero img { width: 100%; height: 100%; object-fit: cover; }
+/* The renderer's text lines up with the title: its frame pads its content by 16px. */
+.detail-doc > .renderer { width: calc(100% + 32px); margin: -8px -16px 0; }
+.detail-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--md-outline-variant); }
+.detail-foot:empty { display: none; }
+.detail-links { display: flex; flex-direction: column; gap: 12px; }
+.entity-page.doc .detail-hero { width: 100%; margin: 0; border-radius: 24px; }
 .detail-tabs { display: flex; gap: 4px; padding: 3px; align-self: flex-start; border-radius: 10px; background: var(--md-surface-container); }
 .detail-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--md-on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .detail-tabs button[aria-selected="true"] { background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
@@ -1275,4 +1314,28 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
   .share-add .field { flex: 1 0 100%; }
   .share-add .share-add-action { margin-left: auto; }
   .share-grid { column-gap: 12px; }
+}
+
+/* Printing an item (plans/74): the item alone, open in a dialog, full screen, or on /e/{id}, on white
+   and in one column across as many pages as it takes. Everything not the item, nor holding it, is left
+   out; so are the controls, the action row, the thread and the links. The picture is kept, shorter. */
+@media print {
+  @page { margin: 0.5in; }
+  html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
+  html { --md-surface: #fff; --dialog-surface: #fff; }
+  body:has(:is(.item-overlay, .entity-page)) :not(:is(.item-overlay, .entity-page)):not(:has(:is(.item-overlay, .entity-page))):not(:is(.item-overlay, .entity-page) *) { display: none !important; }
+  /* What holds the item is a plain block, so a grid or a column built for the screen can't narrow it. */
+  body :has(> :is(.item-overlay, .entity-page)), body :has(:is(.item-overlay, .entity-page)) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+  html[data-dimmed] .shell, .shell { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .item-overlay, .item-overlay.full { position: static !important; inset: auto; transform: none !important; width: auto !important; height: auto !important; max-height: none !important; overflow: visible !important; border-radius: 0; box-shadow: none; background: #fff; padding: 0; }
+  .item-overlay-body, .item-overlay.full .item-overlay-body, .item-overlay.full.doc .item-overlay-body { max-width: none; margin: 0; padding: 0 !important; }
+  .entity-page { max-width: none; margin: 0; padding: 0; }
+  .item-overlay-bar, .item-overlay-backdrop, .detail-actions, .detail-thread, .detail-tabs, .detail-links, .detail-foot .btn { display: none !important; }
+  .detail-hero, .item-overlay.full.doc .detail-hero, .entity-page.doc .detail-hero { width: 100%; margin: 0; border-radius: 0; max-height: 3.5in; break-inside: avoid; }
+  /* Text printed whole: a renderer drawn in the page grows to its content; one that draws a canvas (a map, a scene) keeps its box. */
+  .renderer:not(.frame):not(:has(canvas)), .renderer:not(.frame):not(:has(canvas)) > .renderer-host { height: auto !important; overflow: visible; }
+  .renderer { background: transparent; }
+  .detail button { display: none !important; }
+  .detail-title { break-after: avoid; }
+  .detail-foot { break-inside: avoid; }
 }
