@@ -12,9 +12,9 @@ import { useState } from "react";
 import { markWordsFor, typeMeta, type Entity, type Marks } from "../../lib/types";
 import { Dialog } from "../Dialog";
 import { collectionWrite } from "../../server/collections";
-import { EntityDetail, EntityMenuItems, provenanceOf } from "../EntityDetail";
+import { EntityDetail, EntityMenuItems, readsAsDocument } from "../EntityDetail";
 import { drawsMap } from "../Renderer";
-import { Icon } from "../Icon";
+import { arrivedByAddress } from "../../lib/arrival";
 import { ItemOverlay } from "../ItemOverlay";
 import { useCollectionContext } from "./context";
 import { itemView, useEmbedContext } from "../../lib/embedContext";
@@ -22,6 +22,8 @@ import { itemView, useEmbedContext } from "../../lib/embedContext";
 // The open item, a child of its list (plans/10, URLs): a dialog over the
 // list, grown from the clicked thumbnail by a view transition, with previous
 // and next. Opened from its list it needs no call; by address it loads.
+// Opened by its address, or expanded from the dialog, it fills the screen at
+// the same address (plans/74), with a way back to the list.
 
 export interface ItemData { entity: Entity; marks: Marks | null }
 
@@ -65,6 +67,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
   };
   // Leaving Saved asks whether the marks go too, and says which (plans/25).
   const [asking, setAsking] = useState(false);
+  const [full, setFull] = useState(arrivedByAddress);
   const held = marks ? markSentence(entity, marks) : null;
   const remove = canEdit && item ? () => (ctx.data.savedMode && held ? setAsking(true) : drop()) : undefined;
   const forget = async () => {
@@ -86,9 +89,11 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
     )}
     <ItemOverlay
       id={entity.id}
-      title={entity.title ?? typeMeta(entity).label}
-      subtitle={`${ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title} · ${provenanceOf(entity)}`}
-      icon={<Icon name={typeMeta(entity).icon} className="muted" />}
+      label={entity.title ?? typeMeta(entity).label}
+      back={ctx.data.collection.kind === "saved" ? "Saved" : ctx.data.collection.title}
+      full={full}
+      onExpand={() => setFull(true)}
+      document={readsAsDocument(entity)}
       menu={<EntityMenuItems entity={entity} onRemove={remove} />}
       onClose={ctx.close}
       onDismiss={ctx.dismiss}
@@ -108,7 +113,8 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
         token={ctx.data.token}
         canEditNote={canEdit}
         signedIn={Boolean(root.me)}
-        frameHeight={360}
+        frameHeight={full ? 420 : 360}
+        level={full ? 1 : 2}
         onRemove={remove}
         menuInHeader
         // Saved is its owner's alone, so an address from it opens for no one else.

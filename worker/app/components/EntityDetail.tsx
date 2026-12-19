@@ -11,6 +11,7 @@ import { Avatar } from "./Avatar";
 import { PageLine } from "./Cards";
 import { Icon } from "./Icon";
 import { Menu, MenuItem, MenuLink } from "./Menu";
+import { PreviewImage } from "./Cover";
 import { canRender, DraftDrawing, drawsMap, entryFor, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
 import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
@@ -22,10 +23,13 @@ import { makeFromPath, makesFrom } from "../lib/madeFrom";
 import { shareLink } from "../lib/share";
 import { entityPath } from "../lib/urls";
 
-// The item, the same in the side sheet and on /e/{id} (plans/09, Item): the
-// renderer first, then the note, the status, provenance,
-// the source link, and export. Writes go to /e/{id}'s action, or to the
-// collection's action for a note on a membership. When the type's renderer
+// The item, the same in the dialog, full screen, and on /e/{id} (plans/09,
+// Item; plans/74): the title, the renderer, then the note and the row of
+// actions, and last what is known about it: tags, metadata, who added it,
+// provenance, and the bytes. A thing that reads as a document (a recipe)
+// opens on its picture, edge to edge, with the renderer straight on the
+// neutral background and its links at the foot instead of in a tab.
+// Writes go to /e/{id}'s action, or to the collection's action for a note on a membership. When the type's renderer
 // edits and the viewer may edit the collection, Edit opens it in place and
 // Save puts the changed thing in the item's place (plans/13, Edit).
 
@@ -52,6 +56,16 @@ export interface EntityDetailProps {
   menuInHeader?: boolean;
   /** The item's address to send to someone (lib/share.ts); no Share button without one. */
   shareUrl?: string | null;
+  /** The title's level: 1 where the thing is the page (full screen, /e/{id}), 2 in the dialog over a collection. */
+  level?: 1 | 2;
+  /** More for the last line, after the bytes (the ephemeral link on /e/{id}). */
+  facts?: ReactNode;
+}
+
+/** Types that read as a document (plans/74): their picture leads, edge to edge, and the renderer sits on the page's background with no card. */
+const DOCUMENT_TYPES = new Set(["Recipe"]);
+export function readsAsDocument(e: Pick<Entity, "media_type" | "subtype">): boolean {
+  return e.media_type === "application/ld+json" && DOCUMENT_TYPES.has(e.subtype ?? "");
 }
 
 /** Sends the item's address through the share sheet (Messages among its targets), or copies it where there is no sheet. */
@@ -91,7 +105,7 @@ export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases
   return `${typeLabel(e)}${source ? ` · ${hostOf(source)}` : ""} · stored ${timeAgo(e.created_at)}`;
 }
 
-export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false, shareUrl = null }: EntityDetailProps) {
+export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false, shareUrl = null, level = 2, facts }: EntityDetailProps) {
   const root = useRoot();
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
@@ -133,6 +147,16 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   // A collection's admin chooses which link's picture stands for the item there (plans/65).
   const here = item && collectionId && role === "admin" ? { collectionId, itemId: item.id, link: item.link ?? null } : null;
   const columns = !editing && drawsMap(e);
+  const doc = !editing && !columns && readsAsDocument(e);
+  // The item's own picture in this collection wins over the thing's (plans/65).
+  const picture = item?.image ? { src: item.image, hash: null } : e.preview_url ? { src: e.preview_url, hash: e.preview_hash ?? null } : null;
+  const Heading = level === 1 ? "h1" : "h2";
+  const head = (
+    <>
+      {doc && picture && <PreviewImage src={picture.src} hash={picture.hash} className="detail-hero" />}
+      <Heading className={`detail-title ${level === 1 ? "headline-medium" : "title-large"}`}>{e.title ?? typeLabel(e)}</Heading>
+    </>
+  );
 
   const tabs = showTabs && (
     <div className="detail-tabs" role="tablist" aria-label="Item">
@@ -155,7 +179,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </section>
       ) : (
-        root?.renderOrigin && <Renderer entity={e} body={e.body} height={columns ? "var(--detail-map-h)" : frameHeight} maker={item?.made_by ?? null} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
+        root?.renderOrigin && <Renderer entity={e} body={e.body} className={doc ? "bare" : ""} height={columns ? "var(--detail-map-h)" : doc ? "auto" : frameHeight} maker={item?.made_by ?? null} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
       );
   const details = (
     <>
@@ -165,12 +189,6 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           <p className="margin-note large measure whitespace-pre-wrap">{note}{canEditNote && <button type="button" className="btn btn-text btn-sm ml-2 align-middle" onClick={() => setEditingNote(true)}>Edit</button>}</p>
         </section>
       )}
-      {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
-      {item && collectionId && !editingMetadata && <ItemMetadata metadata={item.metadata ?? {}} itemId={item.id} collectionId={collectionId} editing={false} onDone={() => setEditingMetadata(false)} />}
-      {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38); its sources show in full below. */}
-      {linkCount === 0 && <PageLine page={e.page} link className="body-small muted" />}
-      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
-
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
       <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
         {item && collectionId && (
@@ -257,17 +275,51 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       {friends && friends.length > 0 && <FriendsMarks entity={e} friends={friends} />}
     </>
   );
+  // What is known about the thing, appended at the foot (plans/74): its tags and metadata here, its page, who added it and from where, then the record itself.
+  const foot = !editing && (
+    <footer className="detail-foot">
+      {item && collectionId && !editingTags && <ItemTags tags={item.tags ?? []} itemId={item.id} collectionId={collectionId} basePath={basePath} editing={false} onDone={() => setEditingTags(false)} />}
+      {item && collectionId && !editingMetadata && <ItemMetadata metadata={item.metadata ?? {}} itemId={item.id} collectionId={collectionId} editing={false} onDone={() => setEditingMetadata(false)} />}
+      {/* The thing as a rich link: the rating its page gives, and the page's domain, linked (plans/38); its sources show in full under Links. */}
+      {linkCount === 0 && <PageLine page={e.page} link className="body-small muted" />}
+      {item && <Attribution item={item} canEdit={Boolean(canEditNote && collectionId)} editing={editingSource || editingPicture} onEdit={() => setEditingSource(true)} onPicture={() => setEditingPicture(true)} />}
+      <p className="body-small muted">{provenanceOf(e)}</p>
+      <p className="label-small muted">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}…{facts && <> · {facts}</>}</p>
+    </footer>
+  );
 
   // A thing drawn as a map (places, routes): on wide screens the details and the links stack in a column to the left of the map, with no tabs; narrow screens keep the tabs, with the map above the details.
   if (columns) {
     return (
+      <>
+      {head}
       <div className="detail-map" data-tab={tab} style={{ "--detail-map-floor": `${frameHeight}px` } as CSSProperties}>
         {tabs}
         <div className="detail-map-view">{view}</div>
-        <div id={`panel-${e.id}`} className="detail-map-main flex flex-col gap-5">{details}</div>
+        <div id={`panel-${e.id}`} className="detail-map-main flex flex-col gap-5">{details}{foot}</div>
         {showTabs && (
           <section className="detail-map-links" aria-labelledby={`links-head-${e.id}`}>
             <h2 id={`links-head-${e.id}`} className="detail-map-links-head title-medium">Links</h2>
+            <Links entity={e} signedIn={Boolean(signedIn)} here={here} />
+          </section>
+        )}
+      </div>
+      </>
+    );
+  }
+
+  // A document has no tabs: its links follow everything else.
+  if (doc) {
+    const Sub = level === 1 ? "h2" : "h3";
+    return (
+      <div className="detail detail-doc">
+        {head}
+        {view}
+        {details}
+        {foot}
+        {showTabs && (
+          <section className="detail-links" aria-labelledby={`links-head-${e.id}`}>
+            <Sub id={`links-head-${e.id}`} className="title-medium">Links</Sub>
             <Links entity={e} signedIn={Boolean(signedIn)} here={here} />
           </section>
         )}
@@ -276,7 +328,8 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="detail">
+      {head}
       {tabs}
       {showTabs && tab === "links" ? (
         <div id={`panel-${e.id}`} role="tabpanel" aria-labelledby={`tab-links-${e.id}`}>
@@ -286,6 +339,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         <>
           {view}
           {details}
+          {foot}
         </>
       )}
     </div>
