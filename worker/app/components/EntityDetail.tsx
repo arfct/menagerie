@@ -190,7 +190,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
         </section>
       )}
       {/* One row for everything you can do with the thing (plans/09, 22, 25): the like, the thread, the note, the tags, where to add it, and an edit, then your marks at the right. Each opens its controls below the row. */}
-      <section className="flex flex-wrap items-center gap-1" aria-label="Actions">
+      <section className="detail-actions flex flex-wrap items-center gap-1" aria-label="Actions">
         {item && collectionId && (
           <>
             <Heart collectionId={collectionId} target={{ item: item.id }} reactions={item.reactions} canReact={canComment} />
@@ -267,7 +267,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
 
       {/* The item's thread, in the margin voice (plans/22). */}
       {item && collectionId && threadOpen && (
-        <section id={`thread-${item.id}`} aria-label="Comments">
+        <section id={`thread-${item.id}`} className="detail-thread" aria-label="Comments">
           <Thread collectionId={collectionId} itemId={item.id} token={token} canComment={canComment} admin={role === "admin"} viewerId={root.me?.id ?? null} onCount={setCommentCount} />
         </section>
       )}

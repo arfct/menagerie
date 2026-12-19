@@ -16,7 +16,7 @@ import { Link } from "../lib/nav";
 import { afterWrite, sessionQuery } from "../lib/queries";
 import { useArrivalSettles } from "../lib/arrival";
 import { RAIL_SCRIPT } from "../lib/rail";
-import { THEME_SCRIPT } from "../lib/theme";
+import { THEME_SCRIPT, printInLight } from "../lib/theme";
 import { isRootPath } from "../lib/urls";
 
 // The document and the shell (plans/11). The viewer and the rail load here
@@ -80,6 +80,7 @@ function App() {
   useEffect(() => startEmbedContext(router.history), [router]);
   useEffect(() => installFramedLinks(() => void afterWrite(queryClient, router, "all")), [queryClient, router]);
   useArrivalSettles(router.history);
+  useEffect(printInLight, []);
   return (
     <SnackbarProvider>
       <AskProvider>
