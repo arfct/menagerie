@@ -887,9 +887,20 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
   .item-overlay-body { padding-top: calc(64px + env(safe-area-inset-top)); }
   /* The dialog already fills a phone. */
   .item-overlay-expand { display: none; }
-  /* Pulled down by the finger, it shows itself as a sheet. */
+  /* Pulled down by the finger, it shows itself as a sheet, over the plain surface: the page is drawn again once the item has gone (plans/74). */
   .item-overlay.dragging { border-radius: 20px 20px 0 0; }
+  .item-overlay-backdrop { background: var(--md-surface); }
+  html:has(.item-overlay) .shell { visibility: hidden; }
 }
+/* An item that covers the window (full screen; the dialog on a phone, above) is the only thing drawn
+   (plans/74): no layer under it shows through an overscroll or a changing toolbar, and the page's map is
+   not a second map. The item, which can sit inside the page, is drawn whatever its page. */
+html:has(.item-overlay.full) .shell { visibility: hidden; }
+.item-overlay { visibility: visible; }
+/* Behind a dialog that draws its own map, the page's map is not drawn. */
+html:has(.item-overlay .detail-map) .many-pane { visibility: hidden; }
+/* MapLibre sets its compact attribution visible outright; under an open item it follows its map. */
+html:has(.item-overlay) .maplibregl-ctrl-attrib.maplibregl-compact { visibility: inherit; }
 ::view-transition-group(item-hero) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 ::view-transition-old(item-hero), ::view-transition-new(item-hero) { height: 100%; width: 100%; object-fit: cover; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(item-hero) { animation-duration: 1ms; } }
@@ -1176,6 +1187,7 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
   .detail-map-links-head { display: block; }
   .page .detail-map[data-tab] > .detail-map-view { top: calc(var(--band-h, 64px) + 16px); }
   .item-overlay.wide { width: min(1120px, calc(100vw - 48px)); }
+  .item-overlay.full.wide { width: auto; }
 }
 /* The view gathered from a thing's sources. */
 .sources .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; cursor: pointer; }

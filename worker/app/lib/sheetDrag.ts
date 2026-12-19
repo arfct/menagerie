@@ -5,9 +5,9 @@ import { useEffect, useRef, type RefObject } from "react";
 // starts on the header, or anywhere once the body is scrolled to its top, and
 // only downward and mostly vertical, so sideways swipes (back, a strip of
 // pictures) and scrolling the body up stay what they were. The panel follows
-// the finger and the page behind comes forward as it goes; let go past a
-// quarter of the screen, or flick down, and it leaves, otherwise it springs
-// back. Text fields, frames (maps), and canvases keep their own touches.
+// the finger over the plain surface (the page behind isn't drawn while the
+// item covers it, plans/74); let go past a quarter of the screen, or flick
+// down, and it leaves, otherwise it springs back. Text fields, frames (maps), and canvases keep their own touches.
 
 /** Movement under this many pixels doesn't yet say which way the finger is going. */
 export const SLOP = 8;
