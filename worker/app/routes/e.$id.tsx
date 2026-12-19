@@ -1,10 +1,11 @@
+import { useEffect } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { EntityDetail, provenanceOf } from "../components/EntityDetail";
-import { Icon } from "../components/Icon";
+import { EntityDetail, readsAsDocument } from "../components/EntityDetail";
 import { drawsMap } from "../components/Renderer";
 import { thingView, useEmbedContext } from "../lib/embedContext";
 import { entityHead } from "../lib/meta";
 import { entityQuery } from "../lib/queries";
+import { holdNeutralPage } from "../lib/theme";
 import { typeMeta } from "../lib/types";
 import { canonicalThingPath, entityPath, idOfSegment } from "../lib/urls";
 
@@ -12,7 +13,8 @@ import { canonicalThingPath, entityPath, idOfSegment } from "../lib/urls";
 // the bare id and any older slug redirect to that form. The same content as the dialog,
 // with provenance and the friends' marks. Marks and add-to-list post from
 // EntityDetail. A public record is shared from here, by this address
-// (plans/69): its Share button sends it, signed in or out.
+// (plans/69): its Share button sends it, signed in or out. The title, the
+// provenance, and the record's bytes are EntityDetail's (plans/74).
 
 export const Route = createFileRoute("/e/$id")({
   // The thing's tab (plans/67), read by EntityDetail.
@@ -31,22 +33,13 @@ export const Route = createFileRoute("/e/$id")({
 function EntityPage() {
   const { entity: e, marks, friends, collections, signedIn, linkExport, origin } = Route.useLoaderData();
   const { tab } = Route.useSearch();
+  // A document (a recipe) reads on the neutral background (plans/74), as a color-sensitive collection does (plans/71).
+  const doc = readsAsDocument(e);
+  useEffect(() => (doc ? holdNeutralPage() : undefined), [doc]);
   useEmbedContext(thingView({ id: e.id, name: e.title ?? typeMeta(e).label }, tab ?? "details"));
   return (
-    <main className={`page ${drawsMap(e) ? "max-w-6xl" : "max-w-3xl"}`}>
-      <header className="page-header">
-        <div className="flex items-center gap-3">
-          <Icon name={typeMeta(e).icon} className="muted" />
-          <div>
-            <h1 className="headline-medium">{e.title ?? typeMeta(e).label}</h1>
-            <p className="label-medium muted">{provenanceOf(e)}</p>
-          </div>
-        </div>
-      </header>
-      <div className="mt-6">
-        <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} shareUrl={`${origin}${entityPath(e)}`} />
-      </div>
-      <p className="label-medium muted mt-8">{e.size} bytes · {e.media_type}{e.subtype ? `; ${e.subtype}` : ""} · sha256 {e.content_hash.slice(0, 12)}… · <a className="link" href={linkExport}>ephemeral link</a></p>
+    <main className={`page entity-page ${drawsMap(e) ? "max-w-6xl" : "max-w-3xl"}${readsAsDocument(e) ? " doc" : ""}`}>
+      <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} shareUrl={`${origin}${entityPath(e)}`} level={1} facts={<a className="link" href={linkExport}>ephemeral link</a>} />
     </main>
   );
 }
