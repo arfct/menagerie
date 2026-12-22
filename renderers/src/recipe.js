@@ -5,45 +5,58 @@
 // ingredient and step ticking, and the timers in steps. Dropped from there:
 // the share link, QR code, watch layout, wake lock, and sounds. Modes: one
 // (the full page), preview (image or title tile), many (a grid of cards).
-import { el, safeHref, safeSrc } from "./el.js";
+import { el, isDark, safeHref, safeSrc } from "./el.js";
 import { defineRenderer } from "./harness.js";
 import { cover } from "./picture.js";
 
 const CSS = `
-.r-recipe { font-size: 15px; line-height: 1.5; color: inherit; }
+/* The page to cook from follows itty.bitty's recipe (docs/render/recipe.css): plain lists with no rules
+   between lines, quantities and step numbers in the accent colour, ingredient words in bold, timers as bold text. */
+.r-recipe { --accent: #d42a20; --highlight: #fac22b; --hover: rgba(16,12,12,0.07); --muted: rgba(16,12,12,0.54); font-size: 16px; line-height: 1.35; color: inherit; }
+.r-recipe.dark { --accent: rgb(255,159,159); --highlight: rgba(234,160,0,0.71); --hover: rgba(255,255,255,0.14); --muted: rgba(255,255,255,0.54); }
 .r-recipe .hero { height: 160px; }
 .r-recipe.full .hero { height: 40vh; min-height: 200px; max-height: 420px; }
-.r-recipe .content { padding: 16px 20px 24px; max-width: 64em; margin: 0 auto; box-sizing: border-box; }
+.r-recipe .content { padding: 16px 20px 24px; max-width: 50em; margin: 0 auto; box-sizing: border-box; }
 .r-recipe.inline .content { padding: 12px 16px 16px; max-width: none; margin: 0; }
-.r-recipe h1 { font-size: 1.6em; line-height: 1.2; margin: 0 0 6px; }
-.r-recipe.full h1 { font-size: 2em; }
-.r-recipe .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.9em; opacity: 0.75; margin: 0 0 10px; }
+.r-recipe h1 { font-size: 2em; font-weight: 500; line-height: 1.25; margin: 0; }
+.r-recipe .meta { display: flex; flex-wrap: wrap; gap: 0.5em 1em; margin: 0.7em 0 1em; font-size: 0.88em; font-weight: 500; text-transform: uppercase; }
 .r-recipe .meta span { display: inline-flex; align-items: center; gap: 4px; }
-.r-recipe .meta svg { width: 14px; height: 14px; fill: currentColor; }
-.r-recipe .description { margin: 0 0 16px; max-width: 48em; }
-.r-recipe .author { opacity: 0.7; }
-.r-recipe .columns { display: grid; gap: 24px; grid-template-columns: minmax(14em, 1fr) 2fr; align-items: start; }
-.r-recipe h2 { font-size: 0.8em; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; margin: 0 0 8px; }
-.r-recipe .ingredient { display: grid; grid-template-columns: 3.5em 1fr; gap: 6px; padding: 4px 0; cursor: default; border-top: 1px solid rgba(127,127,127,0.15); }
-.r-recipe .ingredient:first-of-type { border-top: 0; }
-.r-recipe .quantity { text-align: right; font-variant-numeric: tabular-nums; opacity: 0.8; white-space: nowrap; }
-.r-recipe .ingredient.done, .r-recipe .step.done > .text { opacity: 0.4; text-decoration: line-through; }
+.r-recipe .meta svg { width: 16px; height: 16px; fill: currentColor; opacity: 0.6; }
+.r-recipe .meta a { color: var(--muted); text-decoration: none; }
+.r-recipe .meta a:hover { color: var(--accent); }
+.r-recipe .description { margin: 0 0 1.5em; white-space: pre-wrap; }
+.r-recipe .author { color: var(--muted); }
+.r-recipe .columns { display: flex; gap: 3em; align-items: flex-start; }
+.r-recipe h2 { display: block; margin: 0 0 1em; font-size: 0.88em; font-weight: 600; text-transform: uppercase; color: var(--accent); }
+.r-recipe section.ingredients { flex: 0 1 35%; max-width: 16em; display: grid; grid-template-columns: auto 1fr; column-gap: 0.5em; row-gap: 0.2em; align-content: start; }
+.r-recipe section.ingredients h2 { grid-column: 1 / -1; }
+.r-recipe section.steps { flex: 1 1 65%; }
+.r-recipe .ingredient { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 0.33em 0.5em; margin-left: -0.5em; border-radius: 2px; line-height: 1.2; cursor: pointer; }
+.r-recipe .quantity { text-align: right; white-space: nowrap; color: var(--accent); }
+.r-recipe .ingredient:hover, .r-recipe .step:hover { background: var(--hover); }
+.r-recipe .ingredient.done, .r-recipe .step.done > .text { color: var(--muted); text-decoration: line-through 0.5px; }
 .r-recipe ol.steps { list-style: none; margin: 0; padding: 0; }
-.r-recipe .step { display: grid; grid-template-columns: 2em 1fr; gap: 6px; padding: 6px 0; cursor: default; }
-.r-recipe .step .n { font-weight: 600; opacity: 0.6; text-align: right; font-variant-numeric: tabular-nums; }
-.r-recipe .step.sub .n { font-weight: 400; }
-.r-recipe h3 { font-size: 1em; margin: 12px 0 2px; }
-.r-recipe .term { border-bottom: 1px dotted currentColor; cursor: pointer; }
-.r-recipe .term.hot, .r-recipe .ingredient.hot, .r-recipe .step.hot > .text { background: rgba(255, 200, 0, 0.25); border-radius: 3px; }
-.r-recipe .timer { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 9999px; background: rgba(127,127,127,0.15); cursor: pointer; white-space: nowrap; }
-.r-recipe .timer svg { width: 12px; height: 12px; fill: currentColor; }
-.r-recipe .timer.active { background: rgba(80, 160, 255, 0.25); }
-.r-recipe .timer.over { background: rgba(255, 80, 80, 0.35); animation: r-recipe-flash 1s infinite alternate; }
-@keyframes r-recipe-flash { to { background: rgba(255, 80, 80, 0.1); } }
+.r-recipe .step { display: grid; grid-template-columns: 1.5em 1fr; gap: 0.5em; padding: 0.33em 0.5em; margin: 0 0 0.67em -0.5em; border-radius: 2px; cursor: pointer; }
+.r-recipe .step .n { font-weight: 600; color: var(--accent); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
+.r-recipe .step.done .n { color: var(--muted); }
+.r-recipe h3 { font-size: 1em; font-weight: 500; margin: 1em 0 0.5em; }
+.r-recipe .term { font-weight: 700; cursor: pointer; }
+.r-recipe .ingredient .term { font-weight: 800; }
+.r-recipe .term:hover { text-decoration: underline dotted 1px; }
+.r-recipe .term.hot, .r-recipe .ingredient.hot { background: var(--highlight); border-radius: 2px; }
+.r-recipe .timer { display: inline-flex; align-items: baseline; gap: 2px; padding: 0 0.1em; margin: 0 -0.1em; border-radius: 2px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.r-recipe .timer svg { width: 1em; height: 1em; align-self: center; fill: currentColor; }
+.r-recipe .timer:hover, .r-recipe .timer.active { background: #0e638e; color: white; }
+.r-recipe .timer.over { background: #dd2800; color: white; animation: r-recipe-flash 1s infinite alternate; }
+@keyframes r-recipe-flash { to { opacity: 0.6; } }
 .r-recipe .timer .left:not(:empty)::after { content: " ·"; }
 .r-recipe.readonly .ingredient, .r-recipe.readonly .step { cursor: default; }
-@media (max-width: 640px) { .r-recipe .columns { grid-template-columns: 1fr; } }
-@media print { .r-recipe .hero, .r-recipe .timer svg { display: none; } .r-recipe .columns { grid-template-columns: 1fr; } }
+.r-recipe.readonly .ingredient:hover, .r-recipe.readonly .step:hover { background: none; }
+@media (max-width: 640px) {
+  .r-recipe .columns { flex-direction: column; gap: 1em; }
+  .r-recipe section.ingredients { max-width: none; width: 100%; }
+}
+@media print { .r-recipe .hero, .r-recipe .timer svg { display: none; } .r-recipe .columns { gap: 2em; } .r-recipe .ingredient:hover, .r-recipe .step:hover { background: none; } }
 
 .r-recipe.preview { height: 100%; display: grid; grid-template-rows: 1fr; }
 .r-recipe.preview .cover { height: 100%; }
@@ -274,7 +287,7 @@ function oneView(r, p, timers) {
   const ingredients = (Array.isArray(r.recipeIngredient) ? r.recipeIngredient : r.ingredients ?? []).map(text).filter(Boolean);
   const steps = flattenSteps(r.recipeInstructions);
   const linked = terms(ingredients, steps.map((s) => s.text ?? ""));
-  const root = el("div.r-recipe", { class: `r-recipe one ${inline ? "inline" : "full"} ${readonly ? "readonly" : ""}` });
+  const root = el("div.r-recipe", { class: `r-recipe one ${inline ? "inline" : "full"} ${readonly ? "readonly" : ""} ${isDark(p) ? "dark" : ""}` });
 
   const termEl = (piece) => el("span.term", { "data-term": piece.term }, piece.label);
   const timerEl = (piece) => {

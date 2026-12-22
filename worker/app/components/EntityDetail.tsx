@@ -315,6 +315,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
       <div className="detail detail-doc">
         {head}
         {view}
+        <hr className="detail-divider" />
         {details}
         {foot}
         {showTabs && (
