@@ -1170,6 +1170,9 @@ html:has(.item-overlay) .maplibregl-ctrl-attrib.maplibregl-compact { visibility:
 .detail-foot:empty { display: none; }
 .detail-links { display: flex; flex-direction: column; gap: 12px; }
 .entity-page.doc .detail-hero { width: 100%; margin: 0; border-radius: 24px; }
+/* A rule across the item, as wide as its picture, between the document and what Menagerie keeps about it. */
+.detail-divider { width: calc(100% + 48px); margin: 8px -24px; border: 0; border-top: 1px solid var(--md-outline-variant); }
+.entity-page.doc .detail-divider { width: 100%; margin: 8px 0; }
 .detail-tabs { display: flex; gap: 4px; padding: 3px; align-self: flex-start; border-radius: 10px; background: var(--md-surface-container); }
 .detail-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--md-on-surface-variant); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .detail-tabs button[aria-selected="true"] { background: var(--md-surface-container-lowest); color: var(--md-on-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
@@ -1343,6 +1346,7 @@ html:has(.item-overlay) .maplibregl-ctrl-attrib.maplibregl-compact { visibility:
   .item-overlay-body, .item-overlay.full .item-overlay-body, .item-overlay.full.doc .item-overlay-body { max-width: none; margin: 0; padding: 0 !important; }
   .entity-page { max-width: none; margin: 0; padding: 0; }
   .item-overlay-bar, .item-overlay-backdrop, .detail-actions, .detail-thread, .detail-tabs, .detail-links, .detail-foot .btn { display: none !important; }
+  .detail-divider, .entity-page.doc .detail-divider { width: 100%; margin: 8px 0; }
   .detail-hero, .item-overlay.full.doc .detail-hero, .entity-page.doc .detail-hero { width: 100%; margin: 0; border-radius: 0; max-height: 3.5in; break-inside: avoid; }
   /* Text printed whole: a renderer drawn in the page grows to its content; one that draws a canvas (a map, a scene) keeps its box. */
   .renderer:not(.frame):not(:has(canvas)), .renderer:not(.frame):not(:has(canvas)) > .renderer-host { height: auto !important; overflow: visible; }
