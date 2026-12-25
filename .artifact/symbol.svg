@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="32 32 192 192">
+  <title>Menagerie</title>
+  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M56 80v96"/>
+    <path d="M56 116a28 28 0 0 1 56 0v60"/>
+    <path d="M112 116a28 28 0 0 1 56 0v60"/>
+  </g>
+  <circle cx="198" cy="172" r="10" fill="currentColor"/>
+</svg>
