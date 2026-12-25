@@ -6,9 +6,12 @@ import { createSession } from "../src/auth/session";
 import { mcpApp } from "../src/mcp/server";
 import { describeTool, type Tool } from "../src/mcp/tools";
 import { loadClient } from "../src/oauth/clients";
-import { APP_IDS, firstPartyClientId } from "../src/oauth/firstparty";
+import { APP_IDS, firstPartyClientId, firstPartyMetadata } from "../src/oauth/firstparty";
 import { oauthApp, scopesForConsent } from "../src/oauth/server";
 import { base64url, secret, sha256Hex } from "../src/db/ids";
+import kotlinFlow from "../../android/core/src/main/kotlin/com/artifact/menagerie/core/OAuthFlow.kt?raw";
+import swiftFlow from "../../apple/MenagerieKit/Sources/MenagerieKit/OAuthFlow.swift?raw";
+import extensionConfig from "../../extension/src/config.ts?raw";
 import { call, makeAgentToken, makePerson, type Json } from "./helpers";
 
 // Plan 14, step 0: the first-party clients sign in over OAuth with a
@@ -26,13 +29,13 @@ const oauth = oauthApp({ fetcher: neverFetch });
 const mcp = mcpApp();
 const form = (data: Record<string, string>, cookie?: string) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) }, body: new URLSearchParams(data).toString() });
 
-async function signIn(clientId: string, redirectUri: string) {
+async function signIn(clientId: string, redirectUri: string, scope = "read write:collections") {
   const p = await makePerson("apps");
   const s = await createSession(env.DB, p.id);
   const cookie = `session=${s.cookieValue}`;
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const u = new URL(`${origin}/oauth/authorize`);
-  for (const [k, v] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "read write:collections", state: "s1", code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256", resource: `${origin}/mcp` })) u.searchParams.set(k, v);
+  for (const [k, v] of Object.entries({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope, state: "s1", code_challenge: await pkceChallenge(verifier), code_challenge_method: "S256", resource: `${origin}/mcp` })) u.searchParams.set(k, v);
   const page = await oauth.request(u.toString(), { headers: { cookie } }, testEnv, ctx);
   expect(page.status).toBe(200);
   const htmlText = await page.text();
@@ -74,6 +77,44 @@ describe("first-party clients", () => {
     // Settings lists the client by its name.
     const row = await env.DB.prepare("SELECT name, origin FROM oauth_client WHERE id = ?").bind(clientId).first<{ name: string; origin: string }>();
     expect(row).toEqual({ name: "Menagerie for iOS", origin });
+  });
+
+  it("registers the two apps for what their screens need, and the extension for no more than before (plans/76)", async () => {
+    const scopeOf = async (name: string) => ((await (await oauth.request(`${origin}/clients/${name}.json`, {}, testEnv, ctx)).json()) as Json).scope;
+    expect(await scopeOf("ios")).toBe("read write:collections write:social share");
+    expect(await scopeOf("android")).toBe("read write:collections write:social share");
+    expect(await scopeOf("extension")).toBe("read write:collections");
+  });
+
+  it.each([["ios", swiftFlow], ["android", kotlinFlow], ["extension", extensionConfig]] as const)("asks from %s for the scope its client document names", (name, source) => {
+    const asked = /scope(?:: | = )"([^"]+)"/i.exec(source)![1];
+    expect(asked).toBe(firstPartyMetadata(testEnv, name).scope);
+  });
+
+  it("names all four scopes on the consent screen of a new build, and grants them", async () => {
+    const { html, tokens } = await signIn(firstPartyClientId(testEnv, "ios"), `${origin}/oauth/app`, "read write:collections write:social share");
+    for (const s of ["read", "write:collections", "write:social", "share"]) expect(html).toContain(`<code>${s}</code>`);
+    expect(tokens.scope).toBe("read write:collections write:social share");
+  });
+
+  it("gives an old build what it asks for, and never more by refreshing", async () => {
+    const clientId = firstPartyClientId(testEnv, "android");
+    const { html, tokens } = await signIn(clientId, `${origin}/oauth/app`);
+    expect(html).not.toContain("<code>share</code>");
+    expect(tokens.scope).toBe("read write:collections");
+    const refresh = async (refresh_token: string, extra: Record<string, string> = {}) => {
+      const r = await oauth.request(`${origin}/oauth/token`, form({ grant_type: "refresh_token", client_id: clientId, refresh_token, ...extra }), testEnv, ctx);
+      expect(r.status).toBe(200);
+      return (await r.json()) as { access_token: string; refresh_token: string; scope: string };
+    };
+    const second = await refresh(tokens.refresh_token);
+    expect(second.scope).toBe("read write:collections");
+    const third = await refresh(second.refresh_token, { scope: "read write:collections write:social share" });
+    expect(third.scope).toBe("read write:collections");
+    const headers = { authorization: `Bearer ${third.access_token}` };
+    expect((await call("POST", "/collections", { headers, body: { title: "Still works" } })).status).toBe(201);
+    expect((await call("GET", "/me/friends", { headers })).status).toBe(200);
+    expect((await call("POST", "/groups", { headers, body: { name: "No" } })).status).toBe(403);
   });
 
   it("lets the extension return through Chrome's identity redirect", async () => {

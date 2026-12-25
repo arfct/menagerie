@@ -26,7 +26,7 @@ public struct OAuthClient: Sendable, Equatable {
         origin: Menagerie.origin,
         clientId: "https://menagerie.fyi/clients/ios.json",
         redirectURI: "https://menagerie.fyi/oauth/app",
-        scope: "read write:collections",
+        scope: "read write:collections write:social share",
         resource: "https://menagerie.fyi/mcp"
     )
 }

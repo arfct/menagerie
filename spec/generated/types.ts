@@ -119,6 +119,47 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/me/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which of the viewer's collections changed since a cursor
+         * @description For a client that keeps its own copy of a person's collections (plans/76).
+         *     The collections are those they own (Saved too), those shared with them by
+         *     name, through a group, or with the Friends of someone who added them, and
+         *     the public ones they follow.
+         *
+         *     Call it first with no cursor: `changed` is empty and `collections` names
+         *     everything to read. Then call it with the last `cursor`, and while `more`
+         *     is true call again at once. Read again each collection in `changed`. On the
+         *     last page `collections` names every one the person can open now: read any
+         *     the copy lacks, and drop any it holds that isn't named. A collection that
+         *     was deleted, or that the person can no longer open, is only left out, never
+         *     named, and why is not said. Store the cursor once its page is applied.
+         *
+         *     A collection counts as changed when activity is recorded on it: its items,
+         *     their order, notes, tags, metadata, sources, and pictures, its own title and
+         *     settings, sharing, comments, and new hearts. Not counted: an edit to a
+         *     thing's own record, picture, or links; a heart, comment, comparison, or
+         *     ranking taken back; a heart's emoji changed; a tier given in ranking; an
+         *     email invitation cancelled or a request for access declined; a private
+         *     note; what a deleted account leaves behind;
+         *     a person's new name or handle; a role that changes with a group or
+         *     Friends while the collection stays open to them.
+         */
+        get: operations["listChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/types": {
         parameters: {
             query?: never;
@@ -3307,7 +3348,7 @@ export type components = {
             actor: components["schemas"]["Person"] | null;
             /** @description Client name when the write came through an agent. */
             via?: string | null;
-            /** @description added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
+            /** @description added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), changed (attrs.was: the thing an item held before; attrs.fields: the item's source, image, or link), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared. */
             verb: string;
             target?: components["schemas"]["Entity"] | null;
             /** @description For a change to many things at once, the first few of them (plans/24). */
@@ -3534,6 +3575,13 @@ export interface operations {
                     };
                 };
             };
+            /** @description The copy whose ETag was sent in If-None-Match is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getTypeSchema: {
@@ -3609,6 +3657,13 @@ export interface operations {
                     };
                 };
             };
+            /** @description The copy whose ETag was sent in If-None-Match is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getNav: {
@@ -3645,6 +3700,42 @@ export interface operations {
                     };
                 };
             };
+            401: components["responses"]["Error"];
+        };
+    };
+    listChanges: {
+        parameters: {
+            query?: {
+                /** @description The `cursor` of the previous response. Without it */
+                cursor?: string;
+                /** @description How many changed collections to a page. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of changed collections, least recently changed first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Collections the person can open that changed after the cursor, each once however often it changed. One that changes again comes back on a later call. */
+                        changed: components["schemas"]["Id"][];
+                        /** @description On the last page, every collection the copy should hold; null while `more` is true. */
+                        collections: components["schemas"]["Id"][] | null;
+                        /** @description What to send next. Always present. */
+                        cursor: string;
+                        /** @description Whether more changed collections are waiting. */
+                        more: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
         };
     };

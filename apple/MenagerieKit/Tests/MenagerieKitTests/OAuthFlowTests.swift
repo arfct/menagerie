@@ -13,7 +13,7 @@ final class OAuthFlowTests: XCTestCase {
         XCTAssertEqual(q["response_type"], "code")
         XCTAssertEqual(q["client_id"], "https://menagerie.fyi/clients/ios.json")
         XCTAssertEqual(q["redirect_uri"], "https://menagerie.fyi/oauth/app")
-        XCTAssertEqual(q["scope"], "read write:collections")
+        XCTAssertEqual(q["scope"], "read write:collections write:social share")
         XCTAssertEqual(q["resource"], "https://menagerie.fyi/mcp")
         XCTAssertEqual(q["state"], "s-123")
         XCTAssertEqual(q["code_challenge"], "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
