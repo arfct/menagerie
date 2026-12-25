@@ -3,6 +3,7 @@ import { CoverMosaic } from "../components/Cover";
 import { LinkPreviewCard } from "../components/ShareSheet";
 import { BRIDGE_SCRIPT, sendToHost, useHostPayload, useHostSession } from "../lib/hostBridge";
 import { titleHead } from "../lib/meta";
+import { useNonce } from "../lib/nonce";
 import { sharePageQuery } from "../lib/queries";
 import { collectionPath } from "../lib/urls";
 
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/panel")({
 
 function Panel() {
   const { signedIn, collections } = Route.useLoaderData();
+  const nonce = useNonce();
   // The tab in front of the panel, as the extension last said.
   const tab = useHostPayload("panel");
   const exchangeFailed = useHostSession(signedIn, tab?.token);
@@ -29,7 +31,7 @@ function Panel() {
   if (!signedIn) {
     return (
       <main className="panel-page">
-        <script dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
         {tab?.token && !exchangeFailed ? (
           <p className="body-medium muted">Signing in…</p>
         ) : (
@@ -44,7 +46,7 @@ function Panel() {
 
   return (
     <main className="panel-page">
-      <script dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
       <section className="flex flex-col gap-3" aria-label="This tab">
         <h2 className="type-label">This tab</h2>
         {tab?.url ? (

@@ -10,6 +10,8 @@ export interface WorkerContext {
   env: Env;
   ctx: ExecutionContext;
   request: Request;
+  /** The nonce this page's inline scripts carry, named in its CSP (#226). */
+  nonce: string;
 }
 
 const store = new AsyncLocalStorage<WorkerContext>();

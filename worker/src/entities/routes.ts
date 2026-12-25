@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { hashStored, previewOf, schedulePreview } from "./preview";
+import { callerPicture, hashStored, previewOf, schedulePreview } from "./preview";
 import { peopleOf, savePeople } from "./recast-people";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
@@ -186,7 +186,7 @@ entities.post("/", validated("createEntity"), requireScope("write:collections"),
       const { addMembers } = await import("../collections/store");
       await addMembers(c.env, c.var.viewer!, saved.id, [{ entityId: result.entity.id }]);
     }
-    schedulePreview(c.env, c.executionCtx, result.entity, input.image);
+    schedulePreview(c.env, c.executionCtx, result.entity, callerPicture(result, input.image));
     await savePeople(c.env, c.executionCtx, result.entity, c.var.viewer!.personId);
     schedulePage(c.env, c.executionCtx, result.entity, result.created ? (input.aliases ?? []) : undefined);
     // Links sent with it are added now, and their previews read behind the answer (plans/69).
