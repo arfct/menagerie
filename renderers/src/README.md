@@ -49,6 +49,41 @@ A module in `src/` is written once and runs wherever the registry says: `trust: 
 
 A frame-trusted entry answers `one` only, unless `scripts` names a page-trusted module for `edit` or `preview` (plans/42: a site is written in the page and drawn in the frame; the product mounts a `one` frame under the editor, fed the draft). Otherwise one iframe per grid tile is too much, so the product draws its own preview tile for those types, and a collection of them has no `many` view. A page-trusted module draws its own `preview` and `many`.
 
+## In an app's web view
+
+An app draws a type it has no view of its own for by loading the render origin's frame page, `<render origin>/`, at the top of a web view, and handing it the thing. `GET /renderers` gives the render origin with each script's address. `scripts/host.js` picks who the page talks to: its parent when it is framed, the app when it is at the top of a web view that offers the channel below, and itself in a plain browser tab. A framed page never uses the app's channel.
+
+| | iOS | Android |
+|---|---|---|
+| Page to app | a `WKScriptMessageHandler` named `menagerieRender`; the body is an object | `WebViewCompat.addWebMessageListener` with the object name `MenagerieRender` and the render origin as its only allowed origin; the data is a JSON string |
+| App to page | `evaluateJavaScript("window.menagerie.receive(<json>)")` | `evaluateJavascript("window.menagerie.receive(<json>)", null)` |
+
+Add the handler or the listener before loading the page. Write `<json>` with a JSON encoder, never by joining strings. `receive` returns nothing, and exists only in an app.
+
+**Page to app.** The messages the product's iframe gets, in the same shapes (`RendererMessage` in `index.d.ts`), one or more keys each:
+
+- `{ ready: true }`: the page is listening. Answer every one with the params, and send nothing before it: a page that has to start over (a list given new params, or params that arrive while a renderer is loading) reloads itself and says `ready` again. Do not also send when the page finishes loading, as the share sheet's host does.
+- `{ rendered: true }`, then `{ rendered: true, media_type }`: a drawing is up. Expect either or both. A failure to load the renderer says it too, with a line of text drawn in place of the thing.
+- `{ resize: 915 }`: the drawing's height in CSS pixels (points, dp). In an app this is the drawing's own height and can go down; in a frame it is never less than the frame's.
+- `{ select: id }`, `{ open: id }`, `{ more: true }`, `{ heart }`, `{ reorder }`, `{ draft }`, `{ lookup }`, `{ from }`: from the renderers that post them. Ids are the product's; check that they look like one before using them. `{ image }` is a Blob and is not sent to an app.
+
+**App to page.** The params the product's iframe gets, as one object, whole each time: `media_type` and `body` (or `items`) are required, then `subtype`, `title`, `mode` (`one`), `theme` (`light` or `dark`), `display` (`inline` when the app draws the title and the picture; absent means the whole page), `tokens` (below), and `preview` and `page` when the thing has them. Send it again with a new `theme` and `tokens` to change colors in place. `{ hello: true }` asks for another `ready`. One page draws one thing: for another, load the page again. `bytes` has no way in, so binary types (fonts) don't draw here.
+
+**Height.** Give the web view its full width before it loads, and follow `resize`. Types that fill the box they are given (`text/html`, a map, a marble) need a height from the app, and following `resize` for `text/html` can creep up a pixel at a time.
+
+### The product's colors
+
+`tokens` is an object of the product's color tokens by the names `worker/app/app.css` gives them, for the theme being shown: `{ "--md-surface": "#121511", "--md-on-surface": "#e3e5db", "--md-primary": "#8fd2a8", … }`. The page sets them on its root, where its own background and text and the renderers' `var(--md-…)` read them, with `color-scheme` from `theme`. Send the whole set. `scripts/tokens.js` lists the names; a test keeps the list equal to `app.css`. Any other name is dropped, and so is any value that is not a hex color or `rgb()`/`rgba()` of plain numbers, so a value can carry no `url()` and no CSS. Without `tokens` the page looks as it does without them. Any host may send them; the product's own iframe does not yet.
+
+### What an app must refuse
+
+`text/html` and `application/vnd.menagerie+json` hold documents that run their own script, in sandboxed frames inside the page. The page passes nothing from them to the app and, in an app, ignores window messages altogether. The app has to hold the rest:
+
+- **iOS shows a message handler to every frame**, so a hostile document can call `menagerieRender` itself with any object. Act only on a message whose `frameInfo.isMainFrame` is true and whose `frameInfo.securityOrigin` is the render origin. From a document, it is false and the origin is empty.
+- **Android's listener is not shown to those documents**, whose origin is opaque; check `isMainFrame` and `sourceOrigin` anyway. Do not use `addJavascriptInterface`: it shows its object to every frame and cannot say which one called.
+- **Cancel every navigation of the main frame** but the first load and the page's own reload, and open a web address the person tapped in the browser. Links in a drawing aim at the top. On iOS the handler outlives a navigation, and `receive` would hand the next thing to whatever page is there. Open no new windows.
+- **Give this web view nothing else**: no token, no cookies, no `menagerie` or `MenagerieHost` (the share sheet's channel, plans/16, which signs in, opens addresses, and dismisses), a store that is not the product's. No message here asks an app to do more than show, size, or open a thing by id; treat `draft`, `reorder`, and `heart` as requests to confirm against what the app is showing.
+
 ## Legacy itty-bitty scripts
 
 A classic itty-bitty renderer (`docs/render/*.js` upstream) is not a module: it reads `window.params` and the global `el` as it loads, or defines a global `render()` for its page to call. Vendor it under `vendor/<project>/` (served at `/r/<project>/<name>.js`), give its entry `source: "<project>"` and `trust: "frame"`, and the frame loads it with a script tag and calls `render()`. It runs only in the frame. `vendor/` is empty today; the recipe renderer lived there until plans/27 ported it.

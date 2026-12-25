@@ -65,6 +65,8 @@ export interface RenderParams {
   base: string;
   /** True inside the render origin's frame. */
   frame?: boolean;
+  /** The frame page only: the product's colors by token name (`--md-surface`), set on the root for the renderers' var(). In the product's own page they are already there. */
+  tokens?: Record<string, string>;
   /** Preview mode: also post a PNG of the drawing. */
   image?: boolean;
   /** The viewer may not change anything. */
