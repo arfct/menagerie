@@ -15,6 +15,7 @@ media:
   - src: gallery.png
     caption: The home page at menagerie.fyi, with miniatures of the types of thing a person can keep
     alt: A pale green page with the words collect anything, a field to paste a link, and small 3D models of a map pin, a paint palette, a turntable, a cooking pot and a stack of books
+credits: [alcor]
 unconfirmed: [date, status]
 ---
 
