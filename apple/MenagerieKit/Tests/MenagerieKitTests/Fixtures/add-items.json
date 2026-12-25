@@ -19,7 +19,7 @@
       "score": null,
       "added_by": { "id": "01J9Q0PERSON000000000000AB", "handle": "nj", "display_name": "Nicholas" },
       "via": "Menagerie for iOS",
-      "reactions": {},
+      "reactions": { "counts": {}, "total": 0, "mine": null },
       "created_at": "2026-10-05T12:00:00Z"
     }
   ],

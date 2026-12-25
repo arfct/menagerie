@@ -122,7 +122,7 @@ private struct DetailsTab: View {
 }
 
 /// The gathered view, then each link as a card.
-private struct LinksTab: View {
+struct LinksTab: View {
     let entity: Entity
     let anchors: [Anchor]
     let syncing: Bool

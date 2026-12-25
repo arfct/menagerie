@@ -16,6 +16,12 @@ public struct Entity: Codable, Sendable, Equatable {
     public var subtype: String?
     public var title: String?
     public var previewUrl: String?
+    /// The preview's size in pixels, when known.
+    public var previewWidth: Int?
+    public var previewHeight: Int?
+    public var contentHash: String?
+    /// In bytes.
+    public var size: Int?
     /// The bytes as text when small and JSON; the gathered view reads the thing's own facts from it.
     public var body: String?
     /// On getEntity only: the links that define the thing, primary first (plans/50).
@@ -191,9 +197,33 @@ public enum ItemInput: Encodable, Sendable, Equatable {
     }
 }
 
-public struct Item: Codable, Sendable, Equatable {
+public struct Item: Codable, Sendable, Equatable, Identifiable {
     public var id: String
     public var entity: Entity
+    /// The section it is in; nil is the first (plans/30).
+    public var section: String?
+    public var note: String?
+    public var tags: [String]?
+    /// The item's own picture in this collection, over the thing's (plans/38, plans/65).
+    public var image: String?
+    public var addedBy: Person?
+    public var reactions: Reactions?
+    public var commentCount: Int?
+
+    public init(id: String, entity: Entity, section: String? = nil, note: String? = nil, tags: [String]? = nil,
+                image: String? = nil, addedBy: Person? = nil, reactions: Reactions? = nil, commentCount: Int? = nil) {
+        self.id = id
+        self.entity = entity
+        self.section = section
+        self.note = note
+        self.tags = tags
+        self.image = image
+        self.addedBy = addedBy
+        self.reactions = reactions
+        self.commentCount = commentCount
+    }
+
+    public var picture: URL? { (image ?? entity.previewUrl).flatMap(URL.init(string:)) }
 }
 
 public struct AddItemsResult: Codable, Sendable, Equatable {
