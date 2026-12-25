@@ -2,6 +2,8 @@
 
 _Amended 2026-11-15 by [62](62-review-and-next-steps.md): the native share sheets described below were replaced by one web sheet that every client hosts ([16](16-web-share-sheet.md), [40](40-share-sheet-saved.md), [41](41-unified-save.md))._
 
+_Amended 2026-12-25 by [76](76-native-apps.md): "The iOS app is a host, not a product" and "The Android app is a share target, not a product" are overturned by the owner's decision for proper native apps, built all at once, later; the apps stay as described below until 76 is built._
+
 _Plan 14. 2026-10-05. Siblings: [02](02-technical.md) (API, OAuth), [06](06-agents-and-mcp.md) (MCP, scopes, Apps), [10](10-urls-layout-structure.md) (the Add flow), [13](13-editors-and-renderers.md) (renderers). Layout borrowed from [arfct/vapor](https://github.com/arfct/vapor) (agent hosts, plugin, skill, deploy config) and [arfct/shareware](https://github.com/arfct/shareware) (`apple/` and `android/` beside the web workspaces, XcodeGen, a shared kit, fastlane); the extension layout from [arfct/hourglass](https://github.com/arfct/hourglass) `web/`._
 
 ## Summary
