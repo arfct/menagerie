@@ -188,7 +188,7 @@ function Settings() {
 
       <section className="mt-8">
         <h2 className="title-medium mb-1 text-error">Delete account</h2>
-        <p className="body-medium muted">Write to <a className="link" href="mailto:support@menagerie.fyi">support@menagerie.fyi</a> to delete your account. It removes your collections and notes and anonymizes your comments on others' collections.</p>
+        <p className="body-medium muted">Write to <a className="link" href="mailto:support@artifact.com">support@artifact.com</a> to delete your account. It removes your collections and notes and anonymizes your comments on others' collections.</p>
       </section>
     </main>
   );

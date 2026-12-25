@@ -2,7 +2,7 @@
 
 Keep things, make lists, share them. A store of typed things that people collect into ordered lists, annotate, rank, and share. Agents connect over MCP as clients of the same API.
 
-A project of [Artifact](https://github.com/arfct). Open source under the MIT license, non-commercial, friends-first. Renderers and the ephemeral link format come from [itty-bitty](https://github.com/arfct/itty-bitty).
+A project of [Artifact](https://github.com/arfct). Non-commercial, friends-first. Renderers and the ephemeral link format come from [itty-bitty](https://github.com/arfct/itty-bitty).
 
 The plans in [`plans/`](plans/00-summary.md) hold every decision. [`plans/07-implementation.md`](plans/07-implementation.md) is the build order.
 

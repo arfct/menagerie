@@ -9,7 +9,7 @@ export const Route = createFileRoute("/terms")({
 
 function Terms() {
   return (
-    <LegalPage title="Terms of service" updated="3 October 2026">
+    <LegalPage title="Terms of service" updated="25 December 2026">
       <p>Menagerie is run by Artifact Creative Foundation. Using it means agreeing to these terms. They are short because the product is: a place to save things in collections and share them with the people you choose.</p>
       <h2 className="title-medium mt-4">Your things stay yours</h2>
       <p>You own what you add: the collections, the notes, the order. You give Artifact Creative Foundation only the permission needed to store it, show it to the people your sharing settings name, and export it when you ask. Nothing you keep is used for advertising, sold, or used to train models.</p>
@@ -22,7 +22,7 @@ function Terms() {
       <h2 className="title-medium mt-4">Leaving</h2>
       <p>Any collection can be exported in open formats at any time. Deleting your account removes your collections and notes and anonymizes comments you left on other people's collections.</p>
       <h2 className="title-medium mt-4">The service as it is</h2>
-      <p>Menagerie is open source and non-commercial, provided as it is, without warranty. Artifact Creative Foundation may change or stop the service, and will give notice and an export path if it does. Artifact Creative Foundation is not liable for losses from using it, to the extent the law allows.</p>
+      <p>Menagerie is non-commercial, provided as it is, without warranty. Artifact Creative Foundation may change or stop the service, and will give notice and an export path if it does. Artifact Creative Foundation is not liable for losses from using it, to the extent the law allows.</p>
       <h2 className="title-medium mt-4">Changes and contact</h2>
       <p>If these terms change in a way that matters, the date at the top changes and signed-in people are told. Questions go to the Support page.</p>
     </LegalPage>

@@ -29,7 +29,7 @@ const BOT_PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta nam
 <p>MenagerieBot fetches a page when a person saves its link to <a href="https://menagerie.fyi">Menagerie</a>, the way a chat app unfurls a link someone pastes. It reads the page's title, description, Open Graph and Twitter card fields, structured data (JSON-LD), and the address of its preview image, and nothing else: no page text is stored.</p>
 <p>It identifies itself as <code>Mozilla/5.0 (compatible; MenagerieBot/1.0; +https://menagerie.fyi/bot)</code>. It fetches one page per save, follows at most five redirects, reads at most two megabytes, and remembers what it read for thirty days, so the same link saved twice is fetched once. It never fetches on a schedule or follows links, so it does not read robots.txt, as link unfurlers generally do not.</p>
 <p>The preview image is copied once and served from Menagerie, so your server is not asked for it every time someone views the save.</p>
-<p>Questions or a request to stop: <a href="https://github.com/arfct/menagerie/issues">github.com/arfct/menagerie</a>.</p></main></html>`;
+<p>Questions or a request to stop: <a href="mailto:support@artifact.com">support@artifact.com</a>.</p></main></html>`;
 
 export function agentsApp() {
   const app = new Hono<{ Bindings: Env }>();

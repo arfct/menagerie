@@ -24,7 +24,6 @@ export function LegalFooter() {
       <Link to="/terms">Terms</Link>
       <Link to="/privacy">Privacy</Link>
       <Link to="/support">Support</Link>
-      <a href="https://github.com/arfct/menagerie">Source</a>
     </nav>
   );
 }

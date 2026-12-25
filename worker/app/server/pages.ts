@@ -135,7 +135,7 @@ export const settingsWrite = createServerFn({ method: "POST" })
       const res = await apiCall(`/me/emails/${encodeURIComponent(String(form.get("email")))}`, { method: "DELETE" });
       return res.ok ? { saved: true } : { error: errorOf(res, "Could not remove that address") ?? "Could not remove that address" };
     }
-    if (intent === "delete_account") return { error: "To delete your account, write to support@menagerie.fyi." };
+    if (intent === "delete_account") return { error: "To delete your account, write to support@artifact.com." };
     return { error: "Unknown action" };
   });
 
