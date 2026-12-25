@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { etag } from "hono/etag";
 import { lookup, lookupClasses } from "../wikidata/lookup";
 import { wikidataClasses } from "@menagerie/spec/catalog";
 import type { Env } from "../../workers/env";
@@ -47,9 +48,10 @@ api.get("/health", validated("health"), async (c) => {
   return c.json({ ok: true, tables: row?.tables ?? 0 });
 });
 
-api.get("/renderers", validated("getRenderers"), (c) => c.json(renderersFor(c.env.RENDER_ORIGIN)));
+// Both registries carry an ETag of their body, so a client that keeps a copy asks again for nothing (plans/76).
+api.get("/renderers", etag(), validated("getRenderers"), (c) => c.json(renderersFor(c.env.RENDER_ORIGIN)));
 // The type catalog (plans/18, plans/43), public and cacheable: every type by both of its names, and one type's schema, read before writing it.
-api.get("/types", validated("listTypeCatalog"), (c) => {
+api.get("/types", etag(), validated("listTypeCatalog"), (c) => {
   c.header("cache-control", "public, max-age=300");
   return c.json({ types: typesForAgents() });
 });

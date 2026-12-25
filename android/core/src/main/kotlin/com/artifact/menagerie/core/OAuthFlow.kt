@@ -21,7 +21,7 @@ class OAuthFlow(
     val clientId = "$origin/clients/android.json"
     val redirectUri = "$origin/oauth/app"
     val resource = "$origin/mcp"
-    val scope = "read write:collections"
+    val scope = "read write:collections write:social share"
 
     /** What the app must hold until the App Link brings the code back. */
     data class Authorization(val url: String, val verifier: String, val state: String)

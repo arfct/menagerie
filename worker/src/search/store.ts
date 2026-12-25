@@ -1,5 +1,6 @@
 import { resolve as resolveType } from "@menagerie/spec/catalog";
 import type { Env } from "../../workers/env";
+import { REACH } from "../access/reach";
 import type { Viewer } from "../auth/viewer";
 import type { EntityRow } from "../entities/store";
 import { LIST_MEDIA_TYPE } from "../entities/types";
@@ -27,29 +28,6 @@ export function ftsQuery(q: string): string | null {
   const words = q.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, MAX_TERMS) ?? [];
   return words.length ? words.map((w) => `"${w}"*`).join(" ") : null;
 }
-
-/**
- * The collections a viewer reaches, as a CTE over ?1 (the viewer) and ?2
- * (the list media type). The same rules as roleFor, narrowed to a person's
- * own reach: collections they own; and, from an owner neither side has
- * blocked, collections granted to them by name, through a group, or to the
- * owner's Friends when the owner has them in Friends, and public collections
- * they follow.
- */
-const REACH = `reach(id) AS (
-  SELECT id FROM entity WHERE owner_id = ?1 AND media_type = ?2 AND deleted_at IS NULL
-  UNION
-  SELECT c.id FROM access_grant g JOIN entity c ON c.id = g.resource_id
-   WHERE g.resource_kind = 'entity' AND c.media_type = ?2 AND c.deleted_at IS NULL AND c.owner_id <> ?1
-     AND ((g.principal_kind = 'person' AND g.principal_id = ?1)
-       OR (g.principal_kind = 'group' AND g.principal_id IN (SELECT group_id FROM group_member WHERE person_id = ?1))
-       OR (g.principal_kind = 'friends' AND EXISTS (SELECT 1 FROM edge f WHERE f.kind = 'friend' AND f.from_id = c.owner_id AND f.to_id = ?1))
-       OR (g.principal_kind = 'public' AND c.id IN (
-            SELECT r.to_id FROM relation r JOIN entity s ON s.id = r.from_id
-             WHERE r.kind = 'follows' AND s.owner_id = ?1 AND s.media_type = ?2 AND s.subtype = 'saved')))
-     AND NOT EXISTS (SELECT 1 FROM edge b WHERE b.kind = 'block'
-       AND ((b.from_id = ?1 AND b.to_id = c.owner_id) OR (b.from_id = c.owner_id AND b.to_id = ?1)))
-)`;
 
 export interface ThingHit {
   id: string;

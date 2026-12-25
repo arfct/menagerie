@@ -144,6 +144,7 @@ paths:
                   types:
                     type: array
                     items: { $ref: "#/components/schemas/CatalogType" }
+        "304": { description: The copy whose ETag was sent in If-None-Match is current. }
   /types/{type}:
     get:
       operationId: getTypeSchema
@@ -194,6 +195,7 @@ paths:
                         make: { type: string }
                         many: { type: object, properties: { label: { type: string }, icon: { type: string } } }
                         inline: { type: boolean }
+        "304": { description: The copy whose ETag was sent in If-None-Match is current. }
   /me/nav:
     get:
       operationId: getNav
@@ -230,6 +232,53 @@ paths:
                         item_type: { type: [string, "null"] }
                         item_subtype: { type: [string, "null"] }
                         updated_at: { $ref: "#/components/schemas/Timestamp" }
+        "401": { $ref: "#/components/responses/Error" }
+  /me/changes:
+    get:
+      operationId: listChanges
+      x-scope: read
+      tags: [me]
+      summary: Which of the viewer's collections changed since a cursor
+      description: |
+        For a client that keeps its own copy of a person's collections (plans/76).
+        The collections are those they own (Saved too), those shared with them by
+        name, through a group, or with the Friends of someone who added them, and
+        the public ones they follow.
+
+        Call it first with no cursor: `changed` is empty and `collections` names
+        everything to read. Then call it with the last `cursor`, and while `more`
+        is true call again at once. Read again each collection in `changed`. On the
+        last page `collections` names every one the person can open now: read any
+        the copy lacks, and drop any it holds that isn't named. A collection that
+        was deleted, or that the person can no longer open, is only left out, never
+        named, and why is not said. Store the cursor once its page is applied.
+
+        A collection counts as changed when activity is recorded on it: its items,
+        their order, notes, tags, metadata, sources, and pictures, its own title and
+        settings, sharing, comments, and new hearts. Not counted: an edit to a
+        thing's own record, picture, or links; a heart, comment, comparison, or
+        ranking taken back; a heart's emoji changed; a tier given in ranking; an
+        email invitation cancelled or a request for access declined; a private
+        note; what a deleted account leaves behind;
+        a person's new name or handle; a role that changes with a group or
+        Friends while the collection stays open to them.
+      parameters:
+        - { name: cursor, in: query, schema: { type: string, pattern: "^[0-9]{1,15}$" }, description: The `cursor` of the previous response. Without it, the answer is a starting point. }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 }, description: How many changed collections to a page. }
+      responses:
+        "200":
+          description: A page of changed collections, least recently changed first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed, collections, cursor, more]
+                properties:
+                  changed: { type: array, items: { $ref: "#/components/schemas/Id" }, description: "Collections the person can open that changed after the cursor, each once however often it changed. One that changes again comes back on a later call." }
+                  collections: { type: [array, "null"], items: { $ref: "#/components/schemas/Id" }, description: "On the last page, every collection the copy should hold; null while `more` is true." }
+                  cursor: { type: string, description: What to send next. Always present. }
+                  more: { type: boolean, description: Whether more changed collections are waiting. }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
   /me/types:
     get:
@@ -3913,7 +3962,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), changed (attrs.was: the thing an item held before; attrs.fields: the item's source, image, or link), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         targets: { type: array, items: { $ref: "#/components/schemas/Entity" }, description: "For a change to many things at once, the first few of them (plans/24)." }
         attrs: { type: object }

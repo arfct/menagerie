@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { ApiEnv } from "../api";
+import { changesSince } from "../activity/changes";
 import { validated } from "../api/spec";
 import { changeHandle, getPerson, serializePerson, type PersonRow } from "../auth/people";
 import { requireScope, type Scope } from "../auth/viewer";
@@ -146,6 +147,11 @@ me.get("/nav", validated("getNav"), requireScope("read"), async (c) => {
   ]);
   const collections = rows!.results as { id: string; title: string | null; kind: string; slug: string | null; item_type: string | null; item_subtype: string | null; updated_at: string }[];
   return c.json({ collections: collections.map((r) => ({ ...r, title: r.title ?? "Untitled" })), waiting: { friends: (waiting!.results[0] as { n: number } | undefined)?.n ?? 0, inbox: (inbox!.results[0] as { n: number } | undefined)?.n ?? 0 } });
+});
+
+me.get("/changes", validated("listChanges"), requireScope("read"), async (c) => {
+  const { cursor, limit } = c.var.validated.query as { cursor?: string; limit?: number };
+  return c.json(await changesSince(c.env, c.var.viewer!, cursor === undefined ? null : Number(cursor), limit ?? 200));
 });
 
 me.get("/types", validated("getTypes"), requireScope("read"), async (c) => {

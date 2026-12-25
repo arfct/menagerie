@@ -1,10 +1,11 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import type { Env } from "../../workers/env";
 import type { ApiEnv } from "../api";
 import { validated } from "../api/spec";
 import { requireScope } from "../auth/viewer";
 import { collectionRole, getCollection } from "../collections/store";
 import { base64url, nowIso, secret, ulid } from "../db/ids";
+import { firstPartyClientFor } from "../oauth/firstparty";
 import { fetchWithTimeout } from "../resolvers/types";
 
 // Webhooks (plans/02, Consequences; plans/05, Promises): signed deliveries
@@ -25,7 +26,15 @@ webhooks.get("/", validated("listWebhooks"), requireScope("read"), async (c) => 
   return c.json({ items: rows.results.map(serialize) });
 });
 
-webhooks.post("/", validated("createWebhook"), requireScope("share"), async (c) => {
+// The apps hold `share` for their sharing screens (plans/76). No app screen
+// uses webhooks, and one keeps sending after the app is signed out, so their
+// tokens can't create or remove them.
+const notFromAnApp: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  if (firstPartyClientFor(c.env, c.var.viewer!.clientId)) return c.json({ error: "forbidden", message: "Menagerie's own apps can't manage webhooks" }, 403);
+  await next();
+};
+
+webhooks.post("/", validated("createWebhook"), requireScope("share"), notFromAnApp, async (c) => {
   const viewer = c.var.viewer!;
   const { url, collection_id } = c.var.validated.body as { url: string; collection_id?: string };
   let u: URL;
@@ -50,7 +59,7 @@ webhooks.post("/", validated("createWebhook"), requireScope("share"), async (c) 
   return c.json({ id, url, collection_id: collection_id ?? null, created_at: now, disabled_at: null, secret: s }, 201);
 });
 
-webhooks.delete("/:id", validated("deleteWebhook"), requireScope("share"), async (c) => {
+webhooks.delete("/:id", validated("deleteWebhook"), requireScope("share"), notFromAnApp, async (c) => {
   const r = await c.env.DB.prepare("DELETE FROM webhook WHERE id = ? AND person_id = ?").bind(c.var.validated.params.id!, c.var.viewer!.personId).run();
   return r.meta.changes ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
