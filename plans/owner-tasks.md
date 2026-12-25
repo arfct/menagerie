@@ -27,7 +27,7 @@ Both backfills are built and tested, and neither has been run on production. Eac
 ### Hardening (#226)
 
 - [ ] **After the deploy**: `curl -s -o /dev/null -w "%{http_code}" https://collections.arfct.workers.dev/api/health` reads 404 (`workers_dev` is off), and `curl -sI https://menagerie.fyi/ | grep -i strict-transport-security` shows the header (the Worker sends it; turning HSTS on at the zone too is optional).
-- [ ] **Link keys**: run `POST /admin/backfill/link-tokens` with the `ADMIN_TOKEN` until `remaining` reads 0, so no key from before migration 0024 stays in clear. Links keep working either way.
+- [ ] **Link keys**: the daily cron hashes keys from before migration 0024, up to 200 a run. After its first run, check that the `daily` log line's `linkKeys.remaining` reads 0. Links keep working either way.
 
 ### Decisions
 

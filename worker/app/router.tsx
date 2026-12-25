@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
+import { requestNonce } from "./lib/nonce";
 import { routeTree } from "./routeTree.gen";
 
 // The router (plans/23). Pages keep their last answer: a return visit
@@ -11,8 +12,10 @@ export function getRouter() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { staleTime: 5_000, gcTime: 10 * 60_000, retry: false, refetchOnWindowFocus: false } },
   });
+  const nonce = requestNonce();
   const router = createRouter({
     routeTree,
+    ...(nonce ? { ssr: { nonce } } : {}),
     context: { queryClient },
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
