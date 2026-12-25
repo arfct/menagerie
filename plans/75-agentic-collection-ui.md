@@ -1,26 +1,34 @@
 # An agent's work is a run a person can read, undo, and limit
 
-_Plan 75. 2026-12-25. Proposed. Read against the code at 6cb8ad0, the 32 open issues as of today, the production site signed out, and the pages cited under "What others ship". Follows [62](62-review-and-next-steps.md) (the current roadmap and the owner's nine decisions) and [63](63-types-declare-their-mechanisms.md) (the tool set). Amends [14](14-apps-and-extensions.md) (what the native apps are for). Siblings: [06](06-agents-and-mcp.md) (the agent surface), [67](67-embed-context.md) and [70](70-framed-shell.md) (a page inside a host), [41](41-unified-save.md) (the share sheet), [owner-tasks](owner-tasks.md)._
+_Amended 2026-12-25 with the owner's replies to decisions 1 to 3 ("The owner's replies" below): the native apps left this plan for [76](76-native-apps.md), whether Menagerie runs a model is recorded as open, and runs and pointing are defined where they first appear._
+
+_Plan 75. 2026-12-25. Proposed. Read against the code at 6cb8ad0, the 32 open issues as of today, the production site signed out, and the pages cited under "What others ship". Follows [62](62-review-and-next-steps.md) (the current roadmap and the owner's nine decisions) and [63](63-types-declare-their-mechanisms.md) (the tool set). Siblings: [76](76-native-apps.md) (the native apps, moved there), [06](06-agents-and-mcp.md) (the agent surface), [67](67-embed-context.md) and [70](70-framed-shell.md) (a page inside a host), [41](41-unified-save.md) (the share sheet), [owner-tasks](owner-tasks.md)._
 
 ## Summary
 
 Connecting an agent to a collection is no longer a difference. Raindrop, Are.na, mymind and Notion each document a hosted MCP server today. What none of the pages read for this plan shows is a collection where a person can see an agent's work as one unit, take it back in one action, limit the agent to one collection, and share the result with friends who see who did what. Menagerie already stores the facts this needs: every write records the client that made it, removals go to Recently deleted for 30 days, and each collection has an activity list. It lacks the unit. This plan adds it and orders the work around it.
+
+Two words are used throughout and mean this:
+
+- **A run** is everything one agent changed in answer to one request, kept together as a single entry. Example: a person asks Claude to "add the restaurants from this article to my Tokyo list and note which need a booking". Today the collection's activity shows 23 separate lines. With runs it shows one, "Claude: added 14, noted 9", which opens to the 23 lines and has one Undo that reverses all of them.
+- **Pointing** is telling an agent which collection or which things a request is about, from the page, without typing an ID. Example: a person selects five films in a collection and chooses "Ask an agent". Menagerie copies a request that already names the collection and those five items by ID, and the person pastes it into their agent and adds what they want done.
 
 The recommendation, in order:
 
 1. **Phase 0, startable tomorrow.** The home page links to `@menagerie`, which answers 404 in production. Fix that, close the seven issues that are finished, and add the four missing index rows.
 2. **Phase 1. Runs.** The server groups an agent's writes into a run. The collection page shows a run as one entry, updates while it happens, and undoes it whole.
 3. **Phase 2. Pointing and limits.** "Ask an agent" on a collection and on a selection hands over the IDs. An agent can be limited to named collections, with a `contribute` role (#117) for add-only access.
-4. **Native stage N1.** The iOS app gains App Intents, so Siri and Shortcuts can save to, search, and open Menagerie. This overturns part of plan 14.
-5. Then plan 63's tool set, a standing request per collection, one MCP App, and native stages N2 to N4.
+4. Then plan 63's tool set, a standing request per collection, and one MCP App.
 
-Menagerie stays bring-your-own-agent. It runs no model of its own.
+The native apps are no longer part of this plan. The owner decided on 2026-12-25 that they are to be proper native apps, planned now and built all at once, later. That plan is [76](76-native-apps.md).
 
-If only three things could be built: runs with undo (phase 1), pointing with a per-collection limit (phase 2), and App Intents on iOS (N1).
+No phase of this plan has Menagerie run an AI model. Whether it should is open: the owner's reply was "Not yet, but we're investigating that", and Artifact is investigating. The section "No phase here runs a model; whether Menagerie should is open" keeps the facts for that investigation and says what in this plan would change.
 
-Nine decisions are the owner's. They are listed under "Decisions for the owner", each with a recommendation.
+If only the largest things could be built, there are two: runs with undo (phase 1), and pointing with a per-collection limit (phase 2). An earlier version of this plan named App Intents on iOS as a third. It moved to plan 76 with the rest of the native work, which is built as one effort. Phase 0 is small enough to do in any case.
 
-Loop steps (plan 62's own decision 3, "Every new plan names the loop step it moves"): phase 1 moves shape and keep; phase 2 moves save and shape; phase 4 moves keep; the native stages move save and keep; phase 0 and phase 3 move none directly.
+Nine decisions were put to the owner. Three were answered on 2026-12-25: decision 1 with a question, so it is still open; decision 2 as not yet; decision 3 as yes. They are listed under "Decisions for the owner", each with a recommendation or its answer.
+
+Loop steps (plan 62's own decision 3, "Every new plan names the loop step it moves"): phase 1 moves shape and keep; phase 2 moves save and shape; phase 4 moves keep; phase 0 and phase 3 move none directly.
 
 ## The received view, and the thesis
 
@@ -30,7 +38,7 @@ That view was right about the server and is still right about rendering. Two of 
 
 First, the tool surface is now common. The look outward below found four collection products with documented MCP servers. A person choosing where to keep things with an agent can no longer be won by "it has MCP".
 
-Second, the phone's assistant reaches apps through the app, and has no documented path to a remote MCP server in the pages read. Apple's page says "Siri can only find content and perform actions you make available explicitly", through App Intents. Android's page calls AppFunctions "the mobile equivalent of tools within the Model Context Protocol". A product with no intents is absent from the agent on the phone.
+Second, the phone's assistant reaches apps through the app, and has no documented path to a remote MCP server in the pages read. Apple's page says "Siri can only find content and perform actions you make available explicitly", through App Intents. Android's page calls AppFunctions "the mobile equivalent of tools within the Model Context Protocol". A product with no intents is absent from the agent on the phone. Plan 76 acts on this.
 
 The thesis: **the best agentic collection UI is the one where an agent's work is a visible unit that a person can read, undo, limit and share, on every surface where an agent can act.** Menagerie has the storage for this and none of the interface.
 
@@ -60,10 +68,10 @@ The "ask" step has one more gap. `Ask.tsx` is a prompt, confirm and choose dialo
 3. **No proposal queue.** Proposed. A mode where an agent's changes wait for approval is left out. Decision 4 of plan 62 chose undoable over confirmed, and run undo gives the same protection with one mechanism. The add-only case is covered by the `contribute` role (decision 5).
 4. **Pointing is a handoff of IDs, started from the page.** Proposed. "Ask an agent" on a collection's More menu and on the selection bar produces text that carries the collection's ID and title, the selected item IDs, and the MCP address. Plan 67's message stays for embedding hosts. The same menu work delivers #118.
 5. **An agent can be limited to named collections, with a role.** Proposed. A connection or token may carry a list of collections and a role for each: view, `contribute` (#117: add things, change or remove only its own), or edit. The default for a new connection stays "acts as the person" unless the owner decides otherwise (decision 4 for the owner).
-6. **Menagerie stays bring-your-own-agent.** Proposed. The Worker calls no model. See "Menagerie runs no model of its own".
-7. **A standing request is a field on the collection, run by the person's agent.** Proposed. A collection gains a `brief`: what belongs in it, from where, and how often to look. The collection page shows who last ran it, from the runs. Menagerie does not schedule anything.
+6. **The phases of this plan are built for an agent the person brings.** Proposed. No phase has the Worker call a model. Whether Menagerie should run one is open and under investigation (the owner's reply to decision 2). See "No phase here runs a model; whether Menagerie should is open".
+7. **A standing request is a field on the collection, run by the person's agent.** Proposed. A collection gains a `brief`: what belongs in it, from where, and how often to look. The collection page shows who last ran it, from the runs. Menagerie does not schedule anything in this plan.
 8. **One MCP App, after runs exist.** Proposed. A `ui://` resource that shows a run's result with its undo, attached to the results of the write tools. Plan 14's reopen condition for this is met on paper and not yet by a test.
-9. **Plan 14 is overturned in one part.** Proposed. The iOS and Android apps become the system and assistant surface: intents, search index, widgets, notifications, and an offline save queue. Rendering a collection stays a web view. See "Native apps".
+9. **Plan 14's "host, not a product" is overturned.** Taken by the owner on 2026-12-25, and further than this plan proposed: the apps are to be proper native apps, built all at once, later. This plan proposed system features around a web view. [76](76-native-apps.md) is the plan.
 10. **Plan 63 is built as written, after phases 1 and 2.** Proposed. Runs and limits add no tool, so they do not disturb its count.
 
 ## What others ship
@@ -98,27 +106,38 @@ What follows from the pages:
 
 **Seven issues are open and finished.** PRs #236, #238, #239 and #243 merged the work for #107, #120, #126, #127, #128 and #229 and left them open, and #104 is met by plans 68 and 69 and `entityMeta`. Two more, #225 and #226, have only a part left that can no longer be done or that owner-tasks calls optional. That is 9 of 32 open issues. The dispositions below give the evidence for each.
 
-**The iOS app is past plan 14 already.** Plan 14 says "the four clients need only the resolve and add-items calls" and lists "a client needs a fourth API call" as a reopen condition. `MenagerieAPI.swift` in `apple/MenagerieKit` now has eight public calls (resolve, saved collection, collections, add items, me, entity, anchors, create entity). The app has a home screen, guides with picture in picture (`Guide.swift`, 677 lines), and an item view with Details and Links tabs. `apple/Menagerie/Sources` is 1,554 lines by `wc -l`. `apple/README.md` still says "The app is a host, not a product". Android has `ItemActivity`, and its README says "Nothing in the app opens it yet". The condition is met; the plan was not reopened.
+**The iOS app is past plan 14 already.** Plan 14 says "the four clients need only the resolve and add-items calls" and lists "a client needs a fourth API call" as a reopen condition. `MenagerieAPI.swift` in `apple/MenagerieKit` now has eight public calls (resolve, saved collection, collections, add items, me, entity, anchors, create entity). The app has a home screen, guides with picture in picture (`Guide.swift`, 677 lines), and an item view with Details and Links tabs. `apple/Menagerie/Sources` is 1,554 lines by `wc -l`. `apple/README.md` still says "The app is a host, not a product". Android has `ItemActivity`, and its README says "Nothing in the app opens it yet". The condition is met; the plan was not reopened until [76](76-native-apps.md).
 
 **Plan 63 is not started.** Its commit (01717f9) adds the plan only. The spec has 88 `x-mcp-tool` entries today by `grep -c`, against the 84 plan 63 counted and its target of 39. Recast or DreamCast is still named in 13 non-test files under `worker/src` and `worker/app`.
 
-## Menagerie runs no model of its own
+## No phase here runs a model; whether Menagerie should is open
 
-The alternative is an agent inside the product: a field on a collection where a person types a request and Menagerie's own model does the work.
+The owner's reply to decision 2, on 2026-12-25: "Not yet, but we're investigating that." So the phases below are written for an agent the person brings, and the question of an agent inside the product is open. Artifact is investigating it. This plan does not say who is doing that or how, because the record does not.
+
+The thing being investigated is an agent inside the product: a field on a collection where a person types a request and a model that Menagerie runs does the work.
 
 What it would give: the ask step for a person with no agent host, and a scheduler for standing requests.
 
-What it would cost, from the record:
+Facts from the record, as inputs to the investigation:
 
-- The Worker has no model binding and no provider key today (no match for a provider or `env.AI` in `worker/src`). Adding one makes Artifact pay per request for every person's use. #122 (a public page of what Menagerie costs to run) would have to come first, with a cap per person.
+- The Worker has no model binding and no provider key today (no match for a provider or `env.AI` in `worker/src`). Adding one makes Artifact pay per request for every person's use. #122 (a public page of what Menagerie costs to run) would come first, with a cap per person.
 - Saved pages are untrusted text. Today a person's own agent reads them under that host's protections and that person's account. An in-product agent moves the exposure to Artifact, for every account.
 - The home page line is "curate together, with your friends and agents" (`About.tsx`). Notion sells its own agents by credit. Being the collection that any agent can work in costs Artifact nothing per request.
 
-Recommendation: no in-product model. The ask step is covered by pointing (decision 4), and standing requests by the brief (decision 7). This is decision 2 for the owner.
+What in this plan would change if the answer becomes yes, checked against the design above:
+
+- **Runs apply unchanged, on one condition.** Decision 1 assigns a run to "writes by one client for one person", and item 1.1 gives no run to writes a signed-in person makes in the web app. An in-product agent would therefore have to write under a client ID of its own, and that ID must not be on the list of Menagerie's own apps that `agentOf` leaves unlabeled. With that, its work is a run like any other agent's.
+- **Undo applies unchanged.** `restore` takes a run and does not ask which client made it.
+- **Limits apply unchanged.** Decision 5 puts collections and a role on a connection or token. An in-product agent started from one collection would carry that collection as its limit.
+- **Pointing becomes its input.** The IDs that "Ask an agent" copies for an outside agent would be handed to the in-product agent directly.
+- **Decision 7 would be reopened.** "Menagerie does not schedule anything" holds only while there is nothing of Menagerie's to schedule.
+- **#122 moves ahead of it**, with the cap per person.
+
+So nothing in phases 1 and 2 has to wait for the investigation, and nothing in them would be thrown away by a yes.
 
 ## Phases
 
-Order: 0, 1, 2, N1, 3, 4, N2, 5, N3, N4. The native stages are specified in the next section. Every exit test's script name or route that does not exist yet is a proposal.
+Order: 0, 1, 2, 3, 4, 5. The order of 1 and 2 against 3 is decision 1 for the owner, which is open. The native apps are built later as one effort; [76](76-native-apps.md) says what must be true first, and phases 1 to 3 here are among its conditions. Every exit test's script name or route that does not exist yet is a proposal.
 
 ### Phase 0. Close what is finished, and fix the example link
 
@@ -126,7 +145,7 @@ Loop step: none; it restores the first visit and the record. Depends on nothing.
 
 - 0.1 The home page and About show the `@menagerie` line only when the account exists, until the seed is run. One PR. The owner task (sign in as the account, run `seed-menagerie.mjs` against production) closes #129.
 - 0.2 Close #104, #107, #120, #126, #127, #128 and #229 with the evidence in the dispositions. Close #225 and #226 if the owner agrees (decision 8). No code.
-- 0.3 Add index rows for plans 64, 71, 72 and 73 to [00](00-summary.md), and change `apple/README.md`'s "host, not a product" line if decision 9 is taken. One PR.
+- 0.3 Add index rows for plans 64, 71, 72 and 73 to [00](00-summary.md), and add to `apple/README.md`'s "host, not a product" line that it describes the app until [76](76-native-apps.md) is built (decision 9 is taken; the code has not changed). One PR.
 
 **Exit test.** `curl -s -o /dev/null -w '%{http_code}\n' https://menagerie.fyi/@menagerie` prints 200, or `curl -s https://menagerie.fyi/ | grep -c 'kept by @menagerie'` prints 0. `gh issue list -R arfct/menagerie --state open --json number --jq length` prints 25 or fewer (32 less the seven).
 
@@ -179,69 +198,7 @@ Loop step: shape. Depends on phase 1. Spans sessions.
 
 ## Native apps
 
-### What changes from plan 14
-
-Plan 14's steelman declined "lists shown natively, offline, with a Swift renderer per type" because it "would also be a second product with a second renderer system". That stands. No type gets a Swift or Kotlin renderer.
-
-What changes is the sentence "the app is a host, not a product". Three inputs moved: the reopen condition on API calls is met; the phone's assistant reaches apps through intents; and the home screen, guides and item view already exist. The app's job becomes the things a web page cannot do on a phone: be callable by the assistant, be found in system search, sit on the Home Screen as a widget, notify, and take a save with no connection.
-
-| Native | Stays web |
-|---|---|
-| Share sheet and Safari extension (built) | A collection's page and every type's renderer |
-| App Intents and App Functions | Editing, sharing, ranking, comments |
-| System search index of the person's things | The Add flow's confirm screen (a web view, as now) |
-| Widgets and controls | Settings, agents, import, export |
-| Notifications | |
-| A list of the person's collections, read from a cache | |
-| The item view with Details and Links (built on iOS) | |
-| A save queue for when there is no connection | |
-
-### Guideline 4.2
-
-The guideline reads: "Your app should include features, content, and UI that elevate it beyond a repackaged website. If your app is not particularly useful, unique, or 'app-like,' it doesn't belong on the App Store." 4.2.2 adds that apps "shouldn't primarily be marketing materials, advertisements, web clippings, content aggregators, or a collection of links". ([App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/))
-
-Plan 14's answer was the share extension and the Safari extension. Today's app is a home screen whose main button opens Safari, plus guides. That is the thin case the guideline describes. Stage N1 and N2 are the answer this plan gives: actions the system can run, the person's own things in system search, and a native list that works offline. Whether the app has been submitted for review is not established here; `apple/README.md` describes TestFlight only.
-
-### Stages
-
-Each uses the token the app already holds in the App Group (OAuth with PKCE, plan 14).
-
-**N1. iOS: intents.** Loop step: save. One PR for the intents, one for the test.
-
-- Intents: Save to Menagerie (a URL or text, an optional collection; `resolve` then `addItems`), Find in Menagerie (the search route from #238), Open Collection, Add to Collection. Entities: Collection and Thing, with queries backed by `collections` and search. App Shortcuts for the first two.
-- The same intents carry `@AppIntent(.tool)` under an availability check for the Siri AI preview. The deployment target is iOS 17.4; the preview API may change, per Apple's page.
-- Writes carry the app's own client, which `agentOf` does not label as an agent. A save through an intent is recorded as the person's and makes no run (a proposal). Which assistant asked is not available to the app.
-- Needs from the Worker: nothing new. Search, resolve, collections and add items exist.
-
-**Exit test.** `xcodebuild test` on the Menagerie scheme passes a test that performs the Save intent against the dev Worker and finds the thing in Saved. On a device, the Shortcuts app runs "Save to Menagerie" with a URL and the thing appears on the web.
-
-**N2. iOS: the person's things on the phone.** Loop step: keep. Spans sessions.
-
-- A native list of collections, and of a collection's things as rows (title, type, picture), from a local cache. A row opens the existing item view; "Open" shows the web page.
-- Core Spotlight indexes the cached collections and things.
-- Offline scope: the cache is read-only, and saves queue in the App Group inbox that already holds images and files, sent with `Idempotency-Key` (built, `worker/src/api/idempotency.ts`) when a connection returns. No offline edits. That waits on #274, which asks how two people diverge and reconcile; a read cache and an append-only queue need no answer to it.
-- Needs from the Worker: a way to ask "what changed since `seq`" across the person's collections. The feed and per-collection activity exist; one route that returns changed collection IDs since a cursor is a proposal.
-
-**Exit test.** In airplane mode the app lists collections, opens an item, and accepts a share; with the connection back the saved thing appears once on the web. A system search for a saved thing's title shows it.
-
-**N3. iOS: notifications and widgets.** Loop step: share and keep. Spans sessions.
-
-- Push for what the bell shows: a friend request, a collection shared with the person, a finished agent run (phase 1).
-- Widgets: one collection, and Saved. A control that saves the clipboard.
-- Needs from the Worker: a device-token table and route, and APNs sending with an Apple key (an owner task). No push code exists in `worker/` today.
-
-**Exit test.** A second account shares a collection with the test account and the phone shows a notification that opens that collection.
-
-**N4. Android.** Loop step: save and keep. Spans sessions.
-
-- AppFunctions mirroring N1's four intents, on Android 16 and later (the app's `minSdk` is 31, so older devices keep the share sheet only).
-- A list screen that opens `ItemActivity`, which exists and is unopened.
-- Publishing to Gemini needs the Connected Apps Platform preview, which is applied for. That is decision 7 for the owner.
-- Needs from the Worker: the same as N1 and N2.
-
-**Exit test.** `adb shell cmd app_function list-app-functions --package` with the app's package name (the command Android's page gives) lists the four functions, and a call to the save function from one of the testing tools that page lists saves a URL that appears on the web.
-
-**macOS does not earn a stage.** On a Mac the agent hosts are desktop apps and editors that connect to `/mcp` directly, and capture is the browser extension. The intents from N1 are written so a later Mac target can reuse them. Reopens if the Siri AI preview on macOS becomes a way people reach apps and Menagerie has people asking for it.
+Moved to [76](76-native-apps.md) on 2026-12-25. This plan proposed four stages, shipped one at a time, that added system features around a web view of each collection. The owner chose proper native apps, built all at once, later, so the stages are withdrawn and nothing native is in this plan's phase order. Plan 76 keeps what was read here (App Intents and the Siri AI preview, AppFunctions, guideline 4.2, the offline scope chosen so it does not wait on #274) and adds native screens, rendering, data, technology, the Worker's part, and the trigger for starting.
 
 ## Every open issue
 
@@ -262,7 +219,7 @@ Each uses the token the app already holds in the App Group (OAuth with PKCE, pla
 | 119 | A CLI from the spec | Later. Agents use `/mcp`; nothing in this plan needs it |
 | 120 | Search | Close as done. PR #238; `search` is in the spec and `/search` is a route |
 | 121 | Link things keep readable text | Later. Not started. It is the precondition for search by meaning, which Raindrop offers on its paid plan |
-| 122 | Public page of running costs | Later. Becomes first if the owner chooses an in-product model (decision 2) |
+| 122 | Public page of running costs | Later. Comes first if the investigation under decision 2 ends in an in-product model |
 | 123 | Pin a thing to the top | Later. Not started |
 | 124 | Presentation mode | Later. Not started |
 | 126 | Paste before signing in | Close as done. PR #243; `PastePreview.tsx`; seen working on production today |
@@ -279,28 +236,42 @@ Each uses the token the app already holds in the App Group (OAuth with PKCE, pla
 | 234 | D1 Time Travel restore drill | Waiting on a person |
 | 235 | 5xx alert in Cloudflare | Waiting on a person |
 | 270 | Feedback dialog scroll, and feedback on a phone | Later. PR #271 fixed the scroll. Open for how to start feedback on a phone, and an iPhone check; do the check with #283 |
-| 274 | Decentralization | Later. Research. N2's offline scope is chosen so it does not depend on the answer |
+| 274 | Decentralization | Later. Research. Plan 76's offline scope (a read cache and an append-only save queue) is chosen so it does not depend on the answer |
 | 283 | Detail views on a real iPhone, and printing | Waiting on a person |
 
 Counts: 9 close as done (two of them subject to decision 8), 3 in phase 2, 5 waiting on a person, 15 later.
 
 ## Decisions for the owner
 
-1. **Do runs and pointing come before plan 63?** Recommendation: yes. They add no tool, so plan 63's count is unaffected, and they are the difference a person can see. The alternative keeps decision 1 of plan 62 as taken: plan 63 first, and the six checks stay as they are until it lands.
-2. **Does Menagerie run a model?** Recommendation: no. The alternative needs a provider key, a cap per person, #122 first, and it moves the risk from text in saved pages onto Artifact.
-3. **Is plan 14's "host, not a product" overturned for the system surfaces?** Recommendation: yes, with rendering kept on the web. The alternative leaves Menagerie out of Siri and Gemini and leaves the 4.2 risk where it is.
+### The owner's replies, 2026-12-25
+
+To decisions 1 to 3, in his words:
+
+> 1. what are runs and pointing?
+> 2. Not yet, but we're investigating that
+> 3. yes lets plan for proper native apps, but implementing all at once, later.
+
+What each changed here: 1, the two terms are defined in the Summary and the decision stays open; 2, the model question is recorded as open and no phase depends on it; 3, the native apps moved to [76](76-native-apps.md).
+
+### The decisions
+
+1. **Do runs and pointing come before plan 63?** Open. The owner asked what the two terms mean; they are now defined, with an example each, in the Summary. In short: a run is one agent request shown as one entry with one Undo, and pointing is handing an agent the IDs of what is on screen. Recommendation: yes. They add no tool, so plan 63's count is unaffected, and they are the difference a person can see. The alternative keeps decision 1 of plan 62 as taken: plan 63 first, and the six checks stay as they are until it lands.
+2. **Does Menagerie run a model?** Answered 2026-12-25: not yet, and under investigation. No phase of this plan runs one. The inputs this plan has for the investigation: it needs a provider key, a cap per person and #122 first, and it moves the risk from text in saved pages onto Artifact. What would change here on a yes is listed in "No phase here runs a model; whether Menagerie should is open".
+3. **Is plan 14's "host, not a product" overturned?** Taken 2026-12-25: yes, as proper native apps, planned now and built all at once, later. This plan had recommended yes for the system features only, with rendering kept on the web. The plan is [76](76-native-apps.md), which puts its own decisions to the owner.
 4. **What can a newly connected agent reach?** Recommendation: everything the person can, as now, with the limit offered at connection and in Settings. The alternative, limited by default, is safer and makes the first request fail until the person grants a collection.
 5. **May an agent undo?** Recommendation: its own runs only. The alternative, undo in the web app only, is stricter than decision 4 of plan 62 needs, since undo is itself undoable by restoring.
 6. **Who runs the `@menagerie` seed, and when?** Recommendation: the owner, before phase 1 starts. Until then 0.1 hides the link.
-7. **Apply for the Connected Apps Platform preview?** Recommendation: apply now, build at N4. Applying late delays Gemini by the length of the review, which is not known.
+7. **Apply for the Connected Apps Platform preview?** Recommendation: apply now. The Android work that uses it is in plan 76 and starts later; applying late delays Gemini by the length of the review, which is not known.
 8. **Close #225 and #226 with their unmet parts written in the closing comment?** Recommendation: yes. The alternative is to set HSTS at the zone and accept that the migration's row counts can no longer be reported.
-9. **When is the test with five people (plan 62, phase 4)?** Recommendation: after phase 0, without waiting for phase 1. It needs no code, and it is the only source for what to cut from this plan.
+9. **When is the test with five people (plan 62, phase 4)?** Recommendation: after phase 0, without waiting for phase 1. It needs no code, and it is the only source for what to cut from this plan. Plan 76 does not start until it has a written record.
 
-## Steelman: finish the platform, and keep the apps thin
+## Steelman: finish the platform first
 
-Decision 1 of plan 62 was taken on 2026-11-15 with the same facts about the loop. Plan 63 is specified, its exit test is written, and a smaller tool list makes every agent call cheaper on every host. Runs, limits and briefs are new surface on a product no outside person has yet been asked to use. Native work doubles the places a change must land, and plan 14 was right that each addition is a second product by degrees. On that view the next step is plan 63, then the test with people, and this plan waits for what they say.
+Decision 1 of plan 62 was taken on 2026-11-15 with the same facts about the loop. Plan 63 is specified, its exit test is written, and a smaller tool list makes every agent call cheaper on every host. Runs, limits and briefs are new surface on a product no outside person has yet been asked to use. On that view the next step is plan 63, then the test with people, and this plan waits for what they say.
 
-The assumption that fails is that the test with people is neutral about agents. The home page promises agents in its first line. A tester who connects one today sees a flat list of changes, cannot take them back, and cannot hold the agent to the collection they shared. The test would measure a loop with its most advertised part unfinished. For the apps, the assumption that fails is that the front doors are still thin: the iOS app is 1,554 lines with eight API calls and nothing the system can call.
+The assumption that fails is that the test with people is neutral about agents. The home page promises agents in its first line. A tester who connects one today sees a flat list of changes, cannot take them back, and cannot hold the agent to the collection they shared. The test would measure a loop with its most advertised part unfinished.
+
+This section also argued for keeping the apps as plan 14 left them. The owner settled that on 2026-12-25, and the argument for a smaller app is now plan 76's steelman.
 
 ## Calibration
 
@@ -311,20 +282,19 @@ Gray:
 - The 10-minute idle rule will sometimes join two requests or split one. A label passed by the agent corrects it only when the agent passes one.
 - Undo of field edits depends on recording prior values, which starts at the PR that adds it.
 - Whether an MCP App may show a live Menagerie page is unknown.
-- The Siri AI API is a preview and may change. N1's plain intents work without it.
 - Whether any host schedules a prompt reliably enough for a standing request is unknown; phase 4 is small because of that.
 - The signed-in web app was not seen. Everything said about signed-in screens is read from code.
-- The native apps were not built or run for this plan.
+- The native apps were not built or run for this plan. What is said of them under "Cases from the record" is read from source.
+- The check that runs, undo and limits would hold for an in-product agent is a reading of this plan's own design. No such agent was designed.
 - The claim that no collection product offers a per-collection limit or a run a person undoes rests on five pages, not on using the products.
 
 ## Not in this plan
 
 - New types, and the second made-from type (plan 63).
 - A proposal queue (decision 3).
-- An in-product model, and search by meaning.
-- Offline edits and sync (#274).
-- A Swift or Kotlin renderer for any type.
-- A macOS app.
+- An in-product model in any phase. The question is open (decision 2 for the owner).
+- Search by meaning.
+- The native apps, a Mac app, and anything offline: [76](76-native-apps.md).
 - Marbles (#99), mentions (#101), pins (#123), presentation mode (#124), the CLI (#119).
 - Time and effort estimates. The record gives no basis for them.
 
@@ -332,9 +302,6 @@ Gray:
 
 - The test with five people shows nobody connects an agent. Then phases 1, 2, 4 and 5 fall behind the loop gaps they do report.
 - A host ships its own run and undo for MCP writes. Then 1.2 and 1.3 shrink to feeding it.
-- Apple or Google documents a way for the phone's assistant to use a remote MCP server. Then N1 and N4 are weighed against doing nothing.
-- App Review rejects the app under 4.2 after N1 and N2.
-- #274 concludes that collections should be held on the device. Then N2's cache becomes the store and its scope is redrawn.
-- People ask for an agent and have no host to bring. Then decision 6 is reopened with #122.
+- Artifact's investigation concludes that Menagerie should run a model, or people ask for an agent and have no host to bring. Then decisions 6 and 7 are reopened, with #122 first.
 
-After phase 2 a person can hand an agent one collection, watch it work, read what it did as one entry, and take it back, and after N1 the same collection answers to the assistant on their phone.
+After phase 2 a person can hand an agent one collection, watch it work, read what it did as one entry, and take it back.
