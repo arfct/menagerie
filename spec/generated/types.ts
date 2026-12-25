@@ -3575,6 +3575,13 @@ export interface operations {
                     };
                 };
             };
+            /** @description The copy whose ETag was sent in If-None-Match is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getTypeSchema: {
@@ -3649,6 +3656,13 @@ export interface operations {
                         };
                     };
                 };
+            };
+            /** @description The copy whose ETag was sent in If-None-Match is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

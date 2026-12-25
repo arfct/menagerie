@@ -144,6 +144,7 @@ paths:
                   types:
                     type: array
                     items: { $ref: "#/components/schemas/CatalogType" }
+        "304": { description: The copy whose ETag was sent in If-None-Match is current. }
   /types/{type}:
     get:
       operationId: getTypeSchema
@@ -194,6 +195,7 @@ paths:
                         make: { type: string }
                         many: { type: object, properties: { label: { type: string }, icon: { type: string } } }
                         inline: { type: boolean }
+        "304": { description: The copy whose ETag was sent in If-None-Match is current. }
   /me/nav:
     get:
       operationId: getNav
