@@ -2,21 +2,23 @@
 
 _Plan 76. 2026-12-25. Proposed. Written from the owner's reply of 2026-12-25 to decision 3 of [75](75-agentic-collection-ui.md). Read against the code at 6cb8ad0 and the pages linked below. Amends [14](14-apps-and-extensions.md) (the iOS app as "a host, not a product", the Android app as "a share target, not a product") and replaces the Native apps section of [75](75-agentic-collection-ui.md). Siblings: [13](13-editors-and-renderers.md) and [28](28-renderer-harness.md) (the renderer system), [16](16-web-share-sheet.md) and [41](41-unified-save.md) (the web share sheet), [62](62-review-and-next-steps.md) (the roadmap and the test with five people), [63](63-types-declare-their-mechanisms.md) (types declared in the catalog), [69](69-things-on-their-own.md), [72](72-item-metadata.md), [73](73-whole-small-collections.md), [74](74-detail-views.md) (what an item and a collection show today)._
 
+_Amended 2026-12-25 with the owner's second replies of that day: decision 1 is taken (native screens, with a type's own content on the web when it needs it), decision 4 is taken (the groundwork starts now, #286 and #287), and the list of native views is settled from production counts as four, where it had been five._
+
 ## Summary
 
 The owner's words: "yes lets plan for proper native apps, but implementing all at once, later."
 
-This plan reads "proper native apps" as: the main screens are native on both phones, written in SwiftUI on iOS and Jetpack Compose on Android. That reading is the plan's, and decision 1 asks the owner to confirm it and to settle the one part that is uncertain, which is how far native drawing goes for each type of thing.
+This plan read "proper native apps" as: the main screens are native on both phones, written in SwiftUI on iOS and Jetpack Compose on Android. On 2026-12-25 the owner confirmed that reading and settled the part that was uncertain, how far native drawing goes for each type of thing: "keep things web based when they need it, like recipes".
 
 The recommendation:
 
 1. **Screens are native.** Collections, a collection, an item, search, comments, the bell, sharing, settings and agent runs are native on both platforms. Add stays the web sheet that both apps already host.
-2. **Types are drawn three ways, chosen by a rule.** Every type gets a native tile and a native item screen from data the server already sends. Five of the 19 renderer scripts get a native equivalent (place map, link, card, plain text, Markdown). Every other type is drawn by its existing web renderer in a web view. A new type then reaches both apps with no app release.
+2. **Types are drawn three ways, chosen by a rule.** Every type gets a native tile and a native item screen from data the server already sends. Four of the 19 renderer scripts get a native equivalent (card, place map, link, plain text). Every other type is drawn by its existing web renderer in a web view. The list was five; production counts read on 2026-12-25 moved Markdown to the web. A new type then reaches both apps with no app release.
 3. **Two codebases, one contract.** SwiftUI and Compose, sharing the OpenAPI spec, the type catalog, the renderer registry and test fixtures. No shared code framework.
 4. **One release.** Both apps are built in eight workstreams and released together. No workstream ships to people alone.
-5. **A trigger for "later".** Work starts when plan 75's phases 1 and 2 and plan 63 pass their exit tests, the test with five people has a written record, and decision 1 below is taken.
+5. **A trigger for "later".** Work starts when plan 75's phases 1 and 2 and plan 63 pass their exit tests, and the test with five people has a written record. The fourth condition, decision 1 below, was met on 2026-12-25. Plan 75's phases 1 and 2 are planned, in [77](77-agent-runs.md) and [78](78-pointing-and-limits.md), and not scheduled, so the trigger cannot be met until the owner asks for both to be built.
 
-Five decisions are the owner's. They are listed under "Decisions for the owner", each with a recommendation.
+Five decisions were put to the owner. Two are taken (1 and 4) and three are open (2, 3 and 5). They are listed under "Decisions for the owner".
 
 Loop steps (plan 62: "Every new plan names the loop step it moves"): the apps move all five. The table under "What the apps are for" says how.
 
@@ -108,27 +110,96 @@ One limit: a catalog entry names its icon from the product's icon set. An app ca
 
 ### Which types get a native view
 
-The proposal is five native views, each standing in for one renderer script:
+Four native views, settled from production counts on 2026-12-25. Each stands in for one renderer script. The proposal had been five.
 
-| Native view | Replaces | Registry entries it covers |
-|---|---|---|
-| Place map, for one place and for a collection of places | `map.js`, for `Place` only | `Place`, 1 of the 4 entries that name `map.js` |
-| Link | `page.js` | `WebPage`, `text/uri-list` |
-| Card | `card.js` | `Product`, `SoftwareApplication`, and plain `application/ld+json`, which is every class with no entry of its own (a film, a book, a restaurant) |
-| Plain text | `text.js` | `text/plain`, `*/*` |
-| Markdown, read only | `markdown.js` | `text/markdown`. The two prompt entries that share the script stay web until someone checks they draw the same |
+| Native view | Replaces | Registry entries it covers | Rows in production |
+|---|---|---|---|
+| Card | `card.js` | `Product`, `SoftwareApplication`, and plain `application/ld+json`, which is every class with no entry of its own (a person, a film, a book, a restaurant) | 3,455 |
+| Place map, for one place and for a collection of places | `map.js`, for `Place` only | `Place`, 1 of the 4 entries that name `map.js` | 622 |
+| Link | `page.js` | `WebPage`, `text/uri-list` | 12 |
+| Plain text | `text.js` | `text/plain`, `*/*` | 1 |
 
-Images need no renderer: the catalog has an `image/*` entry and no registry entry names one, so the item screen's picture is the content.
+Images need no renderer: the catalog has an `image/*` entry and no registry entry names one, so the item screen's picture is the content. Production has 4.
 
-The other 14 scripts stay web: recipe, colors, dream-cast, contact, html, font, code, keyboard, filters, search, json, list, marble, typeface, and the map for GeoJSON, GPX and routes. Every `edit` mode stays web, which is one reason Add stays web.
+The other 15 scripts stay web: colors, recipe, dream-cast, marble, markdown, contact, html, font, code, keyboard, filters, search, json, list, typeface, and the map for GeoJSON, GPX and routes. Every `edit` mode stays web, which is one reason Add stays web.
 
-Which types are common is not measured. The one count in the record is plan 62's "588 places against one like row". The list above is fixed when the work starts by one query against production (the table and columns are in `worker/migrations/0001_init.sql`):
+The rule: a type earns a native view when it is in the first rows of the count below and its content is data the app can lay out without running the type's code.
+
+#### The counts
+
+The rule's query, run against production on 2026-12-25 (the table and columns are in `worker/migrations/0001_init.sql`):
 
 ```
 npx wrangler d1 execute collections --remote --command "select media_type, subtype, count(*) from entity group by 1, 2 order by 3 desc limit 20"
 ```
 
-A type earns a native view when it is in the first rows of that list and its content is data the app can lay out without running the type's code.
+The result given to this plan has 25 rows and 5,521 things, so it was run with a higher limit or none. Whether 25 rows is the whole table is not known to this plan; a type that is missing has no rows or was cut off. Grouped by the script that draws each row:
+
+| Script | Types and their rows | Rows |
+|---|---|---|
+| `card.js` | Person 2,475; Product 467; Book 294; Movie 154; VideoGame 31; Organization 19; SoftwareApplication 8; Thing 4; CreativeWork 1; Game 1; Restaurant 1 | 3,455 |
+| `colors.js` | Palette 1,278 | 1,278 |
+| `map.js` | Place 622 | 622 |
+| `list.js` | `application/vnd.menagerie+json`: list 39, saved 24. These are collections, which have a native screen | 63 |
+| `recipe.js` | Recipe 26 | 26 |
+| `dream-cast.js` | DreamCast 25 | 25 |
+| `marble.js` | `application/vnd.menagerie.marble+json` 13; Marble 6 | 19 |
+| `markdown.js` | `text/markdown` 16 | 16 |
+| `page.js` | WebPage 7; `text/uri-list` 5 | 12 |
+| none | `image/png` 3; `image/jpeg` 1 | 4 |
+| `text.js` | `text/plain` 1 | 1 |
+
+Which script draws a row is the registry's lookup (`renderers/src/registry.js`): the exact media type and class, then the media type. Person, Book, Movie, VideoGame, Organization, Thing, CreativeWork, Game and Restaurant have no entry of their own, so they fall to `application/ld+json`, which names `card.js`.
+
+#### What the counts show, and what they do not
+
+They count rows of things. They do not count what people saved or opened.
+
+- **A shared record is one row however many people hold it,** and a row may be in no collection at all.
+- **Person rows are made without anyone saving a person.** A `credits` read makes a shared Person for each cast or crew member it finds, up to 30 a read (`CREDIT_PEOPLE_BUDGET`, `worker/src/credits/credits.ts:42`), owned by the system. Saving a Recast makes one for each person it names, up to 80 a save (`MAX_PEOPLE`, `worker/src/entities/recast-people.ts:20`). Production has 25 Recasts. A person can also save a Person. The 2,475 cannot be split between these from the count.
+- **No code in the repo makes a Palette on its own.** A Palette arrives through a save: `create_entity`, `add_items` with an `entity`, or the paste resolver (`worker/src/resolvers/colors.ts`). It is stored once per distinct body. So 1,278 different palettes were written by some client. Whether that was many people or one import through an agent or a script, the count does not show. `worker/scripts/menagerie-collections.json`, the seed for `@menagerie`, names Palette once.
+- **Production today is the project's own use.** The test with five people has not happened.
+
+The query that would show what is kept, in how many collections and by how many people, was not run:
+
+```
+npx wrangler d1 execute collections --remote --command "select e.media_type, e.subtype, count(distinct e.id) as things, count(distinct r.from_id) as collections, count(distinct r.author_id) as people from entity e join relation r on r.to_id = e.id and r.kind = 'member' group by 1, 2 order by 3 desc"
+```
+
+#### The rule, applied
+
+A native view replaces a script, so the rule is applied to each script.
+
+- **Card: earned.** First by rows, and its content is the catalog's `card` fields. With every Person row set aside it still has 980.
+- **Place map: earned.** Third by rows, and its content is coordinates.
+- **Palette: second by rows, and it fails the second test.** `colors.js` says: "The browser parses the color, so oklch(), color(display-p3 ...), and lab() render where the display supports them." A native swatch needs a parser and a conversion for every CSS Color 4 form, which is the type's code written twice more. It stays web. It is the first candidate if the second query shows palettes kept by more than one person.
+- **Markdown: not earned, and it leaves the list.** 16 rows, fewer than the 26 recipes, and recipes are the owner's own example of what stays on the web. `markdown.js` is its own parser (headings, lists, quotes, code, tables, images), 274 lines by `wc -l`, and a native view is that parser twice more. The cost: a person's notes are read offline only if a web-view renderer draws from its cache, which is untested (see "Data").
+- **Link and Plain text: kept, and the rule does not earn them.** 12 rows and 1. They are kept for a reason outside the rule: neither needs a view beyond the item screen. A link's picture, site, title and description are fields the item screen draws for every type, and a plain text body is one text view. They are native the way images are.
+- **Recipe, Recast, Marble: web.** 26, 25 and 19 rows.
+
+So the rule earns two views, two more are kept because the item screen already draws them, one leaves, and one was weighed and left on the web.
+
+#### The registry and catalog counts, rechecked
+
+At 4edd275 on 2026-12-25:
+
+```
+jq -c '.renderers | [length, ([.[].script] | unique | length), ([.[] | select((.modes // []) | index("edit"))] | length), ([.[] | select((.modes // []) | index("many"))] | length), ([.[] | select(.trust == "frame")] | length)]' renderers/renderers.json
+```
+
+prints `[40,19,7,8,2]`: 40 entries, 19 distinct `script` values, 7 with an `edit` mode, 8 with a `many` mode, 2 frame-trusted. `site.js` is the twentieth name, under `scripts` for two modes of `text/html`.
+
+```
+jq -c '[(.entries | length), ([.entries | keys[] | select(contains("/"))] | length), (.parents | length), ([.entries[] | select((.card // []) | length > 0)] | length)]' spec/catalog/types.json
+```
+
+prints `[52,24,96,18]`: 52 entries, 24 keyed by media type and so 28 by class, 96 parents, 18 that name `card` fields. 22 entries have a `card` key, and 4 of those are empty.
+
+```
+jq -c '[.["@graph"][] | select(.["@type"] == "rdfs:Class")] | length' spec/vocab/types.json
+```
+
+prints `13`. Every count under "What the renderer system is" holds.
 
 ### The three options, argued
 
@@ -136,7 +207,7 @@ A type earns a native view when it is in the first rows of that list and its con
 
 **Web for every type's content.** The apps carry no renderer at all, and the web and the apps can never draw a type differently. Against it: the most common things (a place, a link, a note) would each start a web view to show content the app could lay out from JSON it already holds. A collection of places would have a web map inside a native list. Offline reading would depend on cached scripts for every item.
 
-**Native for common types, web for the rest (recommended).** The common things draw natively and offline. Everything else draws exactly as on the web, and new types arrive without a release. Against it: five renderers exist twice more, and can drift from the web's. The size of that cost is set by the list, which is why the list is short and chosen by count.
+**Native for common types, web for the rest (recommended).** The common things draw natively and offline. Everything else draws exactly as on the web, and new types arrive without a release. Against it: four renderers exist twice more, and can drift from the web's. The size of that cost is set by the list, which is why the list is short and chosen by count.
 
 ## System surfaces
 
@@ -147,7 +218,7 @@ What the operating systems offer an app, and what each app does with it. The pag
 - **Widgets (iOS and Android).** One collection, and Saved. On iOS, a control that saves the clipboard.
 - **Share sheet (both).** Built, as the web sheet. It gains the save queue: with no connection, a shared link is queued as images and files already are on iOS.
 - **Safari extension (iOS).** Built. Unchanged.
-- **Push (both).** For what the bell shows: a friend request, a collection shared with the person, a finished agent run. Apple's guideline 4.5.4 says push "must not be required for the app to function", and it is not.
+- **Push (both).** For what the bell shows: a friend request, a collection shared with the person, an agent run that someone else's agent made in a collection the person owns (plan 77 gives the bell that line). Apple's guideline 4.5.4 says push "must not be required for the app to function", and it is not.
 - **AppFunctions (Android).** The same four actions as the intents, on Android 16 and later; the app's `minSdk` is 31, so older devices get every other part of the app. Gemini reaches them through the Connected Apps Platform developer preview, which is decision 7 of plan 75. ([AppFunctions overview](https://developer.android.com/ai/appfunctions); [appfunctions releases](https://developer.android.com/jetpack/androidx/releases/appfunctions))
 - **Links (both).** A `menagerie.fyi` address for a collection or a thing opens the app. The association files exist (`worker/src/oauth/server.ts:417` and `:427`) and today name `/oauth/app` only. They widen in the same release as the apps, because an installed app that claims an address must be able to draw it.
 
@@ -157,7 +228,7 @@ A save or an edit made through an intent, a function or a widget carries the app
 
 - **Cache.** Each app keeps a local database of the person's collections, their items, each thing's record and its small text body, and the catalog and registry. Pictures are kept by the platform's image cache. Screens draw from the database and refresh it.
 - **Staying current.** The app asks the server what changed since its last cursor and refetches those collections. Each activity row has a `seq`, and exports are already keyed on it. A route that answers "which of my collections changed since this `seq`" does not exist and is new. Plan 73 loads a collection of at most 1,000 things whole on the web; the apps do the same.
-- **Offline reading.** Everything in the database draws with no connection: lists, tiles, item screens, and the five native views. A web-view renderer draws offline only if its script was fetched before. Whether a web view serves a script from its cache with no connection was not tested, on either platform. If it does not, the app carries a copy of the render origin's files and updates it from the registry.
+- **Offline reading.** Everything in the database draws with no connection: lists, tiles, item screens, and the four native views. A web-view renderer draws offline only if its script was fetched before. Since the list was revised a Markdown note is one of those, so reading one's own notes offline depends on this. Whether a web view serves a script from its cache with no connection was not tested, on either platform. If it does not, the app carries a copy of the render origin's files and updates it from the registry.
 - **Queued saves.** A save made with no connection is written to a queue and sent when a connection returns, with an `Idempotency-Key` so a retry cannot save twice. The header is built (`worker/src/api/idempotency.ts`) and seven operations take it, `addItems`, `createEntity` and `createCollection` among them. On iOS the App Group inbox (`SharedInbox.swift`) is that queue's start. Android has none.
 - **Conflicts.** No offline edits in this release. Changing a note, tags, an order, or removing an item needs a connection, and behaves as the web does: the last write is kept. Plan 62's decision 8 struck revisions, `ETag` and `If-Match` "until something needs them", so the server has nothing to detect a conflict with. An offline edit queue would be the thing that needs them.
 - **#274.** That issue asks how collections could be held by people and reconciled. A read cache and an append-only save queue need no answer to it. If #274 concludes that a collection lives on the device, the cache becomes the store and this section is rewritten.
@@ -202,8 +273,8 @@ One list. "Built" cites the file; "new" is work.
 | 9 | `Idempotency-Key` on saves | Built: `worker/src/api/idempotency.ts`; seven operations declare it |
 | 10 | Device tokens: a table, a route to register and remove one | New. No push code exists in `worker/` |
 | 11 | Sending a push when a bell line is written | New. `worker/src/social/notify.ts` writes the bell's rows and is where the send attaches. Needs an Apple push key and an Android push sender, both owner tasks |
-| 12 | Runs: grouped activity, and `restore` with a run | New in plan 75, phase 1 |
-| 13 | Limits per agent, readable for Settings | New in plan 75, phase 2 |
+| 12 | Runs: grouped activity, and `restore` with a run | New in plan 75, phase 1, written out in [77](77-agent-runs.md) |
+| 13 | Limits per agent, readable for Settings | New in plan 75, phase 2, written out in [78](78-pointing-and-limits.md) (`listAgents`) |
 | 14 | Association files that name collection and thing addresses | Built for `/oauth/app` (`server.ts:417`, `:427`). Widening is new and ships with the apps |
 | 15 | Account deletion reachable from inside each app | `DELETE /me` is built (`worker/src/me/delete.ts`) and declares no scope in the spec. Whether a first-party token may call it is not checked. Both stores require an in-app path (see "The stores") |
 | 16 | Export | Built: `GET /collections/{id}/export` |
@@ -214,23 +285,23 @@ Both apps are built together and released together. A workstream ends when its e
 
 ### What must be true before it starts
 
-1. **Plan 75's phase 1 and phase 2 exit tests pass on `main`**: `npm test -w worker -- runs` and `npm test -w worker -- agent-limits`. The activity screen, Undo and the agents list in Settings are drawn from what those phases add. Built earlier, those screens would be built twice.
+1. **Plan 75's phase 1 and phase 2 exit tests pass on `main`**: `npm test -w worker -- runs` and `npm test -w worker -- agent-limits`. Plans [77](77-agent-runs.md) and [78](78-pointing-and-limits.md) specify those tests. The activity screen, Undo and the agents list in Settings are drawn from what those phases add. Built earlier, those screens would be built twice.
 2. **Plan 63's exit test passes** (plan 62's phase 3 test, unchanged). The apps draw every type from the catalog entry, and plan 63 changes what an entry declares.
 3. **The test with five people (plan 62, phase 4) has a dated record in `plans/`.** It is the only evidence of what people do with the product, and the Screens table should be cut or reordered from it.
-4. **Decision 1 below is taken.**
+4. **Decision 1 below is taken.** Met on 2026-12-25.
 
-The order between plan 75's phases and plan 63 is that plan's open decision 1. This trigger needs both, so it does not depend on the answer.
+The owner has not chosen an order between plan 75's phases and plan 63. This trigger needs both, so it does not depend on the order. It does depend on a start. Phases 1 and 2 are planned in plans 77 and 78 and are not scheduled, and the owner said on 2026-12-25 not to build them yet. Until he asks for both, condition 1 cannot be met and the apps cannot start. Plan 63 keeps its own status.
 
 ### What to do meanwhile, so the apps are not blocked
 
-Each is small, belongs to the web and API work, and is useful without the apps.
+Each is small, belongs to the web and API work, and is useful without the apps. The owner said yes to these on 2026-12-25 (decision 4). They are tracked in [#286](https://github.com/arfct/menagerie/issues/286). The account steps only a person can do are [#287](https://github.com/arfct/menagerie/issues/287).
 
 - Row 8: the "what changed since" route. The web page's watching (plan 75, 1.4) can use it.
 - Row 2: the scopes, granted to the two first-party clients.
 - Row 6: the frame page's message path and colors. It also serves plan 75's phase 5, where a host draws a run.
 - Row 4: conditional requests on `GET /types` and `GET /renderers`.
 - A Worker test that calls every operation in the Screens table with a first-party bearer token, so a screen's data is known to be reachable before the screen is written.
-- The production count by type from "Which types get a native view".
+- The production count by type from "Which types get a native view". Done on 2026-12-25; the result and the revised list are in that section. The second query there, which counts what people keep, is not run.
 - Owner tasks with waiting time: the Apple push key, the Android push sender, the Connected Apps Platform application (plan 75, decision 7), and finding out which kind of Play Console account Artifact holds (see "The stores").
 - `apple/README.md` and `android/README.md` say the apps are hosts until this plan is built, with a pointer here (plan 75, 0.3).
 
@@ -250,7 +321,7 @@ Exit test: on each platform, a unit test with a fake transport fills the cache, 
 **3. Screens.** Every native row of the Screens table. Depends on 2.
 Exit test: a UI test on each platform (XCUITest; a Compose test) against the dev Worker signs in, opens a collection, opens an item, adds a comment, hearts it, creates a link, and finds the comment and the heart on the web.
 
-**4. Rendering.** The web-view host for the frame page, the five native views, the lookup rule. Depends on 0 and row 6.
+**4. Rendering.** The web-view host for the frame page, the four native views, the lookup rule. Depends on 0 and row 6.
 Exit test: on each platform, a test walks every key of `GET /renderers` with a fixture body and gets `rendered` from each, natively or from the web view. Then a registry entry and a catalog entry for a made-up type are added to the dev Worker with no app rebuild, and the same test draws it.
 
 **5. System surfaces.** Intents, Spotlight, widgets and the control on iOS; AppFunctions and widgets on Android; the share sheet's queue on both. Depends on 2.
@@ -294,11 +365,11 @@ No Mac app in this plan. On a Mac, agent hosts connect to `/mcp` directly and ca
 
 ## Decisions for the owner
 
-1. **How far does native drawing go for each type?** The plan reads "proper native apps" as native main screens. Within that: (a) a native renderer for every type; (b) native for the common types, the web renderer in a web view for the rest; (c) the web renderer for every type's content. Recommendation: (b), with the five views listed, the list confirmed by a count of production rows. (a) cannot cover the two types that run content and makes every new type wait for a release. (c) puts a web view inside the most common items.
-2. **SwiftUI and Compose as two codebases?** Recommendation: yes, sharing the spec, fixtures, catalog and registry. The alternative worth a second look is Kotlin Multiplatform for the data layer alone, and it reopens if the two caches disagree in tests.
-3. **Is the trigger right?** Recommendation: start when plan 75's phases 1 and 2 and plan 63 pass their exit tests and the test with five people is recorded. The alternative is to start on a date, which starts the screens before the things they show exist.
-4. **Do the "meanwhile" items go ahead now?** Recommendation: yes. Each is a small Worker or web change that is useful without the apps, and the owner tasks have waits that cannot be shortened later.
-5. **Does Add stay the web sheet inside the apps?** Recommendation: yes, with the offline queue for links, text and files. The alternative is a native Add for links and text, which would be a second Add flow beside the one plan 16 unified, while the seven types with an editor would still need the web sheet.
+1. **How far does native drawing go for each type?** Taken 2026-12-25. The owner's words: "keep things web based when they need it, like recipes". The main screens are native, and a type's own content stays on the web when it needs it. Three options were put to him: (a) a native renderer for every type; (b) native for the common types, the web renderer in a web view for the rest; (c) the web renderer for every type's content. His answer is (b), and it confirms this plan's reading of "proper native apps". The list under (b) is settled from production counts as four views ("Which types get a native view").
+2. **SwiftUI and Compose as two codebases?** Open. Recommendation: yes, sharing the spec, fixtures, catalog and registry. The alternative worth a second look is Kotlin Multiplatform for the data layer alone, and it reopens if the two caches disagree in tests.
+3. **Is the trigger right?** Open. Its fourth condition is met. Recommendation: start when plan 75's phases 1 and 2 and plan 63 pass their exit tests and the test with five people is recorded. The alternative is to start on a date, which starts the screens before the things they show exist.
+4. **Do the "meanwhile" items go ahead now?** Taken 2026-12-25: yes. They are tracked in [#286](https://github.com/arfct/menagerie/issues/286), and the account steps only a person can do are [#287](https://github.com/arfct/menagerie/issues/287).
+5. **Does Add stay the web sheet inside the apps?** Open. Recommendation: yes, with the offline queue for links, text and files. The alternative is a native Add for links and text, which would be a second Add flow beside the one plan 16 unified, while the seven types with an editor would still need the web sheet.
 
 ## Steelman: system features around a web view
 
@@ -312,8 +383,8 @@ Certain: the Worker has no push code. `grep -rn -i 'apns\|fcm\|device_token' wor
 
 Gray:
 
-- The reading of "proper native apps" is this plan's. Decision 1 asks.
-- The list of five native views is a proposal made without usage counts beyond one figure for places.
+- The list of four native views rests on a count of rows, which does not show what people keep or open. The query that would show it is in the plan and was not run.
+- The production counts were given to this plan. It did not run the query.
 - Whether Swift OpenAPI Generator accepts `spec/openapi.yaml` is untested. No Kotlin generator was looked at.
 - Whether a web view draws a cached renderer script with no connection is untested on both platforms.
 - The native map on Android: no library was evaluated. The web map uses MapLibre with tiles served by the render origin.
@@ -335,7 +406,7 @@ Gray:
 
 ## Reopens when
 
-- The owner reads "proper native apps" differently from this plan (decision 1).
+- The count of what people keep shows palettes or notes held by more than one person. Then Palette or Markdown is weighed again for a native view.
 - The test with five people shows nobody uses a phone for more than saving. Then the Screens table shrinks toward plan 75's first proposal.
 - App Review rejects the web-view renderers under 2.5.2, or the app under 4.2.
 - Apple or Google documents a way for the phone's assistant to use a remote MCP server. Then intents and AppFunctions are weighed against doing nothing.

@@ -2,11 +2,13 @@
 
 _Amended 2026-12-25 with the owner's replies to decisions 1 to 3 ("The owner's replies" below): the native apps left this plan for [76](76-native-apps.md), whether Menagerie runs a model is recorded as open, and runs and pointing are defined where they first appear._
 
-_Plan 75. 2026-12-25. Proposed. Read against the code at 6cb8ad0, the 32 open issues as of today, the production site signed out, and the pages cited under "What others ship". Follows [62](62-review-and-next-steps.md) (the current roadmap and the owner's nine decisions) and [63](63-types-declare-their-mechanisms.md) (the tool set). Siblings: [76](76-native-apps.md) (the native apps, moved there), [06](06-agents-and-mcp.md) (the agent surface), [67](67-embed-context.md) and [70](70-framed-shell.md) (a page inside a host), [41](41-unified-save.md) (the share sheet), [owner-tasks](owner-tasks.md)._
+_Amended again 2026-12-25 with the owner's second replies ("The owner's second replies" below): phases 1 and 2 are written out as plans [77](77-agent-runs.md) and [78](78-pointing-and-limits.md), and are planned, not scheduled. Their detail moved there. This plan keeps the summary of each._
+
+_Plan 75. 2026-12-25. Proposed. Read against the code at 6cb8ad0, the 32 open issues as of today, the production site signed out, and the pages cited under "What others ship". Follows [62](62-review-and-next-steps.md) (the current roadmap and the owner's nine decisions) and [63](63-types-declare-their-mechanisms.md) (the tool set). Siblings: [77](77-agent-runs.md) and [78](78-pointing-and-limits.md) (phases 1 and 2, written out), [76](76-native-apps.md) (the native apps, moved there), [06](06-agents-and-mcp.md) (the agent surface), [67](67-embed-context.md) and [70](70-framed-shell.md) (a page inside a host), [41](41-unified-save.md) (the share sheet), [owner-tasks](owner-tasks.md)._
 
 ## Summary
 
-Connecting an agent to a collection is no longer a difference. Raindrop, Are.na, mymind and Notion each document a hosted MCP server today. What none of the pages read for this plan shows is a collection where a person can see an agent's work as one unit, take it back in one action, limit the agent to one collection, and share the result with friends who see who did what. Menagerie already stores the facts this needs: every write records the client that made it, removals go to Recently deleted for 30 days, and each collection has an activity list. It lacks the unit. This plan adds it and orders the work around it.
+Connecting an agent to a collection is no longer a difference. Raindrop, Are.na, mymind and Notion each document a hosted MCP server today. What none of the pages read for this plan shows is a collection where a person can see an agent's work as one unit, take it back in one action, limit the agent to one collection, and share the result with friends who see who did what. Menagerie already stores the facts this needs: every write through an OAuth client records the client that made it (a personal token's writes do not; plan 77 says what that changes), removals go to Recently deleted for 30 days, and each collection has an activity list. It lacks the unit. This plan adds it and orders the work around it.
 
 Two words are used throughout and mean this:
 
@@ -16,17 +18,19 @@ Two words are used throughout and mean this:
 The recommendation, in order:
 
 1. **Phase 0, startable tomorrow.** The home page links to `@menagerie`, which answers 404 in production. Fix that, close the seven issues that are finished, and add the four missing index rows.
-2. **Phase 1. Runs.** The server groups an agent's writes into a run. The collection page shows a run as one entry, updates while it happens, and undoes it whole.
-3. **Phase 2. Pointing and limits.** "Ask an agent" on a collection and on a selection hands over the IDs. An agent can be limited to named collections, with a `contribute` role (#117) for add-only access.
+2. **Phase 1. Runs.** The server groups an agent's writes into a run. The collection page shows a run as one entry, updates while it happens, and undoes it whole. Written out in [77](77-agent-runs.md).
+3. **Phase 2. Pointing and limits.** "Ask an agent" on a collection and on a selection hands over the IDs. An agent can be limited to named collections, with a `contribute` role (#117) for add-only access. Written out in [78](78-pointing-and-limits.md).
 4. Then plan 63's tool set, a standing request per collection, and one MCP App.
 
 The native apps are no longer part of this plan. The owner decided on 2026-12-25 that they are to be proper native apps, planned now and built all at once, later. That plan is [76](76-native-apps.md).
+
+Phases 1 and 2 are planned and not scheduled. On 2026-12-25 the owner asked for plans of runs and pointing and said not to build them yet. Plans 77 and 78 are those plans, and building either needs his word.
 
 No phase of this plan has Menagerie run an AI model. Whether it should is open: the owner's reply was "Not yet, but we're investigating that", and Artifact is investigating. The section "No phase here runs a model; whether Menagerie should is open" keeps the facts for that investigation and says what in this plan would change.
 
 If only the largest things could be built, there are two: runs with undo (phase 1), and pointing with a per-collection limit (phase 2). An earlier version of this plan named App Intents on iOS as a third. It moved to plan 76 with the rest of the native work, which is built as one effort. Phase 0 is small enough to do in any case.
 
-Nine decisions were put to the owner. Three were answered on 2026-12-25: decision 1 with a question, so it is still open; decision 2 as not yet; decision 3 as yes. They are listed under "Decisions for the owner", each with a recommendation or its answer.
+Nine decisions were put to the owner. He replied twice on 2026-12-25. Decision 2 is answered as not yet, and decision 3 as yes. Decision 1 is not taken: he first asked what the two terms mean, then asked for plans of both and said not to build them yet. They are listed under "Decisions for the owner", each with a recommendation or its answer.
 
 Loop steps (plan 62's own decision 3, "Every new plan names the loop step it moves"): phase 1 moves shape and keep; phase 2 moves save and shape; phase 4 moves keep; phase 0 and phase 3 move none directly.
 
@@ -57,22 +61,22 @@ Each is something a person does, with the state today read from the code at 6cb8
 | 5 | Take back one request's changes in one action | Removals only, one entry at a time | `restore` takes one Recently deleted entry. Nothing undoes an add, a note, a tag, a move or a reorder |
 | 6 | Limit an agent to one collection, or to adding only | Not built | A connected agent "acts as the connected person" (`worker/src/mcp/server.ts:94`). Personal tokens are scoped by verb (`read`, `write:collections`, `write:social`, `share`), not by collection. No `contribute` role (#117) |
 
-Attribution is the part already done. The `activity` table has `via_client_id` (`worker/migrations/0001_init.sql:129`), the activity list prints "@handle via client", comments do the same (`Comments.tsx:131`), and an item carries the agent's name through `agentOf` in `worker/src/collections/serialize.ts`, which leaves out Menagerie's own apps.
+Attribution is the part already done, for OAuth clients. The `activity` table has `via_client_id` (`worker/migrations/0001_init.sql:129`), which is left null for a personal token (plan 77, "What the code does today"). The activity list prints "@handle via client", comments do the same (`Comments.tsx:131`), and an item carries the agent's name through `agentOf` in `worker/src/collections/serialize.ts`, which leaves out Menagerie's own apps.
 
 The "ask" step has one more gap. `Ask.tsx` is a prompt, confirm and choose dialog. It is not an agent ask. Nothing in the web app starts an agent on a collection.
 
 ## Decisions (Proposed)
 
-1. **A run is the unit of agent work.** Proposed. The server assigns it: writes by one client for one person, with no gap longer than a set idle time, share a run. The idle time is a proposal of 10 minutes. An agent may pass a label (what it was asked) on any write. The run ID goes on each activity row. Agents get no new required step, so an agent that knows nothing about runs still produces them.
-2. **Undo is by run, and it is safe to give to agents.** Proposed. `restore` accepts a run as well as a Recently deleted entry. Undo reverses adds, removals, moves, and item-field edits; a thing a person changed after the run is skipped and named in the result. This extends decision 4 of plan 62 and adds no tool to plan 63's count. An agent may undo its own runs and no one else's.
+1. **A run is the unit of agent work.** Proposed. The server assigns it: writes by one agent connection for one person share a run until the connection has been quiet for a set time, proposed as 10 minutes. Each write answers with the run's ID, and an agent may pass it back, or ask for a new run, with a label (what it was asked). The run ID goes on each activity row. Agents get no new required step, so an agent that knows nothing about runs still produces them. Detail: [77](77-agent-runs.md).
+2. **Undo is by run, and it is safe to give to agents.** Proposed. `restore` accepts a run as well as a Recently deleted entry. Undo reverses adds, removals, moves, reorders, edits to items and to a collection's own fields, and marks; a change someone made after the run is kept and named in the result. Sharing, comments and hearts are listed and not reversed. This extends decision 4 of plan 62 and adds no tool to plan 63's count. An agent may undo its own runs and no one else's. The table of every write and what Undo does with it is in [77](77-agent-runs.md).
 3. **No proposal queue.** Proposed. A mode where an agent's changes wait for approval is left out. Decision 4 of plan 62 chose undoable over confirmed, and run undo gives the same protection with one mechanism. The add-only case is covered by the `contribute` role (decision 5).
-4. **Pointing is a handoff of IDs, started from the page.** Proposed. "Ask an agent" on a collection's More menu and on the selection bar produces text that carries the collection's ID and title, the selected item IDs, and the MCP address. Plan 67's message stays for embedding hosts. The same menu work delivers #118.
-5. **An agent can be limited to named collections, with a role.** Proposed. A connection or token may carry a list of collections and a role for each: view, `contribute` (#117: add things, change or remove only its own), or edit. The default for a new connection stays "acts as the person" unless the owner decides otherwise (decision 4 for the owner).
+4. **Pointing is a handoff of IDs, started from the page.** Proposed. "Ask an agent" on a collection's More menu and on the selection bar produces text that carries the collection's ID and title, the selected item IDs, and the MCP address. Plan 67's message stays for embedding hosts. The same menu work delivers #118. Detail: [78](78-pointing-and-limits.md).
+5. **An agent can be limited to named collections, with a role.** Proposed. A connection or token may carry a list of collections and a role for each: view, `contribute` (#117: add things, change or remove only its own), or edit. The default for a new connection stays "acts as the person" unless the owner decides otherwise (decision 4 for the owner). Detail: [78](78-pointing-and-limits.md).
 6. **The phases of this plan are built for an agent the person brings.** Proposed. No phase has the Worker call a model. Whether Menagerie should run one is open and under investigation (the owner's reply to decision 2). See "No phase here runs a model; whether Menagerie should is open".
 7. **A standing request is a field on the collection, run by the person's agent.** Proposed. A collection gains a `brief`: what belongs in it, from where, and how often to look. The collection page shows who last ran it, from the runs. Menagerie does not schedule anything in this plan.
 8. **One MCP App, after runs exist.** Proposed. A `ui://` resource that shows a run's result with its undo, attached to the results of the write tools. Plan 14's reopen condition for this is met on paper and not yet by a test.
 9. **Plan 14's "host, not a product" is overturned.** Taken by the owner on 2026-12-25, and further than this plan proposed: the apps are to be proper native apps, built all at once, later. This plan proposed system features around a web view. [76](76-native-apps.md) is the plan.
-10. **Plan 63 is built as written, after phases 1 and 2.** Proposed. Runs and limits add no tool, so they do not disturb its count.
+10. **Plan 63 is built as written, after phases 1 and 2.** Proposed. Runs and limits add no tool, so they do not disturb its count. The owner has not chosen this order (decision 1 for the owner).
 
 ## What others ship
 
@@ -137,7 +141,7 @@ So nothing in phases 1 and 2 has to wait for the investigation, and nothing in t
 
 ## Phases
 
-Order: 0, 1, 2, 3, 4, 5. The order of 1 and 2 against 3 is decision 1 for the owner, which is open. The native apps are built later as one effort; [76](76-native-apps.md) says what must be true first, and phases 1 to 3 here are among its conditions. Every exit test's script name or route that does not exist yet is a proposal.
+Proposed order: 0, 1, 2, 3, 4, 5. The owner has not chosen an order for 1 and 2 against 3 (decision 1 for the owner). Phases 1 and 2 are planned, in [77](77-agent-runs.md) and [78](78-pointing-and-limits.md), and are not scheduled: building either needs his word. Phase 3 is plan 63, which keeps its own status. The native apps are built later as one effort; [76](76-native-apps.md) says what must be true first, and phases 1 to 3 here are among its conditions. Every exit test's script name or route that does not exist yet is a proposal.
 
 ### Phase 0. Close what is finished, and fix the example link
 
@@ -151,24 +155,24 @@ Loop step: none; it restores the first visit and the record. Depends on nothing.
 
 ### Phase 1. A run is one entry a person can read and undo
 
-Loop step: shape and keep. Depends on nothing. Spans sessions; four PRs.
+Loop step: shape and keep. Depends on nothing. Planned in [77](77-agent-runs.md), not scheduled. The data model, the rule that assigns a run, what Undo does with each of the 61 writes an agent can make, the API fields, the interface with its copy, and six pull requests with an exit test each are there. In short:
 
-- 1.1 The run. A `run` row (person, client, started, last write, label, undone at) and a `run_id` on `activity`. The server assigns it by the idle rule in decision 1. Writes by a signed-in person in the web app get no run. One PR with a migration.
-- 1.2 Reading it. `collection_activity` gains grouping by run: one entry with counts by verb and the first few things, which the `Activity` schema's `targets` already allows. The collection page shows "Claude: added 14, noted 9, removed 2", opening to the rows. The bell gets one line per finished run on a collection the person owns. One PR.
-- 1.3 Undo. `restore` accepts a run. Adds are removed without going to Recently deleted, removals are restored, moves are reversed. For item-field edits (note, tags, status, metadata) the activity row's `attrs` records the prior value from this PR on, so only runs made after it are fully undoable. Reorders restore the order saved at the run's first reorder. A thing changed by a person after the run is skipped and listed. Spans sessions.
-- 1.4 Watching. While a collection page is visible, it asks for activity past its last `seq` on an interval and refetches on a change. The interval is a proposal of 5 seconds while a run is open and none otherwise. This amends the "Nothing polls" rule in `refresh.ts`. One PR.
-- 1.5 The five browser tests of plan 62 item 4.5, which are not built (no `test:e2e` script exists). A sixth covers this phase. Spans sessions.
+- 1.1 The run. A `run` row and a `run_id` on `activity`, assigned by the server, with a handle an agent may pass back. Writes by a signed-in person in the web app get no run.
+- 1.2 Reading it. `collection_activity` gains grouping by run: one entry with counts by verb and the first few things, which the `Activity` schema's `targets` already allows. The collection page shows "Claude added 14, noted 9, removed 2", opening to the rows. The bell gets a line when someone else's agent changes a collection the person owns.
+- 1.3 Undo. `restore` accepts a run. Each change is taken back if nobody has changed it since. A write that overwrites something records the value it replaced, in a table of its own, from that pull request on. What Undo removes goes to Recently deleted, and Put back undoes the Undo. An earlier version of this item removed added things outright and kept prior values in the activity row; plan 77 says why both changed.
+- 1.4 Watching. A visible collection page asks for changes on a timer, proposed as every 30 seconds, and every 5 while an agent is writing. This amends the "Nothing polls" rule in `refresh.ts`. An earlier version of this item asked nothing while no run was open, which left the page no way to learn that one had started.
+- 1.5 One browser test for this phase, with the `test:e2e` script it needs, which does not exist. The five browser tests of plan 62 item 4.5 are not built either; they stay with plan 62 and use the same script.
 
-**Exit test.** `npm test -w worker -- runs` passes a test that, with one agent token, adds three things and removes one through `/mcp`, reads one run with counts 3 and 1 from the grouped activity, calls `restore` with the run, and finds the collection's item IDs equal to the set before. `npm run test:e2e` passes a browser test that keeps a collection page open, makes the same writes from a second client, and sees the run's entry appear without a focus change.
+**Exit test.** `npm test -w worker -- runs` passes. It runs plan 77's Worker tests, among them a test that, with one agent token, adds three things and removes one through `/mcp`, reads one run with counts 3 and 1 from the grouped activity, calls `restore` with the run, and finds the collection's item IDs equal to the set before. `npm run test:e2e -- runs` passes a browser test that keeps a collection page open, makes the same writes from a second client, and sees the run's entry appear without a focus change.
 
 ### Phase 2. A person points an agent at what is on screen, and limits it
 
-Loop step: save and shape. 2.1 depends on nothing; 2.3 depends on 2.2. Spans sessions.
+Loop step: save and shape. 2.1 depends on nothing; 2.3 depends on 2.2. Planned in [78](78-pointing-and-limits.md), not scheduled. The exact text "Ask an agent" copies, the `contribute` role as a table, how every tool answers a limited agent, the consent screen, Settings, and five pull requests with an exit test each are there. In short:
 
-- 2.1 "Ask an agent" on a collection's More menu and the selection bar (`$handleAt.$slug.select.tsx`). It copies a request that names the collection by ID and title, the selected item IDs, and the MCP address, with room for the person's words. An "API" item beside it shows the same IDs as a `curl` line (#118). One PR.
-- 2.2 The `contribute` role (#117): add things, change or remove only your own. `roleFor`, the share sheet preset, the item routes, the spec. One PR.
-- 2.3 Limits. A connection or personal token may carry collections and a role for each. Settings shows each agent with what it can reach and its last run. Anything outside the list answers as it does for a stranger. Spans sessions.
-- 2.4 A thing's page lists the collections the viewer can see it in (#116), so "where is this kept" has an answer for a person and for `get_entity`. One PR.
+- 2.1 "Ask an agent" on a collection's More menu and the selection bar (`$handleAt.$slug.select.tsx`). It copies a request that names the collection by ID and title, the selected item IDs, and the MCP address, with room for the person's words. It copies titles and never a note's words. An "API" item beside it shows the same IDs as a `curl` line (#118).
+- 2.2 The `contribute` role (#117): add things, change or remove only your own. `roleFor`, the share sheet preset, the item routes, the spec.
+- 2.3 Limits. A connection or personal token may carry collections and a role for each, chosen on the consent screen. Settings shows each agent with what it can reach and its last run. Anything outside the list answers as it does for a stranger. Existing connections are not changed.
+- 2.4 A thing's page lists the collections the viewer can see it in (#116), so "where is this kept" has an answer for a person and for `get_entity`.
 
 **Exit test.** `npm test -w worker -- agent-limits` passes: a token limited to collection A with `contribute` adds to A (200), fails to change an item another person added to A (403), and gets 404 for collection B, which its person owns.
 
@@ -253,13 +257,23 @@ To decisions 1 to 3, in his words:
 
 What each changed here: 1, the two terms are defined in the Summary and the decision stays open; 2, the model question is recorded as open and no phase depends on it; 3, the native apps moved to [76](76-native-apps.md).
 
+### The owner's second replies, 2026-12-25
+
+Later the same day he was asked three things: how much of each item should be native in the apps; whether the small groundwork for the apps should start now; and whether runs and pointing should be built before plan 63's smaller tool set. In his words:
+
+> 1. keep things web based when they need it, like recipes,
+> 2. yes
+> 3. lets just do plans for run and pointing, but not do yet
+
+What each changed: 1 and 2 are plan 76's decisions 1 and 4 and are recorded there. 3 is this plan's decision 1. He did not choose an order against plan 63. He asked for plans of runs and pointing, which are [77](77-agent-runs.md) and [78](78-pointing-and-limits.md), and said not to build them yet.
+
 ### The decisions
 
-1. **Do runs and pointing come before plan 63?** Open. The owner asked what the two terms mean; they are now defined, with an example each, in the Summary. In short: a run is one agent request shown as one entry with one Undo, and pointing is handing an agent the IDs of what is on screen. Recommendation: yes. They add no tool, so plan 63's count is unaffected, and they are the difference a person can see. The alternative keeps decision 1 of plan 62 as taken: plan 63 first, and the six checks stay as they are until it lands.
+1. **Do runs and pointing come before plan 63?** Not taken. The owner first asked what the two terms mean; they are defined, with an example each, in the Summary. He then said, on 2026-12-25: "lets just do plans for run and pointing, but not do yet". So phases 1 and 2 are planned, in [77](77-agent-runs.md) and [78](78-pointing-and-limits.md), and are not scheduled, and building either needs his word. He chose no order against plan 63, and plan 63's own status is not changed by this. One consequence: plan 76's trigger waits for the exit tests of both phases, so the native apps cannot start until he has asked for both to be built. Recommendation, unchanged: build them before plan 63. They add no tool, so plan 63's count is unaffected, and they are the difference a person can see. The alternative keeps decision 1 of plan 62 as taken: plan 63 first, and the six checks stay as they are until it lands.
 2. **Does Menagerie run a model?** Answered 2026-12-25: not yet, and under investigation. No phase of this plan runs one. The inputs this plan has for the investigation: it needs a provider key, a cap per person and #122 first, and it moves the risk from text in saved pages onto Artifact. What would change here on a yes is listed in "No phase here runs a model; whether Menagerie should is open".
 3. **Is plan 14's "host, not a product" overturned?** Taken 2026-12-25: yes, as proper native apps, planned now and built all at once, later. This plan had recommended yes for the system features only, with rendering kept on the web. The plan is [76](76-native-apps.md), which puts its own decisions to the owner.
-4. **What can a newly connected agent reach?** Recommendation: everything the person can, as now, with the limit offered at connection and in Settings. The alternative, limited by default, is safer and makes the first request fail until the person grants a collection.
-5. **May an agent undo?** Recommendation: its own runs only. The alternative, undo in the web app only, is stricter than decision 4 of plan 62 needs, since undo is itself undoable by restoring.
+4. **What can a newly connected agent reach?** Recommendation: everything the person can, as now, with the limit offered at connection and in Settings. The alternative, limited by default, is safer and makes the first request fail until the person grants a collection. Plan 78 puts the choice on the consent screen and repeats this decision as its decision 2.
+5. **May an agent undo?** Recommendation: its own runs only. The alternative, undo in the web app only, is stricter than decision 4 of plan 62 needs, since undo is itself undoable by restoring. Plan 77 repeats this as its decision 3 and adds two of its own: who sees a run's label, and whether a collection's admin may undo another person's agent.
 6. **Who runs the `@menagerie` seed, and when?** Recommendation: the owner, before phase 1 starts. Until then 0.1 hides the link.
 7. **Apply for the Connected Apps Platform preview?** Recommendation: apply now. The Android work that uses it is in plan 76 and starts later; applying late delays Gemini by the length of the review, which is not known.
 8. **Close #225 and #226 with their unmet parts written in the closing comment?** Recommendation: yes. The alternative is to set HSTS at the zone and accept that the migration's row counts can no longer be reported.
@@ -279,7 +293,7 @@ Certain: the run does not exist. `grep -rn 'run_id\|batch_id\|changeset' worker/
 
 Gray:
 
-- The 10-minute idle rule will sometimes join two requests or split one. A label passed by the agent corrects it only when the agent passes one.
+- The 10-minute idle rule will sometimes join two requests or split one. The run ID an agent may pass back (plan 77) corrects it only for agents that pass it.
 - Undo of field edits depends on recording prior values, which starts at the PR that adds it.
 - Whether an MCP App may show a live Menagerie page is unknown.
 - Whether any host schedules a prompt reliably enough for a standing request is unknown; phase 4 is small because of that.
