@@ -1,12 +1,15 @@
 // The render page. Loaded on the render origin, inside a sandboxed iframe
-// on the product page or standing alone for an ephemeral link. It speaks
+// on the product page, at the top of an app's web view (host.js), or
+// standing alone for an ephemeral link. It speaks
 // itty-bitty's renderer contract: the renderer is a module that reads
 // `window.params.body` (and media_type, subtype, title) and uses `el` to
-// build DOM. Nothing here talks to the API: bytes arrive by postMessage or
-// in the fragment.
+// build DOM. Nothing here talks to the API: bytes arrive by postMessage, from
+// the app, or in the fragment.
 import { decodeLink, textOf } from "./link.js";
 import { lookup } from "../src/registry.js";
 import { el } from "../src/el.js";
+import { hostOf } from "./host.js";
+import { applyTokens, colorTokens } from "./tokens.js";
 
 // The same `el` the page-trusted modules import, so a module draws the same
 // DOM in either host. `el.trust` exists only here: a frame renderer that runs
@@ -44,19 +47,35 @@ function loadScript(src) {
 // second render reloads the frame.
 let handle = null;
 let rendered = false;
-const port = { post: (message) => parent.postMessage(message, "*") };
+const host = hostOf(window);
+const port = { post: host.post };
+// A frame's height is the document's, never less than the frame's own. An
+// app sizes its web view by it, so there it is the drawing's, which can also
+// come down: another thing, a wider screen.
+let told = null;
+function tellHeight() {
+  if (!host.app) return port.post({ resize: Math.ceil(document.documentElement.scrollHeight) });
+  const height = Math.ceil(document.body.getBoundingClientRect().bottom + window.scrollY);
+  if (height !== told) port.post({ resize: (told = height) });
+}
 let watching = false;
 function watchHeight() {
   if (watching || typeof ResizeObserver === "undefined") return;
   watching = true;
-  new ResizeObserver(() => port.post({ resize: Math.ceil(document.documentElement.scrollHeight) })).observe(document.body);
+  new ResizeObserver(tellHeight).observe(document.body);
 }
 
 export async function render(params) {
   // Embedded in the product, the page says `display`; standing alone (an
   // ephemeral link, the frame opened as a page), the drawing is the page.
   const full = { ...params, base: location.origin, frame: true, display: params.display ?? (window === window.parent ? "full" : "inline"), theme: params.theme === "dark" || params.theme === "light" ? params.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
-  if (handle) return handle.update(full);
+  if ("tokens" in params) full.tokens = colorTokens(params.tokens);
+  if (host.app || full.tokens) applyTokens(document.documentElement, full.tokens, full.theme);
+  if (handle) {
+    // An app's page is the whole view, so a new theme reaches the root too.
+    if (host.app) themeRoot(params.theme);
+    return handle.update(full);
+  }
   if (rendered) location.reload();
   rendered = true;
   const entry = await rendererFor(params.media_type, params.subtype);
@@ -67,11 +86,7 @@ export async function render(params) {
   window.params = { ...full, script: scriptUrl, origin: params.origin ?? null };
   if (params.title) document.title = params.title;
   document.body.dataset.mediaType = params.media_type;
-  // The product resolves light or dark and passes it; a renderer honors it
-  // through [data-theme] on the root (plans/09, Color). Absent, the frame
-  // follows the device.
-  if (params.theme === "light" || params.theme === "dark") document.documentElement.dataset.theme = params.theme;
-  else delete document.documentElement.dataset.theme;
+  themeRoot(params.theme);
   if (entry.style) await loadStyle(new URL(entry.style, location.origin).href);
   try {
     if (entry.source) {
@@ -89,21 +104,42 @@ export async function render(params) {
     showError("Renderer failed to load: " + scriptUrl);
   }
   watchHeight();
-  parent.postMessage({ rendered: true, media_type: params.media_type }, "*");
+  port.post({ rendered: true, media_type: params.media_type });
+}
+
+// The product resolves light or dark and passes it; a renderer honors it
+// through [data-theme] on the root (plans/09, Color). Absent, the frame
+// follows the device.
+function themeRoot(theme) {
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
 }
 
 function showError(message) {
   document.body.replaceChildren(el("p.render-error", message));
 }
 
-// Product page: bytes arrive by message. Only the embedding page may send
-// them; the frame checks nothing else because it holds no credentials.
-window.addEventListener("message", (e) => {
-  const d = e.data;
-  if (d?.hello && e.source === parent) return parent.postMessage({ ready: true }, "*");
-  if (!d || typeof d !== "object" || !("body" in d || "items" in d) || !d.media_type) return;
-  render({ ...d, origin: e.origin });
-});
+const drawable = (d) => Boolean(d) && typeof d === "object" && ("body" in d || "items" in d) && Boolean(d.media_type);
+
+if (host.app) {
+  // An app calls this itself, by evaluating script in the page's own frame,
+  // as it does for the share sheet (plans/16). Window messages go unheard: a
+  // site drawn here runs in a frame below, and could only be posting its own.
+  window.menagerie = {
+    receive(d) {
+      if (d?.hello) port.post({ ready: true });
+      else if (drawable(d)) render({ ...d, origin: null });
+    },
+  };
+} else {
+  // Product page: bytes arrive by message. Only the embedding page may send
+  // them; the frame checks nothing else because it holds no credentials.
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (d?.hello && e.source === parent) return port.post({ ready: true });
+    if (drawable(d)) render({ ...d, origin: e.origin });
+  });
+}
 
 // Ephemeral link: the fragment holds everything.
 async function fromFragment() {
@@ -117,4 +153,4 @@ async function fromFragment() {
 }
 fromFragment();
 window.addEventListener("hashchange", () => location.reload());
-parent.postMessage({ ready: true }, "*");
+port.post({ ready: true });
