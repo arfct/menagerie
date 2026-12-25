@@ -253,6 +253,52 @@
     ]
   },
   {
+    "operationId": "listChanges",
+    "method": "GET",
+    "path": "/me/changes",
+    "mount": "api",
+    "summary": "Which of the viewer's collections changed since a cursor",
+    "description": "For a client that keeps its own copy of a person's collections (plans/76).\nThe collections are those they own (Saved too), those shared with them by\nname, through a group, or with the Friends of someone who added them, and\nthe public ones they follow.\n\nCall it first with no cursor: `changed` is empty and `collections` names\neverything to read. Then call it with the last `cursor`, and while `more`\nis true call again at once. Read again each collection in `changed`. On the\nlast page `collections` names every one the person can open now: read any\nthe copy lacks, and drop any it holds that isn't named. A collection that\nwas deleted, or that the person can no longer open, is only left out, never\nnamed, and why is not said. Store the cursor once its page is applied.\n\nA collection counts as changed when activity is recorded on it: its items,\ntheir order, notes, tags, metadata, sources, and pictures, its own title and\nsettings, sharing, comments, and new hearts. Not counted: an edit to a\nthing's own record, picture, or links; a heart, comment, comparison, or\nranking taken back; a heart's emoji changed; a tier given in ranking; an\nemail invitation cancelled or a request for access declined; a private\nnote; what a deleted account leaves behind;\na person's new name or handle; a role that changes with a group or\nFriends while the collection stays open to them.\n",
+    "tags": [
+      "me"
+    ],
+    "tool": null,
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": false,
+    "params": [
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "The `cursor` of the previous response. Without it",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9]{1,15}$"
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "How many changed collections to a page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "default": 200
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "400",
+      "401"
+    ]
+  },
+  {
     "operationId": "getTypes",
     "method": "GET",
     "path": "/me/types",
