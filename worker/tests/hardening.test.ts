@@ -5,6 +5,7 @@ import migration from "../migrations/0024_link_token_hashed.sql?raw";
 import type { ApiEnv } from "../src/api";
 import type { Env } from "../workers/env";
 import { linkTokenMatches, readLinkToken, backfillLinkTokens } from "../src/access/linkToken";
+import { daily } from "../src/cron/daily";
 import { authRoutes } from "../src/auth/routes";
 import { createSession } from "../src/auth/session";
 import { authenticate } from "../src/auth/viewer";
@@ -118,6 +119,18 @@ describe("link keys", () => {
       expect(await linkTokenMatches(workerEnv, "entity", id, key)).toBe(true);
       expect(await readLinkToken(workerEnv, "entity", id)).toBe(key);
     }
+  });
+});
+
+describe("the daily cron and link keys", () => {
+  it("hashes keys still in clear, and without the secret leaves them working", async () => {
+    await env.DB.prepare("INSERT INTO link_token (resource_kind, resource_id, token, created_at) VALUES ('entity', 'CRON0', 'legacy-key-cron00000000', '2026-10-01T00:00:00.000Z')").run();
+    const clear = async () => (await env.DB.prepare("SELECT token FROM link_token WHERE resource_id = 'CRON0'").first<{ token: string | null }>())!.token;
+    expect((await daily({ ...workerEnv, SESSION_SECRET: undefined } as unknown as Env)).linkKeys).toBeNull();
+    expect(await clear()).toBe("legacy-key-cron00000000");
+    expect((await daily(workerEnv)).linkKeys).toEqual({ processed: 1, remaining: 0 });
+    expect(await clear()).toBeNull();
+    expect(await linkTokenMatches(workerEnv, "entity", "CRON0", "legacy-key-cron00000000")).toBe(true);
   });
 });
 

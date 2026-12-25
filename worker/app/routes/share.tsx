@@ -6,6 +6,7 @@ import { Icon } from "../components/Icon";
 import { LinkPreviewCard, ShareSaved } from "../components/ShareSheet";
 import { Wordmark } from "../components/Wordmark";
 import { titleHead } from "../lib/meta";
+import { useNonce } from "../lib/nonce";
 import { BRIDGE_SCRIPT, sendToHost, useHostAuth, useHostMessage } from "../lib/hostBridge";
 import { sharePageQuery } from "../lib/queries";
 
@@ -52,6 +53,7 @@ export const Route = createFileRoute("/share")({
 
 function Share() {
   const { signedIn, collections, origin } = Route.useLoaderData();
+  const nonce = useNonce();
   const { payload, source } = useHostMessage("share");
   // Safari frames act only on the payload's own first-party token (plans/41, #224).
   const auth = useHostAuth(signedIn, payload?.token, source);
@@ -106,7 +108,7 @@ function Share() {
 
   return (
     <main className="share-page page max-w-2xl pt-4">
-      <script dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BRIDGE_SCRIPT }} />
       <header className="mb-4 flex items-center gap-3">
         <Wordmark />
         <span className="grow" />
