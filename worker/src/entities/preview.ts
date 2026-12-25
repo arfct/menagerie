@@ -158,6 +158,14 @@ export async function hashPreview(env: Env, row: EntityRow, fetcher: typeof fetc
   else if (offered) await offerPicture(env, row, offered, origin, fetcher);
 }
 
+/**
+ * The picture a caller sent, when it may be offered (#134): a shared row
+ * (scope '') that already existed takes its picture from its own data, its
+ * page, or a resolver, so a later writer cannot set it for everyone.
+ */
+export const callerPicture = (stored: { entity: Pick<EntityRow, "scope">; created: boolean }, image?: string | null): string | null =>
+  stored.created || stored.entity.scope !== "" ? (image ?? null) : null;
+
 /** Queues the preview behind the response; `origin` says where an offered picture came from (plans/38). */
 export function schedulePreview(env: Env, ctx: Pick<ExecutionContext, "waitUntil"> | undefined, row: EntityRow, image?: string | null, origin: PictureOrigin = "client"): void {
   if (!ctx) return;
