@@ -14,7 +14,7 @@ const out = path.resolve(here, "../render/public");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, "r"), { recursive: true });
 
-cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/render\.js$|link\.d\.ts$/.test(src) });
+cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/(render|host|tokens)\.js$|link\.d\.ts$/.test(src) });
 // Classic itty-bitty scripts, when any are vendored (src/README.md, Legacy itty-bitty scripts).
 if (existsSync(path.join(here, "vendor"))) cpSync(path.join(here, "vendor"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$|README\.md$/.test(src) });
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
@@ -55,7 +55,7 @@ writeFileSync(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Menagerie</title>
-<style>html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#fafaf9;color:#1c1917}@media(prefers-color-scheme:dark){html,body{background:#0c0a09;color:#f5f5f4}}</style>
+<style>html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--md-surface,#fafaf9);color:var(--md-on-surface,#1c1917)}@media(prefers-color-scheme:dark){html,body{background:var(--md-surface,#0c0a09);color:var(--md-on-surface,#f5f5f4)}}:where(html[data-tokens]) a{color:var(--md-primary)}</style>
 <body>
 <script type="module" src="/render.js"></script>
 `,
