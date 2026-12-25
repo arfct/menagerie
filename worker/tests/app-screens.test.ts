@@ -138,3 +138,17 @@ it("keeps an app's token away from tokens, email addresses, and emptying Recentl
   expect((await run(headers, "listEmails")).status).toBe(403);
   expect((await run(headers, "emptyDeleted")).status).toBe(403);
 });
+
+describe("webhooks", () => {
+  it.each(["ios", "android"] as const)("refuses the %s app's token, and still takes the person's own session", async (name) => {
+    const p = await makePerson(`hooks-${name}`);
+    const app = await appToken(p.id, name);
+    const body = { url: "https://example.com/hook" };
+    expect((await call("POST", "/webhooks", { headers: app, body })).status).toBe(403);
+    const made = await call("POST", "/webhooks", { headers: p.headers, body });
+    expect(made.status, made.text).toBe(201);
+    const id = (made.json as { id: string }).id;
+    expect((await call("DELETE", `/webhooks/${id}`, { headers: app })).status).toBe(403);
+    expect((await call("DELETE", `/webhooks/${id}`, { headers: p.headers })).status).toBe(204);
+  });
+});
