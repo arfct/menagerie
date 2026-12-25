@@ -205,3 +205,40 @@ describe("GET /me/changes", () => {
     expect(steps.filter((d) => /\(resource_kind=\?\)|\(principal_kind=\?\)/.test(d))).toEqual([]);
   });
 });
+
+describe("edits to an item that wrote no activity row", () => {
+  it.each([
+    ["its source", { source: { name: "A friend" } }],
+    ["its picture", { image: "https://images.example.com/a.jpg" }],
+    ["back to the thing's own picture", { link: null }],
+  ])("reports the collection when an item changes %s", async (_what, body) => {
+    const a = await makePerson("ada");
+    const id = await list(a, "Items");
+    const item = await addNote(a, id, "thing");
+    const { cursor } = await changes(a.headers);
+    await ok("PATCH", `/collections/${id}/items/${item}`, a, body);
+    expect((await changes(a.headers, cursor)).changed).toEqual([id]);
+  });
+
+  it("reports the collection when an item changes section", async () => {
+    const a = await makePerson("ada");
+    const id = await list(a, "Items", { sections: [{ id: "one" }, { id: "two" }] });
+    const item = await addNote(a, id, "thing");
+    const { cursor } = await changes(a.headers);
+    await ok("PATCH", `/collections/${id}/items/${item}`, a, { section: "two" });
+    const next = await changes(a.headers, cursor);
+    expect(next.changed).toEqual([id]);
+    // The section it is already in moves nothing.
+    await ok("PATCH", `/collections/${id}/items/${item}`, a, { section: "two" });
+    expect((await changes(a.headers, next.cursor)).changed).toEqual([]);
+  });
+
+  it("reports the collection when many items change source", async () => {
+    const a = await makePerson("ada");
+    const id = await list(a, "Items");
+    const item = await addNote(a, id, "thing");
+    const { cursor } = await changes(a.headers);
+    await ok("POST", `/collections/${id}/items/update`, a, { item_ids: [item], source: { name: "A friend" } });
+    expect((await changes(a.headers, cursor)).changed).toEqual([id]);
+  });
+});

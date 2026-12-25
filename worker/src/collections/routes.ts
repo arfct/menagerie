@@ -596,7 +596,10 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
     // To the end of that section (plans/30).
     if (body.section && !sectionsOf(parseBody(r.row)).some((sec) => sec.id === body.section)) return c.json({ error: "invalid", message: "No such section" }, 400);
     const col = sectionColumn(parseBody(r.row), body.section);
-    if (col !== item.section) updated = (await appendToSection(c.env, r.row.id, [item.id], col))[0] ?? updated;
+    if (col !== item.section) {
+      updated = (await appendToSection(c.env, r.row.id, [item.id], col))[0] ?? updated;
+      await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "reordered", targetKind: "entity", targetId: item.to_id!, attrs: { section: body.section ?? null } });
+    }
   }
   if ("cover" in body) {
     const current = parseBody(r.row).cover_entity_id ?? null;
@@ -610,6 +613,9 @@ collections.patch("/:id/items/:item_id", validated("updateItem"), requireScope("
   if ("note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", targetKind: "entity", targetId: item.to_id! });
   if ("tags" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", targetKind: "entity", targetId: item.to_id!, attrs: { tags: normalizeTags(body.tags) } });
   if (metadata !== undefined) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "described", targetKind: "entity", targetId: item.to_id!, attrs: { names: Object.keys(metadata ?? {}) } });
+  // The rest of an item's own fields, so exports, webhooks, and GET /me/changes see them change.
+  const fields = (["source", "image", "link"] as const).filter((k) => k in body);
+  if (fields.length) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", targetKind: "entity", targetId: item.to_id!, attrs: { fields } });
   return c.json((await serializeItems(c.env, c.var.viewer, [updated]))[0]);
 });
 
@@ -772,6 +778,7 @@ collections.post("/:id/items/update", validated("updateItems"), requireScope("wr
   if (updated && "note" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "noted", attrs: { count: updated } });
   if (updated && ("tags" in body || adjusting)) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "tagged", attrs: { count: updated, ...("tags" in body ? { tags: normalizeTags(body.tags) } : { added: normalizeTags(body.add_tags), removed: normalizeTags(body.remove_tags) }) } });
   if (updated && describing) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "described", attrs: { count: updated, names: Object.keys(body.metadata ?? body.merge_metadata ?? {}) } });
+  if (updated && "source" in body) await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer, verb: "changed", attrs: { count: updated, fields: ["source"] } });
   return c.json({ updated, skipped });
 });
 

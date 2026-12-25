@@ -3960,7 +3960,7 @@ components:
         collection: { oneOf: [{ $ref: "#/components/schemas/CollectionSummary" }, { type: "null" }] }
         actor: { oneOf: [{ $ref: "#/components/schemas/Person" }, { type: "null" }] }
         via: { type: [string, "null"], description: Client name when the write came through an agent. }
-        verb: { type: string, description: "added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared." }
+        verb: { type: string, description: "added, removed, reordered, noted, tagged, described (attrs.names: the metadata names set, plans/72), changed (attrs.was: the thing an item held before; attrs.fields: the item's source, image, or link), marked (attrs.kind: want, done, own), commented, edited_comment, liked, reacted, granted, revoked, transferred, renamed, changed_cover (attrs.cover_entity_id, null for the mosaic), created, deleted, followed, compared." }
         target: { oneOf: [{ $ref: "#/components/schemas/Entity" }, { type: "null" }] }
         targets: { type: array, items: { $ref: "#/components/schemas/Entity" }, description: "For a change to many things at once, the first few of them (plans/24)." }
         attrs: { type: object }
