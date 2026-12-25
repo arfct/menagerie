@@ -44,7 +44,7 @@ class OAuthFlowTest {
         assertEquals("https://menagerie.fyi/clients/android.json", q["client_id"])
         assertEquals("https://menagerie.fyi/oauth/app", q["redirect_uri"])
         assertEquals("code", q["response_type"])
-        assertEquals("read write:collections", q["scope"])
+        assertEquals("read write:collections write:social share", q["scope"])
         assertEquals("https://menagerie.fyi/mcp", q["resource"])
         assertEquals("S256", q["code_challenge_method"])
         assertEquals(OAuthFlow.challenge(auth.verifier), q["code_challenge"])

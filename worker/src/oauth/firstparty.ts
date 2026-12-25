@@ -49,6 +49,9 @@ export function firstPartyMetadata(env: Env, name: FirstPartyClient): ClientMeta
     ios: [app],
     android: [app],
   };
+  // The apps' own screens comment, heart, and share (plans/76); the extension only saves.
+  const appScope = "read write:collections write:social share";
+  const scopes: Record<FirstPartyClient, string> = { extension: "read write:collections", ios: appScope, android: appScope };
   return {
     client_id: firstPartyClientId(env, name),
     client_name: names[name],
@@ -58,7 +61,7 @@ export function firstPartyMetadata(env: Env, name: FirstPartyClient): ClientMeta
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: "none",
-    scope: "read write:collections",
+    scope: scopes[name],
     software_id: `menagerie-${name}`,
   };
 }
