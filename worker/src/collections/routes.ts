@@ -11,7 +11,7 @@ import { canSeeEntity } from "../entities/access";
 import { resolveHint } from "../resolvers";
 import type { Hint } from "../resolvers/types";
 import { bodyText, bytesFromInput } from "../entities/routes";
-import { previewOf, schedulePreview } from "../entities/preview";
+import { callerPicture, previewOf, schedulePreview } from "../entities/preview";
 import { savePeople } from "../entities/recast-people";
 import { getEntity, identityWarning, InvalidEntity, putEntity, readBytes } from "../entities/store";
 import { carryStatements } from "../entities/carry";
@@ -431,7 +431,7 @@ export async function settleItem(env: ApiEnv["Bindings"], viewer: Viewer, input:
     if (!bytes) return { candidates: [] };
     try {
       const result = await putEntity(env, { mediaType: entity.media_type, subtype: entity.subtype ?? null, bytes, title: entity.title ?? null, aliases: entity.aliases ?? [], ownerId: viewer.personId });
-      schedulePreview(env, ctx, result.entity, entity.image);
+      schedulePreview(env, ctx, result.entity, callerPicture(result, entity.image));
       await savePeople(env, ctx, result.entity, viewer.personId);
       schedulePage(env, ctx, result.entity, result.created ? (entity.aliases ?? []) : undefined);
       return { entityId: result.entity.id };

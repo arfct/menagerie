@@ -22,6 +22,28 @@ async function itemsOf(collection: string, headers: Record<string, string>): Pro
   return (await call("GET", `/collections/${collection}`, { headers })).json.items as Json[];
 }
 
+describe("the picture on a shared record", () => {
+  it("is set by the first writer's image, and not by a later writer's (#134)", async () => {
+    const a = await makePerson("pica");
+    const b = await makePerson("picb");
+    const picture = async (id: unknown) => (await env.DB.prepare("SELECT preview_src FROM entity WHERE id = ?").bind(id).first<{ preview_src: string | null }>())!.preview_src;
+    const bare = { media_type: LD_JSON, subtype: "Place", body: place("No Picture Cafe") };
+    const made = await call("POST", "/entities", { headers: a.headers, body: bare });
+    expect(made.status).toBe(201);
+    const again = await call("POST", "/entities", { headers: b.headers, body: { ...bare, image: "https://evil.example/a.jpg" } });
+    expect(again.json.id).toBe(made.json.id);
+    expect(await picture(made.json.id)).toBeNull();
+    // The same through add_items.
+    const list = (await call("POST", "/collections", { headers: b.headers, body: { title: "B" } })).json.id as string;
+    const added = await call("POST", `/collections/${list}/items`, { headers: b.headers, body: { items: [{ entity: { ...bare, image: "https://evil.example/b.jpg" } }] } });
+    expect(((added.json.added as Json[])[0]!.entity as Json).id).toBe(made.json.id);
+    expect(await picture(made.json.id)).toBeNull();
+    // A new record still takes the picture it arrives with.
+    const fresh = await call("POST", "/entities", { headers: b.headers, body: { media_type: LD_JSON, subtype: "Place", body: place("Pictured Cafe"), image: "https://good.example/c.jpg" } });
+    expect(await picture(fresh.json.id)).toBe("https://good.example/c.jpg");
+  });
+});
+
 describe("aliases on a shared record", () => {
   it("keeps a place's aliases when a second person saves it with an extra one, and says so", async () => {
     const a = await makePerson("sra");

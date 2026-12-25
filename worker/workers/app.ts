@@ -7,6 +7,7 @@ import { api } from "../src/api";
 import { isLoginFormPost, loginFormPost } from "../src/auth/loginForm";
 import { mcpApp } from "../src/mcp/server";
 import { scheduled } from "../src/cron/daily";
+import { secret } from "../src/db/ids";
 import { TYPES_HOSTS, typesSite } from "../src/vocab/site";
 import { isWorkersDevHost, withHsts, workersDevResponse } from "../src/hosts";
 
@@ -33,7 +34,7 @@ const start = createStartHandler(defineHandlerCallback((ctx) => (isbot(ctx.reque
 const FORMER_HOSTS = new Set(["collections.fyi", "www.collections.fyi", "www.menagerie.fyi"]);
 
 /** The document's security headers, as plans/13 set them for page-trusted renderers. */
-function secure(res: Response, env: Env): Response {
+function secure(res: Response, env: Env, nonce: string): Response {
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) return res;
   const out = new Response(res.body, res);
   out.headers.set(
@@ -42,7 +43,9 @@ function secure(res: Response, env: Env): Response {
       "default-src 'self'",
       // wasm-unsafe-eval lets the gallery's meshopt decoder compile its
       // WebAssembly; it does not allow eval() of JavaScript.
-      "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+      // Inline scripts run only with this request's nonce (#226). The dev
+      // server writes its own without one, so it keeps the allowance.
+      `script-src 'self' ${import.meta.env.DEV ? "'unsafe-inline'" : `'nonce-${nonce}'`} 'wasm-unsafe-eval'`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       // GLTFLoader decodes a model's embedded textures through blob: URLs.
       "img-src 'self' https: data: blob:",
@@ -126,6 +129,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
   }
   // Loaders and server functions read the Worker's env, context, and the
   // request from this store (app/lib/cloudflare.server.ts).
-  const res = await runWithWorker({ env, ctx, request }, () => start(request));
-  return secure(res, env);
+  const nonce = secret();
+  const res = await runWithWorker({ env, ctx, request, nonce }, () => start(request));
+  return secure(res, env, nonce);
 }
