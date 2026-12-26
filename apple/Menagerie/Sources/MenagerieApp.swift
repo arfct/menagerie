@@ -5,6 +5,11 @@ struct MenagerieApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // AsyncImage loads through this, so pictures seen once draw with no connection.
+        URLCache.shared = URLCache(memoryCapacity: 64 << 20, diskCapacity: 512 << 20)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
