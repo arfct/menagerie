@@ -1,3 +1,4 @@
+import { pageTheme } from "./page-theme.js";
 // <feedback-widget product="…" relay="https://feedback.example.com">
 //
 // The feedback sheet for web pages. Two ways in:
@@ -16,17 +17,27 @@
 //
 // <feedback-widget> uses its relay attribute or the origin serving /v1/feedback.js.
 // On a screenshot, a tap places a numbered comment and a drag comments on an
-// area; tapping a comment revises or removes it. The message field below is for
-// the whole screen, and Draw holds the pen, box and redaction tools. One send is
+// area; placing another pin moves the current draft. The same field starts as
+// a whole-screen message. Draw holds the pen, box and redaction tools. One send is
 // one report. The sheet opens on the product's reviewMode: the comment tool
 // unless the relay says markup, which opens on the pen. mode="pins" or
 // mode="markup" changes only that opening tool, never where a report goes.
 // The local attribute uses the disk-backed local server without GitHub sign-in.
-// Events: `feedback-sent` (detail: { issue, number, title, as, review? }).
+// With a signed-in sender who can push and a product assignee in the relay's
+// settings, holding Send (or right-clicking it) opens a menu: Send, or Send and
+// assign, which files the issue assigned to that login.
+// Events: `feedback-sent` (detail: { issue, number, title, as, review?, assignee?, assigned? }, or
+// { entry, number, title, as: "inbox", screenshot } when the product keeps reports in the relay's inbox).
 //
 // Types for TypeScript apps are in feedback.d.ts beside this file. The file
 // itself passes `checkJs` with `strict`, so copying it into a TS app is clean.
 
+// Every string the widget's inbox sent state shows. Replace the copy here, in one edit.
+const INBOX_COPY = {
+  label: "Feedback sent",
+  /** @param {number} number @param {boolean} signedIn */
+  sent: (number, signedIn) => signedIn ? `Report ${number}. If it becomes an issue, you are mentioned there.` : `Report ${number}.`,
+};
 
 /** @typedef {{ x: number, y: number }} Point */
 /** A screenshot comment: a point, or a region when it has a size. Normalized 0..1. @typedef {{ x: number, y: number, w?: number, h?: number, text: string }} Note */
@@ -48,9 +59,16 @@ function scoped(key, origin) {
 }
 const MAX_IMAGE_BYTES = 9.5 * 1024 * 1024;
 const INK = "#ff3b30";
-const NOTE_INK = "#263eb5";
+// The theme: the accent fills comment markers and the sheet's filled buttons, and the on-accent colour is
+// their text and edge. A page sets --revision-accent and --revision-on-accent on the widget or any ancestor.
+// The defaults are Revision lime and ink. Lime alone has a contrast near 1.2 to 1 on white, so every accent
+// fill keeps an on-accent edge.
+const NOTE = "#c6ff00";
+const NOTE_EDGE = "#0b0d12";
 // A press that moves less than this many CSS pixels is a tap, not a drag.
 const TAP_SLOP = 8;
+// Holding Send this long opens its menu instead of sending.
+const LONG_PRESS_MS = 500;
 const MAX_NOTES = 20;
 const MAX_NOTE_CHARS = 3000;
 
@@ -92,10 +110,9 @@ function absorbSignIn() {
 }
 
 const STYLE = `
-:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE_INK}; }
-@media (prefers-color-scheme: dark) {
-  :host { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #98989d; --fb-line: #3a3a3c; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; }
-}
+:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-radius: 14px; --fb-note: var(--revision-accent, ${NOTE}); --fb-note-edge: var(--revision-on-accent, ${NOTE_EDGE}); }
+:host([data-feedback-page-theme="light"]) { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #ababaf; --fb-line: #48484b; --fb-stage: #27282b; color-scheme: dark; }
+:host([data-feedback-page-theme="dark"]) { --fb-stage: #e9e9ed; color-scheme: light; }
 dialog { box-sizing: border-box; width: min(560px, 100vw - 32px); max-height: calc(100svh - 32px); padding: 0; border: none; border-radius: var(--fb-radius);
   background: var(--fb-bg); color: var(--fb-fg); font: 15px/1.4 system-ui, -apple-system, sans-serif; overflow: hidden; }
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
@@ -112,7 +129,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
 button { box-sizing: border-box; min-height: 44px; font: inherit; color: inherit; background: none; border: 1px solid var(--fb-line); border-radius: 8px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, textarea:focus-visible, canvas:focus-visible { outline: 2px solid var(--fb-fg); outline-offset: 2px; }
-button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--fb-fg); color: var(--fb-bg); border-color: var(--fb-fg); }
+button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--fb-note); color: var(--fb-note-edge); border-color: var(--fb-note-edge); }
 button:disabled { opacity: 0.4; cursor: default; }
 .close { min-width: 44px; padding: 0; border: none; font-size: 22px; line-height: 1; }
 .stage { position: relative; border: 1px solid var(--fb-line); border-radius: 8px; overflow: hidden; background: var(--fb-line); }
@@ -124,28 +141,37 @@ button:disabled { opacity: 0.4; cursor: default; }
 .draw-tools { display: contents; }
 textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
-.note-editor { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--fb-note); border-radius: 10px; }
+.composer { display: grid; gap: 8px; }
+.note-editor { display: grid; gap: 8px; padding: 10px; margin: 5px; border: 1.5px solid var(--fb-note-edge); border-radius: 6px; box-shadow: 0 0 0 3px var(--fb-note), 0 0 0 4.5px var(--fb-note-edge); }
 .note-editor label { font-weight: 600; }
 .note-editor textarea { height: 72px; }
 .editor-actions { display: flex; gap: 8px; }
 .note-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .note-list li { display: flex; align-items: center; gap: 8px; }
 .note-list li.active { font-weight: 600; }
-.num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; background: var(--fb-note); color: #fff; font-weight: 700; font-size: 13px; }
-.num.area { border-radius: 6px; }
+.num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; box-sizing: border-box; border: 1.5px solid var(--fb-note-edge); background: var(--fb-note); color: var(--fb-note-edge); font-weight: 700; font-size: 13px; }
+.num.area { border-radius: 3px; }
 .note-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-list button { font-size: 13px; }
 .marks { position: absolute; inset: 0; pointer-events: none; }
-.region { position: absolute; box-sizing: border-box; border: 2px solid var(--fb-note); border-radius: 4px; background: rgb(38 62 181 / 0.12); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
-.region.active { background: rgb(38 62 181 / 0.22); }
+/* Ink, lime, ink: the lime line keeps an ink edge on both sides, so it reads on any screenshot. */
+.region { position: absolute; box-sizing: border-box; border: 3px solid var(--fb-note); background: color-mix(in srgb, var(--fb-note) 10%, transparent); box-shadow: 0 0 0 1.5px var(--fb-note-edge), inset 0 0 0 1.5px var(--fb-note-edge); }
+.region.active { background: color-mix(in srgb, var(--fb-note) 22%, transparent); }
 /* A 44px target around a 28px dot; a region's badge sits on its top-left corner. */
 .mark { position: absolute; width: 44px; min-height: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; background: none; }
-.mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50%; background: var(--fb-note); color: #fff; font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
-.mark.area span { border-radius: 7px; }
-.mark.active span { box-shadow: 0 0 0 3px #ffd60a, 0 1px 4px rgb(0 0 0 / 0.4); }
+.mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--fb-note-edge); border-radius: 50%; background: var(--fb-note); color: var(--fb-note-edge); font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 4px rgb(0 0 0 / 0.4); }
+.mark.area span { border-radius: 3px; }
+/* The comment being edited: a second lime band and ink edge round the marker. */
+.mark.active span { box-shadow: 0 0 0 3px var(--fb-note), 0 0 0 5px var(--fb-note-edge), 0 1px 4px 5px rgb(0 0 0 / 0.4); }
 .sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
 .sender button { font-size: 13px; }
-.primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; }
+.primary { background: var(--fb-note); color: var(--fb-note-edge); border-color: var(--fb-note-edge); padding: 10px; font-weight: 600; }
+/* Long-pressing Send opens its menu above the button. */
+.send { position: relative; display: grid; }
+.send .primary { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.send-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--fb-line); border-radius: 10px; background: var(--fb-bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); }
+.send-menu button { border: none; text-align: left; }
+.send-menu button:hover, .send-menu button:focus-visible { background: var(--fb-line); }
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status:empty { display: none; }
 .done p { margin: 0; }
@@ -157,7 +183,7 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .surface form { height: 100%; padding: 0; overflow: hidden; }
 .surface .compose { height: 100%; gap: 0; grid-template-columns: minmax(0, 1fr) min(24rem, 40vw); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage header" "stage panel"; }
 .surface .compose > header { padding: max(12px, env(safe-area-inset-top)) 16px 4px; background: var(--fb-bg); }
-.surface .stage { display: grid; place-items: center; min-height: 0; border: 0; border-radius: 0; background: #27282b; container-type: size; }
+.surface .stage { display: grid; place-items: center; min-height: 0; border: 0; border-radius: 0; background: var(--fb-stage, #27282b); container-type: size; }
 .surface .frame { width: min(calc(100cqw - 32px), calc((100cqh - 32px) * var(--frame-ratio))); aspect-ratio: var(--frame-ratio); }
 .surface .panel { overflow-y: auto; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
 @media (max-width: 720px) {
@@ -204,19 +230,23 @@ const TEMPLATE = `
             <button type="button" data-action="undo" disabled>Undo</button>
           </span>
         </div>
-        <div class="note-editor" hidden>
-          <label for="fb-point">Comment 1</label>
-          <textarea id="fb-point" maxlength="${MAX_NOTE_CHARS}" enterkeyhint="done"></textarea>
-          <div class="editor-actions">
+        <div class="composer">
+          <label for="fb-message" class="visually-hidden">Message about the whole screen</label>
+          <textarea id="fb-message" placeholder="What happened?" maxlength="5000" enterkeyhint="done"></textarea>
+          <div class="editor-actions" hidden>
             <button type="button" data-action="save-note">Save</button>
             <button type="button" data-action="remove-note">Remove</button>
           </div>
         </div>
         <ol class="note-list" aria-label="Comments on the screenshot" hidden></ol>
-        <label class="visually-hidden" for="fb-message">Message about the whole screen</label>
-        <textarea id="fb-message" placeholder="What happened?" maxlength="5000"></textarea>
         <p class="status" role="status"></p>
-        <button type="submit" class="primary">Save review</button>
+        <div class="send">
+          <div class="send-menu" role="menu" aria-label="Send options" hidden>
+            <button type="button" role="menuitem" data-action="send"></button>
+            <button type="button" role="menuitem" data-action="send-assign"></button>
+          </div>
+          <button type="submit" class="primary">Save review</button>
+        </div>
         <div class="sender"></div>
       </div>
     </div>
@@ -255,12 +285,26 @@ class FeedbackWidget extends HTMLElement {
   #editing = -1;
   /** Whether the note in the editor was placed just now, so cancelling discards it. */
   #fresh = false;
+  #wholeMessage = "";
   /** The keyboard cursor, normalized. */
   #cursor = { x: 0.5, y: 0.5 };
   #showCursor = false;
   /** A press with the comment tool: a tap until it moves past TAP_SLOP, then a region. @type {{ id: number, x: number, y: number, at: Point, region: Note | null } | null} */
   #press = null;
   #opening = false;
+  /** The login "Send and assign" assigns to, from the relay's settings. @type {string | null} */
+  #assignee = null;
+  /** Whether the signed-in sender can push to the product's repo, from whoami. */
+  #canWrite = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  #holdTimer = null;
+  /** Set when a long press opened the menu, so the click that ends the press doesn't send. */
+  #held = false;
+
+  /** Send and assign needs a signed-in sender who can push; the relay checks again. */
+  get #canAssign() {
+    return !this.#local && Boolean(this.#assignee) && this.#canWrite && Boolean(storage.get(this.#tokenKey));
+  }
 
   get #local() { return this.hasAttribute("local"); }
   get #review() {
@@ -323,10 +367,11 @@ class FeedbackWidget extends HTMLElement {
       session.set(this.#draftKey, null);
     }
     const submit = this.#$(".compose .primary");
-    submit.textContent = this.#review ? "Save review" : "Send";
+    submit.textContent = this.#sendLabel;
     submit.disabled = !this.#relay;
     if (!this.#relay) this.#status(this.#local ? "Set the relay to your local feedback server’s loopback URL." : "Set the widget’s relay attribute to the feedback server’s URL.");
     this.#renderSender();
+    this.dataset.feedbackPageTheme = pageTheme();
     dialog.showModal();
     this.#redraw();
     // On touch screens, focusing the field would raise the keyboard before the tester has looked at the screenshot.
@@ -337,11 +382,30 @@ class FeedbackWidget extends HTMLElement {
   }
 
   close() {
+    this.#closeMenu();
     this.#$("dialog").close();
+  }
+
+  get #sendLabel() { return this.#review ? "Save review" : "Send"; }
+
+  #openMenu() {
+    if (!this.#canAssign || this.#sending) return;
+    const menu = this.#$(".send-menu");
+    menu.querySelector('[data-action="send"]').textContent = this.#sendLabel;
+    menu.querySelector('[data-action="send-assign"]').textContent = `${this.#sendLabel} and assign to @${this.#assignee}`;
+    menu.hidden = false;
+    menu.querySelector('[data-action="send-assign"]').focus({ preventScroll: true });
+  }
+
+  #closeMenu() {
+    if (this.#holdTimer) clearTimeout(this.#holdTimer);
+    this.#holdTimer = null;
+    this.#$(".send-menu").hidden = true;
   }
 
   async #loadSettings() {
     this.#defaultMode = "pins";
+    this.#assignee = null;
     if (this.#local || !this.#relay) return;
     const query = new URLSearchParams({ product: this.getAttribute("product") || "" });
     try {
@@ -349,6 +413,7 @@ class FeedbackWidget extends HTMLElement {
       if (res.ok) {
         const settings = await res.json();
         this.#defaultMode = settings.reviewMode === "markup" ? "markup" : "pins";
+        this.#assignee = typeof settings.assignee === "string" && settings.assignee ? settings.assignee : null;
       }
     } catch { /* Without settings the sheet opens on pins. */ }
   }
@@ -356,6 +421,12 @@ class FeedbackWidget extends HTMLElement {
   async #captureDefault() {
     if (this.capture) return await this.capture();
     const { domToBlob } = await import("modern-screenshot");
+    // modern-screenshot waits for every image on the page to load, and a lazy
+    // image below the fold never starts, so each would hold the capture for
+    // the library's 30-second timeout. Its clones load eagerly anyway.
+    for (const img of document.querySelectorAll("img")) {
+      if (img.loading === "lazy" && !img.complete) img.loading = "eager";
+    }
     // A viewport-sized render with the page shifted up by the scroll offset:
     // content lands where the tester saw it, and fixed elements (a rail, a
     // header) stay at their viewport positions instead of the page's top.
@@ -398,6 +469,7 @@ class FeedbackWidget extends HTMLElement {
     this.#press = null;
     this.#showCursor = false;
     this.#cursor = { x: 0.5, y: 0.5 };
+    if (this.#editing < 0) this.#wholeMessage = this.#$("#fb-message").value;
     this.#hideEditor();
     const image = this.#image;
     const canvas = this.#$("canvas");
@@ -421,11 +493,15 @@ class FeedbackWidget extends HTMLElement {
     this.#$("dialog").removeAttribute("aria-label");
     this.#$(".compose").hidden = false;
     this.#$(".done").hidden = true;
+    this.#editing = -1;
+    this.#wholeMessage = "";
     this.#$("#fb-message").value = "";
     this.#status("");
     this.#sending = false;
     this.#$(".compose .primary").disabled = false;
     this.#$('[data-action="undo"]').disabled = true;
+    this.#closeMenu();
+    this.#held = false;
   }
 
   #bind() {
@@ -443,19 +519,62 @@ class FeedbackWidget extends HTMLElement {
       if (action === "undo") this.#undo();
       if (action === "sign-in") this.#signIn();
       if (action === "sign-out") this.#signOut();
+      if (action === "send" || action === "send-assign") {
+        this.#closeMenu();
+        this.#send(action === "send-assign");
+      }
       if (action === "capture-screen") this.#captureScreen().then((b) => this.#setImage(b)).catch(() => this.#status("The screen wasn't captured."));
     });
     this.#$("form").addEventListener("submit", /** @param {SubmitEvent} e */ (e) => {
       e.preventDefault();
-      this.#send();
+      this.#send(false);
+    });
+    // A tap sends. A long press, a right-click or the context-menu key opens the menu with Send and assign.
+    const submit = this.#$(".compose .primary");
+    submit.addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => {
+      this.#held = false;
+      if (!this.#canAssign || e.button !== 0) return;
+      this.#holdTimer = setTimeout(() => {
+        this.#holdTimer = null;
+        this.#held = true;
+        this.#openMenu();
+      }, LONG_PRESS_MS);
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
+      submit.addEventListener(type, () => {
+        if (this.#holdTimer) clearTimeout(this.#holdTimer);
+        this.#holdTimer = null;
+      });
+    }
+    submit.addEventListener("click", /** @param {MouseEvent} e */ (e) => {
+      if (!this.#held) return;
+      this.#held = false;
+      e.preventDefault();
+    });
+    submit.addEventListener("contextmenu", /** @param {MouseEvent} e */ (e) => {
+      if (!this.#canAssign) return;
+      e.preventDefault();
+      this.#openMenu();
+    });
+    // A press anywhere outside the menu and the button closes it.
+    this.#$("dialog").addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      if (!target.closest(".send")) this.#closeMenu();
     });
     // Escape closes an open comment before it closes the sheet.
     this.#$("dialog").addEventListener("cancel", /** @param {Event} e */ (e) => {
+      if (!this.#$(".send-menu").hidden) {
+        e.preventDefault();
+        this.#closeMenu();
+        submit.focus();
+        return;
+      }
       if (this.#editing < 0) return;
       e.preventDefault();
       this.#cancelEditor();
     });
-    this.#$("#fb-point").addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+    this.#$("#fb-message").addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+      if (this.#editing < 0) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (this.#commitEditor()) this.#focusCanvas();
@@ -513,7 +632,7 @@ class FeedbackWidget extends HTMLElement {
     this.#$('[data-action="draw"]').setAttribute("aria-expanded", String(drawing));
     this.#$("#fb-hint").textContent = drawing
       ? "Drag on the screenshot to draw. Redactions hide that part of the image. Choose Comment to go back."
-      : "Tap a spot to comment on it, or drag across an area. Tap a comment to change or remove it.";
+      : "Comment on the whole screen, or tap a spot or drag across an area to pin your comment.";
     for (const b of this.#shadow.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", String(b.getAttribute("data-tool") === tool));
     this.#redraw();
   }
@@ -524,7 +643,7 @@ class FeedbackWidget extends HTMLElement {
 
   /** A tap, or Enter at the keyboard cursor: revise the area under it, or place a new point. @param {Point} at */
   #tapAt(at) {
-    const area = this.#areaAt(at);
+    const area = this.#fresh ? -1 : this.#areaAt(at);
     if (area >= 0) this.#edit(area);
     else this.#addNote({ x: at.x, y: at.y, text: "" });
   }
@@ -546,24 +665,36 @@ class FeedbackWidget extends HTMLElement {
 
   /** @param {Note} note */
   #addNote(note) {
-    if (!this.#commitEditor()) return;
-    if (this.#notes.length >= MAX_NOTES) {
-      this.#status(`Use up to ${MAX_NOTES} comments. Add anything else to the message below.`);
+    const input = this.#$("#fb-message");
+    if (this.#fresh) {
+      this.#notes[this.#editing] = { ...note, text: input.value };
+      this.#openEditor(this.#editing, true);
       return;
     }
-    this.#notes.push(note);
+    if (this.#editing >= 0) {
+      this.#status("Save this edit or press Escape before placing another comment.");
+      return;
+    }
+    if (this.#notes.length >= MAX_NOTES) {
+      this.#status(`Use up to ${MAX_NOTES} comments.`);
+      return;
+    }
+    // The current whole-screen draft becomes this pin. It must not also be sent as a message.
+    this.#wholeMessage = "";
+    this.#notes.push({ ...note, text: input.value });
     this.#openEditor(this.#notes.length - 1, true);
   }
 
   /** @param {number} index */
   #edit(index) {
     if (index === this.#editing) {
-      this.#$("#fb-point").focus();
+      this.#$("#fb-message").focus();
       return;
     }
     // Saving the open comment may drop an empty one and shift the numbers.
     const note = this.#notes[index];
     if (!note || !this.#commitEditor()) return;
+    this.#wholeMessage = this.#$("#fb-message").value;
     this.#openEditor(this.#notes.indexOf(note), false);
   }
 
@@ -573,10 +704,14 @@ class FeedbackWidget extends HTMLElement {
     this.#editing = index;
     this.#fresh = fresh;
     const note = this.#notes[index];
-    const editor = this.#$(".note-editor");
-    editor.hidden = false;
-    editor.querySelector("label").textContent = `${note.w === undefined ? "Comment" : "Area comment"} ${index + 1}`;
-    const input = this.#$("#fb-point");
+    const editor = this.#$(".composer");
+    editor.classList.add("note-editor");
+    this.#$(".editor-actions").hidden = false;
+    const label = editor.querySelector("label");
+    label.classList.remove("visually-hidden");
+    label.textContent = `${note.w === undefined ? "Comment" : "Area comment"} ${index + 1}`;
+    const input = this.#$("#fb-message");
+    input.maxLength = MAX_NOTE_CHARS;
     input.value = note.text;
     input.placeholder = note.w === undefined ? "What about this spot?" : "What about this area?";
     this.#$("dialog").classList.add("editing");
@@ -591,7 +726,7 @@ class FeedbackWidget extends HTMLElement {
   #commitEditor() {
     const index = this.#editing;
     if (index < 0) return true;
-    const input = this.#$("#fb-point");
+    const input = this.#$("#fb-message");
     const text = input.value.trim();
     if (!text) {
       this.#notes.splice(index, 1);
@@ -600,7 +735,7 @@ class FeedbackWidget extends HTMLElement {
     }
     const others = this.#notes.reduce((sum, note, i) => sum + (i === index ? 0 : note.text.length), 0);
     if (others + text.length > MAX_NOTE_CHARS) {
-      this.#status(`Comments can total ${MAX_NOTE_CHARS.toLocaleString()} characters. Shorten this one, or move the rest to the message below.`);
+      this.#status(`Comments can total ${MAX_NOTE_CHARS.toLocaleString()} characters. Shorten this comment before saving it.`);
       input.focus();
       return false;
     }
@@ -630,7 +765,16 @@ class FeedbackWidget extends HTMLElement {
   #hideEditor() {
     this.#editing = -1;
     this.#fresh = false;
-    this.#$(".note-editor").hidden = true;
+    const editor = this.#$(".composer");
+    editor.classList.remove("note-editor");
+    const label = editor.querySelector("label");
+    label.classList.add("visually-hidden");
+    label.textContent = "Message about the whole screen";
+    this.#$(".editor-actions").hidden = true;
+    const input = this.#$("#fb-message");
+    input.maxLength = 5000;
+    input.value = this.#wholeMessage;
+    input.placeholder = this.#image ? "Anything about the whole screen?" : "What happened?";
     this.#$("dialog").classList.remove("editing");
     this.#renderNotes();
     this.#redraw();
@@ -642,7 +786,7 @@ class FeedbackWidget extends HTMLElement {
     const list = this.#$(".note-list");
     marks.replaceChildren();
     list.replaceChildren();
-    list.hidden = !this.#notes.length;
+    list.hidden = this.#notes.length === (this.#fresh ? 1 : 0);
     this.#notes.forEach((note, index) => {
       const number = String(index + 1);
       const area = note.w !== undefined && note.h !== undefined;
@@ -667,6 +811,7 @@ class FeedbackWidget extends HTMLElement {
       mark.appendChild(dot);
       marks.append(mark);
 
+      if (active && this.#fresh) return;
       const item = document.createElement("li");
       item.className = active ? "active" : "";
       const badge = document.createElement("span");
@@ -675,7 +820,7 @@ class FeedbackWidget extends HTMLElement {
       badge.setAttribute("aria-hidden", "true");
       const text = document.createElement("span");
       text.className = "note-text";
-      text.textContent = note.text || (active ? "Writing…" : "");
+      text.textContent = note.text;
       const edit = document.createElement("button");
       edit.type = "button";
       edit.dataset.note = String(index);
@@ -793,15 +938,28 @@ class FeedbackWidget extends HTMLElement {
     // Comments are review data, drawn over the canvas as elements. Only drawings and redactions belong in the saved pixels.
     if (ctx.canvas !== this.#$("canvas")) return;
     const scale = this.#scale();
+    // The canvas can't read a custom property, so the theme's two colours are resolved from the host.
+    const theme = getComputedStyle(this);
+    const accent = theme.getPropertyValue("--fb-note").trim() || NOTE;
+    const onAccent = theme.getPropertyValue("--fb-note-edge").trim() || NOTE_EDGE;
     const region = this.#press?.region;
     if (region) {
       ctx.save();
       ctx.setLineDash([6 * scale, 4 * scale]);
-      ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = NOTE_INK;
-      ctx.fillStyle = "rgb(38 62 181 / 0.15)";
+      ctx.fillStyle = accent;
       const rect = /** @type {const} */ ([region.x * image.width, region.y * image.height, (region.w ?? 0) * image.width, (region.h ?? 0) * image.height]);
+      ctx.globalAlpha = 0.15;
       ctx.fillRect(...rect);
+      ctx.globalAlpha = 1;
+      // A solid on-accent line with the dashed accent line on top.
+      ctx.lineWidth = 4 * scale;
+      ctx.strokeStyle = onAccent;
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeRect(...rect);
+      ctx.restore();
+      ctx.lineWidth = 2 * scale;
+      ctx.strokeStyle = accent;
       ctx.strokeRect(...rect);
       ctx.restore();
     }
@@ -810,19 +968,25 @@ class FeedbackWidget extends HTMLElement {
       const y = this.#cursor.y * image.height;
       ctx.save();
       ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = "#fff";
-      ctx.fillStyle = "rgb(38 62 181 / 0.35)";
+      ctx.strokeStyle = onAccent;
+      ctx.fillStyle = accent;
       ctx.beginPath();
       ctx.arc(x, y, 14 * scale, 0, 2 * Math.PI);
+      ctx.globalAlpha = 0.45;
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.stroke();
-      ctx.strokeStyle = NOTE_INK;
-      ctx.beginPath();
-      ctx.moveTo(x - 20 * scale, y);
-      ctx.lineTo(x + 20 * scale, y);
-      ctx.moveTo(x, y - 20 * scale);
-      ctx.lineTo(x, y + 20 * scale);
-      ctx.stroke();
+      // The crosshair: on-accent under accent.
+      for (const [width, colour] of /** @type {const} */ ([[4, onAccent], [2, accent]])) {
+        ctx.lineWidth = width * scale;
+        ctx.strokeStyle = colour;
+        ctx.beginPath();
+        ctx.moveTo(x - 20 * scale, y);
+        ctx.lineTo(x + 20 * scale, y);
+        ctx.moveTo(x, y - 20 * scale);
+        ctx.lineTo(x, y + 20 * scale);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -858,8 +1022,10 @@ class FeedbackWidget extends HTMLElement {
     };
   }
 
-  async #send() {
+  /** @param {boolean} assign Send and assign: the relay assigns the issue to the product's assignee. */
+  async #send(assign) {
     if (this.#sending || !this.#relay) return;
+    if (assign && !this.#canAssign) return;
     if (!this.#commitEditor()) return;
     const message = this.#$("#fb-message").value.trim();
     const notes = this.#notes;
@@ -877,6 +1043,7 @@ class FeedbackWidget extends HTMLElement {
       form.set("product", this.getAttribute("product") || "");
       form.set("message", message);
       form.set("meta", JSON.stringify(this.#defaultMeta()));
+      if (assign) form.set("assign", "1");
       const image = await this.#flatten();
       if (!image && notes.length) {
         this.#status("The page image could not be saved. Retry to keep the comment locations.");
@@ -913,18 +1080,30 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** @param {{ issue: string, number: number, title?: string, as: string, review?: string, screenshot?: string }} result */
-  #showDone({ issue, number, title, as, review, screenshot }) {
+  /** @param {{ issue?: string, number: number, title?: string, as: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
+  #showDone({ issue, number, title, as, review, screenshot, assignee, assigned }) {
     this.#$("dialog").classList.remove("surface", "editing");
-    this.#$("dialog").setAttribute("aria-label", "Review saved");
+    this.#$("dialog").setAttribute("aria-label", as === "inbox" ? INBOX_COPY.label : "Review saved");
     this.#$(".compose").hidden = true;
     this.#$(".done").hidden = false;
+    if (as === "inbox") {
+      // Kept by the relay until the team triages it: no issue exists yet, so there is nothing to link.
+      this.#$(".done-text").textContent = "Sent. " + INBOX_COPY.sent(number, Boolean(storage.get(this.#tokenKey)));
+      this.#$(".review-link").hidden = true;
+      this.#$(".issue-link").hidden = true;
+      this.#$(".done .close").focus();
+      return;
+    }
     const isLocal = as === "local";
     const receipt = screenshot === "missing" ? " The screenshot could not be saved."
       : screenshot === "attachment" ? " Screenshot attached."
       : screenshot === "branch" ? " Screenshot saved in the repository."
       : screenshot === "none" ? " No screenshot was submitted." : "";
-    this.#$(".done-text").textContent = (isLocal ? "Saved for review." : "Sent.") + receipt;
+    const sent = isLocal ? "Saved for review."
+      : assignee && assigned ? `Sent and assigned to @${assignee}.`
+      : assignee ? `Sent. GitHub didn't assign @${assignee}.`
+      : "Sent.";
+    this.#$(".done-text").textContent = sent + receipt;
     const reviewLink = this.#$(".review-link");
     reviewLink.hidden = !review;
     if (review) {
@@ -955,7 +1134,8 @@ class FeedbackWidget extends HTMLElement {
     const login = storage.get(this.#loginKey);
     if (storage.get(this.#tokenKey)) {
       row.innerHTML = `<span></span><button type="button" data-action="sign-out">Sign out</button>`;
-      row.querySelector("span").textContent = login ? `Sending as @${login}` : "Signed in with GitHub";
+      const who = login ? `Sending as @${login}` : "Signed in with GitHub";
+      row.querySelector("span").textContent = this.#canAssign ? `${who}. Hold ${this.#sendLabel} to assign it.` : who;
     } else {
       row.innerHTML = `<span></span><button type="button" data-action="sign-in">Sign in with GitHub</button>`;
       row.querySelector("span").textContent = "Replies reach you through GitHub only when you're signed in.";
@@ -976,8 +1156,9 @@ class FeedbackWidget extends HTMLElement {
       return;
     }
     if (!res.ok) return;
-    const { login } = await res.json();
+    const { login, canWrite } = await res.json();
     storage.set(this.#loginKey, login);
+    this.#canWrite = canWrite === true;
     this.#renderSender();
   }
 
@@ -1005,6 +1186,8 @@ class FeedbackWidget extends HTMLElement {
   #signOut() {
     storage.set(this.#tokenKey, null);
     storage.set(this.#loginKey, null);
+    this.#canWrite = false;
+    this.#closeMenu();
     this.#renderSender();
   }
 
