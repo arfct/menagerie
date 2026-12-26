@@ -142,7 +142,7 @@ private struct GalleryCard: View {
             .background(Theme.surface)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: ItemRoute.self) { ItemScreen(route: $0).zoomDestination($0) }
+            .navigationDestination(for: ItemRoute.self) { ItemScreen(route: $0).zoomDestination($0, in: zoom) }
         }
         .environment(\.zoomNamespace, zoom)
         .presentationDetents([.medium, .large], selection: $detent)
