@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { apiCall, env, errorOf, passCookies, requestUrl } from "../lib/api.server";
 import { worker } from "../lib/cloudflare.server";
-import { linkKeyFor, readCookie, setLinkKeyCookie, tokenQuery } from "../lib/cookies.server";
+import { keyLanding, linkKeyFor, readCookie, tokenQuery } from "../lib/cookies.server";
 import { typeFromKey, type AccessRequest, type Collection, type CollectionSummary, type Grant, type Item, type PendingGrant, type Preview } from "../lib/types";
 import { collectionPath, idOfSegment, thingSegment } from "../lib/urls";
 
@@ -208,7 +208,7 @@ export const acceptEmailInvite = createServerFn({ method: "POST" })
     return { error: errorOf(res, "Could not accept this invite") ?? "Could not accept this invite" };
   });
 
-/** /c/{title-slug}-{id} (plans/68), or /c/{id}: exchanges ?key= for a cookie and answers with the readable address, keeping any child path. */
+/** /c/{title-slug}-{id} (plans/68), or /c/{id}: moves to the readable address, exchanging ?key= for a cookie on the way and keeping any child path. */
 export const resolveCollectionId = createServerFn()
   .validator((d: { id: string; rest: string; key?: string | null }) => d)
   .handler(async ({ data: { id: segment, rest, key } }) => {
@@ -228,14 +228,29 @@ export const resolveCollectionId = createServerFn()
     if (res.status === 404) throw notFound();
     if (!res.ok) throw new Error(`Could not load the collection (${res.status})`);
     const url = requestUrl();
-    url.searchParams.delete("key");
-    url.searchParams.delete("token");
-    const me = readCookie(request, "session");
-    // A key is kept only when it opened something the session could not already see.
-    if (key && !(me && res.data.role === "admin")) setResponseHeader("set-cookie", setLinkKeyCookie(id, key, url.protocol === "https:"));
     // The page's own query rides along; a call from the client carries the server function's instead, which stays behind.
     const search = url.pathname.startsWith("/c/") ? url.search : "";
-    throw redirect({ href: `${collectionPath(res.data, false)}${rest ? `/${rest}` : ""}${search}`, statusCode: 302 });
+    const path = `${collectionPath(res.data, false)}${rest ? `/${rest}` : ""}`;
+    if (key) followKey(request, res.data, { path, search, key, exchanged: false });
+    throw redirect({ href: `${path}${search}`, statusCode: 302 });
+  });
+
+/** Redirects to where a link key's address goes next, with the cookie when it is new; returns when the page is to be read where it is. */
+function followKey(request: Request, c: Collection, o: { path: string; search: string; key: string; exchanged: boolean }): void {
+  const next = keyLanding(request, { ...o, collectionId: c.id, admin: Boolean(readCookie(request, "session")) && c.role === "admin" });
+  if (!next) return;
+  if (next.cookie) setResponseHeader("set-cookie", next.cookie);
+  throw redirect({ href: next.href, statusCode: 302 });
+}
+
+/** /@{handle}/{slug}?key=, the address a link share hands out (plans/68), and the ?token= it moves to. A key that opens nothing is left to the page, which answers not found. */
+export const openByKey = createServerFn()
+  .validator((d: { handleAt: string; slug: string; rest: string; search: string; key: string; exchanged: boolean }) => d)
+  .handler(async ({ data: { handleAt, slug, rest, search, key, exchanged } }): Promise<null> => {
+    if (!handleAt.startsWith("@")) return null;
+    const res = await apiCall<Collection>(`/people/${encodeURIComponent(handleAt.slice(1))}/collections/${encodeURIComponent(slug)}${tokenQuery(key)}`);
+    if (res.ok) followKey(worker().request, res.data, { path: `${collectionPath(res.data, false)}${rest ? `/${rest}` : ""}`, search, key, exchanged });
+    return null;
   });
 
 export const getSaved = createServerFn()

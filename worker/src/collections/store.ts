@@ -2,6 +2,7 @@ import { collectionIdPath, titleSlug } from "../slug";
 import type { Env } from "../../workers/env";
 import { readLinkToken, storeLinkToken } from "../access/linkToken";
 import { roleFor, type Role } from "../access/roleFor";
+import { getPerson } from "../auth/people";
 import type { Viewer } from "../auth/viewer";
 import { chunked, isUniqueViolation, placeholders } from "../db/d1";
 import { nowIso, secret, sha256Hex, ulid } from "../db/ids";
@@ -1051,9 +1052,11 @@ export async function ensureLink(env: Env, viewer: Viewer, collectionId: string,
   return token;
 }
 
-/** The shareable form: the collection's permanent URL, its title before its id (plans/68), with the key, which the product exchanges once for a cookie (plans/10). */
-export function linkUrl(env: Env, row: CollectionRow, token: string): string {
-  return `${env.PUBLIC_ORIGIN}${collectionIdPath({ id: row.id, title: parseBody(row).title })}?key=${token}`;
+/** The shareable form: the collection's readable URL with the key, which the product exchanges once for a cookie (plans/10, plans/68). The permanent form when the owner is gone. */
+export async function linkUrl(env: Env, row: CollectionRow, token: string): Promise<string> {
+  const owner = await getPerson(env, row.owner_id);
+  const path = owner ? `/@${owner.handle}/${await ensureSlug(env, row)}` : collectionIdPath({ id: row.id, title: parseBody(row).title });
+  return `${env.PUBLIC_ORIGIN}${path}?key=${token}`;
 }
 
 /** Writes the grants a visibility preset means (plans/03, Access). */
