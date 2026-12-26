@@ -2,6 +2,7 @@
 // page, render.js and link.js, the registry, the module renderers from src/
 // bundled under /r/ (each with what it imports, so the frame loads nothing
 // else), the frame-only scripts, and the vendored itty-bitty renderers.
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -14,15 +15,23 @@ const out = path.resolve(here, "../render/public");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, "r"), { recursive: true });
 
-cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/(render|host|tokens)\.js$|link\.d\.ts$/.test(src) });
+cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/(render|host|tokens|batch)\.js$|link\.d\.ts$/.test(src) });
 // Classic itty-bitty scripts, when any are vendored (src/README.md, Legacy itty-bitty scripts).
 if (existsSync(path.join(here, "vendor"))) cpSync(path.join(here, "vendor"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$|README\.md$/.test(src) });
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
-writeFileSync(path.join(out, "renderers.json"), readFileSync(path.join(here, "renderers.json")));
 const { buildSync } = require("esbuild");
 buildSync({ entryPoints: [path.join(here, "scripts/render.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "render.js"), logLevel: "warning" });
 const modules = readdirSync(path.join(here, "src")).filter((f) => /^[a-z]+(-[a-z]+)*\.js$/.test(f) && !/^(el|index|registry|pin-icons)\.js$/.test(f));
 buildSync({ entryPoints: modules.map((f) => path.join(here, "src", f)), bundle: true, format: "esm", minify: true, outdir: path.join(out, "r"), logLevel: "warning" });
+
+// The registry, with a version for each script: a hash of the script as it is
+// served and of the page's batch mode, which together decide how a preview
+// looks. An app keeps the pictures it drew until this changes.
+const registry = JSON.parse(readFileSync(path.join(here, "renderers.json"), "utf8"));
+const batch = readFileSync(path.join(here, "scripts/batch.js"));
+const scripts = new Set(Object.values(registry.renderers).flatMap((e) => [e.script, ...Object.values(e.scripts ?? {})]));
+const versions = Object.fromEntries([...scripts].sort().map((script) => [script, createHash("sha256").update(readFileSync(path.join(out, script))).update(batch).digest("hex").slice(0, 12)]));
+writeFileSync(path.join(out, "renderers.json"), JSON.stringify({ ...registry, versions }, null, 2));
 
 // MapLibre GL (ESM) and the Protomaps basemap style, served from the render
 // origin so the frame's CSP stays first-party.
