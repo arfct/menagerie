@@ -269,6 +269,9 @@ export const collectionWrite = createServerFn({ method: "POST" })
         const decision = form.get("decision") === "granted" ? "granted" : "denied";
         return fail(await apiCall(`/collections/${id}/requests/${encodeURIComponent(String(form.get("request_id") ?? ""))}`, { method: "POST", json: { decision } }));
       }
+      case "invite":
+        // By email (plans/44): a grant when an account has the address, else an emailed invite that waits.
+        return fail(await apiCall(`/collections/${id}/invites`, { method: "POST", json: { email: String(form.get("email") ?? "").trim(), role: form.get("role") ?? "view" } }));
       case "withdraw_invite":
         return fail(await apiCall(`/collections/${id}/invites/${encodeURIComponent(String(form.get("invite_id") ?? ""))}`, { method: "DELETE" }));
       case "invite_link": {

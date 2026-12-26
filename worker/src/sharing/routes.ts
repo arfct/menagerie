@@ -297,7 +297,7 @@ sharing.post("/:id/invites", validated("invite"), requireScope("share"), async (
     const g = (await grantsFor(c.env, r.row.id)).find((x) => x.principal_kind === "person" && x.principal_id === known.id)!;
     return c.json(await serializeGrant(c.env, g), 201);
   }
-  if ((await recentInvites(c.env, viewer.personId)) >= INVITES_PER_HOUR) return c.json({ error: "rate_limited" }, 429);
+  if ((await recentInvites(c.env, viewer.personId)) >= INVITES_PER_HOUR) return c.json({ error: "rate_limited", message: `The limit is ${INVITES_PER_HOUR} invites an hour. Try again later.` }, 429);
   const { ulid, nowIso } = await import("../db/ids");
   const id = ulid();
   const now = nowIso();

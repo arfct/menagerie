@@ -48,6 +48,12 @@ Asking by a known address tells the sender which account has it: the friend requ
 - **Every share with one person is emailed** as well as told in the app: by handle, by an address already on their account, or by approving their request ("Ada let you into …"). Only when they newly gain access; a role change isn't news. Sharing with Friends, a group, a link, or everyone emails no one, so one share never mails dozens. Adding someone to Friends is never emailed (plan 48).
 - **Unsubscribe** (migration 0017): every invite and share email carries a footer link to `/unsubscribe/<token>` and the one-click headers (`List-Unsubscribe`, `List-Unsubscribe-Post`, RFC 8058) that mail apps show as Unsubscribe. The token is a signed hash of the address, so neither the link nor the `email_suppression` table holds the address. Opening the page changes nothing (a scanner can't unsubscribe anyone); its button, or a mail app's one click, does. Settings has the same switch, "Email me when someone shares a collection with me", over every address on the account. An unsubscribed address's invites still wait and resolve if it signs up. Sign-in links, which a person asks for, are sent regardless.
 
+## The Share dialog's field (2026-12-26)
+
+The add line at the top of the Share dialog takes a handle or an email address, as plan 09 described it. An @ further in than the first character makes it an address. An address on an account gets the role at once and appears among the people; any other is emailed an invite and appears as "invited", with withdraw. Someone the viewer already has an open invite to is not emailed again: the dialog says so. What was typed stays in the field when the write fails.
+
+The web's Contact Picker API is not used. By MDN's compatibility data on 2026-12-26 it ships only in Chromium browsers on Android; Safari on iOS has it behind a flag, and no desktop browser has it.
+
 ## Reopens when
 
 - Someone reports an invite accepted by the wrong person: then the address joins an account only after a second confirmation sent to it.
