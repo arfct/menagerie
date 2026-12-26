@@ -56,7 +56,7 @@ sharing.get("/:id/acl", validated("getAcl"), requireScope("read"), async (c) => 
   const requests = await withRequesters(c.env, asked!.results as RequestRow[]);
   return c.json({
     grants: await Promise.all(grants.map((g) => serializeGrant(c.env, g))),
-    link: token ? linkUrl(c.env, r.row, token) : null,
+    link: token ? await linkUrl(c.env, r.row, token) : null,
     pending: await pendingFor(c.env, c.var.viewer!.personId, pending!.results as PendingRow[]),
     requests,
   });
@@ -147,7 +147,7 @@ sharing.post("/:id/link", validated("createLink"), requireScope("share"), async 
   const { regenerate, role } = (c.var.validated.body ?? {}) as { regenerate?: boolean; role?: Role };
   const token = await ensureLink(c.env, c.var.viewer!, r.row.id, role ?? "view", Boolean(regenerate));
   await record(c.env, { resourceKind: "entity", resourceId: r.row.id, viewer: c.var.viewer!, verb: "linked", attrs: { regenerate: Boolean(regenerate) } });
-  return c.json({ url: linkUrl(c.env, r.row, token) });
+  return c.json({ url: await linkUrl(c.env, r.row, token) });
 });
 
 sharing.delete("/:id/link", validated("revokeLink"), requireScope("share"), async (c) => {

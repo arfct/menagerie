@@ -309,7 +309,7 @@ export function CollectionPage({ data, collections, typeFilter, markFilter, chip
   // A renderer names the thing by id; the address carries its title too (plans/68).
   const selectPath = (id: string) => `${itemPathIn(basePath, items.find((i) => i.entity.id === id)?.entity ?? { id })}${search}`;
   // The address each item is sent at (lib/share.ts): none in Saved, which only its owner can open.
-  const shareUrlOf = (item: Item) => (savedMode ? null : itemShareUrl({ canonical: data.canonical, collectionId: c.id, collectionTitle: c.title, entityId: item.entity.id, title: item.entity.title, link: data.acl?.link, token: data.token }));
+  const shareUrlOf = (item: Item) => (savedMode ? null : itemShareUrl({ canonical: data.canonical, entityId: item.entity.id, title: item.entity.title, link: data.acl?.link, token: data.token }));
   const menuFor = (item: Item) => () => itemEntries({ item, collection: c, to: itemPath(item), canEdit: c.role === "edit" || c.role === "admin", signedIn: Boolean(me), collections, admin, canRerank: canRank && item.my_score != null, viewerId: me?.id ?? null, shareUrl: shareUrlOf(item) }, menuDeps);
   const selecting = mode === "select";
   const reordering = mode === "reorder";

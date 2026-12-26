@@ -35,6 +35,8 @@ export interface CollectionSearch {
   /** Saved's mark filter (plans/25): want, done, own, like. */
   mark?: string;
   edit?: string;
+  /** A link key as shared, exchanged at once; `token` is the same key once exchanged (plans/68). */
+  key?: string;
   token?: string;
   /** The items' order for this visit (position, added, updated, name); the collection's default when absent. */
   sort?: string;
@@ -48,7 +50,7 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 export function collectionSearch(s: Record<string, unknown>): CollectionSearch {
   const out: CollectionSearch = {};
-  for (const k of ["view", "tag", "type", "mark", "edit", "token", "sort", "tab", "comments"] as const) {
+  for (const k of ["view", "tag", "type", "mark", "edit", "key", "token", "sort", "tab", "comments"] as const) {
     const v = str(s[k]);
     if (v !== undefined) out[k] = v;
   }

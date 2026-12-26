@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { resolveCollectionId } from "../server/collections";
 
 // /c/{title-slug}-{id}: the permanent form (plans/68); a bare id works too.
-// Exchanges ?key= for a cookie and redirects to /@{handle}/{slug}, keeping
-// any child path (plans/10, URLs).
+// Redirects to /@{handle}/{slug}, keeping any child path (plans/10, URLs),
+// and exchanges ?key= for a cookie on the way.
 
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 

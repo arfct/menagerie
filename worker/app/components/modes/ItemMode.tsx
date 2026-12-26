@@ -36,7 +36,7 @@ export function itemLoader({ context, params, location }: { context: { queryClie
     return data;
   };
   const known = knownItem(id);
-  return known ? settle(known) : context.queryClient.fetchQuery(itemQuery(id)).then(settle);
+  return known ? settle(known) : context.queryClient.fetchQuery(itemQuery(id, new URLSearchParams(location.searchStr).get("token"))).then(settle);
 }
 
 /** The item's tags, with the link preview Messages and other apps draw for its address (lib/meta.ts). */
@@ -118,7 +118,7 @@ export function ItemMode({ entity: loaded, marks: loadedMarks }: ItemData) {
         onRemove={remove}
         menuInHeader
         // Saved is its owner's alone, so an address from it opens for no one else.
-        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, collectionId: ctx.data.collection.id, collectionTitle: ctx.data.collection.title, entityId: entity.id, title: entity.title, link: ctx.data.acl?.link, token: ctx.data.token })}
+        shareUrl={ctx.data.savedMode ? null : itemShareUrl({ canonical: ctx.data.canonical, entityId: entity.id, title: entity.title, link: ctx.data.acl?.link, token: ctx.data.token })}
       />
     </ItemOverlay>
     </>
