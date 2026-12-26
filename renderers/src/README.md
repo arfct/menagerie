@@ -103,6 +103,21 @@ Everything drawn in a batch shares one page. An entry with `trust: "frame"`, or 
 - **Cancel every navigation of the main frame** but the first load and the page's own reload, and open a web address the person tapped in the browser. Links in a drawing aim at the top. On iOS the handler outlives a navigation, and `receive` would hand the next thing to whatever page is there. Open no new windows.
 - **Give this web view nothing else**: no token, no cookies, no `menagerie` or `MenagerieHost` (the share sheet's channel, plans/16, which signs in, opens addresses, and dismisses), a store that is not the product's. No message here asks an app to do more than show, size, or open a thing by id; treat `draft`, `reorder`, and `heart` as requests to confirm against what the app is showing.
 
+## The gallery page
+
+`<render origin>/gallery` is the website's Gallery (plans/11, plans/46) with nothing around it, for an app that draws the rest itself. `build.mjs` bundles `worker/app/lib/gallery/scene.ts` from where it lives, with the models, and swaps `model-urls.ts` for its own table of addresses. Files are in `/gallery-files/` under names that change with their contents. `scripts/gallery-page.js` is the page's part; it asks no API for anything and does nothing outside an app.
+
+It uses the channel above. The app answers every `{ ready: true }` with the whole of:
+
+- `types`: `{ "book": { "title": "Books", "count": 3 } }`, by the keys in `worker/app/lib/gallery/types.ts`. A type left out, or with a count of 0, is drawn dimmed; with no types at all every one is lit.
+- `theme` and `tokens`, as above.
+- `origin`: `{ x, y }`, where the mark goes, in points from the view's center. It is read when the field is next laid out, so it does not move a field already up.
+- `plainShadows`: true only in the iOS Simulator, whose WebGL has no depth comparison.
+
+Send it again when something changes; the same params draw nothing. `{ away: true }` stops drawing and `{ away: false }` resumes it. The page also stops by itself 4 seconds after the last touch. It posts `{ rendered: true }` when the field is up, `{ select: key }` for a tap (`null` for the floor), and `{ failed: true }` when it can't draw: no WebGL, a model that didn't load, or a context lost more than three times.
+
+Its Content-Security-Policy is its own (`render/src/index.ts`): no inline script or style, no framing, and `'wasm-unsafe-eval'`, which the models' decoder needs and the frame page is not given.
+
 ## Legacy itty-bitty scripts
 
 A classic itty-bitty renderer (`docs/render/*.js` upstream) is not a module: it reads `window.params` and the global `el` as it loads, or defines a global `render()` for its page to call. Vendor it under `vendor/<project>/` (served at `/r/<project>/<name>.js`), give its entry `source: "<project>"` and `trust: "frame"`, and the frame loads it with a script tag and calls `render()`. It runs only in the frame. `vendor/` is empty today; the recipe renderer lived there until plans/27 ported it.

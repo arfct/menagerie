@@ -15,11 +15,11 @@ const out = path.resolve(here, "../render/public");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(path.join(out, "r"), { recursive: true });
 
-cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/(render|host|tokens|batch)\.js$|link\.d\.ts$/.test(src) });
+cpSync(path.join(here, "scripts"), path.join(out, "r"), { recursive: true, filter: (src) => !/(render|host|tokens|batch|gallery|gallery-page)\.js$|link\.d\.ts$/.test(src) });
 // Classic itty-bitty scripts, when any are vendored (src/README.md, Legacy itty-bitty scripts).
 if (existsSync(path.join(here, "vendor"))) cpSync(path.join(here, "vendor"), path.join(out, "r"), { recursive: true, filter: (src) => !/LICENSE$|ATTRIBUTION\.md$|README\.md$/.test(src) });
 cpSync(path.join(here, "scripts/link.js"), path.join(out, "link.js"));
-const { buildSync } = require("esbuild");
+const { build, buildSync } = require("esbuild");
 buildSync({ entryPoints: [path.join(here, "scripts/render.js")], bundle: true, format: "esm", minify: true, outfile: path.join(out, "render.js"), logLevel: "warning" });
 const modules = readdirSync(path.join(here, "src")).filter((f) => /^[a-z]+(-[a-z]+)*\.js$/.test(f) && !/^(el|index|registry|pin-icons)\.js$/.test(f));
 buildSync({ entryPoints: modules.map((f) => path.join(here, "src", f)), bundle: true, format: "esm", minify: true, outdir: path.join(out, "r"), logLevel: "warning" });
@@ -67,6 +67,41 @@ writeFileSync(
 <style>html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--md-surface,#fafaf9);color:var(--md-on-surface,#1c1917)}@media(prefers-color-scheme:dark){html,body{background:var(--md-surface,#0c0a09);color:var(--md-on-surface,#f5f5f4)}}:where(html[data-tokens]) a{color:var(--md-primary)}</style>
 <body>
 <script type="module" src="/render.js"></script>
+`,
+);
+
+// The gallery page (src/README.md, The gallery page): the website's scene and
+// models from worker/app/lib/gallery, each file under a name that changes with
+// its contents, so an app that has them needs nothing more from the network.
+const scene = path.resolve(here, "../worker/app/lib/gallery");
+const pageDir = path.join(out, "gallery-files");
+mkdirSync(pageDir);
+const put = (name, ext, bytes) => {
+  const file = `${name}-${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}.${ext}`;
+  writeFileSync(path.join(pageDir, file), bytes);
+  return `/gallery-files/${file}`;
+};
+const drawn = [...readFileSync(path.join(scene, "types.ts"), "utf8").matchAll(/\{ key: "(\w+)", label/g)].map((m) => m[1]);
+const modelUrls = Object.fromEntries(drawn.map((key) => [key, put(key, "glb", readFileSync(path.join(scene, "models", `${key}.glb`)))]));
+const bundled = await build({
+  entryPoints: [path.join(here, "scripts/gallery.js")], bundle: true, format: "esm", minify: true, write: false, logLevel: "warning",
+  plugins: [{ name: "model-urls", setup: (b) => b.onLoad({ filter: /[\\/]gallery[\\/]model-urls\.ts$/ }, () => ({ contents: `export const MODEL_URLS = ${JSON.stringify(modelUrls)};` })) }],
+});
+const galleryScript = put("page", "js", bundled.outputFiles[0].contents);
+const galleryStyle = put("page", "css", "html,body,#field{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:var(--md-surface,transparent);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}canvas{display:block}");
+writeFileSync(
+  path.join(out, "gallery.html"),
+  `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Menagerie gallery</title>
+<link rel="stylesheet" href="${galleryStyle}">
+${Object.values(modelUrls).map((url) => `<link rel="preload" as="fetch" crossorigin href="${url}">`).join("\n")}
+<body>
+<div id="field"></div>
+<script type="module" src="${galleryScript}"></script>
 `,
 );
 writeFileSync(path.join(out, "404.html"), "<!doctype html><meta charset=utf-8><title>Not found</title><p>Nothing here.");
