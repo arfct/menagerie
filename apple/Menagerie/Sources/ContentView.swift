@@ -6,10 +6,13 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var model = model
-        HomeView()
-            .sheet(item: $model.openItem) { item in
-                ItemView(item: item, loader: model.loader(for: item))
-            }
+        Group {
+            if model.isSignedIn { LibraryView() } else { HomeView() }
+        }
+        .sheet(isPresented: $model.showingSettings) { HomeView() }
+        .sheet(item: $model.openItem) { item in
+            ItemView(item: item, loader: model.loader(for: item))
+        }
     }
 }
 
@@ -19,8 +22,8 @@ enum GuideKind: String, Hashable {
     case safariExtension = "safari"
 }
 
-/// The app's one screen: what Menagerie is, the way into it (the website in
-/// Safari), and the guides for saving from other apps.
+/// The first screen signed out, and Settings signed in: the account, the
+/// guides for saving from other apps, and the website.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
 
@@ -28,21 +31,23 @@ struct HomeView: View {
         @Bindable var model = model
         NavigationStack(path: $model.guides) {
             List {
-                Section {
-                    Header()
-                        .listRowSeparator(.hidden)
+                if !model.isSignedIn {
+                    Section {
+                        Header()
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 16, trailing: 0))
+                        Button {
+                            model.signIn()
+                        } label: {
+                            Text(model.state == .signingIn ? "Signing in" : "Sign in").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .disabled(model.state == .signingIn)
                         .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 16, trailing: 0))
-                    Button {
-                        model.openSite()
-                    } label: {
-                        Label("Open Menagerie in Safari", systemImage: "safari")
-                            .frame(maxWidth: .infinity)
+                        .listRowInsets(EdgeInsets())
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
                 }
 
                 Section("Guides") {
@@ -59,8 +64,19 @@ struct HomeView: View {
                 }
 
                 AccountSection()
+
+                Section {
+                    Button("Open the website", systemImage: "safari") { model.openSite() }
+                }
             }
-            .navigationTitle("Menagerie")
+            .scrollContentBackground(.hidden)
+            .background(Theme.surface)
+            .navigationTitle(model.isSignedIn ? "Settings" : "Menagerie")
+            .toolbar {
+                if model.isSignedIn {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { model.showingSettings = false } }
+                }
+            }
             .toolbarTitleDisplayMode(.inline)
             .navigationDestination(for: GuideKind.self) { kind in
                 switch kind {
@@ -90,7 +106,7 @@ private struct Header: View {
             Text("Keep things, make lists, share them.")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
-            Text("Save a link, a place, or a photo from any app with the share sheet. Sort and share your lists on the website.")
+            Text("Save a link, a place, or a photo from any app with the share sheet. Your collections are here, with or without a connection.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -121,21 +137,8 @@ private struct AccountSection: View {
 
     var body: some View {
         switch model.state {
-        case .signedOut:
-            Section {
-                Button("Sign in") { model.signIn() }
-            } header: {
-                Text("Account")
-            } footer: {
-                Text("The share sheet and the Safari extension save to your account, so sign in once here.")
-            }
-        case .signingIn:
-            Section("Account") {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Signing in").foregroundStyle(.secondary)
-                }
-            }
+        case .signedOut, .signingIn:
+            EmptyView()
         case .signedIn(let person):
             if let message = model.inboxMessage {
                 Section("Shared from other apps") { Text(message) }
@@ -147,7 +150,7 @@ private struct AccountSection: View {
                         Text("@\(person.handle)").font(.footnote).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text("Loading…").foregroundStyle(.secondary)
+                    Text("Your account").foregroundStyle(.secondary)
                 }
                 Button("Sign out", role: .destructive) { Task { await model.signOut() } }
             }

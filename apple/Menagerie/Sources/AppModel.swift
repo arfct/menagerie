@@ -2,8 +2,7 @@ import AuthenticationServices
 import MenagerieKit
 import SwiftUI
 
-/// Signed in or not, who, and the sign-in in flight. The website does the
-/// rest; this app exists so the extensions have a token to share.
+/// Signed in or not, who, the sign-in in flight, and what is open.
 @MainActor @Observable
 final class AppModel {
     enum State: Equatable {
@@ -18,6 +17,11 @@ final class AppModel {
     var guides: [GuideKind] = []
     /// The item open natively, with its Links tab (plans/55).
     var openItem: OpenItem?
+    var showingSettings = false
+    var openCollection: String?
+    /// The items open over the collection.
+    var path: [ItemRoute] = []
+    let browse: BrowseModel
     /// What the last inbox drain did, for the settings screen.
     private(set) var inboxMessage: String?
 
@@ -34,8 +38,20 @@ final class AppModel {
 
     init() {
         session = AuthSession(store: store, flow: flow)
-        api = MenagerieAPI(tokens: session)
-        state = (try? store.load()) != nil ? .signedIn(nil) : .signedOut
+        var api = MenagerieAPI(tokens: session)
+        var signedIn = (try? store.load()) != nil
+        #if DEBUG
+        // A local server with a personal token from it, for looking at the
+        // screens with no account: MENAGERIE_ORIGIN and MENAGERIE_TOKEN.
+        let local = ProcessInfo.processInfo.environment
+        if let origin = local["MENAGERIE_ORIGIN"].flatMap(URL.init(string:)), let token = local["MENAGERIE_TOKEN"] {
+            api = MenagerieAPI(origin: origin, tokens: LocalToken(token: token))
+            signedIn = true
+        }
+        #endif
+        self.api = api
+        browse = BrowseModel(api: api)
+        state = signedIn ? .signedIn(nil) : .signedOut
         #if DEBUG
         // Open an item at launch: an entity id, or `sample` for a place with
         // links and no account; MENAGERIE_ITEM_TAB=links starts on Links.
@@ -130,6 +146,8 @@ final class AppModel {
             try await session.complete(code: callback.code, pkce: pending.pkce)
             // Land on the app's own screen: the person just closed one sheet
             // and should not get another one with the website in it.
+            // A session that expired leaves its library; this may be someone else.
+            await browse.clear()
             state = .signedIn(nil)
             await becameActive()
         } catch {
@@ -145,7 +163,11 @@ final class AppModel {
 
     func signOut() async {
         await session.signOut()
+        showingSettings = false
         state = .signedOut
+        openCollection = nil
+        path = []
+        await browse.clear()
         inboxMessage = nil
     }
 
@@ -159,14 +181,30 @@ final class AppModel {
 
     func becameActive() async {
         guard isSignedIn, !isPreview else { return }
+        await browse.open()
         await drainInbox()
+        await browse.refresh()
         do {
             state = .signedIn(try await api.me())
         } catch APIError.signedOut, APIError.unauthorized {
             state = .signedOut
         } catch {
-            self.error = error.localizedDescription
+            // The library still draws, and says when it couldn't update.
         }
+    }
+
+    /// A search result, in the collection it was found in.
+    func open(_ hit: SearchResults.Hit) async {
+        await browse.load(hit.collectionId)
+        guard let item = browse.details[hit.collectionId]?.items.first(where: { $0.entity.id == hit.entity.id }) else {
+            // Not on the phone yet: the thing alone, from the server.
+            openItem = OpenItem(id: hit.entity.id)
+            return
+        }
+        openCollection = hit.collectionId
+        // The change of collection empties the path first.
+        try? await Task.sleep(for: .milliseconds(50))
+        path = [ItemRoute(item: item.id, collection: hit.collectionId)]
     }
 
     /// Posts what the share extension left behind: images and files become
@@ -197,6 +235,14 @@ final class AppModel {
             : "Saved \(saved); \(left) will retry next time."
     }
 }
+
+#if DEBUG
+private struct LocalToken: TokenProvider {
+    let token: String
+    func accessToken() async throws -> String { token }
+    func refreshAccessToken() async throws -> String { token }
+}
+#endif
 
 /// ASWebAuthenticationSession needs a window to present from.
 private final class WindowAnchor: NSObject, ASWebAuthenticationPresentationContextProviding {

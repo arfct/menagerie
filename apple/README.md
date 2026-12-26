@@ -1,13 +1,13 @@
 # apple
 
-The iOS app and its two extensions, generated with XcodeGen from `Menagerie/project.yml` (the `.xcodeproj` is not committed). Plan: [plans/14-apps-and-extensions.md](../plans/14-apps-and-extensions.md). The app is a host, not a product: it signs in, opens the website, and gives the extensions a token to share.
+The iOS app and its two extensions, generated with XcodeGen from `Menagerie/project.yml` (the `.xcodeproj` is not committed). Plan: [plans/14-apps-and-extensions.md](../plans/14-apps-and-extensions.md). The app reads a person's collections in native screens ([plans/76-native-apps.md](../plans/76-native-apps.md)), signs in, and gives the extensions a token to share. Adding a thing is the website's sheet, through the share extension.
 
 | Target | Kind | Bundle id |
 | --- | --- | --- |
-| `Menagerie/` | app: sign in, open the site, host the extensions, drain the inbox | `com.artifact.menagerie` |
+| `Menagerie/` | app: collections, items, search, comments and hearts; sign in, host the extensions, drain the inbox | `com.artifact.menagerie` |
 | `MenagerieShare/` | share extension: the share sheet's "Save to Menagerie" | `com.artifact.menagerie.share` |
 | `MenagerieSafari/` | Safari web extension host: the `extension/` build, wrapped | `com.artifact.menagerie.safari` |
-| `MenagerieKit/` | Swift package: API client, OAuth, token keychain, App Group inbox, the gathered view of a thing's links (plans/55) | |
+| `MenagerieKit/` | Swift package: API client, OAuth, token keychain, App Group inbox, the library kept on the phone, the type catalog, the gathered view of a thing's links (plans/55) | |
 
 Team `TVA9Z8LD95`, automatic signing, iOS 17.4, version `0.1.0` build `1` as build settings in `project.yml`. Apple builds run on Xcode Cloud (`Menagerie/ci_scripts/ci_post_clone.sh` installs XcodeGen, stamps the build number, generates) or a local Mac, never on GitHub Actions.
 
@@ -26,6 +26,14 @@ cd apple/Menagerie && xcodegen generate && xcodebuild -scheme Menagerie -destina
 ```
 
 The `Menagerie` scheme builds the app with both extensions embedded and runs the package's tests under its test action, which is what an Xcode Cloud workflow should point at.
+
+To look at the screens with no account, a Debug build takes a server and a personal token from the environment, `MENAGERIE_ORIGIN` and `MENAGERIE_TOKEN` (for the simulator, `SIMCTL_CHILD_` before each name on `xcrun simctl launch`). Run `npm run dev` in `worker/`, `npx wrangler dev --port 8788` in `render/`, and `worker/scripts/seed-menagerie.mjs --dev` for something to look at.
+
+## The screens and the library
+
+`LibraryView` lists collections and searches, `CollectionView` draws one as a list, a grid or a map, and `ItemScreen` shows an item with its content, links and comments. All of them draw from `Library` in MenagerieKit, one JSON file per collection in Application Support, so they open with no connection. `Library.sync` asks `GET /me/changes` what changed since its cursor and reads only those collections again; signing out deletes the lot. Hearts and comments need a connection.
+
+`TypeCatalog.drawing(of:)` picks how a type's own content is drawn: natively for cards, places, links, text and images, and otherwise by the registry's renderer in `RendererView`, a web view on the render origin that holds no token or cookies. What that view refuses is in [renderers/src/README.md](../renderers/src/README.md), "In an app's web view". `DesignTokens.swift` copies the colors in `worker/app/app.css`, and a test fails when they differ.
 
 ## Sign-in and where the token lives
 
