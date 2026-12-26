@@ -45,7 +45,7 @@ struct LibraryView: View {
                     }
                 }
                 .navigationDestination(for: ItemRoute.self) { route in
-                    ItemScreen(route: route).zoomDestination(route)
+                    ItemScreen(route: route).zoomDestination(route, in: zoom)
                 }
             }
             .environment(\.zoomNamespace, zoom)

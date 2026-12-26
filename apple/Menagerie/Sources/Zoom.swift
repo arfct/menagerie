@@ -4,7 +4,8 @@ import SwiftUI
 // (iOS 18's zoom transition). On iOS 17 it pushes as usual.
 
 extension EnvironmentValues {
-    /// Shared by the collection's pictures and the item screen they open.
+    /// Where a collection's pictures register, for the item screens they open.
+    /// A pushed screen doesn't inherit it, so `zoomDestination` takes it.
     @Entry var zoomNamespace: Namespace.ID?
 }
 
@@ -15,7 +16,9 @@ extension View {
     }
 
     /// Makes an item's screen grow from its picture.
-    func zoomDestination(_ route: ItemRoute) -> some View { modifier(ZoomDestination(route: route)) }
+    func zoomDestination(_ route: ItemRoute, in namespace: Namespace.ID) -> some View {
+        modifier(ZoomDestination(route: route, namespace: namespace))
+    }
 }
 
 private struct ZoomSource: ViewModifier {
@@ -36,10 +39,10 @@ private struct ZoomSource: ViewModifier {
 
 private struct ZoomDestination: ViewModifier {
     let route: ItemRoute
-    @Environment(\.zoomNamespace) private var namespace
+    let namespace: Namespace.ID
 
     func body(content: Content) -> some View {
-        if #available(iOS 18, *), let namespace {
+        if #available(iOS 18, *) {
             content.navigationTransition(.zoom(sourceID: route, in: namespace))
         } else {
             content
