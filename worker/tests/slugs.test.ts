@@ -68,7 +68,12 @@ describe("slugs", () => {
     const a = await makePerson("ada");
     const c = await call("POST", "/collections", { headers: a.headers, body: { title: "Shared" } });
     const link = await call("POST", `/collections/${c.json.id}/link`, { headers: a.headers, body: {} });
-    expect(link.json.url).toMatch(new RegExp(`/c/shared-${(c.json.id as string).toLowerCase()}\\?key=`));
+    expect(link.json.url).toMatch(new RegExp(`^http://localhost:5173/@${a.handle}/shared\\?key=`));
+    // The address it hands out keeps working after the slug changes.
+    const key = new URL(link.json.url as string).searchParams.get("key")!;
+    await call("PATCH", `/collections/${c.json.id}`, { headers: a.headers, body: { slug: "renamed" } });
+    const old = await call("GET", `/people/${a.handle}/collections/shared?token=${key}`);
+    expect(old.json).toMatchObject({ id: c.json.id, slug: "renamed" });
   });
 });
 

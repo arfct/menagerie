@@ -1,6 +1,7 @@
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { apiCall, env } from "../lib/api.server";
+import { tokenQuery } from "../lib/cookies.server";
 import type { Collection, CollectionSummary, Entity, Item, Marks, Person, MarkKind } from "../lib/types";
 
 /** The viewer's marks on a thing, and friends' they may see (plans/25). */
@@ -24,11 +25,11 @@ export const getEntity = createServerFn()
     return { entity: res.data, origin: env().PUBLIC_ORIGIN, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
   });
 
-/** An item opened by address when its list is not on screen: the entity and the viewer's marks. */
+/** An item opened by address when its list is not on screen: the entity and the viewer's marks. `token` is the list's link key, when the address carries it. */
 export const getItem = createServerFn()
-  .validator((d: { id: string }) => d)
-  .handler(async ({ data: { id } }) => {
-    const [res, mine] = await Promise.all([apiCall<Entity>(`/entities/${id}`), apiCall<MarksRead>(`/entities/${id}/marks`)]);
+  .validator((d: { id: string; token?: string | null }) => d)
+  .handler(async ({ data: { id, token } }) => {
+    const [res, mine] = await Promise.all([apiCall<Entity>(`/entities/${id}${tokenQuery(token ?? null)}`), apiCall<MarksRead>(`/entities/${id}/marks`)]);
     if (res.status === 404) throw notFound();
     if (!res.ok) throw new Error(`Could not load the thing (${res.status})`);
     const marks = mine.ok ? (({ friends: _f, ...m }) => m as Marks)(mine.data) : null;

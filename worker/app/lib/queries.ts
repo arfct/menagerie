@@ -29,7 +29,7 @@ export const collectionPagesQuery = (id: string, first: string | null, tag?: str
   });
 export const savedQuery = (tag?: string | null, sort?: string | null) => queryOptions({ queryKey: ["saved", tag ?? null, sort ?? null], queryFn: () => getSaved({ data: { tag, sort } }) });
 export const entityQuery = (id: string) => queryOptions({ queryKey: ["entity", id], queryFn: () => getEntity({ data: { id } }) });
-export const itemQuery = (id: string) => queryOptions({ queryKey: ["entity", id, "item"], queryFn: () => getItem({ data: { id } }) });
+export const itemQuery = (id: string, token: string | null = null) => queryOptions({ queryKey: ["entity", id, "item", token], queryFn: () => getItem({ data: { id, token } }) });
 export const personQuery = (handleAt: string) => queryOptions({ queryKey: ["person", handleAt], queryFn: () => getPerson({ data: { handleAt } }) });
 export const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome() });
 export const searchQuery = (q: string, within?: string) => queryOptions({ queryKey: ["search", q, within ?? ""], queryFn: () => search({ data: { q, within } }) });

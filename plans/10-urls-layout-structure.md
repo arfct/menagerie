@@ -48,7 +48,7 @@ What the reference does: one prefix, nouns under it, an opaque 22-character id p
 | `/add` | the global Add flow and the share target | query prefill |
 | `/search?q=` | results | sections by kind |
 | `/following`, `/settings`, `/import`, `/new`, `/login` | as plan 09 | `/new` stays a page so the share target can land on it |
-| `?key={token}` on any collection form | a link grant, exchanged for a cookie and stripped | replaces the token-in-path form |
+| `?key={token}` on any collection form | a link grant, exchanged for a cookie and stripped | replaces the token-in-path form; without cookies the page is read at `?token=` (plans/68) |
 
 ## Layout
 

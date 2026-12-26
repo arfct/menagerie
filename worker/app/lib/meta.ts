@@ -3,7 +3,7 @@
 // Collections carry their own card (routes/$handleAt.$slug.tsx).
 
 import { sizedImage } from "@menagerie/spec/catalog";
-import { itemShareUrl } from "./share";
+import { itemShareUrl, withLinkKey } from "./share";
 import { countOf, describeEntity, typeMeta, type Collection, type Entity, type Item } from "./types";
 
 export const PITCH = "Collect anything. Curate together, with your friends and agents.";
@@ -104,7 +104,8 @@ export function collectionHead(data: { collection: Collection; canonical: string
     { property: "og:title", content: c.title },
     { property: "og:description", content: description },
     { property: "og:type", content: "article" },
-    { property: "og:url", content: data.canonical },
+    // With the key where access is by link, so an app that follows og:url lands where the link did.
+    { property: "og:url", content: withLinkKey(data.canonical, data.token) },
     { property: "og:site_name", content: "Menagerie" },
     { name: "twitter:card", content: "summary_large_image" },
   ];
@@ -203,7 +204,7 @@ export function itemShareHead(e: Entity, matches: readonly { loaderData?: unknow
       { property: "og:description", content: description },
       { property: "og:type", content: "article" },
       // The address the Share button sends, key and all where access is by link, so an app that follows og:url lands where the link did.
-      { property: "og:url", content: itemShareUrl({ canonical: data.canonical, collectionId: data.collection.id, collectionTitle: data.collection.title, entityId: e.id, title: e.title, token: data.token }) },
+      { property: "og:url", content: itemShareUrl({ canonical: data.canonical, entityId: e.id, title: e.title, token: data.token }) },
       ...(image ? [{ property: "og:image", content: image }, { property: "og:image:alt", content: image === about.image && about.name ? `${about.name} poster` : (e.title ?? typeMeta(e).label) }, { name: "twitter:card", content: "summary_large_image" }] : []),
     ],
   };
