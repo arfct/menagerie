@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { LOGO_M, LOGO_STOP, LOGO_VIEWBOX } from "../logo";
 import { fieldPaint, oklch, tintModel, type ColorMode, type Span } from "./tint";
+import { MODEL_URLS } from "./model-urls";
 import { GALLERY_TYPES } from "./types";
 
 // A small isometric display case: a miniature per entity type,
@@ -111,6 +112,8 @@ export interface LabelPlacement {
 
 export interface GalleryHandle {
   dispose(): void;
+  /** Stops drawing and leaves the last frame up, or draws again. A resize still draws once. */
+  setPaused(paused: boolean): void;
 }
 
 export interface GalleryOptions {
@@ -133,6 +136,10 @@ export interface GalleryOptions {
   spacing?: number;
   /** Infinite field: where the origin seat (and the mark) sits, in pixels from the view's center. */
   originOffset?: { x: number; y: number };
+  /** Infinite field: whether the camera leans into a drag. On unless false. */
+  tilt?: boolean;
+  /** Draws shadows without the GPU's depth comparison. The iOS Simulator has none, and shades the whole floor. */
+  plainShadows?: boolean;
   /** The mark's ink and accent colors. Default to the light theme's. */
   markColors?: { ink: string; accent: string };
   /** The floor and background color, to sit on the page's own surface. Defaults to the light surface. */
@@ -189,11 +196,9 @@ function dim(model: THREE.Group, floorColor: number) {
   });
 }
 
-const MODEL_URLS = import.meta.glob<string>("./models/*.glb", { query: "?url", import: "default", eager: true });
-
 /** Loads a type's model: the baked miniature, unlit, casting but never receiving shadows. */
 async function loadModel(loader: GLTFLoader, key: string, anisotropy: number) {
-  const url = MODEL_URLS[`./models/${key}.glb`];
+  const url = MODEL_URLS[key];
   if (!url) throw new Error(`No model for ${key}`);
   const gltf = await loader.loadAsync(url);
   const model = new THREE.Group();
@@ -407,7 +412,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   // the light and the resting models are static, and orbiting the camera
   // doesn't change a shadow map.
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = options.plainShadows ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   container.appendChild(renderer.domElement);
 
@@ -1122,7 +1127,7 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     // Lean the camera toward the drag: dragging right moves the content right
     // (scroll along U falls), so the camera swings right around the vertical;
     // dragging down tips it lower. Both ease back to zero as the field settles.
-    if (layout === "infinite") {
+    if (layout === "infinite" && options.tilt !== false) {
       const clamp = (x: number) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
       const toward = 1 - Math.exp(-dt * TILT_RATE);
       const back = 1 - Math.exp(-dt * TILT_RECOVER_RATE);
@@ -1213,6 +1218,14 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
   running = true;
   tick();
 
+  let paused = false;
+  function setPaused(next: boolean) {
+    if (disposed || next === paused) return;
+    paused = next;
+    cancelAnimationFrame(raf);
+    if (!paused) tick();
+  }
+
   function dispose() {
     disposed = true;
     cancelAnimationFrame(raf);
@@ -1243,5 +1256,5 @@ export function createGallery(container: HTMLDivElement, onFrame: (labels: Label
     if (renderer.domElement.parentElement === container) container.removeChild(renderer.domElement);
   }
 
-  return { dispose };
+  return { dispose, setPaused };
 }

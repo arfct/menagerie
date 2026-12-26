@@ -59,6 +59,7 @@ Native means SwiftUI on iOS and Compose on Android, reading from the local cache
 |---|---|---|---|
 | Sign in | System browser sheet | Built: `ASWebAuthenticationSession` on iOS, a Custom Tab on Android. Google, Apple and email sign-in stay the website's | `/oauth/authorize`, `/oauth/token` |
 | Collections (the first screen) | Native | It is the first screen, and it must draw from the cache with no connection | `listCollections`, `getNav`, `getSaved` |
+| Gallery | The field is a web view on the render origin's `/gallery`; the cards, the lists and the navigation are native. Built on iOS; see "The Gallery" | The field is one three.js scene shared with the website. A second one in each app would have to be kept the same | None: counts and things come from the local library |
 | A collection | Native list and grid; the type's own view by the rendering rule | Rows and tiles need only title, type and picture, which each item already carries (`image`, `image_hash`, the entity's preview) | `getCollection`, `getCollectionBySlug` |
 | An item | Native: picture, title, note, tags, metadata (plan 72), facts, Links tab (built on iOS and Android). The type's own content by the rendering rule | This is the split `EntityDetail.tsx` makes on the web | `getEntity`, `listAnchors`, `getEntityBytes` |
 | Add | Web: the sheet at `/share` | Plan 16's thesis is one Add flow hosted by every client, and seven registry entries make their type in the renderer's `edit` mode. Both apps already host it. Decision 5 | The bridge of plan 16 |
@@ -73,6 +74,14 @@ Native means SwiftUI on iOS and Compose on Android, reading from the local cache
 | Recently deleted | Native list with Restore; emptying it stays on the web | Plan 62's decision 4 keeps permanent operations in the web app | `listDeleted`, `restoreDeleted` |
 
 The iPhone app also runs on iPad (`apple/README.md`). The same screens are laid out in two columns there. No iPad-only screen is planned.
+
+### The Gallery
+
+Built on iOS, 2026-12-25. The app hands the page the counts, the words, the theme and the color tokens, and hears which type was tapped ([renderers/src/README.md](../renderers/src/README.md), "The gallery page"). A tap opens a native card with the type's description and the person's things of it, each opening the native item screen. There is no endpoint for "my things of a type", so the app derives the list from its library: each thing once, from the collections the person owns, which is how `GET /me/types` counts.
+
+- **Where it sits.** The first row of the collections list on iPhone; what the second column shows until a collection is picked on iPad. Collections stay the first screen. The website lands on the Gallery instead; doing that on iPhone is a change to the value `openCollection` starts with.
+- **Without the page.** The same types as a native list, with the same cards. The page is kept in a store of its own after the first load, so the field draws with no connection from then on. VoiceOver and Switch Control always get the list, and a button in the bar shows it to anyone.
+- **Order of release.** The render Worker deploys before the app. Until then the page answers 404 and the app shows the list.
 
 ## Rendering
 
@@ -101,6 +110,19 @@ For a thing of any type, each app draws in this order:
    - otherwise nothing more than step 2, with "Open on the web".
 
 Step 3's web view is the frame the web product already uses for frame-trusted types, with the app in the place of the parent page. It has no session cookie and no token.
+
+### Drawn pictures
+
+Many things have no stored preview: palettes, marbles, notes. The iOS app draws those itself, so rows, tiles, search results and collection covers show the thing and not only its type's icon. A stored `preview_url` always wins.
+
+- One hidden web view loads the render page once and draws a queue in its batch mode (`renderers/src/README.md`, "Many previews from one page"). Marbles come back as PNG; the rest are snapshots of the page.
+- What is on screen is drawn first, then up to 60 of the open collection's things. A tile that scrolls away gives up its place.
+- Pictures are files in Caches, named by a hash of the content hash, type, script, script version, pixel size and theme. They show with no connection, stay under 64 MB with the least recently shown dropped first, and are deleted on sign-out.
+- A thing whose type runs its own code (`trust: "frame"`, saved sites) never enters the shared page and keeps its icon. The app and the page each check.
+- A drawing has 10 seconds. After that the app loads a new page and moves on, and doesn't try that thing again until the next launch. Three lost pages in a row stop the drawing until the next sync.
+- A render origin with no `versions` in its `renderers.json`, or no answer, leaves the icons.
+
+The render origin must deploy before the app can draw.
 
 ### How a new type reaches the apps without a release
 

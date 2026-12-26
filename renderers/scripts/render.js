@@ -9,6 +9,7 @@ import { decodeLink, textOf } from "./link.js";
 import { lookup } from "../src/registry.js";
 import { el } from "../src/el.js";
 import { hostOf } from "./host.js";
+import { batchOf } from "./batch.js";
 import { applyTokens, colorTokens } from "./tokens.js";
 
 // The same `el` the page-trusted modules import, so a module draws the same
@@ -65,12 +66,18 @@ function watchHeight() {
   new ResizeObserver(tellHeight).observe(document.body);
 }
 
-export async function render(params) {
+/** The params a renderer reads, with the host's colors set on the root. */
+function dress(params) {
   // Embedded in the product, the page says `display`; standing alone (an
   // ephemeral link, the frame opened as a page), the drawing is the page.
   const full = { ...params, base: location.origin, frame: true, display: params.display ?? (window === window.parent ? "full" : "inline"), theme: params.theme === "dark" || params.theme === "light" ? params.theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" };
   if ("tokens" in params) full.tokens = colorTokens(params.tokens);
   if (host.app || full.tokens) applyTokens(document.documentElement, full.tokens, full.theme);
+  return full;
+}
+
+export async function render(params) {
+  const full = dress(params);
   if (handle) {
     // An app's page is the whole view, so a new theme reaches the root too.
     if (host.app) themeRoot(params.theme);
@@ -125,9 +132,20 @@ if (host.app) {
   // An app calls this itself, by evaluating script in the page's own frame,
   // as it does for the share sheet (plans/16). Window messages go unheard: a
   // site drawn here runs in a frame below, and could only be posting its own.
+  const batch = batchOf({
+    post: host.post,
+    find: rendererFor,
+    dress(params) {
+      themeRoot(params.theme);
+      // What a drawing leaves bare is left clear, for the app's own tile behind it.
+      for (const node of [document.documentElement, document.body]) node.style.background = "transparent";
+      return dress(params);
+    },
+  });
   window.menagerie = {
     receive(d) {
-      if (d?.hello) port.post({ ready: true });
+      if (d?.batch) batch.receive(d.batch);
+      else if (d?.hello) port.post({ ready: true });
       else if (drawable(d)) render({ ...d, origin: null });
     },
   };

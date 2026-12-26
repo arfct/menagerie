@@ -11,7 +11,9 @@ struct RendererView: View {
     let entity: Entity
     let content: String
     let origin: URL
+    @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
     @State private var height: CGFloat = 0
     @State private var failed = false
 
@@ -28,10 +30,25 @@ struct RendererView: View {
                 Link("Open on the website", destination: Menagerie.entityURL(entity.id)).foregroundStyle(.tint)
             }
         } else {
-            RendererWebView(params: params, origin: origin, height: $height, failed: $failed)
-                .frame(height: fixedHeight ?? max(height, 80))
-                .overlay { if height == 0 && fixedHeight == nil { ProgressView() } }
+            ZStack(alignment: .top) {
+                let loading = height == 0 && fixedHeight == nil
+                let held = loading ? drawn : nil
+                if let held {
+                    Image(uiImage: held).resizable().aspectRatio(1, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .accessibilityHidden(true)
+                }
+                RendererWebView(params: params, origin: origin, height: $height, failed: $failed)
+                    .frame(height: fixedHeight ?? max(height, 80))
+                    .overlay { if loading && held == nil { ProgressView() } }
+            }
         }
+    }
+
+    /// The picture its tile showed, so an opened thing isn't blank while its page loads.
+    private var drawn: UIImage? {
+        let thumbnails = model.browse.thumbnails
+        return thumbnails.key(for: entity, in: model.browse.catalog, dark: scheme == .dark, scale: scale).flatMap(thumbnails.held)
     }
 
     private var params: [String: Any] {

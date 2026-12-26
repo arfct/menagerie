@@ -124,3 +124,72 @@ test("the app's colors and theme go on the root, and change in place", async () 
   assert.equal(page.window.drawn.length, 3);
   assert.equal(page.location.reloads, 0);
 });
+
+// Batch mode (src/README.md, Many previews from one page).
+
+/** A module for the batch page: a body of `hang` never says it rendered, `png` gives its own picture, `blank` draws nothing, `broken` has a picture that fails. */
+const STILL = `data:text/javascript,export default (host, params, port) => { (window.stills ??= []).push(params); if (params.body === "hang") return; if (params.body === "png") port.post({ image: new Blob(["PNG!"]) }); if (params.body === "broken") host.fail(); host.firstElementChild = { childNodes: params.body === "blank" ? [] : [1] }; port.post({ rendered: true }); return { unmount() { (window.gone ??= []).push(params.body); } }; }`;
+
+async function batchPage() {
+  const { sent, app } = iosApp();
+  const page = await load({ app });
+  globalThis.fetch = async () => ({ json: async () => ({ renderers: {
+    "*/*": { script: STILL, modes: ["one", "preview"] },
+    "text/html": { script: STILL, trust: "frame", modes: ["one", "preview"], scripts: { preview: STILL } },
+    "application/json": { script: STILL },
+  } }) });
+  globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
+  globalThis.document.createElement = () => ({ style: {}, remove() {}, querySelectorAll: () => [], addEventListener(type, f) { if (type === "error") this.fail = f; } });
+  globalThis.document.documentElement.style.background = "";
+  globalThis.document.body.style = {};
+  const ask = (draw, body, rest = {}) => page.window.menagerie.receive({ batch: { draw, size: 170, params: { media_type: "text/plain", body, theme: "dark", ...rest } } });
+  const answers = () => sent.filter((m) => m.batch).map((m) => m.batch);
+  const until = async (n) => { for (let i = 0; i < 100 && answers().length < n; i++) await new Promise((r) => setTimeout(r, 5)); return answers(); };
+  return { page, sent, ask, answers, until };
+}
+
+test("batch mode answers the app's hello, and a page without it would not", async () => {
+  const { page, answers } = await batchPage();
+  page.window.menagerie.receive({ batch: { hello: true } });
+  assert.deepEqual(answers(), [{ ready: 1 }]);
+});
+
+test("one load draws many previews, each taken down before the next", async () => {
+  const { page, sent, ask, until } = await batchPage();
+  ask("1", "a");
+  await until(1);
+  ask("2", "png");
+  await until(2);
+  ask("3", "c", { theme: "light" });
+  assert.deepEqual(await until(3), [{ drawn: "1" }, { drawn: "2", png: btoa("PNG!") }, { drawn: "3" }]);
+  assert.equal(page.location.reloads, 0);
+  assert.deepEqual(page.window.gone, ["a", "png"]);
+  assert.deepEqual(page.window.stills.map((p) => [p.mode, p.image, p.theme]), [["preview", true, "dark"], ["preview", true, "dark"], ["preview", true, "light"]]);
+  assert.equal(page.root.dataset.theme, "light");
+  assert.deepEqual(sent.filter((m) => !m.batch), [{ ready: true }]);
+});
+
+test("batch mode refuses frame-trusted types, types with no preview, and asks it can't read", async () => {
+  const { page, ask, until } = await batchPage();
+  ask("1", "<script>1</script>", { media_type: "text/html" });
+  await until(1);
+  ask("2", "{}", { media_type: "application/json" });
+  await until(2);
+  page.window.menagerie.receive({ batch: { draw: "3", size: 1e9, params: { media_type: "text/plain", body: "x" } } });
+  page.window.menagerie.receive({ batch: { draw: "4", size: 170 } });
+  for (const junk of [true, 3, "x", {}, { draw: 5 }]) page.window.menagerie.receive({ batch: junk });
+  assert.deepEqual(await until(4), [{ failed: "1" }, { failed: "2" }, { failed: "3" }, { failed: "4" }]);
+  assert.equal(page.window.stills, undefined);
+});
+
+test("a preview that draws nothing or loses a picture fails, and one that hangs gives way to the next", async () => {
+  const { ask, until, page } = await batchPage();
+  ask("1", "blank");
+  await until(1);
+  ask("2", "broken");
+  await until(2);
+  ask("3", "hang");
+  for (let i = 0; i < 100 && page.window.stills.length < 3; i++) await new Promise((r) => setTimeout(r, 5));
+  ask("4", "fine");
+  assert.deepEqual(await until(3), [{ failed: "1" }, { failed: "2" }, { drawn: "4" }]);
+});

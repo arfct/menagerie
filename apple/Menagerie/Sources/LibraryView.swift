@@ -8,6 +8,7 @@ struct LibraryView: View {
     @State private var query = ""
     @State private var results: SearchResults?
     @Namespace private var zoom
+    @Environment(\.horizontalSizeClass) private var width
 
     private var browse: BrowseModel { model.browse }
 
@@ -37,11 +38,13 @@ struct LibraryView: View {
         } detail: {
             NavigationStack(path: $model.path) {
                 Group {
-                    if let id = model.openCollection {
+                    if let id = model.openCollection, id != AppModel.galleryRow {
                         CollectionView(id: id).id(id)
+                    } else if model.openCollection != nil || width == .regular {
+                        GalleryView()
                     } else {
-                        ContentUnavailableView("Pick a collection", systemImage: "square.stack")
-                            .background(Theme.surface)
+                        // Built behind the list on a phone, where it would load the field unseen.
+                        Theme.surface
                     }
                 }
                 .navigationDestination(for: ItemRoute.self) { route in
@@ -51,12 +54,15 @@ struct LibraryView: View {
             .environment(\.zoomNamespace, zoom)
         }
         .onChange(of: model.openCollection) { model.path = [] }
+        // Beside the list there is always something open; over it, the list comes first.
+        .onAppear { if width == .regular, model.openCollection == nil { model.openCollection = AppModel.galleryRow } }
     }
 
     @ViewBuilder private var collections: some View {
         if let problem = browse.syncProblem {
             Text(problem).font(.footnote).foregroundStyle(Theme.quiet).listRowBackground(Color.clear)
         }
+        GalleryRow(things: browse.gallery)
         let mine = browse.collections.filter { $0.role == .admin }
         let others = browse.collections.filter { $0.role != .admin }
         ForEach(mine) { CollectionRow(collection: $0) }
@@ -89,12 +95,35 @@ struct LibraryView: View {
     }
 }
 
-private struct CollectionRow: View {
-    let collection: CollectionSummary
+private struct GalleryRow: View {
+    let things: [String: [GalleryThing]]
 
     var body: some View {
         HStack(spacing: 14) {
-            Mosaic(pictures: collection.pictures, icon: collection.kind == "saved" ? "bookmark" : "square.stack")
+            Image(systemName: "circle.hexagongrid").font(.title2).foregroundStyle(Theme.primary)
+                .frame(width: 60, height: 60)
+                .background(Theme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Gallery").font(.system(.headline, design: .serif)).foregroundStyle(Theme.ink)
+                Text(things.isEmpty ? "Every type of thing" : "Your things by type, \(things.count) so far").font(.footnote).foregroundStyle(Theme.quiet)
+            }
+        }
+        .padding(.vertical, 4)
+        .tag(AppModel.galleryRow)
+        .listRowBackground(Color.clear)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct CollectionRow: View {
+    @Environment(AppModel.self) private var model
+    let collection: CollectionSummary
+    @State private var cover: [CoverTile]?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Mosaic(pictures: cover ?? collection.pictures.map { CoverTile(url: $0) }, icon: collection.kind == "saved" ? "bookmark" : "square.stack")
             VStack(alignment: .leading, spacing: 3) {
                 Text(collection.title).font(.system(.headline, design: .serif)).foregroundStyle(Theme.ink)
                 Text(detail).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(2)
@@ -104,6 +133,8 @@ private struct CollectionRow: View {
         .tag(collection.id)
         .listRowBackground(Color.clear)
         .accessibilityElement(children: .combine)
+        // Its things arrive after its row does, at the end of a sync.
+        .task(id: [collection.id, collection.updatedAt, String(model.browse.syncing)]) { cover = await model.browse.cover(of: collection) }
     }
 
     private var detail: String {
@@ -115,7 +146,7 @@ private struct CollectionRow: View {
 
 /// The collection's picture: one, or four in a square.
 private struct Mosaic: View {
-    let pictures: [URL]
+    let pictures: [CoverTile]
     let icon: String
 
     var body: some View {
@@ -126,7 +157,7 @@ private struct Mosaic: View {
                     GridRow { tile(2); tile(3) }
                 }
             } else {
-                Picture(url: pictures.first, icon: icon)
+                Picture(url: pictures.first?.url, icon: icon, entity: pictures.first?.entity)
             }
         }
         .frame(width: 60, height: 60)
@@ -134,7 +165,7 @@ private struct Mosaic: View {
         .accessibilityHidden(true)
     }
 
-    private func tile(_ at: Int) -> some View { Picture(url: pictures[at], icon: icon) }
+    private func tile(_ at: Int) -> some View { Picture(url: pictures[at].url, icon: icon, entity: pictures[at].entity) }
 }
 
 private struct SearchRows: View {
@@ -178,7 +209,7 @@ struct ThingRow: View {
     var body: some View {
         let catalog = model.browse.catalog
         HStack(alignment: .top, spacing: 14) {
-            let picture = Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon))
+            let picture = Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon), entity: entity)
                 .frame(width: 60, height: 60)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             if let route { picture.zoomSource(route, cornerRadius: 10) } else { picture }

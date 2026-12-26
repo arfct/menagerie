@@ -75,6 +75,25 @@ Add the handler or the listener before loading the page. Write `<json>` with a J
 
 `tokens` is an object of the product's color tokens by the names `worker/app/app.css` gives them, for the theme being shown: `{ "--md-surface": "#121511", "--md-on-surface": "#e3e5db", "--md-primary": "#8fd2a8", … }`. The page sets them on its root, where its own background and text and the renderers' `var(--md-…)` read them, with `color-scheme` from `theme`. Send the whole set. `scripts/tokens.js` lists the names; a test keeps the list equal to `app.css`. Any other name is dropped, and so is any value that is not a hex color or `rgb()`/`rgba()` of plain numbers, so a value can carry no `url()` and no CSS. Without `tokens` the page looks as it does without them. Any host may send them; the product's own iframe does not yet.
 
+### Many previews from one page
+
+An app that lists things needs many small pictures, and a page load for each is slow. In batch mode (`renderers/scripts/batch.js`) the page loads once and draws previews one after another, each in a new box, with no reload. Only an app's page has it; window messages can't reach it.
+
+| Direction | Message | Meaning |
+| --- | --- | --- |
+| App to page | `{batch: {hello: true}}` | Is there a batch mode? |
+| Page to app | `{batch: {ready: 1}}` | Yes, and its version. A page from before it says nothing. |
+| App to page | `{batch: {draw: id, size, params}}` | Draw this as a `preview` in a box `size` CSS pixels square (16 to 1024) at the top left. `params` needs `media_type` and a text `body`, and takes `subtype`, `theme` and `tokens`. |
+| Page to app | `{batch: {drawn: id, png}}` | Done. `png` is base64, from a renderer that answers `image: true` (marbles). |
+| Page to app | `{batch: {drawn: id}}` | Done, and on the page until the next `draw`: take a snapshot of the box. |
+| Page to app | `{batch: {failed: id}}` | Not drawn: no preview, nothing to show, a picture that didn't load, or a type that isn't allowed here. |
+
+The app sends one `draw` at a time and keeps the queue itself. A new `draw` replaces one that hasn't answered, whose answer then never comes, so the app needs a time limit. A script that never yields holds the whole page, so after a time limit the app should load a new one.
+
+Everything drawn in a batch shares one page. An entry with `trust: "frame"`, or with a `source`, is refused, and an app must not send one.
+
+`renderers.json` on the render origin has `versions`: for each script, a hash of the built file and of `batch.js`, written by `renderers/build.mjs`. An app keeps a picture until its script's version changes. The map from the API (`GET /renderers`) doesn't have it.
+
 ### What an app must refuse
 
 `text/html` and `application/vnd.menagerie+json` hold documents that run their own script, in sandboxed frames inside the page. The page passes nothing from them to the app and, in an app, ignores window messages altogether. The app has to hold the rest:
@@ -83,6 +102,21 @@ Add the handler or the listener before loading the page. Write `<json>` with a J
 - **Android's listener is not shown to those documents**, whose origin is opaque; check `isMainFrame` and `sourceOrigin` anyway. Do not use `addJavascriptInterface`: it shows its object to every frame and cannot say which one called.
 - **Cancel every navigation of the main frame** but the first load and the page's own reload, and open a web address the person tapped in the browser. Links in a drawing aim at the top. On iOS the handler outlives a navigation, and `receive` would hand the next thing to whatever page is there. Open no new windows.
 - **Give this web view nothing else**: no token, no cookies, no `menagerie` or `MenagerieHost` (the share sheet's channel, plans/16, which signs in, opens addresses, and dismisses), a store that is not the product's. No message here asks an app to do more than show, size, or open a thing by id; treat `draft`, `reorder`, and `heart` as requests to confirm against what the app is showing.
+
+## The gallery page
+
+`<render origin>/gallery` is the website's Gallery (plans/11, plans/46) with nothing around it, for an app that draws the rest itself. `build.mjs` bundles `worker/app/lib/gallery/scene.ts` from where it lives, with the models, and swaps `model-urls.ts` for its own table of addresses. Files are in `/gallery-files/` under names that change with their contents. `scripts/gallery-page.js` is the page's part; it asks no API for anything and does nothing outside an app.
+
+It uses the channel above. The app answers every `{ ready: true }` with the whole of:
+
+- `types`: `{ "book": { "title": "Books", "count": 3 } }`, by the keys in `worker/app/lib/gallery/types.ts`. A type left out, or with a count of 0, is drawn dimmed; with no types at all every one is lit.
+- `theme` and `tokens`, as above.
+- `origin`: `{ x, y }`, where the mark goes, in points from the view's center. It is read when the field is next laid out, so it does not move a field already up.
+- `plainShadows`: true only in the iOS Simulator, whose WebGL has no depth comparison.
+
+Send it again when something changes; the same params draw nothing. `{ away: true }` stops drawing and `{ away: false }` resumes it. The page also stops by itself 4 seconds after the last touch. It posts `{ rendered: true }` when the field is up, `{ select: key }` for a tap (`null` for the floor), and `{ failed: true }` when it can't draw: no WebGL, a model that didn't load, or a context lost more than three times.
+
+Its Content-Security-Policy is its own (`render/src/index.ts`): no inline script or style, no framing, and `'wasm-unsafe-eval'`, which the models' decoder needs and the frame page is not given.
 
 ## Legacy itty-bitty scripts
 

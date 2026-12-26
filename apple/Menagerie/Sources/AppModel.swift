@@ -18,7 +18,9 @@ final class AppModel {
     /// The item open natively, with its Links tab (plans/55).
     var openItem: OpenItem?
     var showingSettings = false
+    /// The collection beside the list, or `galleryRow` for the Gallery, which is no collection's id.
     var openCollection: String?
+    static let galleryRow = "gallery"
     /// The items open over the collection.
     var path: [ItemRoute] = []
     let browse: BrowseModel
@@ -59,6 +61,8 @@ final class AppModel {
         if let id = env["MENAGERIE_OPEN_ITEM"], !id.isEmpty {
             openItem = OpenItem(id: id, tab: env["MENAGERIE_ITEM_TAB"] == "links" ? .links : .details)
         }
+        // Open a collection at launch, by id.
+        if let id = env["MENAGERIE_OPEN_COLLECTION"], !id.isEmpty { openCollection = id }
         // Open a guide at launch (`share` or `safari`), and draw the home
         // screen signed in with no account, for screenshots.
         if let guide = env["MENAGERIE_GUIDE"].flatMap(GuideKind.init(rawValue:)) { guides = [guide] }
