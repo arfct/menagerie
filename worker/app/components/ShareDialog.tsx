@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { generalAccess, type Preset } from "../lib/access";
 import { useAction } from "../lib/action";
+import { ADD_PATTERN, addTarget } from "../lib/addTarget";
 import { useRoot } from "../lib/session";
 import type { Collection } from "../lib/types";
 import { collectionWrite, type Acl } from "../server/collections";
@@ -10,7 +11,8 @@ import { Icon } from "./Icon";
 
 // The Share dialog (plans/09, Share; plans/24), one grid so everything lines
 // up: a column for avatars and icons, the words, the role, and the action.
-// At the top, a line to add people by handle, with Copy invite beside the
+// At the top, a line to add people by handle or email address (an address no
+// account has is emailed an invite, plans/44), with Copy invite beside the
 // role it grants: an invite link adds whoever opens it to the people listed.
 // Then one list of who has access: the general access (private, friends,
 // anyone with the link) with its level and a Copy link for the address that
@@ -55,8 +57,10 @@ const roleOptions = <T extends Role>(roles: T[]): [T, string][] => roles.map((r)
 export function ShareDialog({ collection, acl, canonical, onClose }: { collection: Collection; acl: Acl; canonical: string; onClose: () => void }) {
   const act = useAction(collectionWrite, { extra: { collection_id: collection.id }, scope: "collections" });
   const [copied, setCopied] = useState<"invite" | "link" | null>(null);
-  const [handle, setHandle] = useState("");
-  // The role beside the add line is what a person added by handle gets, and what an invite link grants; a link never grants admin.
+  const [adding, setAdding] = useState("");
+  // An address the viewer already has an open invite to: said here, so the same person is not emailed twice.
+  const [invited, setInvited] = useState<string | null>(null);
+  // The role beside the add line is what a person added gets, and what an invite link grants; a link never grants admin.
   const [addRole, setAddRole] = useState<Role>("view");
   const [confirm, setConfirm] = useState<{ preset: Preset; level: Level; text: string } | null>(null);
   // Only the owner hands the collection on (plans/09, Share), from the role of someone already listed.
@@ -98,11 +102,13 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
     const r = await act.submit({ intent: "link", role: level });
     if (r?.url) await copy(r.url, "link");
   };
-  const addPerson = () => {
-    const h = handle.trim().replace(/^@/, "");
-    if (!h) return;
-    void act.submit({ intent: "grant", principal_kind: "person", principal_id: h, role: addRole });
-    setHandle("");
+  const addPerson = async () => {
+    const to = addTarget(adding);
+    if (!to || busy) return;
+    if (to.kind === "email" && acl.pending?.some((p) => p.email?.toLowerCase() === to.email)) return setInvited(to.email);
+    const r = await act.submit(to.kind === "email" ? { intent: "invite", email: to.email, role: addRole } : { intent: "grant", principal_kind: "person", principal_id: to.handle, role: addRole });
+    // What was typed stays when it failed, to correct.
+    if (!r?.error) setAdding("");
   };
 
   /** Changes the general access, or asks first when strangers would get in or get to edit. */
@@ -126,21 +132,22 @@ export function ShareDialog({ collection, acl, canonical, onClose }: { collectio
   return (
     <Dialog title={`Share “${collection.title}”`} onClose={onClose}>
       <div className="share-grid">
-        {/* Add people: the handle, Copy invite, the role both use, and a plus once there is someone to add. */}
+        {/* Add people: the handle or address, Copy invite, the role both use, and a plus once there is someone to add. */}
         <form
           className="share-add span-all"
           onSubmit={(e) => {
             e.preventDefault();
-            addPerson();
+            void addPerson();
           }}
         >
-          <input className="field" value={handle} placeholder="Add people by handle" pattern="@?[a-z0-9][a-z0-9\-]{1,30}[a-z0-9]" aria-label="Handle" autoComplete="off" onChange={(e) => setHandle(e.target.value)} />
+          <input className="field" value={adding} placeholder="Handle or email" pattern={ADD_PATTERN} title="A handle, like @ada, or an email address" aria-label="Add people by handle or email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => { setAdding(e.target.value); setInvited(null); }} />
           <button className="btn btn-tonal" type="button" disabled={busy} title={`Copy a link that adds whoever opens it, able to ${ROLE_VERB[addRole === "admin" ? "edit" : addRole]}`} onClick={() => void copyInvite()}>
             <Icon name={copied === "invite" ? "check" : "link"} />{copied === "invite" ? "Copied" : "Copy invite"}
           </button>
           <PlainSelect value={addRole} options={roleOptions(ROLES)} onChange={setAddRole} label="Role for the person added, and for the invite link" />
-          <span className="share-add-action">{handle.trim() && <button className="btn btn-icon" type="submit" aria-label="Add" disabled={busy}><Icon name="add" /></button>}</span>
+          <span className="share-add-action">{adding.trim() && <button className="btn btn-icon" type="submit" aria-label="Add" disabled={busy}><Icon name="add" /></button>}</span>
         </form>
+        {invited && <p className="body-small muted span-all" role="status">{invited} is already invited. Withdraw that invite to send another.</p>}
 
         {label("Who has access")}
         {/* General access first: who gets in beyond the people listed, at what level, and the address that works for them. */}
