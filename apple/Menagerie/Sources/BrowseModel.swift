@@ -13,6 +13,8 @@ final class BrowseModel {
     private(set) var collections: [CollectionSummary] = []
     private(set) var details: [String: CollectionDetail] = [:]
     private(set) var catalog = TypeCatalog()
+    /// The person's things by gallery type.
+    private(set) var gallery: [String: [GalleryThing]] = [:]
     private(set) var syncing = false
     /// Why the last sync didn't finish; what is on screen is the copy from before.
     private(set) var syncProblem: String?
@@ -33,6 +35,7 @@ final class BrowseModel {
         collections = await library.collections
         if let held = await library.catalog() { catalog = held }
         await thumbnails.open()
+        gallery = await library.gallery(catalog)
     }
 
     func refresh() async {
@@ -65,6 +68,7 @@ final class BrowseModel {
         }
         collections = await library.collections
         for id in details.keys { details[id] = await library.collection(id) }
+        gallery = await library.gallery(catalog)
     }
 
     /// Stops the sync before clearing, so nothing of this account is written after.
@@ -75,6 +79,7 @@ final class BrowseModel {
         await thumbnails.clear()
         collections = []
         details = [:]
+        gallery = [:]
         syncProblem = nil
     }
 

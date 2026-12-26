@@ -59,6 +59,7 @@ Native means SwiftUI on iOS and Compose on Android, reading from the local cache
 |---|---|---|---|
 | Sign in | System browser sheet | Built: `ASWebAuthenticationSession` on iOS, a Custom Tab on Android. Google, Apple and email sign-in stay the website's | `/oauth/authorize`, `/oauth/token` |
 | Collections (the first screen) | Native | It is the first screen, and it must draw from the cache with no connection | `listCollections`, `getNav`, `getSaved` |
+| Gallery | The field is a web view on the render origin's `/gallery`; the cards, the lists and the navigation are native. Built on iOS; see "The Gallery" | The field is one three.js scene shared with the website. A second one in each app would have to be kept the same | None: counts and things come from the local library |
 | A collection | Native list and grid; the type's own view by the rendering rule | Rows and tiles need only title, type and picture, which each item already carries (`image`, `image_hash`, the entity's preview) | `getCollection`, `getCollectionBySlug` |
 | An item | Native: picture, title, note, tags, metadata (plan 72), facts, Links tab (built on iOS and Android). The type's own content by the rendering rule | This is the split `EntityDetail.tsx` makes on the web | `getEntity`, `listAnchors`, `getEntityBytes` |
 | Add | Web: the sheet at `/share` | Plan 16's thesis is one Add flow hosted by every client, and seven registry entries make their type in the renderer's `edit` mode. Both apps already host it. Decision 5 | The bridge of plan 16 |
@@ -73,6 +74,14 @@ Native means SwiftUI on iOS and Compose on Android, reading from the local cache
 | Recently deleted | Native list with Restore; emptying it stays on the web | Plan 62's decision 4 keeps permanent operations in the web app | `listDeleted`, `restoreDeleted` |
 
 The iPhone app also runs on iPad (`apple/README.md`). The same screens are laid out in two columns there. No iPad-only screen is planned.
+
+### The Gallery
+
+Built on iOS, 2026-12-25. The app hands the page the counts, the words, the theme and the color tokens, and hears which type was tapped ([renderers/src/README.md](../renderers/src/README.md), "The gallery page"). A tap opens a native card with the type's description and the person's things of it, each opening the native item screen. There is no endpoint for "my things of a type", so the app derives the list from its library: each thing once, from the collections the person owns, which is how `GET /me/types` counts.
+
+- **Where it sits.** The first row of the collections list on iPhone; what the second column shows until a collection is picked on iPad. Collections stay the first screen. The website lands on the Gallery instead; doing that on iPhone is a change to the value `openCollection` starts with.
+- **Without the page.** The same types as a native list, with the same cards. The page is kept in a store of its own after the first load, so the field draws with no connection from then on. VoiceOver and Switch Control always get the list, and a button in the bar shows it to anyone.
+- **Order of release.** The render Worker deploys before the app. Until then the page answers 404 and the app shows the list.
 
 ## Rendering
 

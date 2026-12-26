@@ -3,6 +3,8 @@ import Foundation
 /// A type as `GET /types` describes it: the words and the fields every screen shows, so a type added on the server needs no release.
 public struct CatalogType: Codable, Sendable, Equatable {
     public var type: String
+    /// The word types of a kind share, such as `place`; not in a copy kept by an older build.
+    public var key: String?
     public var label: String
     public var icon: String
     /// The JSON-LD fields shown under the name (plans/20).

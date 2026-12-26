@@ -10,6 +10,7 @@ enum Theme {
     static let quiet = color("--md-on-surface-variant")
     static let line = color("--md-outline-variant")
     static let heart = color("--md-error")
+    static let primary = color("--md-primary")
 
     private static func color(_ name: String) -> Color {
         Color(uiColor: UIColor { traits in

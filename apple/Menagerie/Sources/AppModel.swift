@@ -18,7 +18,9 @@ final class AppModel {
     /// The item open natively, with its Links tab (plans/55).
     var openItem: OpenItem?
     var showingSettings = false
+    /// The collection beside the list, or `galleryRow` for the Gallery, which is no collection's id.
     var openCollection: String?
+    static let galleryRow = "gallery"
     /// The items open over the collection.
     var path: [ItemRoute] = []
     let browse: BrowseModel

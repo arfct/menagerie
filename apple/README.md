@@ -35,6 +35,8 @@ To look at the screens with no account, a Debug build takes a server and a perso
 
 `TypeCatalog.drawing(of:)` picks how a type's own content is drawn: natively for cards, places, links, text and images, and otherwise by the registry's renderer in `RendererView`, a web view on the render origin that holds no token or cookies. What that view refuses is in [renderers/src/README.md](../renderers/src/README.md), "In an app's web view". `Thumbnails.swift` draws pictures for things that have none in one hidden web view and keeps them in Caches (plans/76, "Drawn pictures"); the log category `thumbnails` has the time each took. `DesignTokens.swift` copies the colors in `worker/app/app.css`, and a test fails when they differ.
 
+`GalleryView` is the website's Gallery: the render origin's `/gallery` page in a web view, with native cards around it and a native list of the types when the page can't be had. `Gallery.swift` in MenagerieKit holds the types' words and which class is which type; tests hold both to the website's.
+
 ## Sign-in and where the token lives
 
 The app is the public OAuth client `https://menagerie.fyi/clients/ios.json` (`worker/src/oauth/firstparty.ts`). It opens `/oauth/authorize` in `ASWebAuthenticationSession` with PKCE S256, scope `read write:collections write:social share`, resource `https://menagerie.fyi/mcp`, and the https callback `https://menagerie.fyi/oauth/app`, a Universal Link (`applinks:menagerie.fyi`) so no other app can claim the return. If the session does not catch the return, the same URL arriving through `onOpenURL` completes the sign-in. The code is exchanged at `POST /oauth/token`; Sign out posts the refresh token to `/oauth/revoke` and clears the Keychain.

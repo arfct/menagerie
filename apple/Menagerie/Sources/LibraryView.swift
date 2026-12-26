@@ -8,6 +8,7 @@ struct LibraryView: View {
     @State private var query = ""
     @State private var results: SearchResults?
     @Namespace private var zoom
+    @Environment(\.horizontalSizeClass) private var width
 
     private var browse: BrowseModel { model.browse }
 
@@ -37,11 +38,13 @@ struct LibraryView: View {
         } detail: {
             NavigationStack(path: $model.path) {
                 Group {
-                    if let id = model.openCollection {
+                    if let id = model.openCollection, id != AppModel.galleryRow {
                         CollectionView(id: id).id(id)
+                    } else if model.openCollection != nil || width == .regular {
+                        GalleryView()
                     } else {
-                        ContentUnavailableView("Pick a collection", systemImage: "square.stack")
-                            .background(Theme.surface)
+                        // Built behind the list on a phone, where it would load the field unseen.
+                        Theme.surface
                     }
                 }
                 .navigationDestination(for: ItemRoute.self) { route in
@@ -51,12 +54,15 @@ struct LibraryView: View {
             .environment(\.zoomNamespace, zoom)
         }
         .onChange(of: model.openCollection) { model.path = [] }
+        // Beside the list there is always something open; over it, the list comes first.
+        .onAppear { if width == .regular, model.openCollection == nil { model.openCollection = AppModel.galleryRow } }
     }
 
     @ViewBuilder private var collections: some View {
         if let problem = browse.syncProblem {
             Text(problem).font(.footnote).foregroundStyle(Theme.quiet).listRowBackground(Color.clear)
         }
+        GalleryRow(things: browse.gallery)
         let mine = browse.collections.filter { $0.role == .admin }
         let others = browse.collections.filter { $0.role != .admin }
         ForEach(mine) { CollectionRow(collection: $0) }
@@ -86,6 +92,27 @@ struct LibraryView: View {
         guard !Task.isCancelled else { return }
         let found = await browse.search(words)
         if !Task.isCancelled { results = found }
+    }
+}
+
+private struct GalleryRow: View {
+    let things: [String: [GalleryThing]]
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "circle.hexagongrid").font(.title2).foregroundStyle(Theme.primary)
+                .frame(width: 60, height: 60)
+                .background(Theme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Gallery").font(.system(.headline, design: .serif)).foregroundStyle(Theme.ink)
+                Text(things.isEmpty ? "Every type of thing" : "Your things by type, \(things.count) so far").font(.footnote).foregroundStyle(Theme.quiet)
+            }
+        }
+        .padding(.vertical, 4)
+        .tag(AppModel.galleryRow)
+        .listRowBackground(Color.clear)
+        .accessibilityElement(children: .combine)
     }
 }
 
