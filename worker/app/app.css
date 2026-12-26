@@ -24,6 +24,9 @@
 */
 :root {
   color-scheme: light;
+  /* The feedback sheet's markers and main button (arfct/revision). */
+  --revision-accent: var(--md-primary);
+  --revision-on-accent: var(--md-on-primary);
   --md-primary: #1f5a3f;
   --md-on-primary: #ffffff;
   --md-primary-container: #a9dcbc;
