@@ -27,13 +27,15 @@ cd apple/Menagerie && xcodegen generate && xcodebuild -scheme Menagerie -destina
 
 The `Menagerie` scheme builds the app with both extensions embedded and runs the package's tests under its test action, which is what an Xcode Cloud workflow should point at.
 
-To look at the screens with no account, a Debug build takes a server and a personal token from the environment, `MENAGERIE_ORIGIN` and `MENAGERIE_TOKEN` (for the simulator, `SIMCTL_CHILD_` before each name on `xcrun simctl launch`). Run `npm run dev` in `worker/`, `npx wrangler dev --port 8788` in `render/`, and `worker/scripts/seed-menagerie.mjs --dev` for something to look at.
+To look at the screens with no account, a Debug build takes a server and a personal token from the environment, `MENAGERIE_ORIGIN` and `MENAGERIE_TOKEN` (for the simulator, `SIMCTL_CHILD_` before each name on `xcrun simctl launch`). Run `npm run dev` in `worker/`, `npx wrangler dev --port 8788` in `render/`, and `worker/scripts/seed-menagerie.mjs --dev` for something to look at. `MENAGERIE_OPEN_COLLECTION` opens a collection at launch, by id.
 
 ## The screens and the library
 
 `LibraryView` lists collections and searches, `CollectionView` draws one as a list, a grid or a map, and `ItemScreen` shows an item with its content, links and comments. All of them draw from `Library` in MenagerieKit, one JSON file per collection in Application Support, so they open with no connection. `Library.sync` asks `GET /me/changes` what changed since its cursor and reads only those collections again; signing out deletes the lot. Hearts and comments need a connection.
 
-`TypeCatalog.drawing(of:)` picks how a type's own content is drawn: natively for cards, places, links, text and images, and otherwise by the registry's renderer in `RendererView`, a web view on the render origin that holds no token or cookies. What that view refuses is in [renderers/src/README.md](../renderers/src/README.md), "In an app's web view". `DesignTokens.swift` copies the colors in `worker/app/app.css`, and a test fails when they differ.
+`TypeCatalog.drawing(of:)` picks how a type's own content is drawn: natively for cards, places, links, text and images, and otherwise by the registry's renderer in `RendererView`, a web view on the render origin that holds no token or cookies. What that view refuses is in [renderers/src/README.md](../renderers/src/README.md), "In an app's web view". `Thumbnails.swift` draws pictures for things that have none in one hidden web view and keeps them in Caches (plans/76, "Drawn pictures"); the log category `thumbnails` has the time each took. `DesignTokens.swift` copies the colors in `worker/app/app.css`, and a test fails when they differ.
+
+`GalleryView` is the website's Gallery: the render origin's `/gallery` page in a web view, with native cards around it and a native list of the types when the page can't be had. `Gallery.swift` in MenagerieKit holds the types' words and which class is which type; tests hold both to the website's.
 
 ## Sign-in and where the token lives
 

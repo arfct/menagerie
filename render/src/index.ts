@@ -36,6 +36,22 @@ const CSP = (ancestors: string, self: string) =>
     `frame-ancestors ${ancestors || "*"}`,
   ].join("; ");
 
+// The gallery page (renderers/src/README.md, The gallery page) draws one known
+// scene and no one's content, so it gets less than the frame page. The one
+// thing it needs that the frame page is not given is 'wasm-unsafe-eval': its
+// models are compressed, and their decoder is WebAssembly inside its own
+// script. blob: is the models' textures, unpacked in the page. Nothing may frame it.
+const GALLERY_CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self'",
+  "img-src blob:",
+  "connect-src 'self' blob:",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -59,7 +75,13 @@ export default {
     // fetches are CORS requests from Origin: null. Everything here is public.
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Cross-Origin-Opener-Policy", "same-origin");
-    if (url.pathname === "/" || url.pathname.endsWith(".html")) {
+    if (url.pathname === "/gallery") {
+      headers.set("Content-Security-Policy", GALLERY_CSP);
+      headers.set("Cache-Control", "no-cache");
+    } else if (url.pathname.startsWith("/gallery-files/") && res.ok) {
+      // Named by their contents (renderers/build.mjs).
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (url.pathname === "/" || url.pathname.endsWith(".html")) {
       headers.set("Content-Security-Policy", CSP(env.FRAME_ANCESTORS ?? "", url.origin));
       headers.set("Cache-Control", "no-cache");
     } else {

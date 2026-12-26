@@ -17,6 +17,8 @@ struct CollectionView: View {
 
     let id: String
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
     @State private var chosen: Layout?
 
     var body: some View {
@@ -28,7 +30,11 @@ struct CollectionView: View {
             }
         }
         .background(Theme.surface)
-        .task(id: model.browse.syncing) { await model.browse.load(id) }
+        .task(id: "\(model.browse.syncing) \(model.browse.thumbnails.round) \(scheme)") {
+            await model.browse.load(id)
+            let bare = model.browse.details[id]?.items.filter { $0.picture == nil }.map(\.entity) ?? []
+            await model.browse.thumbnails.expect(Array(bare.prefix(60)), in: model.browse.catalog, dark: scheme == .dark, scale: scale)
+        }
     }
 
     @ViewBuilder private func content(_ collection: CollectionDetail) -> some View {
@@ -125,7 +131,7 @@ private struct Tiles: View {
                 let route = ItemRoute(item: item.id, collection: collection)
                 NavigationLink(value: route) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Picture(url: item.picture, icon: TypeIcon.symbol(model.browse.catalog.type(of: item.entity)?.icon))
+                        Picture(url: item.picture, icon: TypeIcon.symbol(model.browse.catalog.type(of: item.entity)?.icon), entity: item.entity)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .zoomSource(route, cornerRadius: 14)
