@@ -11,7 +11,7 @@ const IOS = "menagerieRender";
 const ANDROID = "MenagerieRender";
 
 /** What an app may hear: the renderers' own messages (src/index.d.ts), less `image`, a Blob that neither channel carries. */
-const HEARD = ["ready", "rendered", "media_type", "resize", "select", "open", "more", "draft", "reorder", "lookup", "from", "heart", "batch", "failed"];
+const HEARD = ["ready", "rendered", "media_type", "resize", "select", "open", "more", "awake", "draft", "reorder", "lookup", "from", "heart", "batch", "failed"];
 
 /** The part of a message an app hears, or null when that is nothing. */
 function forApp(message) {

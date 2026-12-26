@@ -63,7 +63,7 @@ test("an Android web view gets each message as JSON", () => {
 test("an app hears the render messages and nothing else", () => {
   const sent = [];
   const host = hostOf(page({ webkit: ios(sent) }));
-  const known = { select: "a", open: "b", more: true, draft: { body: "x", title: null }, reorder: ["a"], lookup: { class: "Person", q: "Ada" }, from: { class: "Movie", sameAs: "wikidata:Q1" }, heart: { part: "p", emoji: null } };
+  const known = { select: "a", open: "b", more: true, awake: true, draft: { body: "x", title: null }, reorder: ["a"], lookup: { class: "Person", q: "Ada" }, from: { class: "Movie", sameAs: "wikidata:Q1" }, heart: { part: "p", emoji: null } };
   host.post({ ...known, type: "signin", token: "t", url: "https://example.com" });
   host.post({ image: new Blob(["png"]) });
   host.post({ type: "open", url: "https://example.com" });

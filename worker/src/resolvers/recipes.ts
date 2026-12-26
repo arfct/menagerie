@@ -29,6 +29,24 @@ export async function ingredientsHash(recipe: Record<string, unknown>): Promise<
   return `ingredients:${(await sha256Hex(norm.join("\n"))).slice(0, 32)}`;
 }
 
+/** A step's words, from a string or a HowToStep. */
+function stepText(s: unknown): string {
+  if (typeof s === "string") return stripTags(s);
+  const n = (s ?? {}) as { text?: unknown; name?: unknown };
+  return stripTags(typeof n.text === "string" && n.text ? n.text : typeof n.name === "string" ? n.name : "");
+}
+
+/** Steps as plain strings; a section that has a name stays a HowToSection, so its heading is kept. */
+function cleanSteps(list: unknown[]): unknown[] {
+  return list.flatMap((s): unknown[] => {
+    const n = (s ?? {}) as { "@type"?: string; name?: unknown; itemListElement?: unknown };
+    if (n["@type"] !== "HowToSection" || !n.itemListElement) return [stepText(s)].filter(Boolean);
+    const steps = (Array.isArray(n.itemListElement) ? n.itemListElement : [n.itemListElement]).map(stepText).filter(Boolean);
+    const name = typeof n.name === "string" ? stripTags(n.name) : "";
+    return name && steps.length > 0 ? [{ "@type": "HowToSection", name, itemListElement: steps }] : steps;
+  });
+}
+
 export function cleanRecipe(r: Record<string, unknown>, pageUrl: string): Record<string, unknown> {
   const out: Record<string, unknown> = { "@context": "https://schema.org", ...r, "@type": "Recipe" };
   delete out.review;
@@ -39,14 +57,7 @@ export function cleanRecipe(r: Record<string, unknown>, pageUrl: string): Record
   if (!out.url) out.url = pageUrl;
   if (Array.isArray(out.image)) out.image = out.image[0];
   if (out.image && typeof out.image === "object") out.image = (out.image as { url?: string }).url ?? undefined;
-  if (Array.isArray(out.recipeInstructions)) {
-    out.recipeInstructions = (out.recipeInstructions as unknown[]).flatMap((s) => {
-      if (typeof s === "string") return [stripTags(s)];
-      const n = s as { "@type"?: string; text?: string; itemListElement?: { text?: string }[] };
-      if (n["@type"] === "HowToSection" && Array.isArray(n.itemListElement)) return n.itemListElement.map((e) => stripTags(e.text ?? ""));
-      return [stripTags(n.text ?? "")];
-    }).filter(Boolean);
-  }
+  if (Array.isArray(out.recipeInstructions)) out.recipeInstructions = cleanSteps(out.recipeInstructions);
   if (Array.isArray(out.recipeIngredient)) out.recipeIngredient = (out.recipeIngredient as unknown[]).map((i) => stripTags(String(i)));
   if (typeof out.name === "string") out.name = stripTags(out.name);
   if (typeof out.description === "string") out.description = stripTags(out.description);

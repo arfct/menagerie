@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePalette } from "../src/resolvers/colors";
 import { parseMapsUrl, placeToLd } from "../src/resolvers/places";
 import { asinFromUrl, productCandidateFromHtml, productCandidateFromUrl } from "../src/resolvers/products";
-import { ingredientsHash, normalizeIngredients, recipeCandidateFromHtml } from "../src/resolvers/recipes";
+import { cleanRecipe, ingredientsHash, normalizeIngredients, recipeCandidateFromHtml } from "../src/resolvers/recipes";
 import { resolveHint, sniffSubtype } from "../src/resolvers";
 import { canonicalUrl } from "../src/resolvers/types";
 import { COLORS_MEDIA_TYPE, LD_JSON } from "../src/entities/types";
@@ -89,6 +89,13 @@ describe("recipes", () => {
     expect(body.url).toBe("https://recipes.example/toast");
     expect(c.aliases![0]).toBe("https://recipes.example/toast");
     expect(c.aliases![1]).toMatch(/^ingredients:[0-9a-f]{32}$/);
+  });
+
+  it("keeps the names of a recipe's sections, and cleaning twice changes nothing", () => {
+    const section = (name: string, ...steps: unknown[]) => ({ "@type": "HowToSection", name, itemListElement: steps });
+    const once = cleanRecipe({ recipeInstructions: ["Preheat.", section("<b>Batter</b>", { "@type": "HowToStep", text: "Whisk the <em>eggs</em>." }, "Rest."), section("", { text: "Fry." }), section("Empty"), { "@type": "HowToStep", name: "Serve." }] }, "https://e.example/");
+    expect(once.recipeInstructions).toEqual(["Preheat.", section("Batter", "Whisk the eggs.", "Rest."), "Fry.", "Serve."]);
+    expect(cleanRecipe(once, "https://e.example/")).toEqual(once);
   });
 
   it("hashes ingredients the same across quantities and hosts", async () => {

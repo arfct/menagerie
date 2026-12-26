@@ -16,6 +16,8 @@ struct RendererView: View {
     @Environment(\.displayScale) private var scale
     @State private var height: CGFloat = 0
     @State private var failed = false
+    @State private var awake = false
+    @State private var holder = UUID()
 
     /// Documents fill the box they are given, so they get one instead of naming their height.
     private var fixedHeight: CGFloat? {
@@ -38,10 +40,13 @@ struct RendererView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .accessibilityHidden(true)
                 }
-                RendererWebView(params: params, origin: origin, height: $height, failed: $failed)
+                RendererWebView(params: params, origin: origin, height: $height, failed: $failed, awake: $awake)
                     .frame(height: fixedHeight ?? max(height, 80))
                     .overlay { if loading && held == nil { ProgressView() } }
             }
+            .onAppear { ScreenAwake.set(awake, for: holder) }
+            .onChange(of: awake) { ScreenAwake.set(awake, for: holder) }
+            .onDisappear { ScreenAwake.set(false, for: holder) }
         }
     }
 
@@ -64,6 +69,17 @@ struct RendererView: View {
     }
 }
 
+/// Keeps the screen on while a drawing that asked for it is showing (a recipe being cooked from, plans/27).
+@MainActor
+private enum ScreenAwake {
+    private static var holders: Set<UUID> = []
+
+    static func set(_ on: Bool, for holder: UUID) {
+        if on { holders.insert(holder) } else { holders.remove(holder) }
+        UIApplication.shared.isIdleTimerDisabled = !holders.isEmpty
+    }
+}
+
 private struct RendererWebView: UIViewRepresentable {
     static let handler = "menagerieRender"
 
@@ -71,6 +87,7 @@ private struct RendererWebView: UIViewRepresentable {
     let origin: URL
     @Binding var height: CGFloat
     @Binding var failed: Bool
+    @Binding var awake: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -131,6 +148,7 @@ private struct RendererWebView: UIViewRepresentable {
             if let size = (body["resize"] as? NSNumber)?.doubleValue, size.isFinite, size > 0 {
                 parent.height = min(size, 20_000)
             }
+            if body["awake"] as? Bool == true { parent.awake = true }
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

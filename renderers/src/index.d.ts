@@ -139,6 +139,8 @@ export interface RendererMessage {
   /** Open this thing's page (plans/60): the host navigates to `/e/{id}`, as a renderer has no router of its own. */
   open?: string;
   more?: true;
+  /** One mode: keep the screen on while this thing is open (a recipe being cooked from, plans/27). The host decides, and lets go when the thing closes. */
+  awake?: true;
   draft?: Draft;
   reorder?: string[];
   image?: Blob;

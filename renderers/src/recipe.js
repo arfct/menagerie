@@ -2,7 +2,7 @@
 // Ported from itty-bitty's docs/render/recipe.js (arfct/itty-bitty, MIT,
 // © 2018 Nicholas Jitkoff): the fraction and duration formatting, the
 // ingredient-to-step term matching with its skip list and emoji, the
-// ingredient and step ticking, and the timers in steps. Dropped from there:
+// steps split into sentences, the ticking, and the timers in steps. Dropped from there:
 // the share link, QR code, watch layout, wake lock, and sounds. Modes: one
 // (the full page), preview (image or title tile), many (a grid of cards).
 import { el, isDark, safeHref, safeSrc } from "./el.js";
@@ -39,6 +39,19 @@ const CSS = `
 .r-recipe .step { display: grid; grid-template-columns: 1.5em 1fr; gap: 0.5em; padding: 0.33em 0.5em; margin: 0 0 0.67em -0.5em; border-radius: 2px; cursor: pointer; }
 .r-recipe .step .n { font-weight: 600; color: var(--accent); text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
 .r-recipe .step.done .n { color: var(--muted); }
+/* Split, each sentence of a step is its own line to tick, reaching left under the number so its tint covers both. */
+.r-recipe .split .step { cursor: default; }
+.r-recipe .split .step:hover { background: none; }
+.r-recipe .split .sentence { display: block; position: relative; margin: -0.33em -0.5em 0.33em -2.5em; padding: 0.33em 0.5em 0.33em 2.5em; border-radius: 2px; cursor: pointer; }
+.r-recipe .split .sentence:last-child { margin-bottom: -0.33em; }
+.r-recipe .split .sentence:hover { background: var(--hover); }
+.r-recipe .split .sentence + .sentence::before { content: "·"; position: absolute; left: 0.5em; width: 1.5em; text-align: right; font-weight: 600; color: var(--muted); }
+.r-recipe .split .sentence.done { color: var(--muted); text-decoration: line-through 0.5px; }
+.r-recipe section.steps h2 { display: flex; align-items: center; gap: 0.5em; }
+.r-recipe .split-toggle { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.r-recipe .split-toggle[aria-pressed="true"] { color: var(--accent); }
+.r-recipe .split-toggle:hover { background: var(--hover); }
+.r-recipe .split-toggle svg { width: 16px; height: 16px; fill: currentColor; }
 .r-recipe h3 { font-size: 1em; font-weight: 500; margin: 1em 0 0.5em; }
 .r-recipe .term { font-weight: 700; cursor: pointer; }
 .r-recipe .ingredient .term { font-weight: 800; }
@@ -50,13 +63,13 @@ const CSS = `
 .r-recipe .timer.over { background: #dd2800; color: white; animation: r-recipe-flash 1s infinite alternate; }
 @keyframes r-recipe-flash { to { opacity: 0.6; } }
 .r-recipe .timer .left:not(:empty)::after { content: " ·"; }
-.r-recipe.readonly .ingredient, .r-recipe.readonly .step { cursor: default; }
-.r-recipe.readonly .ingredient:hover, .r-recipe.readonly .step:hover { background: none; }
+.r-recipe.readonly .ingredient, .r-recipe.readonly .step, .r-recipe.readonly .sentence { cursor: default; }
+.r-recipe.readonly .ingredient:hover, .r-recipe.readonly .step:hover, .r-recipe.readonly .sentence:hover { background: none; }
 @media (max-width: 640px) {
   .r-recipe .columns { flex-direction: column; gap: 1em; }
   .r-recipe section.ingredients { max-width: none; width: 100%; }
 }
-@media print { .r-recipe .hero, .r-recipe .timer svg { display: none; } .r-recipe .columns { gap: 2em; } .r-recipe .ingredient:hover, .r-recipe .step:hover { background: none; } }
+@media print { .r-recipe .hero, .r-recipe .timer svg, .r-recipe .split-toggle { display: none; } .r-recipe .columns { gap: 2em; } .r-recipe .ingredient:hover, .r-recipe .step:hover, .r-recipe .split .sentence:hover { background: none; } }
 
 .r-recipe.preview { height: 100%; display: grid; grid-template-rows: 1fr; }
 .r-recipe.preview .cover { height: 100%; }
@@ -151,7 +164,10 @@ export function flattenSteps(v) {
 }
 
 const ABBREV = /\b(?:tsp|tbsp|oz|lb|lbs|approx|min|hr|vs|e\.g|i\.e)\.$/i;
-/** A paragraph as sentences; "1 tbsp. of" and "(see note.)" don't end one. */
+/**
+ * A paragraph as sentences. "1 tbsp. of", "a 9 in. pan" and the "1." of a numbered step don't end one;
+ * a parenthetical stays with the sentence before it, and ends it when it closes on its own full stop.
+ */
 export function sentences(t) {
   const out = [];
   let start = 0;
@@ -159,12 +175,13 @@ export function sentences(t) {
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (c === "(") depth++;
-    else if (c === ")") depth--;
-    else if ((c === "." || c === "!" || c === "?") && depth <= 0 && t[i + 1] === " ") {
-      if (ABBREV.test(t.slice(start, i + 1).trim())) continue;
-      out.push(t.slice(start, i + 1).trim());
-      start = i + 1;
-    }
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    const stop = c === ")" ? /[.!?]/.test(t[i - 1] ?? "") : /[.!?]/.test(c);
+    if (!stop || depth > 0 || t[i + 1] !== " ") continue;
+    const s = t.slice(start, i + 1).trim();
+    if (/^ +[(\p{Ll}]/u.test(t.slice(i + 1)) || ABBREV.test(s) || !/\p{L}/u.test(s)) continue;
+    out.push(s);
+    start = i + 1;
   }
   const last = t.slice(start).trim();
   if (last) out.push(last);
@@ -242,6 +259,8 @@ const ICON = {
   timer: "M6 2V.667h4V2H6Zm1.333 7.333h1.334v-4H7.333v4ZM8 14.666a5.769 5.769 0 0 1-2.325-.474A6.134 6.134 0 0 1 3.767 12.9a6.133 6.133 0 0 1-1.292-1.908A5.77 5.77 0 0 1 2 8.666c0-.822.158-1.597.475-2.325a6.135 6.135 0 0 1 1.292-1.908 6.125 6.125 0 0 1 1.908-1.291A5.763 5.763 0 0 1 8 2.667c.689 0 1.35.11 1.983.333a6.482 6.482 0 0 1 1.784.966l.933-.933.933.933-.933.934c.422.555.744 1.15.967 1.783.222.633.333 1.295.333 1.983 0 .823-.158 1.598-.475 2.326a6.133 6.133 0 0 1-1.292 1.908 6.133 6.133 0 0 1-1.908 1.292A5.769 5.769 0 0 1 8 14.666Zm0-1.333c1.289 0 2.389-.455 3.3-1.367.911-.91 1.367-2.01 1.367-3.3 0-1.288-.456-2.388-1.367-3.3C10.389 4.457 9.289 4 8 4c-1.289 0-2.389.455-3.3 1.367-.911.91-1.367 2.01-1.367 3.3 0 1.288.456 2.388 1.367 3.3.911.91 2.011 1.366 3.3 1.366Z",
   info: "M7.333 11.334h1.334v-4H7.334v4ZM8 6a.646.646 0 0 0 .476-.192.645.645 0 0 0 .19-.474.647.647 0 0 0-.19-.476A.647.647 0 0 0 8 4.667a.645.645 0 0 0-.474.191.646.646 0 0 0-.192.476c0 .188.064.347.192.474A.643.643 0 0 0 8 6Zm0 8.667a6.489 6.489 0 0 1-2.6-.525 6.728 6.728 0 0 1-2.117-1.425A6.728 6.728 0 0 1 1.86 10.6 6.489 6.489 0 0 1 1.333 8c0-.922.176-1.789.526-2.6a6.728 6.728 0 0 1 1.425-2.117A6.73 6.73 0 0 1 5.4 1.858 6.495 6.495 0 0 1 8 1.333c.922 0 1.789.175 2.6.525.811.35 1.517.825 2.117 1.425.6.6 1.075 1.306 1.425 2.117.35.811.525 1.678.525 2.6 0 .922-.175 1.789-.525 2.6a6.728 6.728 0 0 1-1.425 2.117c-.6.6-1.306 1.075-2.117 1.425a6.489 6.489 0 0 1-2.6.525Zm0-1.333c1.49 0 2.75-.517 3.784-1.55 1.033-1.034 1.55-2.295 1.55-3.784 0-1.489-.517-2.75-1.55-3.783C10.75 3.184 9.489 2.667 8 2.667c-1.489 0-2.75.517-3.783 1.55S2.667 6.51 2.667 8c0 1.49.517 2.75 1.55 3.784C5.25 12.816 6.51 13.334 8 13.334Z",
 };
+// itty-bitty's checklist icon, for the toggle.
+const CHECKLIST = "M3.7 12.667 1.333 10.3l.934-.933 1.416 1.416L6.517 7.95l.933.95-3.75 3.767Zm0-5.334L1.333 4.967l.934-.934L3.683 5.45l2.834-2.833.933.95L3.7 7.333Zm4.967 4V10h6v1.333h-6Zm0-5.333V4.667h6V6h-6Z";
 const icon = (name) => svg(ICON[name], "0 0 16 16");
 
 const line = (r) => [yieldOf(r), timeOf(r)].filter(Boolean).join(" · ");
@@ -271,12 +290,20 @@ function ticks(key) {
   try { set = new Set(JSON.parse(sessionStorage.getItem(key) ?? "[]")); } catch { set = new Set(); }
   return {
     has: (id) => set.has(id),
-    toggle(id) {
-      if (set.has(id)) set.delete(id); else set.add(id);
+    set(ids, on) {
+      for (const id of ids) if (on) set.add(id); else set.delete(id);
       try { sessionStorage.setItem(key, JSON.stringify([...set])); } catch { /* private mode */ }
-      return set.has(id);
     },
   };
+}
+
+/** Whether steps are split into sentences: on unless this reader turned it off, for every recipe in this browser. */
+const SPLIT_KEY = "recipe-split";
+function splitChoice() {
+  try { return localStorage.getItem(SPLIT_KEY) !== "off"; } catch { return true; }
+}
+function keepSplitChoice(on) {
+  try { if (on) localStorage.removeItem(SPLIT_KEY); else localStorage.setItem(SPLIT_KEY, "off"); } catch { /* private mode */ }
 }
 
 function oneView(r, p, timers) {
@@ -302,19 +329,42 @@ function oneView(r, p, timers) {
     const { quantity, name } = splitIngredient(s);
     const id = `i${i}`;
     const node = el("div.ingredient", { class: `ingredient ${done.has(id) ? "done" : ""}`, "data-terms": terms([s], [s]).join(" ") }, [el("span.quantity", quantity), el("span.name", withPieces(name))]);
-    if (!readonly) node.onclick = (e) => { if (e.target.closest(".term")) return; node.classList.toggle("done", done.toggle(id)); };
+    if (!readonly) node.onclick = (e) => { if (e.target.closest(".term")) return; const on = !done.has(id); done.set([id], on); node.classList.toggle("done", on); };
     return node;
   });
 
   let n = 0;
+  let split = splitChoice();
+  let splits = false;
   const stepNodes = steps.map((s, i) => {
     if (s.heading) return el("h3", s.heading);
-    const id = `s${i}`;
     n += 1;
-    const node = el("li.step", { class: `step ${done.has(id) ? "done" : ""}` }, [el("span.n", String(n)), el("span.text", withPieces(s.text))]);
-    if (!readonly) node.onclick = (e) => { if (e.target.closest(".term, .timer")) return; node.classList.toggle("done", done.toggle(id)); };
+    // Both forms are one drawing, so switching keeps running timers and ticks. A step is done when its sentences are.
+    const lines = sentences(s.text).map((t, j) => ({ id: j ? `s${i}.${j}` : `s${i}`, node: el("span.sentence", withPieces(t)) }));
+    if (lines.length > 1) splits = true;
+    const node = el("li.step", [el("span.n", String(n)), el("span.text", lines.map((l, j) => [j ? " " : null, l.node]))]);
+    const mark = () => {
+      for (const l of lines) l.node.classList.toggle("done", done.has(l.id));
+      node.classList.toggle("done", lines.every((l) => done.has(l.id)));
+    };
+    mark();
+    if (!readonly) node.onclick = (e) => {
+      if (e.target.closest(".term, .timer")) return;
+      const hit = split ? lines.filter((l) => l.node.contains(e.target)) : lines;
+      if (!hit.length) return;
+      done.set(hit.map((l) => l.id), !hit.every((l) => done.has(l.id)));
+      mark();
+    };
     return node;
   });
+  const list = el("ol.steps", { class: `steps ${split ? "split" : ""}` }, stepNodes);
+  const toggle = splits ? el("button.split-toggle", { type: "button", title: "Split steps into sentences", "aria-label": "Split steps into sentences", "aria-pressed": String(split) }, svg(CHECKLIST, "0 0 16 16")) : null;
+  if (toggle) toggle.onclick = () => {
+    split = !split;
+    keepSplitChoice(split);
+    list.classList.toggle("split", split);
+    toggle.setAttribute("aria-pressed", String(split));
+  };
 
   const pic = pictureOf(r, p.preview);
   const url = safeHref(r.url ?? r.mainEntityOfPage?.["@id"] ?? r.mainEntityOfPage);
@@ -333,7 +383,7 @@ function oneView(r, p, timers) {
       text(r.description) ? el("p.description", [text(r.description), text(r.author) ? el("span.author", ` — ${text(r.author)}`) : null]) : null,
       el("div.columns", [
         el("section.ingredients", [el("h2", "Ingredients"), ...ingredientNodes]),
-        el("section.steps", [el("h2", "Steps"), el("ol.steps", stepNodes)]),
+        el("section.steps", [el("h2", ["Steps", toggle]), list]),
       ]),
     ]),
     ].filter(Boolean),
@@ -389,11 +439,12 @@ function timerSet() {
 
 export default defineRenderer({
   style: ["recipe", CSS],
-  one(host, p) {
+  one(host, p, port) {
     const r = parse(p.body ?? "");
     if (!r) return void host.replaceChildren(el("p.r-recipe", { class: "r-recipe empty" }, "Not a recipe."));
     const timers = timerSet();
     host.replaceChildren(oneView(r, p, timers));
+    port.post({ awake: true });
     return () => timers.clear();
   },
   preview(host, p) {
