@@ -58,6 +58,15 @@ test("steps flatten from strings, HowToStep, HowToSection, and a paragraph", () 
 
 test("sentences keep abbreviations and parentheticals together", () => {
   assert.deepEqual(sentences("Add 2 oz. butter. Stir (about 1 min. or so). Done."), ["Add 2 oz. butter.", "Stir (about 1 min. or so).", "Done."]);
+  assert.deepEqual(sentences("Add the milk. (Water works too.) Stir."), ["Add the milk. (Water works too.)", "Stir."]);
+  assert.deepEqual(sentences("Fold (don't stir!) gently. Rest."), ["Fold (don't stir!) gently.", "Rest."]);
+  assert.deepEqual(sentences("1) Whisk the eggs. Add milk (cold). Stir."), ["1) Whisk the eggs.", "Add milk (cold).", "Stir."]);
+});
+
+test("sentences don't break at a step's own number or before a lowercase word", () => {
+  assert.deepEqual(sentences("1. Grease a 9 in. pan. Bake at 350°F. Cool!"), ["1. Grease a 9 in. pan.", "Bake at 350°F.", "Cool!"]);
+  assert.deepEqual(sentences("Bake for 1.5 hours. Émincer the leeks. 2 eggs go in last."), ["Bake for 1.5 hours.", "Émincer the leeks.", "2 eggs go in last."]);
+  assert.deepEqual(sentences("One line"), ["One line"]);
 });
 
 test("a step's pieces mark linked words and times", () => {
