@@ -103,8 +103,9 @@ private struct Rows: View {
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(items) { item in
-                NavigationLink(value: ItemRoute(item: item.id, collection: collection)) {
-                    ThingRow(entity: item.entity, picture: item.picture, note: item.note).padding(.vertical, 10)
+                let route = ItemRoute(item: item.id, collection: collection)
+                NavigationLink(value: route) {
+                    ThingRow(entity: item.entity, picture: item.picture, note: item.note, route: route).padding(.vertical, 10)
                 }
                 .buttonStyle(.plain)
                 Divider().overlay(Theme.line)
@@ -121,11 +122,13 @@ private struct Tiles: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)], spacing: 18) {
             ForEach(items) { item in
-                NavigationLink(value: ItemRoute(item: item.id, collection: collection)) {
+                let route = ItemRoute(item: item.id, collection: collection)
+                NavigationLink(value: route) {
                     VStack(alignment: .leading, spacing: 6) {
                         Picture(url: item.picture, icon: TypeIcon.symbol(model.browse.catalog.type(of: item.entity)?.icon))
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .zoomSource(route, cornerRadius: 14)
                         Text(item.entity.title ?? "Untitled")
                             .font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2)
                     }

@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var results: SearchResults?
+    @Namespace private var zoom
 
     private var browse: BrowseModel { model.browse }
 
@@ -44,9 +45,10 @@ struct LibraryView: View {
                     }
                 }
                 .navigationDestination(for: ItemRoute.self) { route in
-                    ItemScreen(route: route)
+                    ItemScreen(route: route).zoomDestination(route)
                 }
             }
+            .environment(\.zoomNamespace, zoom)
         }
         .onChange(of: model.openCollection) { model.path = [] }
     }
@@ -170,13 +172,16 @@ struct ThingRow: View {
     let entity: Entity
     let picture: URL?
     let note: String?
+    /// The item this row opens, when its picture grows into the screen.
+    var route: ItemRoute?
 
     var body: some View {
         let catalog = model.browse.catalog
         HStack(alignment: .top, spacing: 14) {
-            Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon))
+            let picture = Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon))
                 .frame(width: 60, height: 60)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if let route { picture.zoomSource(route, cornerRadius: 10) } else { picture }
             VStack(alignment: .leading, spacing: 3) {
                 Text(entity.title ?? "Untitled").font(.body.weight(.medium)).foregroundStyle(Theme.ink)
                 Text(catalog.subtitle(of: entity) ?? catalog.label(of: entity))
