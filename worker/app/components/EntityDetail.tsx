@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAction } from "../lib/action";
+import { useAwake } from "../lib/awake";
 import { Link } from "../lib/nav";
 import { collectionWrite } from "../server/collections";
 import { entityWrite } from "../server/entities";
@@ -117,6 +118,9 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
   const search = useSearch({ strict: false }) as { edit?: string; tab?: string };
   const [editing, setEditing] = useState(() => search.edit === "1" && Boolean(canEditNote && item && collectionId && canRender(e, "edit")));
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A thing used with the hands busy asks for the screen to stay on while it is open (plans/27).
+  const [awakeFor, setAwakeFor] = useState<string | null>(null);
+  useAwake(awakeFor === e.id && !editing);
   const canEditThing = Boolean(canEditNote && item && collectionId && canRender(e, "edit"));
   const replacing = collectionAct.busy;
   const saveDraft = () => {
@@ -179,7 +183,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
           </div>
         </section>
       ) : (
-        root?.renderOrigin && <Renderer entity={e} body={e.body} className={doc ? "bare" : ""} height={columns ? "var(--detail-map-h)" : doc ? "auto" : frameHeight} maker={item?.made_by ?? null} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} />
+        root?.renderOrigin && <Renderer entity={e} body={e.body} className={doc ? "bare" : ""} height={columns ? "var(--detail-map-h)" : doc ? "auto" : frameHeight} maker={item?.made_by ?? null} hearts={item && collectionId && item.parts ? { collectionId, itemId: item.id, parts: item.parts, canReact: canComment } : undefined} onMessage={(m) => { if (m.awake) setAwakeFor(e.id); }} />
       );
   const details = (
     <>

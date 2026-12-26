@@ -439,11 +439,12 @@ function timerSet() {
 
 export default defineRenderer({
   style: ["recipe", CSS],
-  one(host, p) {
+  one(host, p, port) {
     const r = parse(p.body ?? "");
     if (!r) return void host.replaceChildren(el("p.r-recipe", { class: "r-recipe empty" }, "Not a recipe."));
     const timers = timerSet();
     host.replaceChildren(oneView(r, p, timers));
+    port.post({ awake: true });
     return () => timers.clear();
   },
   preview(host, p) {
