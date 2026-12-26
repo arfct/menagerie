@@ -90,11 +90,13 @@ struct LibraryView: View {
 }
 
 private struct CollectionRow: View {
+    @Environment(AppModel.self) private var model
     let collection: CollectionSummary
+    @State private var cover: [CoverTile]?
 
     var body: some View {
         HStack(spacing: 14) {
-            Mosaic(pictures: collection.pictures, icon: collection.kind == "saved" ? "bookmark" : "square.stack")
+            Mosaic(pictures: cover ?? collection.pictures.map { CoverTile(url: $0) }, icon: collection.kind == "saved" ? "bookmark" : "square.stack")
             VStack(alignment: .leading, spacing: 3) {
                 Text(collection.title).font(.system(.headline, design: .serif)).foregroundStyle(Theme.ink)
                 Text(detail).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(2)
@@ -104,6 +106,8 @@ private struct CollectionRow: View {
         .tag(collection.id)
         .listRowBackground(Color.clear)
         .accessibilityElement(children: .combine)
+        // Its things arrive after its row does, at the end of a sync.
+        .task(id: [collection.id, collection.updatedAt, String(model.browse.syncing)]) { cover = await model.browse.cover(of: collection) }
     }
 
     private var detail: String {
@@ -115,7 +119,7 @@ private struct CollectionRow: View {
 
 /// The collection's picture: one, or four in a square.
 private struct Mosaic: View {
-    let pictures: [URL]
+    let pictures: [CoverTile]
     let icon: String
 
     var body: some View {
@@ -126,7 +130,7 @@ private struct Mosaic: View {
                     GridRow { tile(2); tile(3) }
                 }
             } else {
-                Picture(url: pictures.first, icon: icon)
+                Picture(url: pictures.first?.url, icon: icon, entity: pictures.first?.entity)
             }
         }
         .frame(width: 60, height: 60)
@@ -134,7 +138,7 @@ private struct Mosaic: View {
         .accessibilityHidden(true)
     }
 
-    private func tile(_ at: Int) -> some View { Picture(url: pictures[at], icon: icon) }
+    private func tile(_ at: Int) -> some View { Picture(url: pictures[at].url, icon: icon, entity: pictures[at].entity) }
 }
 
 private struct SearchRows: View {
@@ -178,7 +182,7 @@ struct ThingRow: View {
     var body: some View {
         let catalog = model.browse.catalog
         HStack(alignment: .top, spacing: 14) {
-            let picture = Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon))
+            let picture = Picture(url: picture, icon: TypeIcon.symbol(catalog.type(of: entity)?.icon), entity: entity)
                 .frame(width: 60, height: 60)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             if let route { picture.zoomSource(route, cornerRadius: 10) } else { picture }

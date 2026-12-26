@@ -52,19 +52,25 @@ enum TypeIcon {
     }
 }
 
-/// A thing's picture filling its frame, or its type's icon when it has none or it can't be had.
+/// A thing's picture filling its frame: the one it has, else the one the app
+/// draws for `entity`, else its type's icon.
 struct Picture: View {
     let url: URL?
     let icon: String
+    var entity: Entity?
 
     var body: some View {
         Theme.well
             .overlay {
-                AsyncImage(url: url) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Image(systemName: icon).font(.title3).foregroundStyle(Theme.quiet)
+                if url == nil, let entity {
+                    DrawnPicture(entity: entity, icon: icon)
+                } else {
+                    AsyncImage(url: url) { phase in
+                        if case .success(let image) = phase {
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            Image(systemName: icon).font(.title3).foregroundStyle(Theme.quiet)
+                        }
                     }
                 }
             }

@@ -17,6 +17,11 @@ struct TypesResponse: Codable { var types: [CatalogType] }
 public struct RendererRegistry: Codable, Sendable, Equatable {
     public struct Entry: Codable, Sendable, Equatable {
         public var script: String?
+        public var modes: [String]?
+        /// `page`, or `frame` for a type that runs its own code.
+        public var trust: String?
+        /// Set on a script that isn't a module.
+        public var source: String?
     }
     public var origin: String
     public var renderers: [String: Entry]

@@ -202,7 +202,7 @@ extension CollectionSummary {
     init(_ detail: CollectionDetail) {
         self.init(id: detail.id, owner: detail.owner, kind: detail.kind, title: detail.title, url: detail.url,
                   description: detail.description,
-                  previews: detail.items.filter { $0.picture != nil }.prefix(4).map {
+                  previews: detail.items.prefix(4).map {
                       Preview(entityId: $0.entity.id, previewUrl: $0.picture?.absoluteString, title: $0.entity.title)
                   },
                   itemCount: detail.itemCount, role: detail.role, visibility: nil,

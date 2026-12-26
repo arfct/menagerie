@@ -102,6 +102,19 @@ For a thing of any type, each app draws in this order:
 
 Step 3's web view is the frame the web product already uses for frame-trusted types, with the app in the place of the parent page. It has no session cookie and no token.
 
+### Drawn pictures
+
+Many things have no stored preview: palettes, marbles, notes. The iOS app draws those itself, so rows, tiles, search results and collection covers show the thing and not only its type's icon. A stored `preview_url` always wins.
+
+- One hidden web view loads the render page once and draws a queue in its batch mode (`renderers/src/README.md`, "Many previews from one page"). Marbles come back as PNG; the rest are snapshots of the page.
+- What is on screen is drawn first, then up to 60 of the open collection's things. A tile that scrolls away gives up its place.
+- Pictures are files in Caches, named by a hash of the content hash, type, script, script version, pixel size and theme. They show with no connection, stay under 64 MB with the least recently shown dropped first, and are deleted on sign-out.
+- A thing whose type runs its own code (`trust: "frame"`, saved sites) never enters the shared page and keeps its icon. The app and the page each check.
+- A drawing has 10 seconds. After that the app loads a new page and moves on, and doesn't try that thing again until the next launch. Three lost pages in a row stop the drawing until the next sync.
+- A render origin with no `versions` in its `renderers.json`, or no answer, leaves the icons.
+
+The render origin must deploy before the app can draw.
+
 ### How a new type reaches the apps without a release
 
 A type built under plan 63 lands as a catalog entry, vocabulary terms and a renderer module. When the Worker and the render origin deploy, `GET /types` and `GET /renderers` carry it. Each app refetches both on launch and keeps the last copy. The new type then has a tile and an item screen (steps 1 and 2) from the catalog entry, and its own content (step 3) from the registry's script in the web view. An app release is needed only to give the type a native view, which is optional.

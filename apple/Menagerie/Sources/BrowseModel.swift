@@ -1,6 +1,12 @@
 import MenagerieKit
 import SwiftUI
 
+/// One picture of a collection's cover: a stored one, or a thing to draw.
+struct CoverTile: Equatable {
+    var url: URL?
+    var entity: Entity?
+}
+
 /// What the screens draw: the library on the phone, kept current from the API.
 @MainActor @Observable
 final class BrowseModel {
@@ -12,11 +18,13 @@ final class BrowseModel {
     private(set) var syncProblem: String?
 
     let api: MenagerieAPI
+    let thumbnails: Thumbnailer
     private let library: Library
     private var syncTask: Task<Void, Never>?
 
     init(api: MenagerieAPI, library: Library = .standard()) {
         self.api = api
+        thumbnails = Thumbnailer(read: api.text(of:))
         self.library = library
     }
 
@@ -24,6 +32,7 @@ final class BrowseModel {
     func open() async {
         collections = await library.collections
         if let held = await library.catalog() { catalog = held }
+        await thumbnails.open()
     }
 
     func refresh() async {
@@ -42,6 +51,7 @@ final class BrowseModel {
             if let fresh = try? await api.catalog() {
                 catalog = fresh
                 try await library.store(fresh)
+                await thumbnails.refresh(fresh.registry)
             }
             try await library.sync(with: api)
             syncProblem = nil
@@ -62,6 +72,7 @@ final class BrowseModel {
         syncTask?.cancel()
         await syncTask?.value
         await library.clear()
+        await thumbnails.clear()
         collections = []
         details = [:]
         syncProblem = nil
@@ -69,6 +80,18 @@ final class BrowseModel {
 
     func load(_ id: String) async {
         if details[id] == nil { details[id] = await library.collection(id) }
+    }
+
+    /// The first four things of a collection that have a picture or can be drawn one.
+    func cover(of collection: CollectionSummary) async -> [CoverTile] {
+        let missing = collection.previews.contains { $0.previewUrl == nil }
+        let items = missing ? await library.collection(collection.id)?.items ?? [] : []
+        return collection.previews.prefix(4).compactMap { preview in
+            if let url = preview.previewUrl.flatMap(URL.init(string:)) { return CoverTile(url: url) }
+            guard let entity = items.first(where: { $0.entity.id == preview.entityId })?.entity,
+                  catalog.previewScript(of: entity) != nil else { return nil }
+            return CoverTile(entity: entity)
+        }
     }
 
     /// The website's search, or the phone's own copy when it can't be reached.
