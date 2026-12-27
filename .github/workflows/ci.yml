@@ -12,8 +12,8 @@ concurrency:
 
 jobs:
   check:
-    # Danvers, the org's self-hosted Mac: GitHub-hosted minutes are metered.
-    runs-on: [self-hosted, macOS, ARM64]
+    # GitHub's Linux runner: a public repository's standard minutes are free.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
