@@ -6,7 +6,7 @@ _Plan 05 of 06. 2026-09-21, amended 2026-09-28 ([08](08-design-notes-review.md))
 
 ## Summary
 
-The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun. It is a project of Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery; the feed, the bell, hearts, and a shared rank are kept inside those refusals on terms set once (Promises and refusals). User content renders from a second registrable domain that still needs a name.
+The product is called Menagerie and lives at `menagerie.fyi` (renamed 2026-10-03 from Collections at `collections.fyi`, registered 2026-09-22 through Porkbun). It is a project of Artifact: open source, non-commercial, friends-first. It promises portability and refuses ads, growth loops, engagement optimization, and public discovery; the feed, the bell, hearts, and a shared rank are kept inside those refusals on terms set once (Promises and refusals). User content renders from a second registrable domain that still needs a name.
 
 ## The brand is the promises a link keeps
 
@@ -59,7 +59,7 @@ Added 2026-09-28. Calm and infrastructural; typography, spacing, and the shape o
 
 ## Domains
 
-The API and MCP server live on subdomains of `menagerie.fyi`. User content renders from a separate registrable domain ([02](02-technical.md) says why a subdomain is not enough). That domain reads as a render origin, not a product and carries no personal name. Unchecked candidates: `rendered.fyi`, `inflated.fyi`, `usercontent.fyi`.
+The API and MCP server live on subdomains of `menagerie.fyi`. User content renders from a separate registrable domain ([02](02-technical.md) says why a subdomain is not enough). That domain reads as a render origin, not a product, and carries no personal name. Unchecked candidates: `rendered.fyi`, `inflated.fyi`, `usercontent.fyi`.
 
 ## Microformats
 
@@ -87,6 +87,6 @@ Gray: whether `.fyi` carries meaning; whether a common noun works as a name; whe
 
 ## Reopens when
 
-Any naming.md condition fires. Artifact's stance changes. Public discovery enters scope. A feature is built that the refusals do not already decide. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded in naming.md.
+The case for the name changes. Artifact's stance changes. Public discovery enters scope. A feature is built that the refusals do not already decide. A v1 type cannot export losslessly. The render origin is registered, and its name is recorded here.
 
 Name the render origin, add the two attribution lines, mark up collection pages, hold copy to the three rules.

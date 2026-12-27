@@ -97,7 +97,7 @@ Recommendation: a Web Share Target in the web manifest and a bookmarklet first, 
 
 ### H. Naming and URL grammar
 
-The notes say no name or domain is selected, list TLD candidates, and sketch `nicholas.[brand].fyi/places/favorites`. Plan 05 and naming.md record `menagerie.fyi` registered on 2026-09-22, and none of naming.md's reopen conditions has fired. The notes' section is the older text.
+The notes say no name or domain is selected, list TLD candidates, and sketch `nicholas.[brand].fyi/places/favorites`. Plan 05 records `menagerie.fyi` registered on 2026-09-22. The notes' section is the older text.
 
 Two things in it are still live. First, "a wiki of things" as a descriptor. Plan 05's one line is "Keep things, make lists, share them"; the notes' line is stronger on what makes the product different and weaker on what a person does with it. Recommendation: test it as the second line on the homepage, and do not put wiki in copy until A is taken, since a wiki that cannot be edited invites the wrong expectation. Second, handle subdomains. They are cheap on Cloudflare (wildcard DNS, one route) and they make a person's space read as theirs. Two costs: a session cookie set on the apex flows to every handle subdomain unless it is host-only, and the render origin argument in plan 02 must stay a separate registrable domain, which it is. And the path grammar the notes sketch (`/places/favorites`) assumes collections are addressed by type and slug, which they are not; they are `/c/{id}`. Recommendation: defer subdomains until collections have slugs, and record the cookie rule now.
 
@@ -107,10 +107,10 @@ The notes' stress set is Place, Product, Person, Event, Color, Recipe, Link. The
 
 ## Stale in the notes
 
-- "No final product name or domain has been selected." Superseded by plan 05 and naming.md.
+- "No final product name or domain has been selected." Superseded by plan 05.
 - "Assuming Cloudflare is the substrate." Decided and deployed; the two Workers, the database, and the buckets are in owner-tasks.md.
 - "Add Durable Objects only for real coordination problems." That is what plan 02 does; the notes and the plans agree, and the count is two.
-- Manifest and Folio are rejected in the notes; neither appears in naming.md, so nothing to record.
+- Manifest and Folio are rejected in the notes; nothing to record.
 
 ## What changes in the sibling plans today
 
