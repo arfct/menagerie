@@ -10,6 +10,8 @@ export type CollectionSummary = components["schemas"]["CollectionSummary"];
 /** A section as read (plans/30): the API always gives an id; a write may leave it out. */
 export type Section = Omit<components["schemas"]["Section"], "id"> & { id: string };
 export type Preview = components["schemas"]["Preview"];
+/** Where a thing can be sent from its own page (plans/69). */
+export type ShareLinks = components["schemas"]["ShareLinks"];
 export type Candidate = components["schemas"]["Candidate"];
 /** What one of several links to one thing came to (plans/69). */
 export type LinkJoin = components["schemas"]["LinkJoin"];

@@ -1214,6 +1214,22 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EntityPeople" }
         "404": { $ref: "#/components/responses/Error" }
+  /entities/{id}/share-links:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      operationId: getShareLinks
+      security: [{}, { session: [] }, { bearer: [] }]
+      x-scope: read
+      tags: [entities]
+      summary: The addresses the viewer can send a thing at
+      description: "Plans/69. `standalone` is the thing's own address when it is a public record, which anyone may open, else null. `collections` are the collections holding it that would open for whoever is sent the link, each with the thing's address inside it: public ones, and link-shared ones with their key, given to an admin or to a visitor who came with it. Only collections the viewer owns, was given, or opened by link are listed. The link opens the whole collection, with the thing full screen. No MCP tool."
+      responses:
+        "200":
+          description: The addresses.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShareLinks" }
+        "404": { $ref: "#/components/responses/Error" }
   /lookup:
     get:
       operationId: lookupRecords
@@ -3436,6 +3452,20 @@ components:
         item: { type: [string, "null"], description: "The Wikidata item the link names, `wikidata:Q…`." }
         site: { type: string, description: "The source's name, or the host of a link no source recognizes." }
         title: { type: [string, "null"], description: "The title read from the link's page for the check; null when none was read (a Wikidata join compares no titles)." }
+    ShareLinks:
+      type: object
+      required: [standalone, collections]
+      properties:
+        standalone: { type: [string, "null"], format: uri }
+        collections:
+          type: array
+          items:
+            type: object
+            required: [id, title, url]
+            properties:
+              id: { $ref: "#/components/schemas/Id" }
+              title: { type: string }
+              url: { type: string, format: uri }
     EntityPeople:
       type: object
       required: [people]

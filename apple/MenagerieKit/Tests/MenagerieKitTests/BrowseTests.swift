@@ -213,6 +213,18 @@ final class BrowseTests: XCTestCase {
         XCTAssertEqual((recorder.body(of: 1)["target"] as? [String: Any])?["item"] as? String, "I")
     }
 
+    func testAnItemIsSharedInItsCollectionElseAtItsOwnAddress() async throws {
+        let server = server()
+        server["entities/E/share-links"] = #"{"standalone":null,"collections":[{"id":"A","title":"Recipes","url":"https://menagerie.fyi/@ada/recipes/e/pie-e?key=k"}]}"#
+        server["entities/F/share-links"] = #"{"standalone":"https://menagerie.fyi/e/rope-f","collections":[]}"#
+        let recipe = try await server.api.shareLinks(of: "E")
+        XCTAssertEqual(recipe.url(in: "A")?.absoluteString, "https://menagerie.fyi/@ada/recipes/e/pie-e?key=k")
+        // Another collection of theirs that opens for no one else has no address to send.
+        XCTAssertNil(recipe.url(in: "B"))
+        let film = try await server.api.shareLinks(of: "F")
+        XCTAssertEqual(film.url(in: "B")?.absoluteString, "https://menagerie.fyi/e/rope-f")
+    }
+
     // MARK: - Types
 
     private let catalog = TypeCatalog(

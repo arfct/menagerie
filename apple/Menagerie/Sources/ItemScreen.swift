@@ -13,6 +13,8 @@ struct ItemScreen: View {
     let route: ItemRoute
     @Environment(AppModel.self) private var model
     @State private var read: AnchorsRead?
+    /// Where the item can be sent; no Share button until it is known, or when it would open for no one else.
+    @State private var share: URL?
     @State private var problem: String?
 
     private var browse: BrowseModel { model.browse }
@@ -31,6 +33,7 @@ struct ItemScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await browse.load(route.collection) }
         .task { await readAnchors() }
+        .task { await readShare() }
         .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") {}
         } message: {
@@ -84,8 +87,15 @@ struct ItemScreen: View {
             }
             .accessibilityLabel(reactions.mine == nil ? "Heart" : "Remove your reaction")
             .accessibilityValue("\(reactions.total)")
-            ShareLink(item: Menagerie.entityURL(item.entity.id))
+            if let share { ShareLink(item: share) }
         }
+    }
+
+    /// The item's address in this collection, which opens it full screen (plans/69).
+    private func readShare() async {
+        await browse.load(route.collection)
+        guard let entity = browse.item(route.item, in: route.collection)?.entity else { return }
+        share = try? await browse.api.shareLinks(of: entity.id).url(in: route.collection)
     }
 
     /// As ItemView reads them: again every 4 s while the server is still reading, four times at most.

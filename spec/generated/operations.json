@@ -2122,6 +2122,40 @@
     ]
   },
   {
+    "operationId": "getShareLinks",
+    "method": "GET",
+    "path": "/entities/{id}/share-links",
+    "mount": "api",
+    "summary": "The addresses the viewer can send a thing at",
+    "description": "Plans/69. `standalone` is the thing's own address when it is a public record, which anyone may open, else null. `collections` are the collections holding it that would open for whoever is sent the link, each with the thing's address inside it: public ones, and link-shared ones with their key, given to an admin or to a visitor who came with it. Only collections the viewer owns, was given, or opened by link are listed. The link opens the whole collection, with the thing full screen. No MCP tool.",
+    "tags": [
+      "entities"
+    ],
+    "tool": null,
+    "scope": "read",
+    "omit": [],
+    "openWorld": false,
+    "public": true,
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+          "description": "ULID."
+        }
+      }
+    ],
+    "body": null,
+    "responses": [
+      "200",
+      "404"
+    ]
+  },
+  {
     "operationId": "lookupRecords",
     "method": "GET",
     "path": "/lookup",

@@ -947,6 +947,28 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/entities/{id}/share-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The addresses the viewer can send a thing at
+         * @description Plans/69. `standalone` is the thing's own address when it is a public record, which anyone may open, else null. `collections` are the collections holding it that would open for whoever is sent the link, each with the thing's address inside it: public ones, and link-shared ones with their key, given to an admin or to a visitor who came with it. Only collections the viewer owns, was given, or opened by link are listed. The link opens the whole collection, with the thing full screen. No MCP tool.
+         */
+        get: operations["getShareLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lookup": {
         parameters: {
             query?: never;
@@ -2718,6 +2740,16 @@ export type components = {
             site: string;
             /** @description The title read from the link's page for the check; null when none was read (a Wikidata join compares no titles). */
             title: string | null;
+        };
+        ShareLinks: {
+            /** Format: uri */
+            standalone: string | null;
+            collections: {
+                id: components["schemas"]["Id"];
+                title: string;
+                /** Format: uri */
+                url: string;
+            }[];
         };
         EntityPeople: {
             /** @description Shared records by the id a body names (`wikidata:Q…`, `imdb:…`). */
@@ -4901,6 +4933,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntityPeople"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    getShareLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinks"];
                 };
             };
             404: components["responses"]["Error"];
