@@ -882,6 +882,9 @@ html[data-framed] .save-anywhere, html[data-framed] .field-fade-about { display:
   .item-overlay.full.doc .item-overlay-body { padding-top: 72px; }
   .item-overlay.full.doc .detail-hero { margin: 0; width: 100%; border-radius: 24px; }
 }
+/* A document with no picture leaves the controls their room, so they don't cover its title. */
+.item-overlay.doc .item-overlay-body:not(:has(.detail-hero)) { padding-top: calc(64px + env(safe-area-inset-top)); }
+.item-overlay.full.doc .item-overlay-body:not(:has(.detail-hero)) { padding-top: calc(72px + env(safe-area-inset-top)); }
 .item-overlay.full .item-overlay-close { display: inline-flex; }
 @media (max-width: 599px) {
   .item-overlay { left: 0; top: 0; transform: none; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; }

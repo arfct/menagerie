@@ -2,7 +2,7 @@ import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { apiCall, env } from "../lib/api.server";
 import { tokenQuery } from "../lib/cookies.server";
-import type { Collection, CollectionSummary, Entity, Item, Marks, Person, MarkKind } from "../lib/types";
+import type { Collection, CollectionSummary, Entity, Item, Marks, Person, MarkKind, ShareLinks } from "../lib/types";
 
 /** The viewer's marks on a thing, and friends' they may see (plans/25). */
 export type MarksRead = Marks & { friends: { person: Person; kinds: MarkKind[] }[] };
@@ -13,8 +13,9 @@ export const getEntity = createServerFn()
   .validator((d: { id: string }) => d)
   .handler(async ({ data: { id } }) => {
     // One parallel round: the entity, the viewer's marks (401 when signed out), and where they can add it.
-    const [res, mine, own] = await Promise.all([
+    const [res, share, mine, own] = await Promise.all([
       apiCall<Entity>(`/entities/${id}`),
+      apiCall<ShareLinks>(`/entities/${id}/share-links`),
       apiCall<MarksRead>(`/entities/${id}/marks`),
       apiCall<{ items: CollectionSummary[] }>("/collections"),
     ]);
@@ -22,7 +23,7 @@ export const getEntity = createServerFn()
     if (!res.ok) throw new Error(`Could not load the thing (${res.status})`);
     const { friends, ...marks } = mine.ok ? mine.data : { friends: [] };
     // The public origin (plans/69): the thing's address, which its Share button sends and its preview names.
-    return { entity: res.data, origin: env().PUBLIC_ORIGIN, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
+    return { entity: res.data, origin: env().PUBLIC_ORIGIN, share: share.ok ? share.data : null, marks: mine.ok ? (marks as Marks) : null, friends, collections: own.ok ? own.data.items : [], signedIn: mine.status !== 401, linkExport: `${env().PUBLIC_ORIGIN}/api/entities/${id}/export?format=link` };
   });
 
 /** An item opened by address when its list is not on screen: the entity and the viewer's marks. `token` is the list's link key, when the address carries it. */

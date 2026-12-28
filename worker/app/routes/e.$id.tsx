@@ -13,7 +13,9 @@ import { canonicalThingPath, entityPath, idOfSegment } from "../lib/urls";
 // the bare id and any older slug redirect to that form. The same content as the dialog,
 // with provenance and the friends' marks. Marks and add-to-list post from
 // EntityDetail. A public record is shared from here, by this address
-// (plans/69): its Share button sends it, signed in or out. The title, the
+// (plans/69): its Share button sends it, signed in or out. Anything else, a
+// recipe say, opens for others only in a collection, so Share sends its
+// address inside one, where it opens full screen. The title, the
 // provenance, and the record's bytes are EntityDetail's (plans/74).
 
 export const Route = createFileRoute("/e/$id")({
@@ -31,7 +33,7 @@ export const Route = createFileRoute("/e/$id")({
 });
 
 function EntityPage() {
-  const { entity: e, marks, friends, collections, signedIn, linkExport, origin } = Route.useLoaderData();
+  const { entity: e, marks, friends, collections, signedIn, linkExport, share } = Route.useLoaderData();
   const { tab } = Route.useSearch();
   // A document (a recipe) reads on the neutral background (plans/74), as a color-sensitive collection does (plans/71).
   const doc = readsAsDocument(e);
@@ -39,7 +41,7 @@ function EntityPage() {
   useEmbedContext(thingView({ id: e.id, name: e.title ?? typeMeta(e).label }, tab ?? "details"));
   return (
     <main className={`page entity-page ${drawsMap(e) ? "max-w-6xl" : "max-w-3xl"}${readsAsDocument(e) ? " doc" : ""}`}>
-      <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} shareUrl={`${origin}${entityPath(e)}`} level={1} facts={<a className="link" href={linkExport}>ephemeral link</a>} />
+      <EntityDetail entity={e} marks={marks} friends={friends} editable={collections.filter((c) => c.role === "admin" || c.role === "edit")} signedIn={signedIn} frameHeight={420} shareUrl={share?.standalone} shareIn={share?.collections} level={1} facts={<a className="link" href={linkExport}>ephemeral link</a>} />
     </main>
   );
 }

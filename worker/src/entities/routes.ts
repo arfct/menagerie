@@ -29,6 +29,7 @@ import { applyMarks } from "../marks/apply";
 import { friendsSharingMarks, marksFor, marksOnThing, NO_MARKS, statusOf, type MarkChange } from "../marks/store";
 import { resolve as resolveType } from "@menagerie/spec/catalog";
 import { creditFrom } from "../collections/credit";
+import { shareLinks } from "../collections/share-links";
 import { pageOf, schedulePage } from "./page";
 import { getCredits } from "../credits/credits";
 import { overridesQuery, setOverride } from "./override";
@@ -275,6 +276,14 @@ entities.get("/:id/people", validated("getEntityPeople"), async (c) => {
   const row = await getEntity(c.env, c.var.validated.params.id!);
   if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, linkTokensOf(c.req))))) return c.json({ error: "not_found" }, 404);
   return c.json({ people: await peopleOf(c.env, row) });
+});
+
+/** GET /entities/{id}/share-links: the addresses the viewer can send the thing at (plans/69). */
+entities.get("/:id/share-links", validated("getShareLinks"), async (c) => {
+  const row = await getEntity(c.env, c.var.validated.params.id!);
+  const tokens = linkTokensOf(c.req);
+  if (!row || !(await canSeeEntity(c.var.viewer, row, viaCollection(c.env, tokens)))) return c.json({ error: "not_found" }, 404);
+  return c.json(await shareLinks(c.env, c.var.viewer, row, tokens));
 });
 
 /**

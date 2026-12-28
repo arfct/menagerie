@@ -134,6 +134,14 @@ Built 2026-11-21 on branch `things-on-their-own`, steps 2 to 7. Not merged or de
 - **Differs from the exit test.** The film has the four links first, plus the Wikipedia article its Wikidata item names, which plan 50's `syncAnchors` adds. The test checks the first four. The fifth link added by a second person is TCM's database page. The page itself (200 signed out, `og:title`, `og:image`, `noindex`, Share) was checked in a browser against `vite dev`. The vitest test checks `GET /entities/:id` signed out and `entityHead`, because the suite has no server-render harness.
 - **Step 8** (iOS and Android) needed nothing.
 
+## Sharing in a collection
+
+_Settled by the owner, 2026-12-28._ A thing that is no public record (a recipe, a note) has a page at `/e/:id` that opens for no one else, so its Share button sent an address that answered Not found. It is shared in the context of a collection instead: Share sends `/@{handle}/{slug}/e/{title-slug}-{id}`, with the link key where access is by link, and the address opens with that thing selected and full screen (plan 74).
+
+- **Which collections.** `GET /entities/{id}/share-links` lists the ones that would open for whoever is sent the link: public, or shared by link. It names only collections the viewer owns, was given, or opened by link, because plan 05 refuses discovery. A key goes to an admin, or to a visitor who came with it.
+- **One** makes the button "Share in {collection}", since the link opens the whole collection. **Several** make it a menu. **None** leaves no Share button.
+- **iOS** sends the address in the collection the item was opened from, else the thing's own when it is a public record.
+
 ## Not in this plan
 
 - Sharing a personal thing (a note, a recipe) by itself. It needs a grant on an entity, which plan 03 rules out.

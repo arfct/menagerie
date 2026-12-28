@@ -78,6 +78,24 @@ public struct CollectionDetail: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+/// The addresses a thing can be sent at (plans/69): its own when anyone may open it there, and its address in
+/// each collection that would open for the person it is sent to, with the key where access is by link.
+public struct ShareLinks: Codable, Sendable, Equatable {
+    public struct Place: Codable, Sendable, Equatable, Identifiable {
+        public var id: String
+        public var title: String
+        public var url: String
+    }
+
+    public var standalone: String?
+    public var collections: [Place]
+
+    /// The address to send from `collection`: the thing inside it, else the thing's own. Nil when neither opens for anyone else.
+    public func url(in collection: String) -> URL? {
+        (collections.first { $0.id == collection }?.url ?? standalone).flatMap(URL.init(string:))
+    }
+}
+
 struct SummaryPage: Decodable {
     var items: [CollectionSummary]
     var next: String?

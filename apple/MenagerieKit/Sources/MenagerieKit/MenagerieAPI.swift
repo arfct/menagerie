@@ -50,6 +50,11 @@ public struct MenagerieAPI: Sendable {
         try await send("GET", "api/entities/\(id)/anchors")
     }
 
+    /// Where the thing can be sent (plans/69).
+    public func shareLinks(of id: String) async throws -> ShareLinks {
+        try await send("GET", "api/entities/\(id)/share-links")
+    }
+
     public func createEntity(_ input: EntityInput) async throws -> Entity {
         try await send("POST", "api/entities", body: input)
     }

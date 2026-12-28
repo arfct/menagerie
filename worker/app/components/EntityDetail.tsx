@@ -15,7 +15,7 @@ import { Menu, MenuItem, MenuLink } from "./Menu";
 import { PreviewImage } from "./Cover";
 import { canRender, DraftDrawing, drawsMap, entryFor, Renderer } from "./Renderer";
 import { hostOf, timeAgo } from "../lib/format";
-import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role } from "../lib/types";
+import { markWordsFor, typeLabel, type CollectionSummary, type Entity, type Item, type Marks, type MarkKind, type Person, type Role, type ShareLinks } from "../lib/types";
 import { MarkToggles } from "./MarkToggles";
 import { SignIn } from "./SignIn";
 import { Links, useAnchors } from "./Anchors";
@@ -57,6 +57,8 @@ export interface EntityDetailProps {
   menuInHeader?: boolean;
   /** The item's address to send to someone (lib/share.ts); no Share button without one. */
   shareUrl?: string | null;
+  /** Without a shareUrl, the item's address in each collection that would open for the person it is sent to; Share names the collection, or asks which. */
+  shareIn?: ShareLinks["collections"];
   /** The title's level: 1 where the thing is the page (full screen, /e/{id}), 2 in the dialog over a collection. */
   level?: 1 | 2;
   /** More for the last line, after the bytes (the ephemeral link on /e/{id}). */
@@ -70,17 +72,33 @@ export function readsAsDocument(e: Pick<Entity, "media_type" | "subtype">): bool
 }
 
 /** Sends the item's address through the share sheet (Messages among its targets), or copies it where there is no sheet. */
-function ShareButton({ url, title }: { url: string; title: string }) {
+function useShare(title: string) {
   const [copied, setCopied] = useState(false);
-  const send = async () => {
+  const send = async (url: string) => {
     if ((await shareLink(url, title)) !== "copied") return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
+  return { copied, send };
+}
+
+function ShareButton({ url, title, within }: { url: string; title: string; /** The collection the address is in, named because the link opens all of it. */ within?: string }) {
+  const { copied, send } = useShare(title);
   return (
-    <button type="button" className="btn item-action" title={copied ? "Link copied" : "Send a link to this"} onClick={() => void send()}>
-      <Icon name={copied ? "check" : "share"} />{copied ? "Copied" : "Share"}
+    <button type="button" className="btn item-action" title={copied ? "Link copied" : within ? `Send a link to this in ${within}. It opens the whole collection.` : "Send a link to this"} onClick={() => void send(url)}>
+      <Icon name={copied ? "check" : "share"} />{copied ? "Copied" : within ? `Share in ${within}` : "Share"}
     </button>
+  );
+}
+
+/** Share for a thing that opens only in a collection (plans/69): straight to the one there is, or a menu of them. */
+function ShareInButton({ places, title }: { places: ShareLinks["collections"]; title: string }) {
+  const { copied, send } = useShare(title);
+  if (places.length === 1) return <ShareButton url={places[0]!.url} title={title} within={places[0]!.title} />;
+  return (
+    <Menu align="start" label="Share in a collection" triggerClassName="btn item-action" trigger={<><Icon name={copied ? "check" : "share"} />{copied ? "Copied" : "Share in…"}</>}>
+      {places.map((p) => <MenuItem key={p.id} icon="collections" onClick={() => void send(p.url)}>{p.title}</MenuItem>)}
+    </Menu>
   );
 }
 
@@ -106,7 +124,7 @@ export function provenanceOf(e: Pick<Entity, "media_type" | "subtype" | "aliases
   return `${typeLabel(e)}${source ? ` · ${hostOf(source)}` : ""} · stored ${timeAgo(e.created_at)}`;
 }
 
-export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false, shareUrl = null, level = 2, facts }: EntityDetailProps) {
+export function EntityDetail({ entity: e, marks, friends, editable, item, collectionId, basePath, role, token, canEditNote, signedIn, frameHeight = 320, onRemove, menuInHeader = false, shareUrl = null, shareIn = [], level = 2, facts }: EntityDetailProps) {
   const root = useRoot();
   const collectionAct = useAction(collectionWrite, { extra: { collection_id: collectionId ?? "" }, scope: "items" });
   const [editingNote, setEditingNote] = useState(false);
@@ -203,7 +221,7 @@ export function EntityDetail({ entity: e, marks, friends, editable, item, collec
             </button>
           </>
         )}
-        {shareUrl && <ShareButton url={shareUrl} title={e.title ?? typeLabel(e)} />}
+        {shareUrl ? <ShareButton url={shareUrl} title={e.title ?? typeLabel(e)} /> : shareIn.length > 0 && <ShareInButton places={shareIn} title={e.title ?? typeLabel(e)} />}
         {signedIn ? (
           <>
             {canEditNote && !note && <button type="button" className="btn item-action" aria-pressed={editingNote} onClick={() => setEditingNote((v) => !v)}><Icon name="edit" />Add a note</button>}
